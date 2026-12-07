@@ -55,7 +55,7 @@ The implementation remains in the existing `GemsForgeAPI` repository:
 ```text
 Console/
 ├── packages/
-│   └── ui/              private @gemsforge/ui workspace package
+│   └── ui/              private @gemsforge/ui-tamagui workspace package
 ├── src/
 │   ├── components/       Console-specific composition and legacy adapters
 │   ├── features/         feature-specific screens
@@ -121,7 +121,7 @@ tokens in shared primitives instead of adding one-off visual constants.
 Feature screens compose shared components rather than rebuilding markup and styling. Shared components should expose behavior and semantic intent through typed props, preserve accessibility, and receive visual styling from the Gem Life design tokens.
 
 The maintained shared component inventory lives in `Console/packages/ui` and
-is imported through `@gemsforge/ui`:
+is imported through `@gemsforge/ui-tamagui`:
 
 - `GemButton` — semantic primary and secondary actions.
 - `GemField` — labelled text inputs with a stable accessible association.

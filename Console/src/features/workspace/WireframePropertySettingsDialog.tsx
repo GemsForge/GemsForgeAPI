@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import { createPortal } from "react-dom";
-import { GSelectField, GemButton, GemCaption, GemTextField } from "@gemsforge/ui";
+import { GSelectField, GemButton, GemCaption, GemTextField } from "@gemsforge/ui-tamagui";
 import { SizableText, Theme } from "tamagui";
 import { PropertyIcon, PropertyIconPicker } from "./PropertyIconPicker";
 import { canSavePropertyType, isSelectType, keepDialogTabFocus, parseSelectOptions } from "./WireframePropertyEditor";

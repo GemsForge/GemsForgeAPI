@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { TamaguiProvider } from "tamagui";
 import { describe, expect, it, vi } from "vitest";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { WireframeCollectionLinks } from "./WireframeCollectionLinks";
 
 vi.mock("../../data/presentationQueries", () => ({ useTableNavigationPreferences: () => ({}) }));

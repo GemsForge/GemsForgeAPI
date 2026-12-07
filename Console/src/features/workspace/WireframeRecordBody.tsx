@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { GemButton, GemField } from "@gemsforge/ui";
+import { GemButton, GemField } from "@gemsforge/ui-tamagui";
 import { APIError, api } from "../../api";
 import { useUploadImageMutation } from "../../data/workflowQueries";
 import { useRecordBodyQuery, useSaveRecordBodyMutation } from "../../data/recordBodyQueries";

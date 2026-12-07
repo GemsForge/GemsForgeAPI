@@ -16,10 +16,10 @@ import {
   WIREFRAME_PROPERTY_TYPES,
 } from "./propertyMetadata";
 import { PropertyIconPicker } from "./PropertyIconPicker";
-import { GemButton, GemCaption } from "@gemsforge/ui";
-import { GemTextField } from "@gemsforge/ui";
-import { GSelectField } from "@gemsforge/ui";
-import type { GemDateFormat } from "@gemsforge/ui";
+import { GemButton, GemCaption } from "@gemsforge/ui-tamagui";
+import { GemTextField } from "@gemsforge/ui-tamagui";
+import { GSelectField } from "@gemsforge/ui-tamagui";
+import type { GemDateFormat } from "@gemsforge/ui-tamagui";
 
 export const WireframePropertyIconContext = createContext<
   ((propertyID: string, icon: string, type: string, selectOptions: string[]) => void) | null

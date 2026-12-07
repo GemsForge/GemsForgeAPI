@@ -2,7 +2,7 @@ import { act, fireEvent, render as rtlRender, screen } from "@testing-library/re
 import type { ReactNode } from "react";
 import { TamaguiProvider } from "tamagui";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import {
   addressValuesFromGeoapify,
   createGeoapifySearchClient,

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { APIError } from "../api";
 import { PropertyEditor } from "./PropertyEditor";
 import { TamaguiProvider } from "tamagui";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 
 function render(ui: React.ReactElement) {
   return rtlRender(

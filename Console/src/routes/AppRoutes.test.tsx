@@ -5,7 +5,7 @@ import { TamaguiProvider } from "tamagui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, ScreenBoundary } from "./AppRoutes";
 import { api } from "../api";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { AuthProvider } from "../auth/AuthProvider";
 import { clearSession, saveSession } from "../auth/session";
 
