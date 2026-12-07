@@ -1,5 +1,5 @@
 import { XStack } from "tamagui";
-import { GSelectField, GSwitch } from "@gemsforge/ui";
+import { GSelectField, GSwitch } from "@gemsforge/ui-tamagui";
 
 export type GalleryCardSize = "small" | "medium" | "large";
 

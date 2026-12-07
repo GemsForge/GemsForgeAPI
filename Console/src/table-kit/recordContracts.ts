@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import type { GemColorToken, GemDateFormat, GemNumberFormat, GemSelectOption } from "@gemsforge/ui";
+import type { GemColorToken, GemDateFormat, GemNumberFormat, GemSelectOption } from "@gemsforge/ui-tamagui";
 
-export type { GemColorToken, GemDateFormat, GemNumberFormat, GemSelectOption } from "@gemsforge/ui";
+export type { GemColorToken, GemDateFormat, GemNumberFormat, GemSelectOption } from "@gemsforge/ui-tamagui";
 
 /** Stable identity used by Table Kit selection, expansion, and row keys. */
 export type TableRecordId = string;

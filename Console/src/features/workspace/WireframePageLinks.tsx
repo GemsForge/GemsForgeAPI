@@ -1,7 +1,7 @@
 import { Text } from "tamagui";
 import { NavLink } from "react-router-dom";
 import { FileText, Network } from "lucide-react";
-import { GemButton } from "@gemsforge/ui";
+import { GemButton } from "@gemsforge/ui-tamagui";
 import { useDomainsQuery } from "../../data/domainQueries";
 import { usePagesQuery } from "../../data/workflowQueries";
 

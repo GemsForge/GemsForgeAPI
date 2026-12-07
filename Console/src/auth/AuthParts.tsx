@@ -1,6 +1,6 @@
 import { useState, type InputHTMLAttributes } from "react";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
-import { GemLogo } from "@gemsforge/ui";
+import { GemLogo } from "@gemsforge/ui-tamagui";
 
 /** Brand mark shared by the auth cards; the heading already names Gem Life for assistive tech. */
 export function AuthBrand() {

@@ -3,7 +3,7 @@ import { Text } from "tamagui";
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { GemButton } from "@gemsforge/ui";
+import { GemButton } from "@gemsforge/ui-tamagui";
 import { useTableNavigationPreferences } from "../../data/presentationQueries";
 import { useSchemaPageTablesQuery } from "../../data/workflowQueries";
 import { getPropertyIconByName } from "./propertyIcons";

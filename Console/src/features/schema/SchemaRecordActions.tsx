@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { GemButton } from "@gemsforge/ui";
+import { GemButton } from "@gemsforge/ui-tamagui";
 import { useCreateSchemaPageRecordMutation } from "../../data/workflowQueries";
 import type { SchemaPageTable } from "../../types";
 import type { TableNewRecordUtilityOption } from "../../table-kit/types";

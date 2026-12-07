@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { TamaguiProvider } from "tamagui";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import {
   matchesCollectionFilter,
   resolveColumnPropertyMetadata,

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { GStructuralField } from "@gemsforge/ui";
+import { GStructuralField } from "@gemsforge/ui-tamagui";
 import type { ExpenseSubcategory, ExpenseTransaction, TablePropertyDefinition } from "../../types";
 import {
   useRelatedRecordOptionsQuery,

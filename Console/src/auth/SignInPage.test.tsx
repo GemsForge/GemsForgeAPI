@@ -7,7 +7,7 @@ import { queryClient } from "../data/queryClient";
 import { AuthProvider } from "./AuthProvider";
 import { SignInPage } from "./SignInPage";
 import { TamaguiProvider } from "tamagui";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 
 function render(ui: React.ReactElement) {
   return rtlRender(

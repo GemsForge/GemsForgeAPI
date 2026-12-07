@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { GSearchField } from "@gemsforge/ui";
+import { GSearchField } from "@gemsforge/ui-tamagui";
 
 export interface GeoapifyAddress {
   address_line1?: string;

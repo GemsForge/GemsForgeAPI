@@ -1,11 +1,11 @@
-# @gemsforge/ui
+# @gemsforge/ui-tamagui
 
 Private source package for reusable GemsForge React components and design
 values. The Console consumes it through the npm workspace dependency; imports
 should use the package root:
 
 ```tsx
-import { GemButton, GemPageTitle, gemColors } from "@gemsforge/ui";
+import { GemButton, GemPageTitle, gemColors } from "@gemsforge/ui-tamagui-tamagui";
 ```
 
 ## Ownership boundary

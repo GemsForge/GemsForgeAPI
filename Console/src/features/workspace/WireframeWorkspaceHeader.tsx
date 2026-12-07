@@ -1,4 +1,4 @@
-import { GemLogo } from "@gemsforge/ui";
+import { GemLogo } from "@gemsforge/ui-tamagui";
 
 export function WireframeWorkspaceHeader({ compact = false }: { compact?: boolean }) {
   return (

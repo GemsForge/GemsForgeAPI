@@ -15,7 +15,7 @@ import {
   GemSectionHeading,
   GemStatusPill,
   tamaguiConfig,
-} from "@gemsforge/ui";
+} from "@gemsforge/ui-tamagui";
 import { TamaguiProvider } from "tamagui";
 
 function renderWithTheme(element: ReactElement) {
