@@ -232,9 +232,9 @@ The expected sequence is:
 6. Review the changed files.
 7. Review the staged files and commit only the approved significant change,
    using the lowercase commit-message policy above.
-8. Push the branch and open a pull request targeting `master`.
-9. Reference the working issue, such as `#8`, in the pull request body. Do not use a closing keyword; QA follows after merge.
-10. Merge only after review and verification, then delete the merged branch.
+8. Push the branch and open a pull request targeting `staging`.
+9. Put `Closes #8` (the working issue) in the pull request body.
+10. The Reviewer (QA) records its verdict; once it approves and CI is green, the Builder merges the PR into `staging` with a merge commit. Release PRs into `master` need the owner.
 
 ## Private hosting assumption
 

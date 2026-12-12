@@ -240,8 +240,8 @@ npm run build
 These checks are also run by the repository GitHub Actions where configured.
 
 
-## Post-merge QA gate
+## Reviewer (QA) gate
 
-Pull-request checks validate the proposed change before merge. After the PR is merged into the development branch (master for this repository), QA validates the merged branch against the story's acceptance criteria, regression risk, accessibility, responsive behavior, security/privacy expectations, and evidence from the merged branch.
+Pull-request checks validate the proposed change before merge. Before a story PR merges into `staging`, the Reviewer (QA) validates it against the story's acceptance criteria, regression risk, accessibility, responsive behavior, security/privacy expectations, and evidence.
 
 The Reviewer (QA) may recommend corrective work or release. The Reviewer does not merge PRs, release deployments, or close stories. The Builder merges a Reviewer-approved story PR with green CI into `staging`, which closes the story; any other issue closure, and every release, needs the owner.
