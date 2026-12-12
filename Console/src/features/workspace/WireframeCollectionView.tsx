@@ -266,15 +266,25 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     [presentationTableName, trashEntriesQuery.data],
   );
   const serverRows = useMemo(() => {
-    const primaryKey = schemaQuery.data?.tables.find((table) => table.name === presentationTableName)?.columns.find((column) => column.primaryKey)?.name;
-    return serverQuery.data?.records.map((record) => ({
-      ...record.row,
-      id: String((primaryKey ? record.row[primaryKey] : undefined) ?? ""),
-    }) as T) ?? [];
+    const primaryKey = schemaQuery.data?.tables
+      .find((table) => table.name === presentationTableName)
+      ?.columns.find((column) => column.primaryKey)?.name;
+    return (
+      serverQuery.data?.records.map(
+        (record) =>
+          ({
+            ...record.row,
+            id: String((primaryKey ? record.row[primaryKey] : undefined) ?? ""),
+          }) as T,
+      ) ?? []
+    );
   }, [presentationTableName, schemaQuery.data, serverQuery.data]);
   const usingServerQuery = config.supportsServerQuery === true && serverQuery.isSuccess;
   const activeRecords = useMemo(
-    () => (usingServerQuery ? serverRows : clientFallbackAllowed ? config.records : []).filter((record) => usingServerQuery || !archivedRecordIDs.has(record.id)),
+    () =>
+      (usingServerQuery ? serverRows : clientFallbackAllowed ? config.records : []).filter(
+        (record) => usingServerQuery || !archivedRecordIDs.has(record.id),
+      ),
     [archivedRecordIDs, clientFallbackAllowed, config.records, serverRows, usingServerQuery],
   );
   const savedViewsQuery = useTableViewsQuery(presentationTableName);
@@ -559,9 +569,9 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     () =>
       activeRecords.filter(
         (record) =>
-          (!clientQueryEnabled ||
-            (config.searchValues(record).some((value) => value.toLowerCase().includes(query.trim().toLowerCase())) &&
-              matchesCollectionFilter(record, filter, filterColumnID, filterColumnIsMultiSelect, config.cardStatus))),
+          !clientQueryEnabled ||
+          (config.searchValues(record).some((value) => value.toLowerCase().includes(query.trim().toLowerCase())) &&
+            matchesCollectionFilter(record, filter, filterColumnID, filterColumnIsMultiSelect, config.cardStatus)),
       ),
     [activeRecords, clientQueryEnabled, config, filter, filterColumnID, filterColumnIsMultiSelect, query],
   );
@@ -582,7 +592,9 @@ export function WireframeCollectionView<T extends WireframeRecord>({
   }, [config, direction, matchingRecords, sort, usingServerQuery]);
   const resultCount = usingServerQuery ? serverQuery.data.total : sortedRecords.length;
   const pageCount = Math.max(1, Math.ceil(resultCount / pageSize));
-  const visibleRecords = usingServerQuery ? sortedRecords : sortedRecords.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
+  const visibleRecords = usingServerQuery
+    ? sortedRecords
+    : sortedRecords.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
   const propertyOptions = useMemo(() => {
     const first = activeRecords[0] as Record<string, unknown> | undefined;
     const ids = new Set(

@@ -21,7 +21,8 @@ export const workflowQueryKeys = {
     offset === undefined
       ? (["schema-page-records", tableName] as const)
       : (["schema-page-records", tableName, offset] as const),
-  schemaPageQuery: (tableName: string, request: SchemaPageQueryRequest) => ["schema-page-query", tableName, request] as const,
+  schemaPageQuery: (tableName: string, request: SchemaPageQueryRequest) =>
+    ["schema-page-query", tableName, request] as const,
   schemaPageRecord: (tableName: string, recordID: string | null) =>
     ["schema-page-record", tableName, recordID] as const,
   tablePropertyDefinitions: (tableName: string) => ["table-property-definitions", tableName] as const,
