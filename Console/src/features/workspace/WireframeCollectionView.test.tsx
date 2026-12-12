@@ -13,6 +13,8 @@ import {
 
 vi.mock("../../data/workflowQueries", () => ({
   useLiveSchemaQuery: () => ({ data: { tables: [] } }),
+  // These configs don't opt into server queries, so the real hook stays disabled: no data, no error.
+  useSchemaPageQuery: () => ({ data: undefined, isError: false, error: null, isPending: true, isFetching: false }),
   useUploadImageMutation: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("../../data/trashQueries", () => ({
