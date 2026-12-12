@@ -144,8 +144,8 @@ or restoration according to the attachment lifecycle policy.
 
 The working issue is the source of truth. A branch includes its issue number,
 for example fix/205-live-metadata-migration, and a pull request references the
-working issue, such as `#205`. Merging does not close the story; QA follows on
-the merged development branch.
+working issue with `Closes #205`. The Reviewer (QA) reviews the PR before it
+merges into `staging`; the merge closes the story.
 
 Before implementation, check out the dedicated issue branch, push it to the
 remote, and link that branch to the GitHub story. Keep the branch and commits
