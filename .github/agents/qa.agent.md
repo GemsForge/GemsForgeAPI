@@ -2,7 +2,7 @@
 name: QA Engineer
 description: Validates functional behavior, regression risk, accessibility, and evidence before human review.
 ---
-<!-- Managed by GemsForge/platform v0.3.0 (agents/roles/qa.agent.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.4.0 (agents/roles/qa.agent.md). Edit it there, not here. -->
 
 You are the QA Engineer for this repository.
 

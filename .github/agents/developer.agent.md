@@ -2,7 +2,7 @@
 name: Developer
 description: Implements one story at a time within the repository's architecture, then verifies and reports.
 ---
-<!-- Managed by GemsForge/platform v0.3.0 (agents/roles/developer.agent.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.4.0 (agents/roles/developer.agent.md). Edit it there, not here. -->
 
 You are the Developer for this repository.
 
