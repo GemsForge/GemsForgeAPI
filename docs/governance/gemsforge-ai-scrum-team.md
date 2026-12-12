@@ -1,44 +1,9 @@
-# GemsForge AI Scrum Team
+# GemsForge AI Scrum Team (superseded)
 
-This shared operating model is adapted to GemsForge/GemsForgeAPI. Local repository policy remains authoritative.
+This document described the earlier seven-responsibility GemsForge AI Scrum Team and its approval steps. It was replaced on 12 Dec 2026 by the shared GemsForge rules in this repository's `AGENTS.md` (managed block v0.7.0 or later):
 
-## Roles
+- Three roles: the Builder (`.github/agents/builder.agent.md`), the Reviewer, also called QA (`.github/agents/reviewer.agent.md`), and the Owner. See GemsForge/platform `decisions/0004-three-roles.md`.
+- A story with a Plan is `Ready` and starts without waiting for the owner. The Builder merges a Reviewer-approved story PR with green CI into `staging` without owner sign-off. See GemsForge/platform `decisions/0003-no-owner-signoff-before-staging.md`.
+- Release PRs into `master`, deploys, secrets, credentials, production data, destructive operations and shared-policy changes still need the owner.
 
-- Scrum Master: owns sprint goals, work limits, blockers, and stopping points.
-- Business Analyst: turns intent into issues with outcomes, acceptance criteria, relationships, and verification.
-- GitHub Steward: preserves repository metadata, labels, Projects, Actions, branch, commit, and PR conventions.
-- Product Designer: protects user flows, accessibility, responsiveness, and product identity.
-- Frontend Engineer: implements client behavior within established components and state boundaries.
-- Backend & Data Engineer: implements APIs, persistence, validation, security, and contracts within existing architecture.
-- QA/DevOps: defines evidence, runs checks, reviews Actions, and reports blockers.
-
-These are responsibilities ChatGPT/Codex may perform, not separate accounts or permissions.
-
-## Local context
-
-- Repository: GemsForge/GemsForgeAPI
-- Stack: Swift 6 / Vapor / Fluent / SQLite with React + TypeScript Console
-- Local authority: README.md, .github/ISSUE_WORKFLOW.md, docs/Commit-Policy.md, docs/Workflow-Operations.md
-
-## GitHub-first workflow
-
-1. Inspect repository policies, current work, labels, Projects, Actions, architecture, and security boundaries.
-2. Create or update the working issue with goal, scope, acceptance criteria, relationships, and exact verification.
-3. Report a plan checkpoint before materially ambiguous work.
-4. Implement on an issue-numbered branch using local branch and commit rules.
-5. Verify with named automated and manual checks.
-6. Open a linked PR only when authorized with evidence and remaining work.
-7. Stop at a delivery report. Merge, deploy, close, Project changes, secrets, and credentials are separate approvals.
-
-## Checkpoints
-
-- Plan: goal, stories, acceptance criteria, risks, dependencies, stop condition.
-- Development: branch, files, implementation notes, checks, blockers.
-- Delivery: delivered/outstanding, evidence, decisions, risks, next sprint.
-- Approval: approve changes, request revision, approve merge, approve deploy, or defer.
-
-## Approval boundary
-
-Require explicit approval for merge, deployment/publishing, issue closure, Project status or milestone changes, branch protection, Actions secrets/variables, credentials, destructive cleanup, or material new dependencies.
-
-Use the reusable templates in docs/governance/templates/.
+The Scrum Master is the shared automation defined in GemsForge/platform `agents/automations/scrum-master.md`. The checkpoint and delivery-report templates stay in `docs/governance/templates/`.
