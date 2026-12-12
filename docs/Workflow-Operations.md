@@ -165,7 +165,7 @@ The issue workflow synchronizes:
   (#7), using the PROJECTS_TOKEN repository secret;
 - ProjectV2 status from lifecycle state;
 - native parent/sub-issue and blocked-by/blocking relationships when supplied;
-- Project status moves to QA after merged work; issue closure remains a separate human-approved action.
+- a merged story PR with `Closes #<issue>` closes its story and moves it to `Done`; any other issue closure needs the owner.
 
 The metadata workflow uses GITHUB_TOKEN for repository issue and pull-request
 operations and PROJECTS_TOKEN for user-owned ProjectV2 operations. Project
@@ -244,4 +244,4 @@ These checks are also run by the repository GitHub Actions where configured.
 
 Pull-request checks validate the proposed change before merge. After the PR is merged into the development branch (master for this repository), QA validates the merged branch against the story's acceptance criteria, regression risk, accessibility, responsive behavior, security/privacy expectations, and evidence from the merged branch.
 
-QA may set Project status to `QA` and recommend corrective work or release. QA does not merge PRs, release deployments, or close stories; issue closure and release remain separate human-approved actions.
+The Reviewer (QA) may recommend corrective work or release. The Reviewer does not merge PRs, release deployments, or close stories. The Builder merges a Reviewer-approved story PR with green CI into `staging`, which closes the story; any other issue closure, and every release, needs the owner.

@@ -1,15 +1,18 @@
 # GemsForge project agent context
 
-<!-- gemsforge:agents-block:start v0.5.0 (managed by GemsForge/platform; edit it there, not here) -->
+<!-- gemsforge:agents-block:start v0.7.0 (managed by GemsForge/platform; edit it there, not here) -->
 ## GemsForge shared rules
 
 These rules apply in every GemsForge repository and to every AI agent (Claude Code, Codex or any other). The project section of this file adds local facts: stack, commands, environments, release branch. Where the two differ, the **project section wins** for local facts, and **this block wins** for safety and approval boundaries.
 
 Source of truth: [GemsForge/platform](https://github.com/GemsForge/platform). Paths such as `standards/…`, `agents/…` and `decisions/…` in this block and in `.github/agents/` refer to that repository, not this one. Installed copies of the agent roles live in `.github/agents/`.
 
+### Roles
+Three roles (owner decision, 12 Dec 2026, `decisions/0004`): the **Builder** (`builder.agent.md`) writes and plans the story, designs, builds, keeps repository policy and merges into `staging`; the **Reviewer** (`reviewer.agent.md`, also called QA or QA-PP) reviews every story PR, records the verdict and never merges; the **Owner** decides, reviews `staging` and approves releases. The Scrum Master is an automation, not a role (`agents/automations/scrum-master.md`).
+
 ### Work only from a story
 - Every change starts from a GitHub issue. The owner gives the goal, in a story or in plain words in a chat; when the owner gives it in words, the agent writes the story itself (**Story**, **Outcome**, optional **Acceptance criteria** and **Notes**, the default Story template in GemsForge/.github), quotes the owner's request in Notes, and goes ahead without asking for approval of the story. Create stories with the shared story script and this repository's own milestone and Project.
-- **Plan before work:** before creating the story's branch, the agent appends a `## Plan` section to the issue (Scope, Non-goals, Acceptance criteria, Verification, Risks, Delivery checks, Relationships) using the `refine-story` skill. A story without a Plan is not `Ready`, and no branch is created for it. Never rewrite the owner's sections; stories in the older full layout already count as planned.
+- **Plan before work:** before creating the story's branch, the agent appends a `## Plan` section to the issue (Scope, Non-goals, Acceptance criteria, Verification, Risks, Delivery checks, Relationships) using the `refine-story` skill. A story without a Plan is not `Ready`, and no branch is created for it. A story with a Plan is `Ready` without the owner: the Builder sets `Ready` itself and starts it without waiting (owner decision, 12 Dec 2026, `decisions/0003`). Only a `Decision needed` item under Risks holds a story for the owner. Never rewrite the owner's sections; stories in the older full layout already count as planned.
 - **Start from the latest `staging`:** before you plan, and again before you create the branch, fetch and pull the latest `staging` (the default branch where there is no `staging`). Confirm the story still applies: it isn't already done, recent merges haven't made it obsolete, and it doesn't conflict with recent merges or open PRs. If it fails any of these, stop and tell the owner instead of building.
 - Branch from `staging` (the default branch where a repository has no `staging`) as `<type>/<issue>-<short-description>`. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`.
 - Commit subjects and PR titles: `type(scope): #issue imperative description`. The PR body includes `Closes #<issue>`.
@@ -20,11 +23,11 @@ Source of truth: [GemsForge/platform](https://github.com/GemsForge/platform). Pa
 
 ### Lifecycle and approvals
 - The shared sync workflow (GemsForge/.github) sets Project status from repository state: an issue branch is `In progress`, an open PR and its story are `In review`, an approved review is `Approved`, and a merged PR and its closed story are `Done`.
-- QA reviews while the PR is `In review` and records an explicit verdict on the PR ("Approved" or "Changes requested"). Where GitHub won't allow an approving review (the PR is under the reviewer's own account), QA records it as a comment review whose first line is `QA-PP: Approved` or `QA-PP: Changes requested` (the shared sync workflow reads it).
-- **QA fixes small issues itself** (owner decision, 12 Dec 2026): docs, a few CSS lines or test additions are fixed by QA on the PR branch (merge the target branch in first if needed; no rebase or force-push), retested, pushed, and approved by QA. No second approver is needed. Bigger issues go back to the author on the same branch. Every problem QA finds, fixed or sent back, is listed under "Problems found" in the review and in the update to the owner.
-- **Agents merge approved story PRs into `staging`** (owner decision, 12 Dec 2026): once QA has recorded approval and CI is green, an agent merges the story PR into `staging` with a merge commit, without asking the owner. Its `Closes #<issue>` closes the story, and the sync workflow moves the board.
+- The Reviewer reviews while the PR is `In review` and records an explicit verdict on the PR ("Approved" or "Changes requested"). Where GitHub won't allow an approving review (the PR is under the reviewer's own account), the Reviewer records it as a comment review whose first line is `QA-PP: Approved` or `QA-PP: Changes requested` (the shared sync workflow reads it).
+- **The Reviewer fixes small issues itself** (owner decision, 12 Dec 2026): docs, a few CSS lines or test additions are fixed by the Reviewer on the PR branch (merge the target branch in first if needed; no rebase or force-push), retested, pushed, and approved by the Reviewer. No second approver is needed. Bigger issues go back to the Builder on the same branch. Every problem the Reviewer finds, fixed or sent back, is listed under "Problems found" in the review and in the update to the owner.
+- **The Builder merges approved story PRs into `staging`** (owner decision, 12 Dec 2026, `decisions/0003`): no human signs off a story PR into `staging`. Once the Reviewer has recorded approval and CI is green, the Builder merges the story PR into `staging` with a merge commit, without asking the owner. The Reviewer keeps its gate and never merges. The PR's `Closes #<issue>` closes the story, and the sync workflow moves the board.
 - **The owner reviews `staging`** and approves production. Bugs the owner finds there go back to an agent as a new or reopened story.
-- **Always require explicit human approval for:** merging release PRs into `master`/`main`, releasing or deploying, closing issues other than through a merged story PR, Project or milestone changes other than the sync workflow's, branch protection, Actions secrets or variables, credentials, production data, destructive migrations or cleanup, new major dependencies, and changes to shared policy.
+- **Always require explicit human approval for:** merging release PRs into `master`/`main`, releasing or deploying, closing issues other than through a merged story PR, Project or milestone changes other than the sync workflow's moves and the Builder setting a planned story to `Ready`, branch protection, Actions secrets or variables, credentials, production data, destructive migrations or cleanup, new major dependencies, and changes to shared policy.
 - A story PR runs through to its `staging` merge, then ends with a delivery report. An approval in one context does not carry over to the next.
 
 ### Release flow (every repository)
@@ -94,7 +97,7 @@ Local facts for GemsForge/GemsForgeAPI. Where they differ from the shared block 
 - **`fit` is staging** (owner decision, 12 Dec 2026, recorded in #582). Until a hosted environment exists, "checked on staging" means the `staging` build was run against the `fit` database and passed the smoke check below.
 
 ### Release and rollback
-- Story branch → `staging` → `chore/<issue>-release-<date>` PR → `master`, as in the shared block and platform `standards/git-and-release.md`. A human merges every PR.
+- Story branch → `staging` → `chore/<issue>-release-<date>` PR → `master`, as in the shared block and platform `standards/git-and-release.md`. The Builder merges a story PR into `staging` once the Reviewer has approved it and CI is green; a human merges every release PR into `master`.
 - Smoke check (before the release PR): build `staging` with `node Scripts/build-gem-life.mjs`, start it with `GEMLIFE_ENVIRONMENT=fit` and the `fit` database and backup paths, then confirm `GET /health` answers and `/app/` loads, and open the screens the release changed.
 - Database changes follow `docs/Database-Promotion-Workflow.md`: DEV → FIT → PROD, each with a verified backup first.
 - Rollback: rebuild and relaunch the previous `master` commit, and restore the pre-migration backup as described in "Rollback and restore" in `docs/Database-Promotion-Workflow.md`. Migrations are not undone in place.
