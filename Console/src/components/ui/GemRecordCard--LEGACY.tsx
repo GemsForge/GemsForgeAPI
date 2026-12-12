@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { GemStatusPill } from "@gemsforge/ui";
+import { GemStatusPill } from "@gemsforge/ui-tamagui";
 
 function statusTone(status: ReactNode): "default" | "success" | "warning" | "danger" {
   if (typeof status !== "string") return "default";

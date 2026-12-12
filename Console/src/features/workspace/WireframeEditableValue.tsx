@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Pencil } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { GMultiSelectField, GemPrimitiveField } from "@gemsforge/ui";
-import { GemCaption, GemStatusPill } from "@gemsforge/ui";
-import type { GemDateFormat } from "@gemsforge/ui";
+import { GMultiSelectField, GemPrimitiveField } from "@gemsforge/ui-tamagui";
+import { GemCaption, GemStatusPill } from "@gemsforge/ui-tamagui";
+import type { GemDateFormat } from "@gemsforge/ui-tamagui";
 
 type EditableValueProps = {
   value: string;

@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { Settings2, Trash2 } from "lucide-react";
-import { GemButton } from "@gemsforge/ui";
+import { GemButton } from "@gemsforge/ui-tamagui";
 
 export function WireframeUtilityLinks() {
   return (

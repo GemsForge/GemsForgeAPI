@@ -6,7 +6,7 @@ on:
   pull_request:
     paths: ['Console/**', '.github/workflows/console-checks.yml']
   push:
-    branches: [master]
+    branches: [staging, master]
     paths: ['Console/**', '.github/workflows/console-checks.yml']
 permissions:
   contents: read

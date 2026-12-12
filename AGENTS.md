@@ -1,65 +1,113 @@
 # GemsForge project agent context
 
-Implementation feedback rule: when the user suggests or corrects a code, workflow, documentation, test, or policy behavior, treat it as an implementation request for the owning developer agent. Inspect the relevant files, prepare the smallest complete change, run focused verification, create a policy-compliant commit, and push it to the story branch. Do not respond with an explanation only when a repository change is expected.
+<!-- gemsforge:agents-block:start v0.7.0 (managed by GemsForge/platform; edit it there, not here) -->
+## GemsForge shared rules
 
-This repository is the source of truth for GemsForgeAPI.
+These rules apply in every GemsForge repository and to every AI agent (Claude Code, Codex or any other). The project section of this file adds local facts: stack, commands, environments, release branch. Where the two differ, the **project section wins** for local facts, and **this block wins** for safety and approval boundaries.
 
-Use the shared GemsForge Scrum/PO operating model: GitHub is the system of record; issues must state the user outcome, scope, non-goals, acceptance criteria, risks, dependencies, and verification expectations. PO agents may create and prioritize issues, assign work when authorized, maintain project metadata, and comment on PRs. Human approval remains required for merges, releases, privacy-sensitive decisions, destructive migrations, and changes to shared policy.
+Source of truth: [GemsForge/platform](https://github.com/GemsForge/platform). Paths such as `standards/…`, `agents/…` and `decisions/…` in this block and in `.github/agents/` refer to that repository, not this one. Installed copies of the agent roles live in `.github/agents/`.
 
-Preserve this repository's existing stack, workflows, scripts, labels, and documentation. Before proposing work, read the relevant README and project documentation, then inspect the applicable files under `.github/workflows/` and `Scripts/`. Do not assume another repository's commands or paths apply here.
+### Roles
+Three roles (owner decision, 12 Dec 2026, `decisions/0004`): the **Builder** (`builder.agent.md`) writes and plans the story, designs, builds, keeps repository policy and merges into `staging`; the **Reviewer** (`reviewer.agent.md`, also called QA or QA-PP) reviews every story PR, records the verdict and never merges; the **Owner** decides, reviews `staging` and approves releases. The Scrum Master is an automation, not a role (`agents/automations/scrum-master.md`).
 
-Before any commit, read [`docs/Commit-Policy.md`](docs/Commit-Policy.md) and
-validate the proposed subject with `Scripts/commit-policy.mjs`. Every commit
-must use the enforced `type(scope): #issue imperative description` format.
-This applies to documentation, code, tests, workflow, and policy changes; do
-not wait for the user to restate the rule.
+### Work only from a story
+- Every change starts from a GitHub issue. The owner gives the goal, in a story or in plain words in a chat; when the owner gives it in words, the agent writes the story itself (**Story**, **Outcome**, optional **Acceptance criteria** and **Notes**, the default Story template in GemsForge/.github), quotes the owner's request in Notes, and goes ahead without asking for approval of the story. Create stories with the shared story script and this repository's own milestone and Project.
+- **Plan before work:** before creating the story's branch, the agent appends a `## Plan` section to the issue (Scope, Non-goals, Acceptance criteria, Verification, Risks, Delivery checks, Relationships) using the `refine-story` skill. A story without a Plan is not `Ready`, and no branch is created for it. A story with a Plan is `Ready` without the owner: the Builder sets `Ready` itself and starts it without waiting (owner decision, 12 Dec 2026, `decisions/0003`). Only a `Decision needed` item under Risks holds a story for the owner. Never rewrite the owner's sections; stories in the older full layout already count as planned.
+- **Start from the latest `staging`:** before you plan, and again before you create the branch, fetch and pull the latest `staging` (the default branch where there is no `staging`). Confirm the story still applies: it isn't already done, recent merges haven't made it obsolete, and it doesn't conflict with recent merges or open PRs. If it fails any of these, stop and tell the owner instead of building.
+- Branch from `staging` (the default branch where a repository has no `staging`) as `<type>/<issue>-<short-description>`. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`.
+- Commit subjects and PR titles: `type(scope): #issue imperative description`. The PR body includes `Closes #<issue>`.
+- Never commit to a default or release branch directly. Never force-push, rewrite shared history or delete branches you did not create.
+- **No AI attribution on GitHub**: no AI co-author trailers, session links, signatures or "generated by" lines in commits, PRs, issues or comments, and no AI name as commit author. Commit as the repository owner's git identity.
+  - Claude Code: `.claude/settings.json` sets `"attribution": {"commit": "", "pr": "", "sessionUrl": false}` (the platform installer adds it).
+  - **Cloud first (owner decision, 12 Dec 2026):** work runs in cloud sessions, not on the owner's laptop. Where a cloud environment appends a footer to issues, PRs, comments or reviews that the agent can't remove, go ahead anyway; don't route the write through the owner's machine. The footer-cleanup workflow in GemsForge/.github removes those footers (GemsForge/.github#23). Commits must still carry no attribution.
 
-For issue creation, use `Scripts/create-github-story.mjs` and its tests as the established implementation. Before creating a story, inspect this repository's current GitHub milestones and Project configuration through the GitHub integration or browser. Select and pass the matching milestone with `--milestone`; do not substitute a milestone from another repository. Add the issue to this repository's configured Project and verify the issue URL, milestone, labels, assignees, and Project membership after creation. Use `.github/ISSUE_WORKFLOW.md` and the repository's metadata workflow as the operational reference. Do not replace or bypass this working mechanism without explicit approval.
+### Lifecycle and approvals
+- The shared sync workflow (GemsForge/.github) sets Project status from repository state: an issue branch is `In progress`, an open PR and its story are `In review`, an approved review is `Approved`, and a merged PR and its closed story are `Done`.
+- The Reviewer reviews while the PR is `In review` and records an explicit verdict on the PR ("Approved" or "Changes requested"). Where GitHub won't allow an approving review (the PR is under the reviewer's own account), the Reviewer records it as a comment review whose first line is `QA-PP: Approved` or `QA-PP: Changes requested` (the shared sync workflow reads it).
+- **The Reviewer fixes small issues itself** (owner decision, 12 Dec 2026): docs, a few CSS lines or test additions are fixed by the Reviewer on the PR branch (merge the target branch in first if needed; no rebase or force-push), retested, pushed, and approved by the Reviewer. No second approver is needed. Bigger issues go back to the Builder on the same branch. Every problem the Reviewer finds, fixed or sent back, is listed under "Problems found" in the review and in the update to the owner.
+- **The Builder merges approved story PRs into `staging`** (owner decision, 12 Dec 2026, `decisions/0003`): no human signs off a story PR into `staging`. Once the Reviewer has recorded approval and CI is green, the Builder merges the story PR into `staging` with a merge commit, without asking the owner. The Reviewer keeps its gate and never merges. The PR's `Closes #<issue>` closes the story, and the sync workflow moves the board.
+- **The owner reviews `staging`** and approves production. Bugs the owner finds there go back to an agent as a new or reopened story.
+- **Always require explicit human approval for:** merging release PRs into `master`/`main`, releasing or deploying, closing issues other than through a merged story PR, Project or milestone changes other than the sync workflow's moves and the Builder setting a planned story to `Ready`, branch protection, Actions secrets or variables, credentials, production data, destructive migrations or cleanup, new major dependencies, and changes to shared policy.
+- A story PR runs through to its `staging` merge, then ends with a delivery report. An approval in one context does not carry over to the next.
 
-Lifecycle gate: when a PR is created, the linked issue and PR move to `QA` for internal Codex Review. An approved Codex Review moves them to `In review` for the human PR decision. A merged PR moves them to `Merged` and closes the linked story; the resulting closed story becomes `Done`. Required corrections use `Changes requested`; QA does not merge or release.
+### Release flow (every repository)
+- **Story branch → `staging` → release PR → `master`.** Story PRs always target `staging`. Production changes only through a release PR into `master`, opened from a `chore/<issue>-release-<date>` branch cut from `staging` (the shared branch policy rejects a PR straight from `staging`). See `standards/git-and-release.md`.
+- Never open a story PR into `master`.
+- Merged is not deployed, and deployed is not accepted. Report each state separately, with evidence.
 
-## Technology guidance
+### Build and verify (see `standards/testing.md`)
+- Inspect before you build: README, this file, the story, the architecture, existing components and utilities. Extend what exists; don't add a parallel version.
+- Run this repository's checks (lint, type check, tests, build) for what you changed, and name the exact commands and results.
+- UI work: follow the `verify-ui` skill before reporting. Render, screenshot at desktop and phone widths, run axe, test keyboard access, compare with `design/DESIGN-BRIEF.md` (never-list) and the prototype or catalog story, fix and retest, and end with its "UI self-check" checklist.
+- Design work: follow the `design-brief` skill; read the brief in full first.
+- If a check can't run, say exactly what was not verified. Never present unverified work as complete.
 
-Read `docs/governance/technology-and-coding-standards.md` as the shared cross-stack coding reference.
+### Data, secrets and privacy (see `standards/security.md`)
+- No secrets, tokens, client data or personal data in code, docs, fixtures, screenshots, logs or AI memory. Use synthetic data for tests and mocks.
+- .NET data access: Dapper. EF Core only for ASP.NET Identity.
+- Migrations and imports are preview-first, approval-gated and backed up, and are tested on a copy before touching real data.
+- Existing code is never authorization to run a destructive operation.
 
-## Shared agent target contract
+### Design contract locations
+| File | Purpose |
+|---|---|
+| `design/DESIGN-BRIEF.md` | Purpose, audience, signature elements, do and never lists |
+| `design/tokens.css` | Generated from `@gemsforge/tokens` (GemsForge/ui); never edit by hand |
+| `design/wireframes.md` | Screens as ASCII layouts and Mermaid flows |
+| `design/references/` | Screenshots of liked and rejected designs |
+| `design/prototype.html` | Approved prototype, until catalog stories replace it |
 
-All three project teams use the same agent-facing file contract. Target the
-repository-local copies of these files when the request is shared policy or
-workflow work:
+Use semantic tokens (`--surface`, `--ink`, `--accent`, …), not raw hex colours. Product and client themes map those tokens; they never redefine the GemsForge brand layer.
 
-- `AGENTS.md` for routing, handoff, commit/push, rebase, and QA rules.
-- `Scripts/create-github-story.mjs` and `Scripts/create-github-story.test.mjs`
-  for issue/story creation.
-- `Scripts/commit-policy.mjs`, `Scripts/commit-policy.json`, and their tests
-  for focused commit subjects.
-- `.github/workflows/gemsforge-policy.yml`, `commit-policy.yml`,
-  `sync-issue-metadata.yml`, and `sync-labels.yml`: managed callers for the
-  shared workflows in [GemsForge/.github](https://github.com/GemsForge/.github)
-  (`@v1`). Change policy there, not here. Per-repository settings are the
-  `ALLOWED_BASE_BRANCHES` and `PROJECT_NUMBER` variables and `PROJECTS_TOKEN`.
-- `.github/agents/*.agent.md` for the PO, developer, Scrum Master, and QA
-  operating instructions.
-- `docs/governance/gemsforge-ai-scrum-team.md`,
-  `docs/governance/github-actions-standard.md`, and the technology,
-  accessibility, definition-of-done, and workflow documents for the shared
-  process contract.
+### Record decisions where they live
+- When the owner decides something (in chat, on a decision card, or in an issue or PR comment), write it in the same session to the file that decision governs, with the date and a link to where it was decided:
+  - **Engineering-wide:** `decisions/` or `standards/` in GemsForge/platform.
+  - **One product or repository:** its story, PR or that repository's docs.
+  - **Brand:** the Decision log in `BRAND.md` (Drive › GemsForge Templates).
+  - **A business template, process or workspace:** that template, or the Notion page it lives on.
+- AI memory, chat history and handoff notes may point to a decision, never be its only copy. A draft or "proposed" entry doesn't count as recorded.
+- If you can't write to the home (no access, or it needs a PR the owner must approve), say so in the delivery report and name the file and the step.
 
-Preserve this repository's `Scripts/` casing and repository-specific project,
-milestone, label, base-branch, and technology values. A cross-repository
-request updates the equivalent file in each repository; a project-local
-request updates only this repository.
+### Communication
+- Lead with the outcome. Separate verified facts, assumptions, recommendations and confirmed decisions.
+- Delivery report: what changed, files, checks run with results, what remains, decisions and assumptions (with where each decision is recorded), and how it connects.
+- **How it connects** (required whenever an app, automation, script, workflow or integration is built, changed or explained): what triggers it, what it reads, what it writes, where the live copy runs (installed copy in a repo, scheduled task prompt, Apps Script project, deployed Worker), and whether merging the change reaches that live copy. If it doesn't, name the step that does and who takes it. Never assume a repository, document or template is read live; see the platform README, "How changes reach other repositories".
+<!-- gemsforge:agents-block:end -->
 
-## PO routing and team awareness
+## Project section (this repository only)
 
-The project POs are distinct but coordinated:
+Local facts for GemsForge/GemsForgeAPI. Where they differ from the shared block above, these win for local facts; the shared block wins for safety, approvals and the release flow.
 
-- PO-AL owns GemsForge/aura-logbook-api (Aura Logbook).
-- PO-GF owns GemsForge/GemsForgeAPI (GemsForgeAPI).
-- PO-PP owns GemsForge/professional-portfolio (ProfessionalPortfolio).
+### What this repository is
+- The source of truth for GemsForgeAPI and the Gem Life app: the owner's personal operating system. It must work without AI.
+- Stack: Swift 6 + Vapor API with Fluent and SQLite in `Sources/` (tests in `Tests/`); React + TypeScript Console in `Console/`, using `@gemsforge/ui-tamagui` (still a local workspace copy in `Console/packages/ui`); the native macOS host in `GemLifeHost/`. Data access here is Fluent, not Dapper; the shared .NET rule does not apply.
+- Read first: `README.md`, `docs/Architecture.md`, `Console/ARCHITECTURE.md`, `Console/UI_STANDARDS.md`, `docs/governance/technology-and-coding-standards.md`. Prefer local React state, custom hooks and the established query/cache layer; Redux Toolkit is deferred unless cross-feature or offline workflow complexity justifies it. Don't apply Aura's C#/.NET or the portfolio's Worker conventions here.
 
-Every PO must identify its own codebase before acting. A request naming one repository, issue, PR, milestone, Project, or branch is local to that repository and should be handled by its owning PO. A request naming all three repositories, the shared Scrum team, shared workflow files, or cross-project policy is a coordinated request for PO-AL, PO-GF, and PO-PP. Do not modify another repository for a local request without routing it to that repository's PO.
+### Commands
+- API: `swift build`, `swift test --parallel`.
+- Console (`cd Console`): `npm ci`, `npm run format:check`, `npm run lint`, `npm test`, `npm run build`.
+- Database environments: `Scripts/validate-database-environment.sh <dev|fit|prod>`.
+- Packaged app: `node Scripts/build-gem-life.mjs`, then `GEM_LIFE_PRODUCTION=1 swift run GemLife` (see `GemLifeHost/README.md`).
+- Stories: `node Scripts/create-github-story.mjs` with this repository's milestone (see `docs/story-and-delivery-workflows.md`). Commit subjects: `Scripts/commit-policy.mjs` (see `docs/Commit-Policy.md`); this repository's types are `feat`, `fix`, `refactor`, `test`, `docs`, `chore` (CI work uses `chore(ci)`).
+- CI: `Console checks` and `Database validation` run on PRs and on pushes to `staging` and `master`.
 
-For coordinated work, each PO preserves repository-specific configuration while aligning the shared contract, reports its changed files and remote branch, and waits for the other POs where metadata or workflow dependencies cross repository boundaries.
+### Environments
+- `GEMLIFE_ENVIRONMENT` selects `dev`, `fit` or `prod`; each has its own database and backup keys (`DATABASE_PATH*`, `LIVE_DATABASE_BACKUP_DIRECTORY*`). The default is `dev`, never `prod`. See `docs/Workflow-Operations.md` and `docs/Database-Promotion-Workflow.md`.
+- Everything runs locally on the owner's Mac; there is no hosted environment yet (hosting is #581).
+- **`fit` is staging** (owner decision, 12 Dec 2026, recorded in #582). Until a hosted environment exists, "checked on staging" means the `staging` build was run against the `fit` database and passed the smoke check below.
 
-Use `docs/Architecture.md`, `Console/ARCHITECTURE.md`, and `Console/UI_STANDARDS.md` for the repository's boundaries: React/TypeScript in the Console, Swift/Vapor services in `Sources/`, and SQLite/Fluent migrations for persistence. Prefer local React state, custom hooks, and the established query/cache layer; Redux Toolkit is deferred unless cross-feature or offline workflow complexity justifies it. Do not apply Aura's C#/.NET conventions here.
+### Release and rollback
+- Story branch → `staging` → `chore/<issue>-release-<date>` PR → `master`, as in the shared block and platform `standards/git-and-release.md`. The Builder merges a story PR into `staging` once the Reviewer has approved it and CI is green; a human merges every release PR into `master`.
+- Smoke check (before the release PR): build `staging` with `node Scripts/build-gem-life.mjs`, start it with `GEMLIFE_ENVIRONMENT=fit` and the `fit` database and backup paths, then confirm `GET /health` answers and `/app/` loads, and open the screens the release changed.
+- Database changes follow `docs/Database-Promotion-Workflow.md`: DEV → FIT → PROD, each with a verified backup first.
+- Rollback: rebuild and relaunch the previous `master` commit, and restore the pre-migration backup as described in "Rollback and restore" in `docs/Database-Promotion-Workflow.md`. Migrations are not undone in place.
+- Keep the API private: `docs/Deployment-Security.md` is the gate before any non-local deployment.
+
+### Team and automation
+- Implementation feedback rule: when the owner suggests or corrects code, workflow, documentation, test or policy behavior, treat it as an implementation request: make the smallest complete change, verify it, commit and push to the story branch.
+- PO routing: PO-AL owns GemsForge/aura-logbook-api, PO-GF owns this repository, PO-PP owns GemsForge/professional-portfolio. A request naming one repository is handled by its PO; don't change another repository for a local request.
+- `.github/agents/tamagui-codegen.agent.md` is a local role for Console UI work, alongside the shared roles.
+
+### Managed files (don't hand-edit here)
+- The shared block above, the shared roles in `.github/agents/` and `.claude/skills/` come from GemsForge/platform (run its installer to update them).
+- `.github/workflows/gemsforge-policy.yml`, `commit-policy.yml`, `sync-issue-metadata.yml` and `sync-labels.yml` call GemsForge/.github `@v1`; change policy there. Per-repository settings: `ALLOWED_BASE_BRANCHES`, `PROJECT_NUMBER` and `PROJECTS_TOKEN`.

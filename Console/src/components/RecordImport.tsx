@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from "react";
-import { GemButton } from "@gemsforge/ui";
-import { GemTextArea } from "@gemsforge/ui";
+import { GemButton } from "@gemsforge/ui-tamagui";
+import { GemTextArea } from "@gemsforge/ui-tamagui";
 import type { SchemaPageTable } from "../types";
 import { parseCsv, parseJson } from "../table-kit/import";
 import { useCommitTableCSVImportMutation, usePreviewTableCSVImportMutation } from "../data/workflowQueries";

@@ -65,7 +65,7 @@ Vite proxies API paths to Vapor so the browser can use same-origin requests:
 ## Structure
 
 ```text
-packages/ui/                       private @gemsforge/ui workspace package
+packages/ui/                       private @gemsforge/ui-tamagui workspace package
 src/
 ├── api.ts                         typed API client
 ├── types.ts                       API response and request types
@@ -124,7 +124,7 @@ The provider is mounted at the application entry point; feature components
 will migrate to Tamagui primitives in focused follow-up issues.
 
 The private shared UI workspace package lives in `packages/ui` and is imported
-through `@gemsforge/ui`. It exports maintained components and design-system
+through `@gemsforge/ui-tamagui`. It exports maintained components and design-system
 values. Feature views should compose these primitives instead of repeating
 buttons, cards, and labelled fields. Feature logic, API/query behavior, and
 global compatibility CSS remain owned by the Console. See
