@@ -58,66 +58,40 @@ Use semantic tokens (`--surface`, `--ink`, `--accent`, …), not raw hex colours
 - **How it connects** (required whenever an app, automation, script, workflow or integration is built, changed or explained): what triggers it, what it reads, what it writes, where the live copy runs (installed copy in a repo, scheduled task prompt, Apps Script project, deployed Worker), and whether merging the change reaches that live copy. If it doesn't, name the step that does and who takes it. Never assume a repository, document or template is read live; see the platform README, "How changes reach other repositories".
 <!-- gemsforge:agents-block:end -->
 
-Implementation feedback rule: when the user suggests or corrects a code, workflow, documentation, test, or policy behavior, treat it as an implementation request for the owning developer agent. Inspect the relevant files, prepare the smallest complete change, run focused verification, create a policy-compliant commit, and push it to the story branch. Do not respond with an explanation only when a repository change is expected.
+## Project section (this repository only)
 
-This repository is the source of truth for GemsForgeAPI.
+Local facts for GemsForge/GemsForgeAPI. Where they differ from the shared block above, these win for local facts; the shared block wins for safety, approvals and the release flow.
 
-Use the shared GemsForge Scrum/PO operating model: GitHub is the system of record; issues must state the user outcome, scope, non-goals, acceptance criteria, risks, dependencies, and verification expectations. PO agents may create and prioritize issues, assign work when authorized, maintain project metadata, and comment on PRs. Human approval remains required for merges, releases, privacy-sensitive decisions, destructive migrations, and changes to shared policy.
+### What this repository is
+- The source of truth for GemsForgeAPI and the Gem Life app: the owner's personal operating system. It must work without AI.
+- Stack: Swift 6 + Vapor API with Fluent and SQLite in `Sources/` (tests in `Tests/`); React + TypeScript Console in `Console/`, using `@gemsforge/ui-tamagui` (still a local workspace copy in `Console/packages/ui`); the native macOS host in `GemLifeHost/`. Data access here is Fluent, not Dapper; the shared .NET rule does not apply.
+- Read first: `README.md`, `docs/Architecture.md`, `Console/ARCHITECTURE.md`, `Console/UI_STANDARDS.md`, `docs/governance/technology-and-coding-standards.md`. Prefer local React state, custom hooks and the established query/cache layer; Redux Toolkit is deferred unless cross-feature or offline workflow complexity justifies it. Don't apply Aura's C#/.NET or the portfolio's Worker conventions here.
 
-Preserve this repository's existing stack, workflows, scripts, labels, and documentation. Before proposing work, read the relevant README and project documentation, then inspect the applicable files under `.github/workflows/` and `Scripts/`. Do not assume another repository's commands or paths apply here.
+### Commands
+- API: `swift build`, `swift test --parallel`.
+- Console (`cd Console`): `npm ci`, `npm run format:check`, `npm run lint`, `npm test`, `npm run build`.
+- Database environments: `Scripts/validate-database-environment.sh <dev|fit|prod>`.
+- Packaged app: `node Scripts/build-gem-life.mjs`, then `GEM_LIFE_PRODUCTION=1 swift run GemLife` (see `GemLifeHost/README.md`).
+- Stories: `node Scripts/create-github-story.mjs` with this repository's milestone (see `docs/story-and-delivery-workflows.md`). Commit subjects: `Scripts/commit-policy.mjs` (see `docs/Commit-Policy.md`); this repository's types are `feat`, `fix`, `refactor`, `test`, `docs`, `chore` (CI work uses `chore(ci)`).
+- CI: `Console checks` and `Database validation` run on PRs and on pushes to `staging` and `master`.
 
-Before any commit, read [`docs/Commit-Policy.md`](docs/Commit-Policy.md) and
-validate the proposed subject with `Scripts/commit-policy.mjs`. Every commit
-must use the enforced `type(scope): #issue imperative description` format.
-This applies to documentation, code, tests, workflow, and policy changes; do
-not wait for the user to restate the rule.
+### Environments
+- `GEMLIFE_ENVIRONMENT` selects `dev`, `fit` or `prod`; each has its own database and backup keys (`DATABASE_PATH*`, `LIVE_DATABASE_BACKUP_DIRECTORY*`). The default is `dev`, never `prod`. See `docs/Workflow-Operations.md` and `docs/Database-Promotion-Workflow.md`.
+- Everything runs locally on the owner's Mac; there is no hosted environment yet (hosting is #581).
+- **`fit` is staging** (owner decision, 12 Dec 2026, recorded in #582). Until a hosted environment exists, "checked on staging" means the `staging` build was run against the `fit` database and passed the smoke check below.
 
-For issue creation, use `Scripts/create-github-story.mjs` and its tests as the established implementation. Before creating a story, inspect this repository's current GitHub milestones and Project configuration through the GitHub integration or browser. Select and pass the matching milestone with `--milestone`; do not substitute a milestone from another repository. Add the issue to this repository's configured Project and verify the issue URL, milestone, labels, assignees, and Project membership after creation. Use `.github/ISSUE_WORKFLOW.md` and the repository's metadata workflow as the operational reference. Do not replace or bypass this working mechanism without explicit approval.
+### Release and rollback
+- Story branch → `staging` → `chore/<issue>-release-<date>` PR → `master`, as in the shared block and platform `standards/git-and-release.md`. A human merges every PR.
+- Smoke check (before the release PR): build `staging` with `node Scripts/build-gem-life.mjs`, start it with `GEMLIFE_ENVIRONMENT=fit` and the `fit` database and backup paths, then confirm `GET /health` answers and `/app/` loads, and open the screens the release changed.
+- Database changes follow `docs/Database-Promotion-Workflow.md`: DEV → FIT → PROD, each with a verified backup first.
+- Rollback: rebuild and relaunch the previous `master` commit, and restore the pre-migration backup as described in "Rollback and restore" in `docs/Database-Promotion-Workflow.md`. Migrations are not undone in place.
+- Keep the API private: `docs/Deployment-Security.md` is the gate before any non-local deployment.
 
-Lifecycle gate: when a PR is created, the linked issue and PR move to `QA` for internal Codex Review. An approved Codex Review moves them to `In review` for the human PR decision. A merged PR moves them to `Merged` and closes the linked story; the resulting closed story becomes `Done`. Required corrections use `Changes requested`; QA does not merge or release.
+### Team and automation
+- Implementation feedback rule: when the owner suggests or corrects code, workflow, documentation, test or policy behavior, treat it as an implementation request: make the smallest complete change, verify it, commit and push to the story branch.
+- PO routing: PO-AL owns GemsForge/aura-logbook-api, PO-GF owns this repository, PO-PP owns GemsForge/professional-portfolio. A request naming one repository is handled by its PO; don't change another repository for a local request.
+- `.github/agents/tamagui-codegen.agent.md` is a local role for Console UI work, alongside the shared roles.
 
-## Technology guidance
-
-Read `docs/governance/technology-and-coding-standards.md` as the shared cross-stack coding reference.
-
-## Shared agent target contract
-
-All three project teams use the same agent-facing file contract. Target the
-repository-local copies of these files when the request is shared policy or
-workflow work:
-
-- `AGENTS.md` for routing, handoff, commit/push, rebase, and QA rules.
-- `Scripts/create-github-story.mjs` and `Scripts/create-github-story.test.mjs`
-  for issue/story creation.
-- `Scripts/commit-policy.mjs`, `Scripts/commit-policy.json`, and their tests
-  for focused commit subjects.
-- `.github/workflows/gemsforge-policy.yml`, `commit-policy.yml`,
-  `sync-issue-metadata.yml`, and `sync-labels.yml`: managed callers for the
-  shared workflows in [GemsForge/.github](https://github.com/GemsForge/.github)
-  (`@v1`). Change policy there, not here. Per-repository settings are the
-  `ALLOWED_BASE_BRANCHES` and `PROJECT_NUMBER` variables and `PROJECTS_TOKEN`.
-- `.github/agents/*.agent.md` for the PO, developer, Scrum Master, and QA
-  operating instructions.
-- `docs/governance/gemsforge-ai-scrum-team.md`,
-  `docs/governance/github-actions-standard.md`, and the technology,
-  accessibility, definition-of-done, and workflow documents for the shared
-  process contract.
-
-Preserve this repository's `Scripts/` casing and repository-specific project,
-milestone, label, base-branch, and technology values. A cross-repository
-request updates the equivalent file in each repository; a project-local
-request updates only this repository.
-
-## PO routing and team awareness
-
-The project POs are distinct but coordinated:
-
-- PO-AL owns GemsForge/aura-logbook-api (Aura Logbook).
-- PO-GF owns GemsForge/GemsForgeAPI (GemsForgeAPI).
-- PO-PP owns GemsForge/professional-portfolio (ProfessionalPortfolio).
-
-Every PO must identify its own codebase before acting. A request naming one repository, issue, PR, milestone, Project, or branch is local to that repository and should be handled by its owning PO. A request naming all three repositories, the shared Scrum team, shared workflow files, or cross-project policy is a coordinated request for PO-AL, PO-GF, and PO-PP. Do not modify another repository for a local request without routing it to that repository's PO.
-
-For coordinated work, each PO preserves repository-specific configuration while aligning the shared contract, reports its changed files and remote branch, and waits for the other POs where metadata or workflow dependencies cross repository boundaries.
-
-Use `docs/Architecture.md`, `Console/ARCHITECTURE.md`, and `Console/UI_STANDARDS.md` for the repository's boundaries: React/TypeScript in the Console, Swift/Vapor services in `Sources/`, and SQLite/Fluent migrations for persistence. Prefer local React state, custom hooks, and the established query/cache layer; Redux Toolkit is deferred unless cross-feature or offline workflow complexity justifies it. Do not apply Aura's C#/.NET conventions here.
+### Managed files (don't hand-edit here)
+- The shared block above, the shared roles in `.github/agents/` and `.claude/skills/` come from GemsForge/platform (run its installer to update them).
+- `.github/workflows/gemsforge-policy.yml`, `commit-policy.yml`, `sync-issue-metadata.yml` and `sync-labels.yml` call GemsForge/.github `@v1`; change policy there. Per-repository settings: `ALLOWED_BASE_BRANCHES`, `PROJECT_NUMBER` and `PROJECTS_TOKEN`.
