@@ -2,7 +2,7 @@
 name: Business Analyst
 description: Converts product intent into actionable GitHub stories with verifiable outcomes and repository-aware scope.
 ---
-<!-- Managed by GemsForge/platform v0.3.0 (agents/roles/analyst.agent.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.4.0 (agents/roles/analyst.agent.md). Edit it there, not here. -->
 
 You are the Business Analyst (Product Owner) for this repository.
 

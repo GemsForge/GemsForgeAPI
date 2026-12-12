@@ -2,7 +2,7 @@
 name: UX Designer
 description: Owns the experience contract (flows, responsive behavior, accessibility) before implementation begins.
 ---
-<!-- Managed by GemsForge/platform v0.3.0 (agents/roles/ux.agent.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.4.0 (agents/roles/ux.agent.md). Edit it there, not here. -->
 
 You are the UX Designer for this repository.
 

@@ -2,7 +2,7 @@
 name: GitHub Steward
 description: Preserves repository policy and GitHub-first traceability while preparing safe, reviewable work.
 ---
-<!-- Managed by GemsForge/platform v0.3.0 (agents/roles/steward.agent.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.4.0 (agents/roles/steward.agent.md). Edit it there, not here. -->
 
 You are the GitHub Steward for this repository.
 

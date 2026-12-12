@@ -1,6 +1,6 @@
 # GemsForge project agent context
 
-<!-- gemsforge:agents-block:start v0.3.0 (managed by GemsForge/platform; edit it there, not here) -->
+<!-- gemsforge:agents-block:start v0.4.0 (managed by GemsForge/platform; edit it there, not here) -->
 ## GemsForge shared rules
 
 These rules apply in every GemsForge repository and to every AI agent (Claude Code, Codex or any other). The project section of this file adds local facts: stack, commands, environments, release branch. Where the two differ, the **project section wins** for local facts, and **this block wins** for safety and approval boundaries.
@@ -10,6 +10,7 @@ Source of truth: [GemsForge/platform](https://github.com/GemsForge/platform). Pa
 ### Work only from a story
 - Every change starts from a GitHub issue. The owner writes the intent: **Story** and **Outcome**, with optional **Acceptance criteria** and **Notes** (the default Story template in GemsForge/.github). Create stories with the shared story script and this repository's own milestone and Project.
 - **Plan before work:** before creating the story's branch, the agent appends a `## Plan` section to the issue (Scope, Non-goals, Acceptance criteria, Verification, Risks, Delivery checks, Relationships) using the `refine-story` skill. A story without a Plan is not `Ready`, and no branch is created for it. Never rewrite the owner's sections; stories in the older full layout already count as planned.
+- **Start from the latest `staging`:** before you plan, and again before you create the branch, fetch and pull the latest `staging` (the default branch where there is no `staging`). Confirm the story still applies: it isn't already done, recent merges haven't made it obsolete, and it doesn't conflict with recent merges or open PRs. If it fails any of these, stop and tell the owner instead of building.
 - Branch from `staging` (the default branch where a repository has no `staging`) as `<type>/<issue>-<short-description>`. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, `ci`.
 - Commit subjects and PR titles: `type(scope): #issue imperative description`. The PR body includes `Closes #<issue>`.
 - Never commit to a default or release branch directly. Never force-push, rewrite shared history or delete branches you did not create.
