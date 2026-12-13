@@ -1,0 +1,96 @@
+---
+name: gemsforge-visuals
+description: Draw every diagram, flowchart, timeline, chart or visual asset in the GemsForge brand style without being asked. Use whenever you make a Mermaid diagram, a picture for a doc, PR, issue, Notion page or chat, or a visual built in code.
+---
+<!-- Managed by GemsForge/platform v0.13.1 (skills/gemsforge-visuals/SKILL.md). Edit it there, not here. -->
+
+# GemsForge visuals
+
+**What this is:** the house style for anything drawn. Every agent applies it by default; the owner should never have to ask "did you use my style?". Default chat or Mermaid colours are a defect.
+
+## 1. Workflow
+
+**How a visual gets made**
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Comfortaa, Verdana, sans-serif","fontSize":"15px","background":"#ffffff","textColor":"#1f2a22","primaryColor":"#f4f4f2","primaryTextColor":"#1f2a22","primaryBorderColor":"#365e3c","secondaryColor":"#ffffff","secondaryTextColor":"#1f2a22","secondaryBorderColor":"#5f6b66","tertiaryColor":"#ffffff","tertiaryTextColor":"#1f2a22","tertiaryBorderColor":"#5f6b66","lineColor":"#365e3c","clusterBkg":"#ffffff","clusterBorder":"#5f6b66","titleColor":"#1f2a22","edgeLabelBackground":"#ffffff","nodeTextColor":"#1f2a22","cScale0":"#365e3c","cScaleLabel0":"#ffffff","cScale1":"#e3ede4","cScaleLabel1":"#1f2a22","cScale2":"#f4f4f2","cScaleLabel2":"#1f2a22","cScale3":"#e3ede4","cScaleLabel3":"#1f2a22","cScale4":"#f4f4f2","cScaleLabel4":"#1f2a22","cScale5":"#e3ede4","cScaleLabel5":"#1f2a22","cScale6":"#f4f4f2","cScaleLabel6":"#1f2a22","cScale7":"#e3ede4","cScaleLabel7":"#1f2a22","cScale8":"#f4f4f2","cScaleLabel8":"#1f2a22","cScale9":"#e3ede4","cScaleLabel9":"#1f2a22","cScale10":"#f4f4f2","cScaleLabel10":"#1f2a22","cScale11":"#e3ede4","cScaleLabel11":"#1f2a22","cScalePeer0":"#365e3c","cScalePeer1":"#365e3c","cScalePeer2":"#365e3c","cScalePeer3":"#365e3c","cScalePeer4":"#365e3c","cScalePeer5":"#365e3c","cScalePeer6":"#365e3c","cScalePeer7":"#365e3c","cScalePeer8":"#365e3c","cScalePeer9":"#365e3c","cScalePeer10":"#365e3c","cScalePeer11":"#365e3c","cScaleInv0":"#365e3c","cScaleInv1":"#365e3c","cScaleInv2":"#365e3c","cScaleInv3":"#365e3c","cScaleInv4":"#365e3c","cScaleInv5":"#365e3c","cScaleInv6":"#365e3c","cScaleInv7":"#365e3c","cScaleInv8":"#365e3c","cScaleInv9":"#365e3c","cScaleInv10":"#365e3c","cScaleInv11":"#365e3c"},"flowchart":{"curve":"linear","padding":14,"nodeSpacing":36,"rankSpacing":44,"htmlLabels":true,"wrappingWidth":300,"useMaxWidth":false},"themeCSS":".cluster-label, .cluster-label span, .titleText, .section text, b, strong { font-family: Georgia, 'Times New Roman', serif; } .cluster-label span { font-weight: 700; } .edgeLabel { color: #5f6b66; } .eventWrapper { filter: none; }","timeline":{"useMaxWidth":false,"padding":8}}}%%
+flowchart LR
+  A[Pick a pattern] --> B[Write the Mermaid]
+  B --> C{check-visual passes?}
+  C -- no --> B
+  C -- yes --> D[Render and look]
+  D --> E[Place it for the destination]
+```
+
+**Caption:** pattern first, check, render, look at the image yourself, then place it.
+
+1. **Pick the pattern** in `patterns/` that fits (table below). Copy it; keep its first line (`%%{init}%%`) and the `classDef` lines.
+2. **Write it:** `%% title:` and `%% caption:` lines, short box labels (bold first line, a second line for where it lives), the highlight key used once at most.
+3. **Check it:** `node SKILLS/gemsforge-visuals/scripts/check-visual.mjs <file.mmd|file.md>`, where `SKILLS` is `.claude/skills` or `.agents/skills`. Fix every violation.
+4. **Render it** when the destination needs an image (below): `node SKILLS/gemsforge-visuals/scripts/render.mjs <file.mmd> <out.png> [--with-title] [--svg]`, run from a scratch folder where `npm i mermaid playwright-core` was run (so give the script and the `.mmd` as absolute paths); set `CHROME_PATH` (for example `/usr/bin/google-chrome`) if Playwright has no browser.
+5. **Look at the PNG** before handing it over: every label readable, nothing cut off or overlapping, only palette colours, one lead box. If you can't view images, say the image is unchecked.
+6. **Place it** by destination (section 4).
+
+| Pattern | File | Use for | Direction |
+|---|---|---|---|
+| **Process flow** | `patterns/process-flow.mmd` | Procedures, SOPs, any 3+ step process | Top to bottom |
+| **Hierarchy tree** | `patterns/hierarchy-tree.mmd` | Goals, orgs, folders, parent/child | Top to bottom tree; one box per child, no subgraphs |
+| **Data flow** | `patterns/data-flow.mmd` | Source → store → screen, integrations | Left to right |
+| **Timeline** | `patterns/timeline.mmd` | Phases, release plans, history | Left to right, past first |
+| **Worked example** | `examples/goal-hierarchy.mmd` | A real goal: Scope → Goal → Project → board → milestone → one box per story | Top to bottom tree |
+
+## 2. Brand theme
+
+| Part | Value | Where it's set |
+|---|---|---|
+| **Text** | `#1f2a22` deep green-black | `theme/gemsforge-mermaid.json` |
+| **Lines, borders, lead box** | `#365e3c` forest green | same |
+| **Secondary text, edge labels** | `#5f6b66` muted grey-green | same |
+| **Box fill** | `#f4f4f2` off-white on a white `#ffffff` page | same |
+| **Decided / done** | `#e3ede4` green (`:::done`) | `theme/classes.mmd` |
+| **To do / waiting** | `#fdf3c4` yellow with a dashed border (`:::todo`) | same |
+| **Lead box** | forest fill, white bold text (`:::key`) | same |
+| **Skippable context** | grey text (`:::muted`) | same |
+| **Headings** | Georgia (Gelasio where Georgia isn't installed): titles, subgraph names, bold first lines | `themeCSS` |
+| **Body** | Comfortaa, falling back to Verdana | `fontFamily` |
+
+**Source of truth:** `theme/gemsforge-mermaid.json`. After changing it, regenerate the one-line directive: `node scripts/render.mjs --print-init > theme/init.mmd`, and paste the new line into the patterns (a test checks they match).
+
+**Never:** Mermaid's default purple/yellow theme, `theme: default|forest|dark|neutral`, colours outside the table, gold or mint (product-only accents), more than one `done` and one `todo` box per diagram section, colour as the only signal (to do is also dashed or worded).
+
+## 3. Rules every diagram passes
+
+| Rule | Pass when | Checked by |
+|---|---|---|
+| **Titled** | A bold title above it (`%% title:` or a bold line before the block) | `check-visual.mjs` |
+| **Captioned** | One-line caption below it saying what to notice (`%% caption:` or **Caption:**) | `check-visual.mjs` |
+| **Themed** | Starts with the `%%{init}%%` line from `theme/init.mmd` | `check-visual.mjs` |
+| **On palette** | Every hex colour is in the brand table | `check-visual.mjs` |
+| **Small** | 12 boxes at most (12 events for timelines); split bigger ones | `check-visual.mjs` |
+| **Short labels** | Each label line 6 words or fewer, 3 lines at most; first line is the label in `<b>`, second line is where it lives or what it is | `check-visual.mjs` |
+| **Plain layout** | Rectangles (a cylinder only for a data store; no rounded or pill shapes), straight lines, top to bottom for anything with levels; show real items (story numbers, names) rather than generic labels (owner decision, 12 Dec 2026, #88) | Your look at the image |
+| **Text equivalent** | In a Google Doc or any page that can't render Mermaid, a From / To / How table (one row per arrow) sits right below the chart | Your look at the doc |
+| **One lead** | Exactly one `:::key` box: where the reader starts | Your look at the image |
+| **Readable** | Text at least 13 px at the size it's shown; no overlaps or crossing tangles | Your look at the image |
+| **Safe to share** | No secrets, account IDs, client data or personal details; images may sit at a public-if-you-know-the-link URL | You |
+
+**Source:** these come from the scannability standard (`standards/scannability.md`, "Visuals for processes" and "How visuals are made").
+
+## 4. Placing it
+
+| Destination | What to deliver |
+|---|---|
+| **GitHub (PR, issue, README, repo docs)** | A `mermaid` code block with the init line, a bold title above and **Caption:** below. No image |
+| **Notion** | The same `mermaid` code block (Notion renders it); title as bold text, caption below |
+| **Google Docs** | Render the PNG (no `--with-title`; the Doc carries the bold title and caption as text). Publish it at the portfolio Worker's unguessable `/charts/<id>.png` route (owner decision 12 Dec 2026, scannability standard §3), insert it at 482 pt wide, and keep the `.mmd` source beside the doc (repo or Notion copy) so it can be edited. **Always** add the chart's text equivalent right below it: a From / To / How table with one row per arrow (for example: *Pick a pattern* → *Write the Mermaid* → "Copy a pattern file so the theme line comes with it"). Docs can't render Mermaid, so the table is the chart's readable copy; until the route is live it stands alone, with a note above it saying the image is pending (owner rule, 12 Dec 2026, #92) |
+| **Chat, email or a standalone image** | Render with `--with-title` so the title and caption are in the picture; attach the PNG |
+| **An app or code-built asset** | React + TypeScript with `@gemsforge/ui` and tokens: `references/react.md` and `templates/BrandMermaid.tsx` |
+| **Client deliverable** | The client's brand, not this one (BRAND.md, "Branding by audience"). Use these patterns with the client's palette |
+
+## 5. Report
+
+**Report lines:** end any delivery that includes a visual with:
+
+- **Visual:** the file or block, its pattern, and `check-visual: ok`.
+- **Rendered:** the PNG path and size, or "code block only". For Google Docs, act on any width note the renderer prints (text under 13 px at 482 pt).
+- **Looked at:** yes, with what you checked, or why you couldn't.
