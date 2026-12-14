@@ -55,7 +55,7 @@ and caption text. Section headings use 22px through tablet widths and step up to
 30px at the desktop breakpoint.
 
 ```tsx
-import { GemBody, GemPageTitle, GemSectionHeading } from "@gemsforge/ui";
+import { GemBody, GemPageTitle, GemSectionHeading } from "@gemsforge/ui-tamagui-tamagui";
 
 <GemPageTitle>Education</GemPageTitle>
 <GemBody>Review and update your education records.</GemBody>
@@ -67,7 +67,7 @@ caption role. Set `valueTextRole="caption"` on a primitive field so the same
 token applies in read and edit states, including select options:
 
 ```tsx
-import { GemCaption, GemPrimitiveField } from "@gemsforge/ui";
+import { GemCaption, GemPrimitiveField } from "@gemsforge/ui-tamagui-tamagui";
 
 <dt><GemCaption fontWeight="700">Institution</GemCaption></dt>
 <dd>
@@ -165,7 +165,7 @@ flowchart LR
 
 ## Component contract
 
-Use shared components from `@gemsforge/ui` and `components/forms` for common
+Use shared components from `@gemsforge/ui-tamagui` and `components/forms` for common
 actions, fields, cards, headings, status, loading, and empty states. Components
 expose intent (`tone`, `size`, `status`, `label`) rather than CSS mechanics.
 
@@ -189,13 +189,13 @@ feature adapter examples.
 
 ## UI workspace package boundary
 
-`@gemsforge/ui` is the stable public entry point for reusable UI. Its source
+`@gemsforge/ui-tamagui` is the stable public entry point for reusable UI. Its source
 lives in `packages/ui` and exports maintained components, design values, and
 the Tamagui configuration. New feature code should import shared pieces through
 this entry point:
 
 ```tsx
-import { GemButton, GemCard, GemSectionHeading, gemSpacing } from "@gemsforge/ui";
+import { GemButton, GemCard, GemSectionHeading, gemSpacing } from "@gemsforge/ui-tamagui-tamagui";
 ```
 
 The library owns reusable presentation, accessibility semantics, component
@@ -212,7 +212,7 @@ are excluded from the package entry point.
 
 ```mermaid
 flowchart LR
-  Feature[Feature views] --> PublicUI[@gemsforge/ui workspace package]
+  Feature[Feature views] --> PublicUI[@gemsforge/ui-tamagui workspace package]
   PublicUI --> Components[Shared React components]
   PublicUI --> Tokens[Design tokens and Tamagui config]
   App[Console app entry] --> Styles[styles.css compatibility and app layout]

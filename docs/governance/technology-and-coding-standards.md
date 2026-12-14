@@ -101,9 +101,10 @@ verification from partial evidence.
 
 Stories state outcome, scope, non-goals, acceptance criteria, risks, dependencies,
 and verification. Use the repository's own milestone, labels, assignees, and
-Project. Developers make focused changes, commit, push to the issue branch, verify
-the remote head and PR state, and rebase onto the PR target before final handoff
-when required. QA validates merged development code against acceptance criteria,
-regression, accessibility, responsive behavior, security/privacy, and evidence.
-QA may set QA status and recommend corrective work; QA does not merge, release, or
-close stories.
+Project. The Builder makes focused changes, commits, pushes to the issue branch,
+verifies the remote head and PR state, and merges the PR target into the branch
+(never rebase or force-push) before handoff when required. The Reviewer (QA)
+validates the PR against acceptance criteria, regression, accessibility,
+responsive behavior, security/privacy, and evidence, and records the verdict; it
+never merges, releases, or closes stories. The Builder merges the approved story
+PR into `staging` once CI is green.

@@ -1,6 +1,6 @@
 import { Form } from "tamagui";
 import { useRecordEditor } from "../hooks/useRecordEditor";
-import { GemTextField } from "@gemsforge/ui";
+import { GemTextField } from "@gemsforge/ui-tamagui";
 
 /**
  * Renders the compact edit affordance for a scalar record property and swaps

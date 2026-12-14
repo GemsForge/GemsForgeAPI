@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GemButton, GemTextField, GSelectField } from "@gemsforge/ui";
+import { GemButton, GemTextField, GSelectField } from "@gemsforge/ui-tamagui";
 import type { TablePropertyDefinition, TablePropertyDefinitionInput } from "../../types";
 import {
   useSaveTablePropertyDefinitionsMutation,

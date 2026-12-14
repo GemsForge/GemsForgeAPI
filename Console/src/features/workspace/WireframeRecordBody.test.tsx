@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TamaguiProvider } from "tamagui";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { APIError, api } from "../../api";
 import { WireframeRecordBody, safeMarkdownURL } from "./WireframeRecordBody";

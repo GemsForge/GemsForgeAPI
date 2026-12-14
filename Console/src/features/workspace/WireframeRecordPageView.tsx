@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { ChevronLeft, X } from "lucide-react";
 import { Link } from "react-router-dom";
-import { GemPageTitle } from "@gemsforge/ui";
+import { GemPageTitle } from "@gemsforge/ui-tamagui";
 
 type WireframeRecordPageViewProps = {
   collectionTitle: string;

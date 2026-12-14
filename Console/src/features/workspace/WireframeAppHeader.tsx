@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
-import { GemLogo } from "@gemsforge/ui";
+import { GemLogo } from "@gemsforge/ui-tamagui";
 import "./wireframe-app-header.css";
 
 interface WireframeNavigationContextValue {

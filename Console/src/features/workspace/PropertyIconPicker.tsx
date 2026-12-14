@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { PROPERTY_ICON_LIBRARY, getPropertyIconByName } from "./propertyIcons";
-import { GemButton } from "@gemsforge/ui";
-import { GemTextField } from "@gemsforge/ui";
+import { GemButton } from "@gemsforge/ui-tamagui";
+import { GemTextField } from "@gemsforge/ui-tamagui";
 
 export function PropertyIconPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [query, setQuery] = useState("");

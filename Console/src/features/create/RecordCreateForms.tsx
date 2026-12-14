@@ -15,7 +15,7 @@ import {
   CreateFormSelect as Select,
   CreateFormText as Text,
 } from "../../components/forms/CreateFormField";
-import { GemPrimitiveField } from "@gemsforge/ui";
+import { GemPrimitiveField } from "@gemsforge/ui-tamagui";
 import {
   GeoapifyAddressSearch,
   type AddressSearchValues,

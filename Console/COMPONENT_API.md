@@ -22,11 +22,11 @@ over rebuilding the same empty-state markup in every feature.
 
 ## Public UI library entry point
 
-Use `@gemsforge/ui` as the supported import surface for shared components and
+Use `@gemsforge/ui-tamagui` as the supported import surface for shared components and
 design values. This keeps feature code independent of the current file layout:
 
 ```tsx
-import { GemButton, GemStatusPill, GemPageTitle } from "@gemsforge/ui";
+import { GemButton, GemStatusPill, GemPageTitle } from "@gemsforge/ui-tamagui-tamagui";
 ```
 
 The public surface may depend on React, Tamagui, and browser presentation APIs.

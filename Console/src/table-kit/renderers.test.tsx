@@ -11,7 +11,7 @@ import {
   type RecordPropertyDefinition,
   type TableRecord,
 } from "./index";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 
 interface Service {
   name: string;

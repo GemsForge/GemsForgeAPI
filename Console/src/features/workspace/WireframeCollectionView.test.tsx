@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { TamaguiProvider } from "tamagui";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import {
   matchesCollectionFilter,
   resolveColumnPropertyMetadata,
@@ -13,6 +13,8 @@ import {
 
 vi.mock("../../data/workflowQueries", () => ({
   useLiveSchemaQuery: () => ({ data: { tables: [] } }),
+  // These configs don't opt into server queries, so the real hook stays disabled: no data, no error.
+  useSchemaPageQuery: () => ({ data: undefined, isError: false, error: null, isPending: true, isFetching: false }),
   useUploadImageMutation: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("../../data/trashQueries", () => ({

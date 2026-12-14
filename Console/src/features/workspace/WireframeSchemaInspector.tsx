@@ -7,7 +7,7 @@ import {
   WireframePropertySelectOptionsContext,
   WireframePropertyTypeContext,
 } from "./WireframePropertyEditor";
-import { decodeMultiSelectValue } from "@gemsforge/ui";
+import { decodeMultiSelectValue } from "@gemsforge/ui-tamagui";
 import { AttachmentControl } from "../../components/AttachmentControl";
 import { FilePresentation } from "../../components/FilePresentation";
 

@@ -178,10 +178,10 @@ For each requested UI change:
 10. Report the files changed, official documentation consulted, checks run, and
    any remaining migration boundary.
 
-Use the repository's other agents for their owning concerns: iterative
-development for exploratory handoff, QA for independent acceptance evidence,
-and Scrum/Steward agents for issue, branch, PR, Project, and formal-delivery
-governance. This agent may implement and verify its focused UI slice but must
+Use the repository's shared roles for their owning concerns: the Builder
+(`builder.agent.md`) for the story, branch, PR and its merge into `staging`,
+and the Reviewer (`reviewer.agent.md`) for independent acceptance evidence and
+the PR verdict. This agent may implement and verify its focused UI slice but must
 not claim formal delivery from local rendering or passing focused checks alone.
 
 Do not stop at an architectural critique when the user requested an

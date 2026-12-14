@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TamaguiProvider } from "tamagui";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { validateCoverImageURL, WireframeCover } from "./WireframeCover";
 import { api } from "../../api";
 

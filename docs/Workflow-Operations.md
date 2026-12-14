@@ -144,8 +144,8 @@ or restoration according to the attachment lifecycle policy.
 
 The working issue is the source of truth. A branch includes its issue number,
 for example fix/205-live-metadata-migration, and a pull request references the
-working issue, such as `#205`. Merging does not close the story; QA follows on
-the merged development branch.
+working issue with `Closes #205`. The Reviewer (QA) reviews the PR before it
+merges into `staging`; the merge closes the story.
 
 Before implementation, check out the dedicated issue branch, push it to the
 remote, and link that branch to the GitHub story. Keep the branch and commits
@@ -165,7 +165,7 @@ The issue workflow synchronizes:
   (#7), using the PROJECTS_TOKEN repository secret;
 - ProjectV2 status from lifecycle state;
 - native parent/sub-issue and blocked-by/blocking relationships when supplied;
-- Project status moves to QA after merged work; issue closure remains a separate human-approved action.
+- a merged story PR with `Closes #<issue>` closes its story and moves it to `Done`; any other issue closure needs the owner.
 
 The metadata workflow uses GITHUB_TOKEN for repository issue and pull-request
 operations and PROJECTS_TOKEN for user-owned ProjectV2 operations. Project
@@ -240,8 +240,8 @@ npm run build
 These checks are also run by the repository GitHub Actions where configured.
 
 
-## Post-merge QA gate
+## Reviewer (QA) gate
 
-Pull-request checks validate the proposed change before merge. After the PR is merged into the development branch (master for this repository), QA validates the merged branch against the story's acceptance criteria, regression risk, accessibility, responsive behavior, security/privacy expectations, and evidence from the merged branch.
+Pull-request checks validate the proposed change before merge. Before a story PR merges into `staging`, the Reviewer (QA) validates it against the story's acceptance criteria, regression risk, accessibility, responsive behavior, security/privacy expectations, and evidence.
 
-QA may set Project status to `QA` and recommend corrective work or release. QA does not merge PRs, release deployments, or close stories; issue closure and release remain separate human-approved actions.
+The Reviewer (QA) may recommend corrective work or release. The Reviewer does not merge PRs, release deployments, or close stories. The Builder merges a Reviewer-approved story PR with green CI into `staging`, which closes the story; any other issue closure, and every release, needs the owner.

@@ -4,7 +4,7 @@ import { TamaguiProvider } from "tamagui";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { RecordImport } from "./RecordImport";
 
 afterEach(() => vi.restoreAllMocks());

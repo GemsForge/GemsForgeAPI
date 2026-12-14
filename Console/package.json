@@ -16,7 +16,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@gemsforge/ui": "*",
+    "@gemsforge/ui-tamagui": "*",
     "@hookform/resolvers": "^5.9.1",
     "@tamagui/config": "^3.0.3",
     "@tanstack/react-query": "^5.104.2",

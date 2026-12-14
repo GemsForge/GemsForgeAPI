@@ -15,7 +15,7 @@ import type { GalleryCardSize } from "./GalleryViewControls";
 import type { TablePropertyConfigurationState, TablePropertyOption } from "./configuration";
 import { TablePropertyControls } from "./PropertyControls";
 import type { TableViewId } from "./types";
-import { GemButton } from "@gemsforge/ui";
+import { GemButton } from "@gemsforge/ui-tamagui";
 
 export interface TableSettingsMenuProps {
   viewId: TableViewId;

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import type { RecordPropertyDefinition } from "../../table-kit";
 import { WireframeSchemaInspector } from "./WireframeSchemaInspector";
 import {

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { decodeMultiSelectValue, GemButton, GStructuralField } from "@gemsforge/ui";
+import { decodeMultiSelectValue, GemButton, GStructuralField } from "@gemsforge/ui-tamagui";
 import type { TamaguiElement } from "tamagui";
 import { useLocation, useOutletContext, useParams } from "react-router-dom";
 import {

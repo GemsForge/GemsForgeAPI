@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { deriveClientQuery, normalizeTableQueryState, useTableQueryState } from "./query";
 import { matchesMultiSelectOption } from "./multiSelect";
 import vectors from "./multiSelectCodecVectors.json";
-import { decodeMultiSelectValue, encodeMultiSelectValue } from "@gemsforge/ui";
+import { decodeMultiSelectValue, encodeMultiSelectValue } from "@gemsforge/ui-tamagui";
 
 interface Row {
   name: string;

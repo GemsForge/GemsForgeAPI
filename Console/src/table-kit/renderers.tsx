@@ -17,7 +17,7 @@ import {
   type ICellRendererParams,
 } from "ag-grid-community";
 import { Avatar, H3, ListItem, Separator, SizableText, Text, XStack, YGroup, YStack } from "tamagui";
-import { GCheckboxField, GemButton, GemCaption, GemStatusPill } from "@gemsforge/ui";
+import { GCheckboxField, GemButton, GemCaption, GemStatusPill } from "@gemsforge/ui-tamagui";
 import { EditableRecordFields } from "../components/EditableRecordFields";
 import { TableContext } from "./context";
 import { GalleryViewControls, type GalleryCardSize } from "./GalleryViewControls";

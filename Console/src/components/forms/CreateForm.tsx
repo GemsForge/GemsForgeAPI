@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import type { UseFormRegisterReturn } from "react-hook-form";
 import { Form, SizableText, YStack } from "tamagui";
-import { GemButton } from "@gemsforge/ui";
-import { GSearchField } from "@gemsforge/ui";
-import { GSelectField } from "@gemsforge/ui";
-import { GemField, GemFieldError, GemFieldLabel } from "@gemsforge/ui";
+import { GemButton } from "@gemsforge/ui-tamagui";
+import { GSearchField } from "@gemsforge/ui-tamagui";
+import { GSelectField } from "@gemsforge/ui-tamagui";
+import { GemField, GemFieldError, GemFieldLabel } from "@gemsforge/ui-tamagui";
 
 interface CreateFieldFrameProps {
   id: string;

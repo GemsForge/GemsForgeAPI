@@ -14,4 +14,4 @@ A story is ready for review when acceptance criteria, native relationships, comp
 | Security | Owner auth, account isolation, private network, secrets, backups |
 | Delivery | PR Actions and delivery report |
 
-Record exact blockers; do not claim full verification. Merge, deployment, live migration, and Project changes remain separate approvals.
+Record exact blockers; do not claim full verification. Story PRs merge into `staging` once the Reviewer approves and CI is green; release PRs into `master`, deployment, live migration, and Project changes beyond the sync workflow remain separate owner approvals.

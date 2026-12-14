@@ -1,5 +1,5 @@
 import { useLocalDatabaseForm } from "../../hooks/useLocalDatabaseForm";
-import { GemEmptyState, GemSectionHeader, GemStatusPill } from "@gemsforge/ui";
+import { GemEmptyState, GemSectionHeader, GemStatusPill } from "@gemsforge/ui-tamagui";
 
 interface LocalDatabaseViewProps {
   onError: (error: unknown) => void;

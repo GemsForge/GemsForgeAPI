@@ -24,7 +24,7 @@ on:
       - 'Scripts/validate-database-environment.sh'
       - '.github/workflows/database-validation.yml'
   push:
-    branches: [master]
+    branches: [staging, master]
     paths:
       - 'Sources/**'
       - 'Tests/**'

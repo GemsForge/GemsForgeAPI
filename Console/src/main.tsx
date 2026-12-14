@@ -3,7 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 import { TamaguiProvider } from "tamagui";
 import { App } from "./App";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { queryClient } from "./data/queryClient";
 import "./styles.css";
 import "./design-system/global-density.css";

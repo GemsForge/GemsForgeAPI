@@ -1,4 +1,4 @@
-import { decodeMultiSelectValue } from "@gemsforge/ui";
+import { decodeMultiSelectValue } from "@gemsforge/ui-tamagui";
 
 /** Matches one complete, case-sensitive tag after trimming and NFC normalization. */
 export function matchesMultiSelectOption(value: string, option: string): boolean {

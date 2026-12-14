@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+// Screenshot pages at desktop and phone widths, in light and dark, and run axe.
+// Usage: node capture.mjs <base-url> <out-dir> [path ...] [--steps steps.mjs] [--allow-network]
+// --steps: the same steps module as record.mjs; its setup(context) stubs the network with synthetic data
+// (its default export is not run here). Data calls nothing stubs (fetch, XHR, EventSource, WebSocket) are
+// blocked and listed, so real data can't reach a screenshot; --allow-network turns that off.
+// Needs `playwright` (or `playwright-core`) and `axe-core` resolvable from the current project.
+// Set CHROME_PATH to use an installed Chrome instead of Playwright's own browser.
+// Uses synthetic data only: stub the network in the project's own e2e setup when the API is unavailable.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const USAGE = "Usage: node capture.mjs <base-url> <out-dir> [path ...] [--steps steps.mjs] [--allow-network]";
+const args = process.argv.slice(2);
+const allowNetwork = args.includes("--allow-network");
+if (allowNetwork) args.splice(args.indexOf("--allow-network"), 1);
+let stepsPath;
+const si = args.indexOf("--steps");
+if (si !== -1) {
+  stepsPath = args[si + 1];
+  if (!stepsPath || stepsPath.startsWith("--")) {
+    console.error(`--steps needs a value.\n${USAGE}`);
+    process.exit(2);
+  }
+  args.splice(si, 2);
+}
+const [base, out, ...paths] = args;
+if (!base || !out) {
+  console.error(USAGE);
+  process.exit(2);
+}
+const steps = stepsPath ? await import(pathToFileURL(resolve(stepsPath)).href) : {};
+const blocked = new Set();
+/** Blocks data calls that no stub handled. Registered before setup(), so the stubs run first. */
+async function guard(context) {
+  if (allowNetwork) return;
+  await context.route("**/*", (route) => {
+    const request = route.request();
+    if (["fetch", "xhr", "eventsource", "websocket"].includes(request.resourceType())) {
+      blocked.add(`${request.method()} ${request.url()}`);
+      return route.abort("blockedbyclient");
+    }
+    return route.continue();
+  });
+  if (context.routeWebSocket) {
+    await context.routeWebSocket(/.*/, (ws) => {
+      blocked.add(`WS ${ws.url()}`);
+      ws.close();
+    });
+  }
+}
+const require = createRequire(join(process.cwd(), "noop.js"));
+const loadPlaywright = () => {
+  for (const name of ["playwright", "playwright-core"]) {
+    try { return require(name); } catch { /* try the next package */ }
+  }
+  console.error("Install playwright (or playwright-core) and axe-core in this project first.");
+  process.exit(2);
+};
+const { chromium } = loadPlaywright();
+// axe-core must resolve from the folder the script runs in; say what to install instead of a raw stack.
+let axeSource;
+try {
+  axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+} catch {
+  console.error("Install axe-core in this project (or the scratch folder you run from) first.");
+  process.exit(2);
+}
+const viewports = [["desktop", 1280, 800], ["phone", 390, 844]];
+const schemes = ["light", "dark"];
+mkdirSync(out, { recursive: true });
+
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+const report = [];
+try {
+  for (const path of paths.length ? paths : ["/"]) {
+    for (const [name, width, height] of viewports) {
+      for (const colorScheme of schemes) {
+        const entry = { path, viewport: name, colorScheme, overflow: null, errors: [], violations: [] };
+        report.push(entry);
+        const context = await browser.newContext({ viewport: { width, height }, colorScheme });
+        await guard(context);
+        if (steps.setup) await steps.setup(context);
+        const page = await context.newPage();
+        page.on("pageerror", (e) => entry.errors.push(e.message));
+        try {
+          await page.goto(new URL(path, base).href, { waitUntil: "networkidle" });
+          const slug = `${path.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "home"}-${name}-${colorScheme}`;
+          await page.screenshot({ path: join(out, `${slug}.png`), fullPage: true });
+          entry.overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          await page.addScriptTag({ content: axeSource });
+          entry.violations = await page.evaluate(async () =>
+            (await window.axe.run(document, { resultTypes: ["violations"] })).violations
+              .filter((v) => ["serious", "critical"].includes(v.impact))
+              .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length })));
+        } catch (e) {
+          // Record the failure and keep capturing the other pages.
+          entry.errors.push(e.message);
+        } finally {
+          await context.close().catch(() => {});
+        }
+      }
+    }
+  }
+} finally {
+  writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 2));
+  await browser.close();
+}
+if (blocked.size) {
+  console.error(`Blocked ${blocked.size} data request(s) nothing stubbed (stub them in the steps file's setup(), or pass --allow-network only for a synthetic-data server):`);
+  for (const r of blocked) console.error(`  ${r}`);
+}
+for (const r of report) {
+  console.log(`${r.path} ${r.viewport} ${r.colorScheme}: overflow ${r.overflow ?? "?"}px, ` +
+    `${r.violations.length} serious/critical axe rules, ${r.errors.length} page errors`);
+}
+process.exit(report.some((r) => r.violations.length || r.errors.length || r.overflow > 0) ? 1 : 0);

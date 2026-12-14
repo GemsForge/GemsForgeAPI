@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { QueryFeedback } from "../../components/QueryFeedback";
 import { DatabaseRecordCollection } from "../../components/DatabaseRecordCollection";
 import { RecordFields } from "../../components/RecordFields";
-import { GemEmptyState } from "@gemsforge/ui";
+import { GemEmptyState } from "@gemsforge/ui-tamagui";
 import { useSchemaPageRecordsQuery, useSchemaPageTablesQuery } from "../../data/workflowQueries";
 import { useRecordUtilities } from "../../hooks/useRecordUtilities";
 import { createLiveSchemaProperties, type RecordAdapter, type RecordPropertyDefinition } from "../../table-kit";

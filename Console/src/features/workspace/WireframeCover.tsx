@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { Dialog, Input, SizableText, XStack, YStack } from "tamagui";
-import { GemButton } from "@gemsforge/ui";
+import { GemButton } from "@gemsforge/ui-tamagui";
 import { api } from "../../api";
 import addressesCover from "../../assets/covers/addresses.png";
 import educationCover from "../../assets/covers/education.png";

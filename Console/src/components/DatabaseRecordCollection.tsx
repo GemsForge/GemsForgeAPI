@@ -20,7 +20,7 @@ import { usePagedRecords } from "../hooks/usePagedRecords";
 import type { TablePropertyConfigurationInput } from "../table-kit/configuration";
 import type { ReactNode } from "react";
 import { Dialog } from "tamagui";
-import { GemButton } from "@gemsforge/ui";
+import { GemButton } from "@gemsforge/ui-tamagui";
 import {
   useSaveTableViewColumnsMutation,
   useSaveTableViewWorkspaceStateMutation,

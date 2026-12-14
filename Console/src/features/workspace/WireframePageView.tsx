@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
-import { GemTextField } from "@gemsforge/ui";
+import { GemTextField } from "@gemsforge/ui-tamagui";
 import { Link } from "react-router-dom";
 import { Text, XStack, YStack } from "tamagui";
 import {

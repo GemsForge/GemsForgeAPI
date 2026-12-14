@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { TamaguiProvider } from "tamagui";
 import { describe, expect, it, vi } from "vitest";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { WireframePropertyEditor, WireframePropertyIconProvider } from "./WireframePropertyEditor";
 
 describe("WireframePropertyEditor metadata", () => {

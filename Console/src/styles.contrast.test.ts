@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { gemColors } from "@gemsforge/ui";
+import { gemColors } from "@gemsforge/ui-tamagui";
 
 // Vitest stubs CSS imports, so read the stylesheet itself.
 const appStyles = readFileSync(resolve(__dirname, "styles.css"), "utf8");

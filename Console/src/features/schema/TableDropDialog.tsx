@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { GemButton } from "@gemsforge/ui";
+import { GemButton } from "@gemsforge/ui-tamagui";
 import { useNavigate } from "react-router-dom";
 import { APIError } from "../../api";
 import { useDropTableMutation, usePreviewTableDropMutation } from "../../data/workflowQueries";

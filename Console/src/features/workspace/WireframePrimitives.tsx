@@ -1,5 +1,5 @@
 import { styled, XStack, YStack } from "tamagui";
-import { GemBody, GemCaption, GemSectionHeading } from "@gemsforge/ui";
+import { GemBody, GemCaption, GemSectionHeading } from "@gemsforge/ui-tamagui";
 
 export const WireframeMain = styled(YStack, {
   flex: 1,

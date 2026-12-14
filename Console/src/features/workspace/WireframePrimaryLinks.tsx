@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { Boxes, House, Network, ShieldCheck } from "lucide-react";
-import { GemButton } from "@gemsforge/ui";
+import { GemButton } from "@gemsforge/ui-tamagui";
 
 const primaryNavigation = [
   { label: "Home", icon: House, to: "/" },

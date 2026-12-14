@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react
 import { Dialog, Form, SizableText, Theme } from "tamagui";
 import { useSearchParams } from "react-router-dom";
 import { QueryFeedback } from "../../components/QueryFeedback";
-import { GemButton, GemCard, GemStatusPill, GemTextField } from "@gemsforge/ui";
+import { GemButton, GemCard, GemStatusPill, GemTextField } from "@gemsforge/ui-tamagui";
 import { usePagesQuery, usePageMutation } from "../../data/workflowQueries";
 import type { ForgeKeeperPage, ForgeKeeperPatch } from "../../types";
 import { inspectionBypassEnabled } from "../../auth/session";

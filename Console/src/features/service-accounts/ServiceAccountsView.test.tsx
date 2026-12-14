@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ServiceAccountsView } from "./ServiceAccountsView";
 import type { ServiceAccount } from "../../types";
 import { TamaguiProvider } from "tamagui";
-import { tamaguiConfig } from "@gemsforge/ui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 
 const mocks = vi.hoisted(() => ({
   patch: vi.fn(),

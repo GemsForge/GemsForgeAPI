@@ -2,7 +2,7 @@ import { styled, YStack } from "tamagui";
 import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { GSearchField } from "@gemsforge/ui";
+import { GSearchField } from "@gemsforge/ui-tamagui";
 import { WireframeCollectionLinks } from "./WireframeCollectionLinks";
 import { WireframePageLinks } from "./WireframePageLinks";
 import { WireframePrimaryLinks } from "./WireframePrimaryLinks";
