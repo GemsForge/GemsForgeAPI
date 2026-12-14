@@ -1,6 +1,6 @@
 # GemsForge project agent context
 
-<!-- gemsforge:agents-block:start v0.13.1 (managed by GemsForge/platform; edit it there, not here) -->
+<!-- gemsforge:agents-block:start v0.14.0 (managed by GemsForge/platform; edit it there, not here) -->
 ## GemsForge shared rules
 
 These rules apply in every GemsForge repository and to every AI agent (Claude Code, Codex or any other). The project section of this file adds local facts: stack, commands, environments, release branch. Where the two differ, the **project section wins** for local facts, and **this block wins** for safety and approval boundaries.
@@ -98,6 +98,7 @@ Use semantic tokens (`--surface`, `--ink`, `--accent`, …), not raw hex colours
 ### Communication
 - Lead with the outcome. Separate verified facts, assumptions, recommendations and confirmed decisions.
 - **Scannable writing** (owner decision, 12 Dec 2026, `decisions/0007`): every doc, PR body, issue and report follows `standards/scannability.md`. Bold label on every paragraph and bullet, 60 words at most per paragraph, no more than 2 prose paragraphs in a row, descriptive links, **Decided:** and **To do:** labels, and a Mermaid flowchart for any process of 3+ steps. Standards, SOPs, how-tos, references and explainers also give a concrete, synthetic **Example** for each rule or procedure (owner decision, 12 Dec 2026, `decisions/0008`).
+- **Style for everything you write or send** (owner decision, 14 Dec 2026, platform #110): emails, Google Docs, Sheets, messages, diagrams and dashboards follow `standards/style.md`, which names the source for each: the BRAND Google Doc (authority), the GemsForge_Notes_TEMPLATE Doc (copy it for every new Doc; never a blank or unstyled export), the Notion page criteria, the email master with the signature inside the card, and the `gemsforge-visuals` skill. Georgia headings, Comfortaa body in Docs and Sheets, signature greens only. A client's final asset uses the client's brand.
 - Delivery report: what changed, files, checks run with results, what remains, decisions and assumptions (with where each decision is recorded), and how it connects.
 - **How it connects** (required whenever an app, automation, script, workflow or integration is built, changed or explained): what triggers it, what it reads, what it writes, where the live copy runs (installed copy in a repo, scheduled task prompt, Apps Script project, deployed Worker), and whether merging the change reaches that live copy. If it doesn't, name the step that does and who takes it. Never assume a repository, document or template is read live; see the platform README, "How changes reach other repositories".
 
