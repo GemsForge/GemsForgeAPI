@@ -1,0 +1,153 @@
+#!/usr/bin/env node
+// Managed by GemsForge/platform v0.17.0 (scripts/hooks/rules-used.mjs). Edit it there, not here.
+/**
+ * Records which GemsForge rules an agent used in a session, and prints the "Rules used:" line for its report.
+ *
+ * Usage:
+ *   node rules-used.mjs record          Claude Code PostToolUse hook (Skill and Read). Reads the hook's JSON on stdin.
+ *   node rules-used.mjs report [session] Prints the line for the given session, or for the newest log in this checkout.
+ *
+ * `record` logs role files (`*.agent.md`), skills (the Skill tool, or a `skills/<name>/SKILL.md` read) and
+ * standards (`standards/<name>.md`) to `<git dir>/gemsforge/rules-used/<session>.json`. That folder is inside `.git`,
+ * so it is never committed and needs no .gitignore entry. Outside a Git checkout it uses the system temp folder.
+ * It never blocks or fails a tool call: any bad input or write error exits 0 and writes nothing.
+ *
+ * `report` prints, for example:
+ *   Rules used: block v0.17.0 · role builder · skills refine-story, verify-ui · standards testing · agent Claude Code
+ *
+ * Installed by GemsForge/platform `scripts/install.mjs` into `.claude/hooks/rules-used.mjs` (source:
+ * `scripts/hooks/rules-used.mjs` in GemsForge/platform; edit it there). Owner decision, 13 Dec 2026, `decisions/0010`.
+ */
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/** Finds the Git directory for a working folder (a `.git` folder, or the `gitdir:` a worktree's `.git` file names). */
+export function gitDir(start) {
+  let dir = resolve(start);
+  for (;;) {
+    const dot = join(dir, ".git");
+    if (existsSync(dot)) {
+      if (statSync(dot).isDirectory()) return dot;
+      const target = /^gitdir:\s*(.+)$/m.exec(readFileSync(dot, "utf8"))?.[1]?.trim();
+      return target ? resolve(dir, target) : null;
+    }
+    const up = dirname(dir);
+    if (up === dir) return null;
+    dir = up;
+  }
+}
+
+/** The folder that holds this checkout's session logs. */
+export function logDir(cwd) {
+  const git = gitDir(cwd);
+  return git ? join(git, "gemsforge", "rules-used") : join(tmpdir(), "gemsforge-rules-used");
+}
+
+/**
+ * Classifies one tool call. Returns `{ kind: "roles" | "skills" | "standards", name }`, or null when the call
+ * isn't a GemsForge rule. Skill names lose any plugin prefix ("anthropic-skills:verify-ui" → "verify-ui").
+ */
+export function classify(toolName, toolInput = {}) {
+  if (toolName === "Skill" && typeof toolInput.skill === "string" && toolInput.skill.trim()) {
+    return { kind: "skills", name: toolInput.skill.trim().split(":").pop() };
+  }
+  if (toolName !== "Read" || typeof toolInput.file_path !== "string") return null;
+  const path = toolInput.file_path.replaceAll("\\", "/");
+  let m = /\/([^/]+)\.agent\.md$/.exec(path);
+  if (m) return { kind: "roles", name: m[1] };
+  m = /(?:^|\/)skills\/([^/]+)\/SKILL\.md$/.exec(path);
+  if (m) return { kind: "skills", name: m[1] };
+  m = /(?:^|\/)standards\/([^/]+)\.md$/.exec(path);
+  if (m) return { kind: "standards", name: m[1] };
+  return null;
+}
+
+/** Reads a session log, or returns null when it is missing or unreadable (a damaged log is treated as empty). */
+function readLog(path) {
+  try {
+    const log = JSON.parse(readFileSync(path, "utf8"));
+    return ["roles", "skills", "standards"].every((k) => Array.isArray(log?.[k])) ? log : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Adds one hook event to its session log. Returns the log path, or null when nothing was recorded. */
+export function record(event) {
+  const hit = classify(event?.tool_name, event?.tool_input);
+  const session = String(event?.session_id ?? "").replace(/[^\w.-]/g, "");
+  if (!hit || !session) return null;
+  const dir = logDir(event.cwd || process.cwd());
+  const path = join(dir, `${session}.json`);
+  const log = (existsSync(path) && readLog(path)) || { session, started: new Date().toISOString(), roles: [], skills: [], standards: [] };
+  if (!log[hit.kind].includes(hit.name)) log[hit.kind].push(hit.name);
+  log.updated = new Date().toISOString();
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path, `${JSON.stringify(log, null, 2)}\n`);
+  return path;
+}
+
+/** Reads the shared block version from AGENTS.md in or above `cwd` (platform: agents/AGENTS-block.md). */
+export function blockVersion(cwd) {
+  let dir = resolve(cwd);
+  for (;;) {
+    for (const file of ["agents/AGENTS-block.md", "AGENTS.md"]) {
+      const path = join(dir, file);
+      if (existsSync(path)) {
+        const v = /agents-block:start (v[0-9.]+)/.exec(readFileSync(path, "utf8"))?.[1];
+        if (v) return v;
+      }
+    }
+    const up = dirname(dir);
+    if (up === dir) return "none";
+    dir = up;
+  }
+}
+
+/** Formats the report line from a session log (or null) and the block version. */
+export function formatLine(log, version, agent = "Claude Code") {
+  const list = (items) => (items?.length ? items.join(", ") : "none");
+  const parts = [`block ${version}`, `role ${list(log?.roles)}`, `skills ${list(log?.skills)}`];
+  if (log?.standards?.length) parts.push(`standards ${list(log.standards)}`);
+  parts.push(`agent ${agent}`);
+  return `Rules used: ${parts.join(" · ")}`;
+}
+
+/** Returns the report line for a session id, or for the newest log in this checkout when none is given. */
+export function report(cwd, session) {
+  const dir = logDir(cwd);
+  let path = session ? join(dir, `${String(session).replace(/[^\w.-]/g, "")}.json`) : null;
+  if (!path && existsSync(dir)) {
+    const newest = readdirSync(dir)
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => join(dir, f))
+      .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
+    path = newest ?? null;
+  }
+  const log = path && existsSync(path) ? readLog(path) : null;
+  return formatLine(log, blockVersion(cwd));
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [command, arg] = process.argv.slice(2);
+  if (command === "record") {
+    let input = "";
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (chunk) => (input += chunk));
+    process.stdin.on("end", () => {
+      try {
+        record(JSON.parse(input));
+      } catch {
+        // A hook must never break the agent's tool call.
+      }
+      process.exit(0);
+    });
+  } else if (command === "report") {
+    console.log(report(process.cwd(), arg ?? process.env.CLAUDE_SESSION_ID));
+  } else {
+    console.error("Usage: node rules-used.mjs record | report [session-id]");
+    process.exit(2);
+  }
+}
