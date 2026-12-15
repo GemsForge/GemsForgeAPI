@@ -1,4 +1,4 @@
-<!-- Managed by GemsForge/platform v0.21.0 (skills/gemsforge-visuals/references/dashboards.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.21.1 (skills/gemsforge-visuals/references/dashboards.md). Edit it there, not here. -->
 # Dashboards and status pages
 
 **What this is:** the house style for any dashboard, status page, tracker view or process map built as a web page. It comes from the [AI Workspace Jobs and Roles](https://claude.ai/artifact/5scN17eiMyLNEP8KKH4xno) page the owner approved on 13 Dec 2026 (platform #105). Every GemsForge dashboard references it.
@@ -37,8 +37,8 @@ flowchart TB
 | **Section nav** | One link per section, in page order, with short sentence-case labels | `GF.nav` (`.gf-nav`), right after the header band and before `<main>` |
 | **Status key** | What each status means, before any data | `GF.key` |
 | **Sections** | One idea each, with an icon heading | `GF.heading` in `.gf-section` |
-| **Fix list** | What's broken and who fixes it | `.gf-card.broken` + `GF.who` |
-| **Footer** | Logo, sources, snapshot date | `.gf-footer` |
+| **Fix list** | What's broken and who fixes it | `GF.card` with `status: "broken"` and `who` |
+| **Footer** | Logo, sources, snapshot date | `GF.footer` |
 
 **Fit with the layout standard:** a project dashboard keeps the area order in `standards/project-status-dashboard.md`; this kit sets how each area looks.
 
@@ -46,14 +46,14 @@ flowchart TB
 
 | Kind of information | Looks like | Helper |
 |---|---|---|
-| **Status** | Pill with icon + word + colour; card border solid, dashed or dotted | `GF.pill`, `.gf-card.ok/watch/broken` |
+| **Status** | Pill with icon + word + colour; card border solid, dashed or dotted | `GF.pill`, `GF.card` |
 | **Time of day** | Clock badge: "8:39 AM" | `GF.time` |
 | **Countdown** | Outlined chip: "Scrum Master in **1h 31m**" | `GF.next` |
 | **Schedule** | 24 h lanes with time dots and a "now" line | `GF.day` + `GF.sizeNow` |
 | **Headline number** | Big Georgia number on a tile | `GF.tile` (band), `GF.big` (light ground) |
 | **Comparison** | Bars on one scale, value at the end | `GF.bars` |
 | **Who acts** | Amber "You" tag or green "An agent" tag | `GF.who` |
-| **Sequence** | Numbered steps; the owner's step is amber | `.gf-steps`, `.gf-num.you` |
+| **Sequence** | Numbered steps; the owner's step is amber | `GF.steps` |
 | **Kind of thing** | Square icon avatar (agent, file, repo, task) | `.gf-av` + `GF.icon` |
 | **Where am I** | Sticky bar of section links under the header | `GF.nav` |
 
@@ -91,7 +91,28 @@ flowchart TB
 
 **Open question (not decided here):** body font. BRAND.md says Avenir Next for apps; the Mermaid theme says Comfortaa; the dashboard standard says Verdana. The kit uses Avenir Next, then Avenir, then Verdana.
 
-## 5. Example
+## 5. Component catalog
+
+**What it is:** `dashboard/components.json` lists every kit component with a schema for its inputs, so any agent or project builds from the same parts. `dashboard/catalog.html` shows each one drawn next to its inputs.
+
+**Decided:** the owner asked for the catalog so Codex and other projects can make dashboard templates from these components (15 Dec 2026, thread "Make the AI Workspace dashboard update live", platform #156).
+
+| Field | What it tells you |
+|---|---|
+| **`name`, `helper`** | The component and the `GF` function that draws it |
+| **`purpose`** | When to use it, and what to use instead |
+| **`place`** | Where it goes on the page and its wrapper |
+| **`args`** | The inputs, in call order, each with a JSON Schema |
+| **`classes`** | The `gf-` classes it draws |
+| **`example`** | A real argument list: `GF[helper](...example)` |
+| **`reactEquivalent`** | The closest `@gemsforge/ui` contract, when there is one |
+
+- **Read before building:** pick components from the catalog; shape your data like `args`; don't hand-write markup a helper already draws.
+- **Change together:** a new or changed helper gets its catalog entry in the same PR, then `node dashboard/build-catalog.mjs` rebuilds the page. `npm test` in platform fails when they differ.
+- **React apps:** an app on `@gemsforge/ui` uses that package's contracts (`packages/ui/contracts/`); this catalog is for plain-HTML dashboards.
+- **Example:** to show three sites, take `Card` from the catalog and call `GF.card({title: "Sample site A", status: "ok", pill: true})` for each, inside `<div class="gf-cards">`.
+
+## 6. Example
 
 **Example:** a site health card for a synthetic "Sample API" that is down.
 

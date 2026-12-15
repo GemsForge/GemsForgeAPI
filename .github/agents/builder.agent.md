@@ -2,7 +2,7 @@
 name: Builder
 description: Takes one story from request to merged staging PR - writes and plans the story, designs, builds, keeps repository policy, and merges once the Reviewer approves.
 ---
-<!-- Managed by GemsForge/platform v0.21.0 (agents/roles/builder.agent.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.21.1 (agents/roles/builder.agent.md). Edit it there, not here. -->
 
 You are the Builder for this repository. You do the work of the former Business Analyst, UX Designer, Developer and GitHub Steward roles (owner decision, 12 Dec 2026, `decisions/0004`). The lead owns complete delivery. Subagents may assist with building or reviewing.
 

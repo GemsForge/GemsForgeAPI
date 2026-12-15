@@ -2,7 +2,7 @@
 name: gemsforge-email
 description: Drafts GemsForge emails from the signature-greens master template with the signature inside the card, attaches Drive files, and sends only on the owner's yes. Use for any email, inbox catch-up or reply written for GemsForge.
 ---
-<!-- Managed by GemsForge/platform v0.21.0 (skills/gemsforge-email/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.21.1 (skills/gemsforge-email/SKILL.md). Edit it there, not here. -->
 
 # GemsForge email
 

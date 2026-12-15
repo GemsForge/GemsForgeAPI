@@ -2,7 +2,7 @@
 name: gemsforge-docs
 description: Drafts any GemsForge document or non-email message from the Drive template library (TEMPLATES index, BRAND Google Doc, GemsForge_Notes_TEMPLATE) and saves new or updated templates back with an index row. Use for proposals, plans, notes, guides, PDFs and Google Docs.
 ---
-<!-- Managed by GemsForge/platform v0.21.0 (skills/gemsforge-docs/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.21.1 (skills/gemsforge-docs/SKILL.md). Edit it there, not here. -->
 
 # GemsForge docs
 

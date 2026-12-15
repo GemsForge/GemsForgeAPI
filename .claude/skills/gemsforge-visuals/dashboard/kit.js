@@ -70,6 +70,13 @@
     return { day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday")), hour: +get("hour") + +get("minute") / 60 };
   }
 
+  /** Status pill: icon, word and colour. */
+  const pill = (s, label) => `<span class="gf-pill ${st(s)}">${icon(STATUS[st(s)].icon)}${esc(label || STATUS[st(s)].label)}</span>`;
+  /** Time badge with a clock icon. */
+  const time = (text) => `<span class="gf-time">${icon("clock")}${esc(text)}</span>`;
+  /** Who takes the next step: "you" or "agent". */
+  const who = (kind, text) => `<span class="gf-who ${kind === "you" ? "you" : "agent"}">${icon(kind === "you" ? "user" : "bot")}${kind === "you" ? "You" : "An agent"}: ${esc(text)}</span>`;
+
   window.GF = {
     ICONS, STATUS, esc, icon, clock, dur, nowET,
     /** Header: logo data URI, title, one-line short answer, snapshot text. */
@@ -81,12 +88,23 @@
     /** The status key. Meanings may hold <b> for emphasis, so they are trusted text written by the page, never data. */
     key: (which = ["ok", "watch", "broken"]) =>
       `<div class="gf-key">${which.map((s) => `<div class="gf-k ${s}"><h3>${icon(STATUS[s].icon)}${esc(STATUS[s].label)}</h3><p>${STATUS[s].meaning}</p><span class="gf-line"></span></div>`).join("")}</div>`,
-    /** Status pill: icon, word and colour. */
-    pill: (s, label) => `<span class="gf-pill ${st(s)}">${icon(STATUS[st(s)].icon)}${esc(label || STATUS[st(s)].label)}</span>`,
-    /** Time badge with a clock icon. */
-    time: (text) => `<span class="gf-time">${icon("clock")}${esc(text)}</span>`,
-    /** Who takes the next step: "you" or "agent". */
-    who: (kind, text) => `<span class="gf-who ${kind === "you" ? "you" : "agent"}">${icon(kind === "you" ? "user" : "bot")}${kind === "you" ? "You" : "An agent"}: ${esc(text)}</span>`,
+    pill, time, who,
+    /**
+     * Card: a titled box whose border carries the status. Optional parts, in order: status pill (pill: true for the
+     * status's own label, or a string), a sentence, fact boxes [{value, label, status?}], a note with a time badge,
+     * and who takes the next step {kind, text}. Wrap cards in .gf-cards. Schema: components.json, "Card".
+     */
+    card: ({ title, icon: ic = "folder", status = "", pill: pl = false, text = "", facts = [], note = "", time: tm = "", who: w = null }) =>
+      `<div class="gf-card ${STATUS[status] ? status : ""}"><h3>${icon(ic)}${esc(title)}</h3>${pl && STATUS[status] ? pill(status, typeof pl === "string" ? pl : "") : ""}${text ? `<p>${esc(text)}</p>` : ""}${facts.length ? `<div class="gf-facts">${facts.map((f) => `<div class="${STATUS[f.status] ? f.status : ""}"><b>${esc(f.value)}</b><span>${esc(f.label)}</span></div>`).join("")}</div>` : ""}${note || tm ? `<span class="gf-note">${esc(note)}${note && tm ? " " : ""}${tm ? time(tm) : ""}</span>` : ""}${w ? who(w.kind, w.text) : ""}</div>`,
+    /**
+     * Steps: a numbered sequence. list: [{title, when, actor, you?, tags?: [{icon, label}]}]. `you: true` marks the
+     * owner's step amber. Wrap the result in .gf-steps. Schema: components.json, "Steps".
+     */
+    steps: (list) =>
+      list.map((s, i) => `<div class="gf-step"><span class="gf-top"><span class="gf-num ${s.you ? "you" : ""}">${i + 1}</span><span><h3>${esc(s.title)}</h3>${s.when ? time(s.when) : ""}</span></span><span class="gf-tags">${(s.tags || []).map((t) => `<span>${icon(t.icon)}${esc(t.label)}</span>`).join("")}${s.actor ? `<span class="gf-actor">${esc(s.actor)}</span>` : ""}</span></div>`).join(""),
+    /** Footer: logo data URI (optional) and one line naming the sources and snapshot. Returns the whole <footer>. */
+    footer: ({ logo = "", text }) =>
+      `<footer class="gf-footer"><div class="gf-wrap">${logo ? `<img src="${esc(logo)}" alt="">` : ""}<span>${esc(text)}</span></div></footer>`,
     /** Countdown chip: unavailable times are labeled rather than shown as a healthy countdown. */
     next: ({ name, icon: ic = "clock", hours, status = "ok" }) => {
       const scheduled = Number.isFinite(hours) && hours >= 0;
