@@ -19,7 +19,7 @@
  <section class="gf-section" id="release"><div class="gf-wrap"><div id="h4"></div><div class="gf-steps" id="steps"></div></div></section>
  <section class="gf-section" id="fix-list"><div class="gf-wrap"><div id="h5"></div><div class="gf-cards" id="fixes"></div></div></section>
 </main>
-<footer class="gf-footer"><div class="gf-wrap"><img id="flogo" alt=""><span>GemsForge · Dashboard kit example · Sample data</span></div></footer>
+<div id="foot"></div>
 <script src="kit.js"></script>
 <script>
 {
@@ -31,7 +31,7 @@ STATUS.watch.label='Slow or stale';STATUS.watch.meaning='Works, but <b>data is o
 STATUS.broken.label='Down';STATUS.broken.meaning='<b>Not working</b>. Someone needs to act.';
 const draw=logo=>{
  $('hd').innerHTML=GF.header({logo,title:'Sample project health',answer:'Two sites healthy, one waiting on a release you approve.',stamp:'Snapshot: Mon 14 Dec 2026, 8:00 AM ET'});
- if(logo)$('flogo').src=logo;
+ $('foot').innerHTML=GF.footer({logo,text:'GemsForge · Dashboard kit example · Sample data'});
 };
 fetch('logo.datauri.txt').then(r=>r.ok?r.text():'').then(t=>draw(t.trim())).catch(()=>draw(''));
 $('tiles').innerHTML=[tile({value:'12',label:'stories done this week',icon:'check',status:'ok'}),tile({value:'3',label:'PRs in review',icon:'eye'}),tile({value:'1',label:'release waiting on you',icon:'flag',status:'watch'}),tile({value:'0',label:'sites down',icon:'alert',status:'ok'})].join('');
@@ -43,14 +43,14 @@ const d=day([{name:'Health check',icon:'eye',status:'ok',note:'Every 4 hours',ti
 $('day').innerHTML=d.html;sizeNow();
 $('next').innerHTML=d.next.map(n=>next(n)).join('');
 $('h2').innerHTML=heading({icon:'folder',title:'Sites',sub:'Card border and pill carry the status.'});
-$('cards').innerHTML=[['Sample site A','ok','v2.4.0','0','99.9%'],['Sample site B','watch','v1.9.2','2','98.1%'],['Sample API','broken','v0.8.1','14','91.0%']].map(([n,s,v,e,u])=>`<div class="gf-card ${s}"><h3>${icon('folder')}${n}</h3>${pill(s)}<div class="gf-facts"><div><b>${v}</b><span>version</span></div><div class="${s==='broken'?'broken':''}"><b>${e}</b><span>errors 24 h</span></div><div><b>${u}</b><span>uptime</span></div></div><span class="gf-note">Last deploy ${time('7:42 AM')}</span></div>`).join('');
+$('cards').innerHTML=[['Sample site A','ok','v2.4.0','0','99.9%'],['Sample site B','watch','v1.9.2','2','98.1%'],['Sample API','broken','v0.8.1','14','91.0%']].map(([n,s,v,e,u])=>GF.card({title:n,status:s,pill:true,facts:[{value:v,label:'version'},{value:e,label:'errors 24 h',status:s==='broken'?'broken':''},{value:u,label:'uptime'}],note:'Last deploy',time:'7:42 AM'})).join('');
 $('h3').innerHTML=heading({icon:'chart',title:'This week in numbers'});
 $('big').innerHTML=[big({value:'12',label:'stories done',note:'up from 9'}),big({value:'3',label:'PRs in review'}),big({value:'1',label:'release waiting',note:'needs your yes',status:'watch'}),big({value:'14',label:'API errors',note:'last 24 h',status:'broken'})].join('');
 $('bars').innerHTML=bars([{label:'Sample site A',value:7},{label:'Sample site B',value:4,status:'watch'},{label:'Sample API',value:1,status:'broken'}]);
 $('h4').innerHTML=heading({icon:'map',title:'How a release happens'});
-$('steps').innerHTML=[['Merge to staging','Approved + CI green','Builder',0],['Check staging','Same day','Reviewer',0],['Release','Only on your yes','You',1]].map(([h,w,a,y],i)=>`<div class="gf-step"><span class="gf-top"><span class="gf-num ${y?'you':''}">${i+1}</span><span><h3>${h}</h3>${time(w)}</span></span><span class="gf-tags"><span>${icon('book')}release rule</span><span class="gf-actor">${a}</span></span></div>`).join('');
+$('steps').innerHTML=GF.steps([['Merge to staging','Approved + CI green','Builder',false],['Check staging','Same day','Reviewer',false],['Release','Only on your yes','You',true]].map(([title,when,actor,you])=>({title,when,actor,you,tags:[{icon:'book',label:'release rule'}]})));
 $('h5').innerHTML=heading({icon:'alert',title:'2 things to fix',status:'broken'});
-$('fixes').innerHTML=[['Weekly report fails','The report task can\'t read the sheet.','agent','Re-run after the sheet fix'],['Release waiting','Staging has 4 merged stories.','you','Say yes to the release PR']].map(([h,p,k,t])=>`<div class="gf-card broken"><h3>${icon('unlink')}${h}</h3><p>${p}</p>${who(k,t)}</div>`).join('');
+$('fixes').innerHTML=[['Weekly report fails','The report task can\'t read the sheet.','agent','Re-run after the sheet fix'],['Release waiting','Staging has 4 merged stories.','you','Say yes to the release PR']].map(([title,text,kind,t])=>GF.card({title,text,icon:'unlink',status:'broken',who:{kind,text:t}})).join('');
 }
 </script>
 </body>

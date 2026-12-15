@@ -1,0 +1,1078 @@
+{
+ "$comment": "Catalog of the GemsForge dashboard kit components (gemsforge-visuals skill, platform #156). One entry per GF helper in kit.js. Each arg has a JSON Schema; \"example\" is the argument list for a real call. Change kit.js and this file together, then run: node build-catalog.mjs. Tests fail when they differ.",
+ "version": 1,
+ "kit": "skills/gemsforge-visuals/dashboard",
+ "use": {
+  "files": [
+   "kit.css",
+   "kit.js",
+   "logo.datauri.txt"
+  ],
+  "call": "GF.<helper>(...example) returns an HTML string with its text escaped; insert it with innerHTML.",
+  "tokens": "Colours come from the --gf-* tokens in kit.css; page CSS adds no raw hex."
+ },
+ "pageOrder": [
+  "Header",
+  "Tile",
+  "Nav",
+  "Key",
+  "Heading",
+  "Card",
+  "Footer"
+ ],
+ "defs": {
+  "status": {
+   "enum": [
+    "ok",
+    "watch",
+    "broken"
+   ],
+   "description": "ok = green, check, solid line. watch = amber, eye, dashed. broken = coral, broken link, dotted."
+  },
+  "statusOrNone": {
+   "enum": [
+    "",
+    "ok",
+    "watch",
+    "broken"
+   ],
+   "description": "A status, or empty for none."
+  },
+  "icon": {
+   "enum": [
+    "refresh",
+    "copy",
+    "unlink",
+    "check",
+    "alert",
+    "eye",
+    "file",
+    "folder",
+    "users",
+    "user",
+    "book",
+    "scale",
+    "clock",
+    "cal",
+    "gear",
+    "heart",
+    "send",
+    "plug",
+    "down",
+    "save",
+    "code",
+    "shield",
+    "bot",
+    "map",
+    "flag",
+    "chart",
+    "bolt",
+    "tap",
+    "q",
+    "idea"
+   ],
+   "description": "An icon name from GF.ICONS."
+  },
+  "text": {
+   "type": [
+    "string",
+    "number"
+   ],
+   "description": "Text or a number."
+  }
+ },
+ "utilities": [
+  {
+   "helper": "esc",
+   "what": "Escapes text for HTML."
+  },
+  {
+   "helper": "clock",
+   "what": "clock(8, 39) gives \"8:39 AM\"."
+  },
+  {
+   "helper": "dur",
+   "what": "dur(1.5) gives \"1h 30m\"."
+  },
+  {
+   "helper": "nowET",
+   "what": "Current weekday and hour in Eastern time."
+  },
+  {
+   "helper": "sizeNow",
+   "what": "Call after inserting Day so the \"now\" line spans every lane."
+  },
+  {
+   "helper": "ICONS",
+   "what": "The icon set."
+  },
+  {
+   "helper": "STATUS",
+   "what": "The status trio: rename label and meaning per page."
+  }
+ ],
+ "components": [
+  {
+   "name": "Header",
+   "helper": "header",
+   "group": "Header band",
+   "purpose": {
+    "use": "The top of every dashboard: logo, title, the one-line short answer and the snapshot stamp.",
+    "avoid": "A section title: use Heading."
+   },
+   "place": "Inside <header class=\"gf-header\"><div class=\"gf-wrap\">, before the tiles.",
+   "args": [
+    {
+     "name": "options",
+     "schema": {
+      "type": "object",
+      "properties": {
+       "logo": {
+        "type": "string",
+        "description": "Logo as a data URI (logo.datauri.txt). Left out, no logo is drawn."
+       },
+       "title": {
+        "type": "string",
+        "description": "Page title, shown as the h1."
+       },
+       "answer": {
+        "type": "string",
+        "description": "The short answer in one sentence."
+       },
+       "stamp": {
+        "type": "string",
+        "description": "Snapshot or last-updated text, with the date and time in ET."
+       }
+      },
+      "required": [
+       "title",
+       "answer"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-brand",
+    "gf-stamp"
+   ],
+   "example": [
+    {
+     "title": "Sample project health",
+     "answer": "Two sites healthy, one waiting on a release you approve.",
+     "stamp": "Snapshot: Mon 14 Dec 2026, 8:00 AM ET"
+    }
+   ],
+   "reactEquivalent": null
+  },
+  {
+   "name": "Tile",
+   "helper": "tile",
+   "group": "Header band",
+   "purpose": {
+    "use": "A headline number on the dark header band. Use 4 to 6.",
+    "avoid": "A number on light ground: use Big."
+   },
+   "place": "Inside <div class=\"gf-tiles\">, in the header band.",
+   "args": [
+    {
+     "name": "options",
+     "schema": {
+      "type": "object",
+      "properties": {
+       "value": {
+        "$ref": "#/defs/text",
+        "description": "The number or short value, drawn big."
+       },
+       "label": {
+        "type": "string",
+        "description": "What the number counts, a few words."
+       },
+       "icon": {
+        "$ref": "#/defs/icon",
+        "description": "Icon name. Default chart."
+       },
+       "status": {
+        "$ref": "#/defs/statusOrNone",
+        "description": "Colours the number. Left out, no status colour."
+       }
+      },
+      "required": [
+       "value",
+       "label"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-tile",
+    "gf-ic"
+   ],
+   "example": [
+    {
+     "value": "12",
+     "label": "stories done this week",
+     "icon": "check",
+     "status": "ok"
+    }
+   ],
+   "reactEquivalent": null
+  },
+  {
+   "name": "Nav",
+   "helper": "nav",
+   "group": "Header band",
+   "purpose": {
+    "use": "The bar of section links on a page with 3 or more sections. Sticky above 900px.",
+    "avoid": "Links to other pages."
+   },
+   "place": "Right after the header band, before <main>. Each id must be on a section of the page.",
+   "args": [
+    {
+     "name": "items",
+     "schema": {
+      "type": "array",
+      "minItems": 1,
+      "description": "One [id, label] pair per section, in page order.",
+      "items": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 2,
+       "prefixItems": [
+        {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9-]+$",
+         "description": "Section id: letters, digits and hyphens."
+        },
+        {
+         "type": "string",
+         "description": "Short sentence-case label."
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-nav",
+    "gf-wrap"
+   ],
+   "example": [
+    [
+     [
+      "checks",
+      "Checks"
+     ],
+     [
+      "sites",
+      "Sites"
+     ],
+     [
+      "numbers",
+      "Numbers"
+     ]
+    ]
+   ],
+   "reactEquivalent": null
+  },
+  {
+   "name": "Key",
+   "helper": "key",
+   "group": "Status",
+   "purpose": {
+    "use": "The plain-words meaning of each status. Show it before the first status on the page.",
+    "avoid": "Showing one item's status: use Pill."
+   },
+   "place": "Inside a <div class=\"gf-band\"><div class=\"gf-wrap\">, above the data. Rename GF.STATUS labels and meanings first to fit the subject.",
+   "args": [
+    {
+     "name": "which",
+     "optional": true,
+     "schema": {
+      "type": "array",
+      "items": {
+       "$ref": "#/defs/status"
+      },
+      "description": "Which statuses to explain. Default all three."
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-key",
+    "gf-k",
+    "gf-line"
+   ],
+   "example": [
+    [
+     "ok",
+     "watch",
+     "broken"
+    ]
+   ],
+   "reactEquivalent": null
+  },
+  {
+   "name": "Pill",
+   "helper": "pill",
+   "group": "Status",
+   "purpose": {
+    "use": "One item's status as icon, word and colour.",
+    "avoid": "A count or a time."
+   },
+   "place": "Inline, on a card or next to a name.",
+   "args": [
+    {
+     "name": "status",
+     "schema": {
+      "$ref": "#/defs/status"
+     }
+    },
+    {
+     "name": "label",
+     "optional": true,
+     "schema": {
+      "type": "string",
+      "description": "Words to show. Default: the status label."
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-pill"
+   ],
+   "example": [
+    "watch",
+    "Slow or stale"
+   ],
+   "reactEquivalent": "Tag"
+  },
+  {
+   "name": "Time",
+   "helper": "time",
+   "group": "Time",
+   "purpose": {
+    "use": "Any time of day, as a clock badge. Write it in ET with AM or PM.",
+    "avoid": "A countdown: use Next."
+   },
+   "place": "Inline.",
+   "args": [
+    {
+     "name": "text",
+     "schema": {
+      "type": "string",
+      "description": "The time, for example \"8:39 AM\"."
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-time"
+   ],
+   "example": [
+    "8:39 AM"
+   ],
+   "reactEquivalent": null
+  },
+  {
+   "name": "Who",
+   "helper": "who",
+   "group": "People",
+   "purpose": {
+    "use": "Who takes the next step on a problem: the owner or an agent.",
+    "avoid": "Naming a role in a sequence: use Steps."
+   },
+   "place": "At the bottom of a card.",
+   "args": [
+    {
+     "name": "kind",
+     "schema": {
+      "enum": [
+       "you",
+       "agent"
+      ],
+      "description": "\"you\" is the owner (amber); \"agent\" is green."
+     }
+    },
+    {
+     "name": "text",
+     "schema": {
+      "type": "string",
+      "description": "The step, a few words."
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-who"
+   ],
+   "example": [
+    "you",
+    "Say yes to the release PR"
+   ],
+   "reactEquivalent": null
+  },
+  {
+   "name": "Next",
+   "helper": "next",
+   "group": "Time",
+   "purpose": {
+    "use": "A countdown chip: how long until something runs.",
+    "avoid": "A fixed time of day: use Time."
+   },
+   "place": "Inside <div class=\"gf-chips\">. Day returns a ready list for it.",
+   "args": [
+    {
+     "name": "options",
+     "schema": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "description": "What runs."
+       },
+       "icon": {
+        "$ref": "#/defs/icon",
+        "description": "Default clock."
+       },
+       "hours": {
+        "type": "number",
+        "description": "Hours until it runs. A negative or missing value shows \"Not scheduled\"."
+       },
+       "status": {
+        "$ref": "#/defs/status",
+        "description": "Default ok."
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-next",
+    "gf-av"
+   ],
+   "example": [
+    {
+     "name": "Health check",
+     "icon": "eye",
+     "hours": 1.5,
+     "status": "ok"
+    }
+   ],
+   "reactEquivalent": null
+  },
+  {
+   "name": "Heading",
+   "helper": "heading",
+   "group": "Sections",
+   "purpose": {
+    "use": "The title of a section, with an icon badge and an optional one-line note.",
+    "avoid": "The page title: use Header."
+   },
+   "place": "First thing inside <section class=\"gf-section\" id=\"...\"><div class=\"gf-wrap\">.",
+   "args": [
+    {
+     "name": "options",
+     "schema": {
+      "type": "object",
+      "properties": {
+       "icon": {
+        "$ref": "#/defs/icon"
+       },
+       "title": {
+        "type": "string",
+        "description": "Section title, shown as an h2."
+       },
+       "sub": {
+        "type": "string",
+        "description": "One line under the title."
+       },
+       "status": {
+        "enum": [
+         "",
+         "broken"
+        ],
+        "description": "\"broken\" turns the badge coral for a fix list."
+       }
+      },
+      "required": [
+       "icon",
+       "title"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-sh",
+    "gf-badge",
+    "gf-sub"
+   ],
+   "example": [
+    {
+     "icon": "clock",
+     "title": "Today's scheduled checks",
+     "sub": "Eastern time."
+    }
+   ],
+   "reactEquivalent": null
+  },
+  {
+   "name": "Big",
+   "helper": "big",
+   "group": "Numbers",
+   "purpose": {
+    "use": "A headline number on light ground, with a label and an optional note.",
+    "avoid": "A number in the header band: use Tile."
+   },
+   "place": "Inside <div class=\"gf-big\">.",
+   "args": [
+    {
+     "name": "options",
+     "schema": {
+      "type": "object",
+      "properties": {
+       "value": {
+        "$ref": "#/defs/text",
+        "description": "The number."
+       },
+       "label": {
+        "type": "string",
+        "description": "What it counts."
+       },
+       "note": {
+        "type": "string",
+        "description": "Small context line, for example \"up from 9\"."
+       },
+       "status": {
+        "$ref": "#/defs/statusOrNone"
+       }
+      },
+      "required": [
+       "value",
+       "label"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-bn"
+   ],
+   "example": [
+    {
+     "value": "14",
+     "label": "API errors",
+     "note": "last 24 h",
+     "status": "broken"
+    }
+   ],
+   "reactEquivalent": null
+  },
+  {
+   "name": "Bars",
+   "helper": "bars",
+   "group": "Numbers",
+   "purpose": {
+    "use": "A comparison: one bar per row on a shared scale, value at the end.",
+    "avoid": "A trend over time."
+   },
+   "place": "Inside <div class=\"gf-bars\"> after an <h3> naming the comparison.",
+   "args": [
+    {
+     "name": "rows",
+     "schema": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "properties": {
+        "label": {
+         "type": "string",
+         "description": "Row name."
+        },
+        "value": {
+         "type": "number",
+         "minimum": 0,
+         "description": "The amount; the largest row fills the bar."
+        },
+        "status": {
+         "$ref": "#/defs/statusOrNone"
+        }
+       },
+       "required": [
+        "label",
+        "value"
+       ],
+       "additionalProperties": false
+      }
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-row",
+    "gf-t"
+   ],
+   "example": [
+    [
+     {
+      "label": "Sample site A",
+      "value": 7
+     },
+     {
+      "label": "Sample site B",
+      "value": 4,
+      "status": "watch"
+     },
+     {
+      "label": "Sample API",
+      "value": 1,
+      "status": "broken"
+     }
+    ]
+   ],
+   "reactEquivalent": null
+  },
+  {
+   "name": "Day",
+   "helper": "day",
+   "group": "Time",
+   "purpose": {
+    "use": "A 24-hour schedule: one lane per scheduled thing, a dot per run and a \"now\" line, in ET.",
+    "avoid": "A sequence of steps: use Steps."
+   },
+   "place": "Inside a section. Insert .html, then call GF.sizeNow(). Pass .next to Next for the countdown chips.",
+   "args": [
+    {
+     "name": "lanes",
+     "schema": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "What runs."
+        },
+        "icon": {
+         "$ref": "#/defs/icon",
+         "description": "Default clock."
+        },
+        "status": {
+         "$ref": "#/defs/status"
+        },
+        "note": {
+         "type": "string",
+         "description": "Short note under the name, for example \"Every 4 hours\"."
+        },
+        "times": {
+         "type": "array",
+         "description": "Run times as [hour 0-23, minute 0-59], ET.",
+         "items": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "prefixItems": [
+           {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23
+           },
+           {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 59
+           }
+          ]
+         }
+        },
+        "days": {
+         "type": "array",
+         "description": "Weekdays it runs, 0 = Sunday. Left out, every day.",
+         "items": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+         }
+        }
+       },
+       "required": [
+        "name",
+        "times"
+       ],
+       "additionalProperties": false
+      }
+     }
+    }
+   ],
+   "returns": "object",
+   "classes": [
+    "gf-day",
+    "gf-axis",
+    "gf-now",
+    "gf-lanes",
+    "gf-lane",
+    "gf-nm",
+    "gf-times",
+    "gf-track",
+    "gf-dot"
+   ],
+   "example": [
+    [
+     {
+      "name": "Health check",
+      "icon": "eye",
+      "status": "ok",
+      "note": "Every 4 hours",
+      "times": [
+       [
+        8,
+        5
+       ],
+       [
+        12,
+        5
+       ],
+       [
+        16,
+        5
+       ],
+       [
+        20,
+        5
+       ]
+      ]
+     },
+     {
+      "name": "Weekly report",
+      "icon": "chart",
+      "status": "broken",
+      "note": "Mondays · failing",
+      "times": [
+       [
+        9,
+        0
+       ]
+      ],
+      "days": [
+       1
+      ]
+     }
+    ]
+   ],
+   "returnsShape": "{ html: string, next: [{ name, icon, status, hours }] } with next sorted soonest first",
+   "reactEquivalent": null
+  },
+  {
+   "name": "Card",
+   "helper": "card",
+   "group": "Sections",
+   "purpose": {
+    "use": "One thing and its status: a site, a repo, a problem. The border carries the status.",
+    "avoid": "A lone number: use Big."
+   },
+   "place": "Inside <div class=\"gf-cards\">.",
+   "args": [
+    {
+     "name": "options",
+     "schema": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string",
+        "description": "Card title."
+       },
+       "icon": {
+        "$ref": "#/defs/icon",
+        "description": "Default folder."
+       },
+       "status": {
+        "$ref": "#/defs/statusOrNone",
+        "description": "Sets the border: solid ok, dashed watch, dotted broken."
+       },
+       "pill": {
+        "type": [
+         "boolean",
+         "string"
+        ],
+        "description": "true shows the status pill with its own label; a string sets the words. Needs a status."
+       },
+       "text": {
+        "type": "string",
+        "description": "One sentence, 25 words or fewer."
+       },
+       "facts": {
+        "type": "array",
+        "description": "Small fact boxes.",
+        "items": {
+         "type": "object",
+         "properties": {
+          "value": {
+           "$ref": "#/defs/text"
+          },
+          "label": {
+           "type": "string",
+           "description": "What the value is."
+          },
+          "status": {
+           "$ref": "#/defs/statusOrNone"
+          }
+         },
+         "required": [
+          "value",
+          "label"
+         ],
+         "additionalProperties": false
+        }
+       },
+       "note": {
+        "type": "string",
+        "description": "Small line at the bottom."
+       },
+       "time": {
+        "type": "string",
+        "description": "A time of day shown as a badge after the note."
+       },
+       "who": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "enum": [
+           "you",
+           "agent"
+          ]
+         },
+         "text": {
+          "type": "string",
+          "description": "The next step."
+         }
+        },
+        "required": [
+         "kind",
+         "text"
+        ],
+        "additionalProperties": false,
+        "description": "Who takes the next step, drawn as a Who tag."
+       }
+      },
+      "required": [
+       "title"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-card",
+    "gf-facts",
+    "gf-note"
+   ],
+   "example": [
+    {
+     "title": "Sample API",
+     "status": "broken",
+     "pill": true,
+     "facts": [
+      {
+       "value": "v0.8.1",
+       "label": "version"
+      },
+      {
+       "value": "14",
+       "label": "errors 24 h",
+       "status": "broken"
+      },
+      {
+       "value": "91.0%",
+       "label": "uptime"
+      }
+     ],
+     "note": "Last deploy",
+     "time": "7:42 AM",
+     "who": {
+      "kind": "agent",
+      "text": "Re-run after the fix"
+     }
+    }
+   ],
+   "reactEquivalent": "Card"
+  },
+  {
+   "name": "Steps",
+   "helper": "steps",
+   "group": "Sections",
+   "purpose": {
+    "use": "A numbered sequence. The owner's step is amber.",
+    "avoid": "A schedule by time of day: use Day."
+   },
+   "place": "Inside <div class=\"gf-steps\">.",
+   "args": [
+    {
+     "name": "list",
+     "schema": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string",
+         "description": "Step name."
+        },
+        "when": {
+         "type": "string",
+         "description": "When it happens, shown as a badge."
+        },
+        "actor": {
+         "type": "string",
+         "description": "Who does it."
+        },
+        "you": {
+         "type": "boolean",
+         "description": "true marks the owner's step."
+        },
+        "tags": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "icon": {
+            "$ref": "#/defs/icon"
+           },
+           "label": {
+            "type": "string",
+            "description": "Tag text."
+           }
+          },
+          "required": [
+           "icon",
+           "label"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "title"
+       ],
+       "additionalProperties": false
+      }
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-step",
+    "gf-top",
+    "gf-num",
+    "gf-tags",
+    "gf-actor"
+   ],
+   "example": [
+    [
+     {
+      "title": "Merge to staging",
+      "when": "Approved + CI green",
+      "actor": "Builder"
+     },
+     {
+      "title": "Release",
+      "when": "Only on your yes",
+      "actor": "You",
+      "you": true,
+      "tags": [
+       {
+        "icon": "book",
+        "label": "release rule"
+       }
+      ]
+     }
+    ]
+   ],
+   "reactEquivalent": null
+  },
+  {
+   "name": "Footer",
+   "helper": "footer",
+   "group": "Page",
+   "purpose": {
+    "use": "The last thing on the page: logo and one line naming the sources and the snapshot.",
+    "avoid": "Navigation."
+   },
+   "place": "After </main>.",
+   "args": [
+    {
+     "name": "options",
+     "schema": {
+      "type": "object",
+      "properties": {
+       "logo": {
+        "type": "string",
+        "description": "Logo as a data URI. Left out, no logo."
+       },
+       "text": {
+        "type": "string",
+        "description": "Sources and snapshot, one line."
+       }
+      },
+      "required": [
+       "text"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-footer",
+    "gf-wrap"
+   ],
+   "example": [
+    {
+     "text": "GemsForge · Sample data · Snapshot Mon 14 Dec 2026"
+    }
+   ],
+   "reactEquivalent": null
+  },
+  {
+   "name": "Icon",
+   "helper": "icon",
+   "group": "Page",
+   "purpose": {
+    "use": "A line icon from the shared set. Decorative: it is hidden from screen readers, so pair it with words.",
+    "avoid": "Meaning carried by the icon alone."
+   },
+   "place": "Inline, or inside <span class=\"gf-av\"> for a square avatar that names a kind of thing.",
+   "args": [
+    {
+     "name": "name",
+     "schema": {
+      "$ref": "#/defs/icon"
+     }
+    }
+   ],
+   "returns": "html",
+   "classes": [
+    "gf-i"
+   ],
+   "example": [
+    "shield"
+   ],
+   "reactEquivalent": "Icon"
+  }
+ ]
+}
