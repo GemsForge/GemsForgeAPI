@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/rules-used.mjs\" record --agent Codex",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
