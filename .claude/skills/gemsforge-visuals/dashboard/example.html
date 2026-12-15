@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GemsForge dashboard kit example</title>
+<!-- Gallery of every kit component on synthetic data. Serve this folder over HTTP (for example `npx http-server .`) so the
+     relative CSS, JS and logo load. A published single-file page inlines kit.css, kit.js and logo.datauri.txt instead. -->
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<header class="gf-header"><div class="gf-wrap"><div id="hd"></div><div class="gf-tiles" id="tiles"></div></div></header>
+<div id="nav"></div>
+<div class="gf-band" id="key-band"><div class="gf-wrap"><div id="key"></div><p style="font-size:13px;color:var(--gf-band-mute)">Sample data for the kit example.</p></div></div>
+<main>
+ <section class="gf-section" id="checks"><div class="gf-wrap"><div id="h1"></div><div class="gf-chips" id="next" style="margin-top:18px"></div><div id="day"></div></div></section>
+ <section class="gf-section" id="sites"><div class="gf-wrap"><div id="h2"></div><div class="gf-cards" id="cards"></div></div></section>
+ <section class="gf-section" id="numbers"><div class="gf-wrap"><div id="h3"></div><div class="gf-big" id="big"></div><div class="gf-bars"><h3>Stories closed by repo</h3><div id="bars"></div></div></div></section>
+ <section class="gf-section" id="release"><div class="gf-wrap"><div id="h4"></div><div class="gf-steps" id="steps"></div></div></section>
+ <section class="gf-section" id="fix-list"><div class="gf-wrap"><div id="h5"></div><div class="gf-cards" id="fixes"></div></div></section>
+</main>
+<footer class="gf-footer"><div class="gf-wrap"><img id="flogo" alt=""><span>GemsForge · Dashboard kit example · Sample data</span></div></footer>
+<script src="kit.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const {icon,pill,time,who,tile,key,next,big,bars,heading,day,sizeNow,STATUS}=GF;
+// A page renames the trio for its subject; icons and line styles stay.
+STATUS.ok.label='Healthy';STATUS.ok.meaning='Site is up and <b>deploys are passing</b>.';
+STATUS.watch.label='Slow or stale';STATUS.watch.meaning='Works, but <b>data is old</b> or a check is slow.';
+STATUS.broken.label='Down';STATUS.broken.meaning='<b>Not working</b>. Someone needs to act.';
+const draw=logo=>{
+ $('hd').innerHTML=GF.header({logo,title:'Sample project health',answer:'Two sites healthy, one waiting on a release you approve.',stamp:'Snapshot: Mon 14 Dec 2026, 8:00 AM ET'});
+ if(logo)$('flogo').src=logo;
+};
+fetch('logo.datauri.txt').then(r=>r.ok?r.text():'').then(t=>draw(t.trim())).catch(()=>draw(''));
+$('tiles').innerHTML=[tile({value:'12',label:'stories done this week',icon:'check',status:'ok'}),tile({value:'3',label:'PRs in review',icon:'eye'}),tile({value:'1',label:'release waiting on you',icon:'flag',status:'watch'}),tile({value:'0',label:'sites down',icon:'alert',status:'ok'})].join('');
+$('key').innerHTML=key();
+// One [id, label] list feeds the nav; each id is on its <section> above.
+$('nav').outerHTML=GF.nav([['key-band','Status key'],['checks','Checks'],['sites','Sites'],['numbers','Numbers'],['release','Release steps'],['fix-list','Fixes']]);
+$('h1').innerHTML=heading({icon:'clock',title:'Today\'s scheduled checks',sub:'Eastern time. Each lane takes its status colour and line style.'});
+const d=day([{name:'Health check',icon:'eye',status:'ok',note:'Every 4 hours',times:[[8,5],[12,5],[16,5],[20,5]]},{name:'Backup',icon:'save',status:'watch',note:'Last run slow',times:[[2,0]]},{name:'Weekly report',icon:'chart',status:'broken',note:'Mondays · failing',times:[[9,0]],days:[1]}]);
+$('day').innerHTML=d.html;sizeNow();
+$('next').innerHTML=d.next.map(n=>next(n)).join('');
+$('h2').innerHTML=heading({icon:'folder',title:'Sites',sub:'Card border and pill carry the status.'});
+$('cards').innerHTML=[['Sample site A','ok','v2.4.0','0','99.9%'],['Sample site B','watch','v1.9.2','2','98.1%'],['Sample API','broken','v0.8.1','14','91.0%']].map(([n,s,v,e,u])=>`<div class="gf-card ${s}"><h3>${icon('folder')}${n}</h3>${pill(s)}<div class="gf-facts"><div><b>${v}</b><span>version</span></div><div class="${s==='broken'?'broken':''}"><b>${e}</b><span>errors 24 h</span></div><div><b>${u}</b><span>uptime</span></div></div><span class="gf-note">Last deploy ${time('7:42 AM')}</span></div>`).join('');
+$('h3').innerHTML=heading({icon:'chart',title:'This week in numbers'});
+$('big').innerHTML=[big({value:'12',label:'stories done',note:'up from 9'}),big({value:'3',label:'PRs in review'}),big({value:'1',label:'release waiting',note:'needs your yes',status:'watch'}),big({value:'14',label:'API errors',note:'last 24 h',status:'broken'})].join('');
+$('bars').innerHTML=bars([{label:'Sample site A',value:7},{label:'Sample site B',value:4,status:'watch'},{label:'Sample API',value:1,status:'broken'}]);
+$('h4').innerHTML=heading({icon:'map',title:'How a release happens'});
+$('steps').innerHTML=[['Merge to staging','Approved + CI green','Builder',0],['Check staging','Same day','Reviewer',0],['Release','Only on your yes','You',1]].map(([h,w,a,y],i)=>`<div class="gf-step"><span class="gf-top"><span class="gf-num ${y?'you':''}">${i+1}</span><span><h3>${h}</h3>${time(w)}</span></span><span class="gf-tags"><span>${icon('book')}release rule</span><span class="gf-actor">${a}</span></span></div>`).join('');
+$('h5').innerHTML=heading({icon:'alert',title:'2 things to fix',status:'broken'});
+$('fixes').innerHTML=[['Weekly report fails','The report task can\'t read the sheet.','agent','Re-run after the sheet fix'],['Release waiting','Staging has 4 merged stories.','you','Say yes to the release PR']].map(([h,p,k,t])=>`<div class="gf-card broken"><h3>${icon('unlink')}${h}</h3><p>${p}</p>${who(k,t)}</div>`).join('');
+}
+</script>
+</body>
+</html>
