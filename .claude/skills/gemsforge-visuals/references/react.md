@@ -1,4 +1,4 @@
-<!-- Managed by GemsForge/platform v0.13.1 (skills/gemsforge-visuals/references/react.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.18.0 (skills/gemsforge-visuals/references/react.md). Edit it there, not here. -->
 # Visual assets that are code (React + TypeScript)
 
 **When this applies:** a chart, diagram, card, social graphic, slide or mockup that lives in an app or is generated from code. Static diagrams for docs, PRs and Notion use Mermaid instead (see `../SKILL.md`).
