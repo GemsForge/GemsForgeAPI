@@ -1,4 +1,4 @@
-<!-- Managed by GemsForge/platform v0.20.1 (skills/gemsforge-visuals/references/dashboards.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.21.0 (skills/gemsforge-visuals/references/dashboards.md). Edit it there, not here. -->
 # Dashboards and status pages
 
 **What this is:** the house style for any dashboard, status page, tracker view or process map built as a web page. It comes from the [AI Workspace Jobs and Roles](https://claude.ai/artifact/5scN17eiMyLNEP8KKH4xno) page the owner approved on 13 Dec 2026 (platform #105). Every GemsForge dashboard references it.
