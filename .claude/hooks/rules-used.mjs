@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Managed by GemsForge/platform v0.18.0 (scripts/hooks/rules-used.mjs). Edit it there, not here.
+// Managed by GemsForge/platform v0.19.0 (scripts/hooks/rules-used.mjs). Edit it there, not here.
 /**
  * Records which GemsForge rules an agent used in a session, and prints the "Rules used:" line for its report.
  *
