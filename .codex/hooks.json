@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/rules-used.mjs\" record --agent Codex",
+            "command": "node -e 'const p=process.argv[1];let t=null;try{t=require(\"fs\").readFileSync(p,\"utf8\").split(\"\\r\\n\").join(\"\\n\")}catch{};if(t!==null&&require(\"crypto\").createHash(\"sha256\").update(t).digest(\"hex\")===\"06314b2d04c089c2fa35fa7868a5b8cf122683ceb4181d36c020de22798c8b54\")import(require(\"url\").pathToFileURL(p).href);else{console.error(\"GemsForge hook not run: its script is missing or changed since this hook was installed.\");process.stdin.resume()}' \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/.claude/hooks/rules-used.mjs\" record --agent Codex",
             "timeout": 10
           }
         ]

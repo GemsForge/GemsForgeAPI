@@ -2,7 +2,7 @@
 name: setup-repo-board
 description: Give a repository its own GitHub Project board and connect it to the shared sync workflow, so new stories and PRs land on the board and move through Status by themselves. Use when the owner asks to set up, create or connect a board or Project for a repository, or when a story can't join a Project because the repository has none.
 ---
-<!-- Managed by GemsForge/platform v0.20.1 (skills/setup-repo-board/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.21.0 (skills/setup-repo-board/SKILL.md). Edit it there, not here. -->
 
 # Set up a repository's board
 
