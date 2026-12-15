@@ -2,7 +2,7 @@
 name: gemsforge-posts
 description: Turns the owner's GemsForge activity recaps into two or three draft social posts in the owner's voice, saved to a styled Drive doc for the owner to edit and post. Use for "make posts from my recaps" or "what can I post this week".
 ---
-<!-- Managed by GemsForge/platform v0.18.0 (skills/gemsforge-posts/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.19.1 (skills/gemsforge-posts/SKILL.md). Edit it there, not here. -->
 
 # GemsForge posts from recaps
 

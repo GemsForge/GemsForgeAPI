@@ -1,6 +1,6 @@
 # GemsForge project agent context
 
-<!-- gemsforge:agents-block:start v0.18.0 (managed by GemsForge/platform; edit it there, not here) -->
+<!-- gemsforge:agents-block:start v0.19.1 (managed by GemsForge/platform; edit it there, not here) -->
 ## GemsForge shared rules
 
 These rules apply in every GemsForge repository and to every AI agent (Claude Code, Codex or any other). The project section of this file adds local facts: stack, commands, environments, release branch. Where the two differ, the **project section wins** for local facts, and **this block wins** for safety and approval boundaries.
@@ -30,6 +30,7 @@ The lead agent owns story creation, planning, implementation, review and the sta
 - The shared sync workflow (GemsForge/.github) sets Project status from repository state: an issue branch is `In progress`, an open PR and its story are `In review`, an approved review is `Approved`, and a merged PR and its closed story are `Done`.
 - **Review before merging.** The lead runs a distinct review pass or delegates it to a subagent. Read the issue and current diff afresh, map each acceptance criterion to evidence, check security and repository rules, run relevant checks, fix findings and retest. Record findings, checks and the verdict on the PR. Use the existing QA-PP verdict format when GitHub cannot record native approval.
 - **Merge into staging.** Once the review approves and CI is green, the lead merges with a merge commit and verifies the issue closes. No owner sign-off is needed for staging.
+- **Open PRs ready and keep going** (owner request, 15 Dec 2026, `decisions/0013`): open a story PR ready for review, never as a draft, unless a `Decision needed` item blocks it. Then review and merge it. A tool whose task ends when the PR opens (Codex) leaves it ready: the scheduled PR finisher (`agents/automations/pr-finisher.md`) reviews, fixes and merges it in a new session.
 - **The owner reviews `staging`** and approves production. Bugs the owner finds there go back to an agent as a new or reopened story.
 - **Always require explicit human approval for:** merging release PRs into `master`/`main`, releasing or deploying, closing issues other than through a merged story PR, Project or milestone changes (except the sync workflow's moves, the Builder setting a new story's milestone and Project, and the Builder setting a planned story to `Ready`), branch protection, Actions secrets or variables, credentials, production data, destructive migrations or cleanup, new major dependencies, and changes to shared policy.
 - A story PR runs through to its `staging` merge, then ends with a delivery report. An approval in one context does not carry over to the next.

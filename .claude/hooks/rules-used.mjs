@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Managed by GemsForge/platform v0.18.0 (scripts/hooks/rules-used.mjs). Edit it there, not here.
+// Managed by GemsForge/platform v0.19.1 (scripts/hooks/rules-used.mjs). Edit it there, not here.
 /**
  * Records which GemsForge rules an agent used in a session, and prints the "Rules used:" line for its report.
  *
@@ -18,7 +18,7 @@
  * Installed by GemsForge/platform `scripts/install.mjs` into `.claude/hooks/rules-used.mjs` (source:
  * `scripts/hooks/rules-used.mjs` in GemsForge/platform; edit it there). Owner decision, 13 Dec 2026, `decisions/0010`.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -130,7 +130,16 @@ export function report(cwd, session) {
   return formatLine(log, blockVersion(cwd));
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/** True when this file is the script Node was started with. Compares real paths, because macOS temp and home paths can be symlinks (/var → /private/var), which made the hook silently do nothing there. */
+function isMain() {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
   const [command, arg] = process.argv.slice(2);
   if (command === "record") {
     let input = "";

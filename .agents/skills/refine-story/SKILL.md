@@ -2,7 +2,7 @@
 name: refine-story
 description: Turn the owner's short GitHub story (Story, Outcome, optional criteria and notes) into a full Plan section before any work starts. Use when picking up a story that has no "## Plan" section, or when asked to refine, plan or groom a story.
 ---
-<!-- Managed by GemsForge/platform v0.18.0 (skills/refine-story/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.19.1 (skills/refine-story/SKILL.md). Edit it there, not here. -->
 
 # Refine a story
 
