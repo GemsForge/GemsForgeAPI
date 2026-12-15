@@ -1,8 +1,8 @@
 ---
 name: gemsforge-visuals
-description: Draw every diagram, flowchart, timeline, chart or visual asset in the GemsForge brand style without being asked. Use whenever you make a Mermaid diagram, a picture for a doc, PR, issue, Notion page or chat, or a visual built in code.
+description: Draw every diagram, flowchart, timeline, chart, dashboard or visual asset in the GemsForge brand style without being asked. Use whenever you make a Mermaid diagram, a picture for a doc, PR, issue, Notion page or chat, a dashboard or status page, or a visual built in code.
 ---
-<!-- Managed by GemsForge/platform v0.20.0 (skills/gemsforge-visuals/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.20.1 (skills/gemsforge-visuals/SKILL.md). Edit it there, not here. -->
 
 # GemsForge visuals
 
@@ -84,6 +84,7 @@ flowchart LR
 | **Notion** | The same `mermaid` code block (Notion renders it); title as bold text, caption below |
 | **Google Docs** | Render the PNG (no `--with-title`; the Doc carries the bold title and caption as text). Publish it at the portfolio Worker's unguessable `/charts/<id>.png` route (owner decision 12 Dec 2026, scannability standard §3), insert it at 482 pt wide, and keep the `.mmd` source beside the doc (repo or Notion copy) so it can be edited. **Always** add the chart's text equivalent right below it: a From / To / How table with one row per arrow (for example: *Pick a pattern* → *Write the Mermaid* → "Copy a pattern file so the theme line comes with it"). Docs can't render Mermaid, so the table is the chart's readable copy; until the route is live it stands alone, with a note above it saying the image is pending (owner rule, 12 Dec 2026, #92) |
 | **Chat, email or a standalone image** | Render with `--with-title` so the title and caption are in the picture; attach the PNG |
+| **A dashboard, status page or process map (web page or artifact)** | The dashboard kit: inline `dashboard/kit.css`, `dashboard/kit.js` and `dashboard/logo.datauri.txt`, rename the status trio in plain words, build with the `GF` helpers. Rules and page order: `references/dashboards.md`; every component: `dashboard/example.html` (owner approved the look 13 Dec 2026, #105) |
 | **An app or code-built asset** | React + TypeScript with `@gemsforge/ui` and tokens: `references/react.md` and `templates/BrandMermaid.tsx` |
 | **Client deliverable** | The client's brand, not this one (the BRAND Google Doc, "Branding by audience"). Use these patterns with the client's palette |
 
