@@ -1,11 +1,18 @@
 #!/usr/bin/env node
-// Managed by GemsForge/platform v0.18.0 (scripts/hooks/rules-used.mjs). Edit it there, not here.
+// Managed by GemsForge/platform (scripts/hooks/rules-used.mjs). Edit it there, not here.
 /**
  * Records which GemsForge rules an agent used in a session, and prints the "Rules used:" line for its report.
  *
  * Usage:
  *   node rules-used.mjs record          Claude Code PostToolUse hook (Skill and Read). Reads the hook's JSON on stdin.
- *   node rules-used.mjs report [session] Prints the line for the given session, or for the newest log in this checkout.
+ *   node rules-used.mjs record --agent Codex
+ *                                       Codex PostToolUse hook (Bash): finds rule files named in the shell command.
+ *   node rules-used.mjs report [session] Prints the line for the given session, or for the session that runs it (Codex and
+ *                                       Claude Code name theirs in the environment). A session with no log gets an
+ *                                       empty line, never another session's. Run by hand, outside both, it uses the
+ *                                       newest log in this checkout.
+ *   node rules-used.mjs report --agent "Claude Code"
+ *                                       Names the tool, for Claude Code started by Codex (see currentSession).
  *
  * `record` logs role files (`*.agent.md`), skills (the Skill tool, or a `skills/<name>/SKILL.md` read) and
  * standards (`standards/<name>.md`) to `<git dir>/gemsforge/rules-used/<session>.json`. That folder is inside `.git`,
@@ -15,10 +22,11 @@
  * `report` prints, for example:
  *   Rules used: block v0.17.0 · role builder · skills refine-story, verify-ui · standards testing · agent Claude Code
  *
- * Installed by GemsForge/platform `scripts/install.mjs` into `.claude/hooks/rules-used.mjs` (source:
+ * Installed by GemsForge/platform `scripts/install.mjs` into `.claude/hooks/rules-used.mjs`, and wired into both
+ * `.claude/settings.json` and `.codex/hooks.json` (Codex since 15 Dec 2026, #138; source:
  * `scripts/hooks/rules-used.mjs` in GemsForge/platform; edit it there). Owner decision, 13 Dec 2026, `decisions/0010`.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,6 +72,29 @@ export function classify(toolName, toolInput = {}) {
   return null;
 }
 
+/** Tool names that mean "a shell command" (Codex reports shell and unified exec calls as `Bash`). */
+const SHELL_TOOLS = new Set(["Bash", "shell", "exec_command"]);
+
+/**
+ * Classifies one tool call into every rule file it touched. A `Read` or `Skill` call gives at most one; a shell
+ * command (how Codex opens files, for example `sed -n 1,80p .github/agents/builder.agent.md`) can name several.
+ */
+export function classifyAll(toolName, toolInput = {}) {
+  if (!SHELL_TOOLS.has(toolName)) {
+    const hit = classify(toolName, toolInput);
+    return hit ? [hit] : [];
+  }
+  const command = Array.isArray(toolInput?.command) ? toolInput.command.join(" ") : String(toolInput?.command ?? "");
+  const hits = [];
+  const add = (kind, name) => {
+    if (!hits.some((h) => h.kind === kind && h.name === name)) hits.push({ kind, name });
+  };
+  for (const m of command.matchAll(/([\w.-]+)\.agent\.md(?![\w.-])/g)) add("roles", m[1]);
+  for (const m of command.matchAll(/(?:^|[\s"'/=])skills\/([\w.-]+)\/SKILL\.md(?![\w.-])/g)) add("skills", m[1]);
+  for (const m of command.matchAll(/(?:^|[\s"'/=])standards\/([\w.-]+)\.md(?![\w.-])/g)) add("standards", m[1]);
+  return hits;
+}
+
 /** Reads a session log, or returns null when it is missing or unreadable (a damaged log is treated as empty). */
 function readLog(path) {
   try {
@@ -74,15 +105,19 @@ function readLog(path) {
   }
 }
 
-/** Adds one hook event to its session log. Returns the log path, or null when nothing was recorded. */
-export function record(event) {
-  const hit = classify(event?.tool_name, event?.tool_input);
+/**
+ * Adds one hook event to its session log. `agent` names the tool that ran it ("Codex" from the Codex hook; Claude Code
+ * when omitted). Returns the log path, or null when nothing was recorded.
+ */
+export function record(event, agent) {
+  const hits = classifyAll(event?.tool_name, event?.tool_input);
   const session = String(event?.session_id ?? "").replace(/[^\w.-]/g, "");
-  if (!hit || !session) return null;
+  if (!hits.length || !session) return null;
   const dir = logDir(event.cwd || process.cwd());
   const path = join(dir, `${session}.json`);
   const log = (existsSync(path) && readLog(path)) || { session, started: new Date().toISOString(), roles: [], skills: [], standards: [] };
-  if (!log[hit.kind].includes(hit.name)) log[hit.kind].push(hit.name);
+  for (const hit of hits) if (!log[hit.kind].includes(hit.name)) log[hit.kind].push(hit.name);
+  if (agent) log.agent = agent;
   log.updated = new Date().toISOString();
   mkdirSync(dir, { recursive: true });
   writeFileSync(path, `${JSON.stringify(log, null, 2)}\n`);
@@ -115,8 +150,25 @@ export function formatLine(log, version, agent = "Claude Code") {
   return `Rules used: ${parts.join(" · ")}`;
 }
 
-/** Returns the report line for a session id, or for the newest log in this checkout when none is given. */
-export function report(cwd, session) {
+/**
+ * The session that is running this script, from the environment: `{ session, agent }`, or `{}` outside both tools. Both ids
+ * equal the `session_id` in that tool's hook events. When one tool starts the other, the inner one inherits both ids and
+ * nothing in them says which is inner. Codex wins then, because Claude Code starting Codex is the usual case here; Claude
+ * Code started by Codex passes `agent` ("Claude Code") to choose its own.
+ */
+export function currentSession(env = process.env, agent) {
+  const sessions = [
+    { session: env.CODEX_THREAD_ID, agent: "Codex" },
+    { session: env.CLAUDE_CODE_SESSION_ID, agent: "Claude Code" },
+  ];
+  return sessions.find((s) => s.session && (!agent || s.agent === agent)) ?? {};
+}
+
+/**
+ * Returns the report line for a session id, or for the newest log in this checkout when none is given. `agent` is the
+ * name to print when the log doesn't hold one.
+ */
+export function report(cwd, session, agent) {
   const dir = logDir(cwd);
   let path = session ? join(dir, `${String(session).replace(/[^\w.-]/g, "")}.json`) : null;
   if (!path && existsSync(dir)) {
@@ -127,27 +179,42 @@ export function report(cwd, session) {
     path = newest ?? null;
   }
   const log = path && existsSync(path) ? readLog(path) : null;
-  return formatLine(log, blockVersion(cwd));
+  return formatLine(log, blockVersion(cwd), log?.agent || agent);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [command, arg] = process.argv.slice(2);
+/** True when this file is the script Node was started with. Compares real paths, because macOS temp and home paths can be symlinks (/var → /private/var), which made the hook silently do nothing there. */
+function isMain() {
+  try {
+    return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
+  const [command, ...rest] = process.argv.slice(2);
+  const flag = rest.indexOf("--agent");
+  const agent = flag >= 0 ? rest.splice(flag, 2)[1] : undefined;
   if (command === "record") {
     let input = "";
     process.stdin.setEncoding("utf8");
     process.stdin.on("data", (chunk) => (input += chunk));
     process.stdin.on("end", () => {
       try {
-        record(JSON.parse(input));
+        record(JSON.parse(input), agent);
       } catch {
         // A hook must never break the agent's tool call.
       }
       process.exit(0);
     });
   } else if (command === "report") {
-    console.log(report(process.cwd(), arg ?? process.env.CLAUDE_SESSION_ID));
+    const current = currentSession(process.env, agent);
+    const session = rest[0] ?? current.session;
+    // A named tool with no session id of its own gets an empty line, not the newest log.
+    const line = report(process.cwd(), session ?? (agent ? "none" : undefined), session === current.session ? (current.agent ?? agent) : agent);
+    console.log(line);
   } else {
-    console.error("Usage: node rules-used.mjs record | report [session-id]");
+    console.error("Usage: node rules-used.mjs record [--agent <name>] | report [session-id] [--agent <name>]");
     process.exit(2);
   }
 }
