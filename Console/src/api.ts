@@ -98,6 +98,36 @@ export interface RecordBodyExcerpt {
   updatedAt: string | null;
 }
 
+/** One profile answer: text, or a list of texts (#631). */
+export type ProfileAnswer = string | string[];
+export type ProfileSection = Record<string, ProfileAnswer>;
+
+export interface GemProfile {
+  schemaVersion: string;
+  sections: Record<string, ProfileSection>;
+  revision: number;
+  updatedAt: string | null;
+}
+
+export interface GemLook {
+  schemaVersion: string;
+  look: ProfileSection;
+  revision: number;
+  updatedAt: string | null;
+}
+
+export interface GemCompanionInput {
+  name: string;
+  kind: string;
+  details: string | null;
+}
+
+export interface GemCompanion extends GemCompanionInput {
+  id: string;
+  revision: number;
+  updatedAt: string | null;
+}
+
 export interface NotionImportPreview {
   readOnly: boolean;
   expiresAt: string;
@@ -168,6 +198,21 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  getGemProfile: (signal?: AbortSignal) => request<GemProfile>("/gem-profile", { signal }),
+  saveGemProfile: (profile: Pick<GemProfile, "schemaVersion" | "sections"> & { baseRevision: number }) =>
+    request<GemProfile>("/gem-profile", { method: "PUT", body: JSON.stringify(profile) }),
+  getGemLook: (signal?: AbortSignal) => request<GemLook>("/gem-look", { signal }),
+  saveGemLook: (look: Pick<GemLook, "schemaVersion" | "look"> & { baseRevision: number }) =>
+    request<GemLook>("/gem-look", { method: "PUT", body: JSON.stringify(look) }),
+  listGemCompanions: (signal?: AbortSignal) => request<GemCompanion[]>("/gem-companions", { signal }),
+  createGemCompanion: (companion: GemCompanionInput) =>
+    request<GemCompanion>("/gem-companions", { method: "POST", body: JSON.stringify(companion) }),
+  updateGemCompanion: (id: string, companion: GemCompanionInput & { baseRevision: number }) =>
+    request<GemCompanion>(`/gem-companions/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(companion),
+    }),
+  deleteGemCompanion: (id: string) => request<null>(`/gem-companions/${encodeURIComponent(id)}`, { method: "DELETE" }),
   previewNotionImport: (signal?: AbortSignal) => request<NotionImportPreview>("/notion-import/preview", { signal }),
   getTableView: (tableName: string, viewType: SavedTableViewInput["viewType"], signal?: AbortSignal) =>
     request<SavedTableView>(`/table-views/${encodeURIComponent(tableName)}/${encodeURIComponent(viewType)}`, {

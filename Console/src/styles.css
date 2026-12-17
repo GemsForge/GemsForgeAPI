@@ -7779,3 +7779,231 @@ dialog {
     --gem-room-panel-opacity: 100%;
   }
 }
+
+/* Create My Gem: sections, avatar and choices (#632) */
+.create-my-gem {
+  display: grid;
+  gap: 1rem;
+}
+.gem-studio-rail ol {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+.gem-studio-rail li {
+  flex: none;
+  padding: 0;
+}
+.gem-room-button {
+  min-height: 44px;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--gem-room-gold);
+  border-radius: 0.5rem;
+  background: var(--gem-room-forest);
+  color: var(--gem-room-cream);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gem-room-button:hover:not(:disabled),
+.gem-room-button[aria-current="step"] {
+  border-color: var(--gem-room-lime);
+  color: var(--gem-room-lime);
+}
+.gem-room-button[aria-current="step"] {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.gem-room-button:disabled {
+  border-color: transparent;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.gem-studio-avatar {
+  min-width: 0;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--gem-room-cream); /* stays light where the backdrop turns dark, as it scrolls with the page */
+  color: var(--gem-room-charcoal);
+}
+.gem-studio-avatar .avatar-viewer {
+  max-width: none;
+}
+.gem-studio-avatar .avatar-stage {
+  width: 100%;
+  border: 0;
+  background: radial-gradient(
+    ellipse 45% 7% at 50% 92%,
+    var(--gem-room-gold),
+    color-mix(in srgb, var(--gem-room-cream) 60%, transparent) 70%
+  );
+}
+.gem-studio-avatar .avatar-status {
+  color: inherit;
+}
+.avatar-outfits button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.avatar-outfit-picture {
+  width: 2.25rem;
+  height: 3rem;
+  object-fit: contain;
+}
+.gem-studio-choices {
+  gap: 1.5rem;
+}
+.gem-studio-choices h3:focus {
+  outline: none;
+}
+.gem-question {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 1rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--gem-room-gold);
+}
+.gem-question > label,
+.gem-question legend {
+  padding: 0;
+  color: var(--gem-room-cream);
+  font-weight: 600;
+}
+.gem-question legend {
+  float: left;
+  width: 100%;
+}
+.gem-question-tag {
+  display: inline-block;
+  color: var(--gem-room-gold);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.gem-room-panel .gem-question-help {
+  font-size: 0.875rem;
+}
+.gem-question :is(input:not([type="radio"], [type="checkbox"]), textarea) {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--gem-room-gold);
+  border-radius: 0.5rem;
+  background: var(--gem-room-cream);
+  color: var(--gem-room-charcoal);
+  font: inherit;
+}
+.gem-question-other {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  font-size: 0.875rem;
+}
+.gem-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.gem-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--gem-room-gold);
+  border-radius: 999px;
+  color: var(--gem-room-cream);
+  cursor: pointer;
+}
+.gem-choice:has(:checked) {
+  border-color: var(--gem-room-lime);
+  color: var(--gem-room-lime);
+}
+.gem-choice:has(:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.gem-choice input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--gem-room-lime);
+}
+.gem-swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--gem-room-cream);
+  border-radius: 50%;
+}
+.gem-companions {
+  width: 100%;
+}
+.gem-companion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.gem-companion-form {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+}
+.gem-companion-form label {
+  display: grid;
+  gap: 0.35rem;
+}
+.gem-studio-footer,
+.gem-studio-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.gem-studio-footer {
+  position: sticky;
+  bottom: 0.5rem;
+  z-index: 1;
+  padding: 0.5rem 1rem;
+  background: var(--gem-room-forest); /* solid: choices scroll under it */
+}
+.gem-studio-choices :is(input, textarea, button) {
+  scroll-margin-block: 1rem 6rem; /* keeps a focused control clear of the footer */
+}
+.gem-studio .gem-room-panel :is(input, textarea, button, h3):focus-visible {
+  outline: 3px solid;
+  outline-color: var(--gem-room-lime) !important;
+  outline-offset: 2px;
+}
+@media (max-width: 899px) {
+  .gem-studio-avatar .avatar-stage {
+    max-height: 45vh;
+  }
+}
+@media (min-width: 1200px) {
+  .gem-studio {
+    grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: start;
+  }
+  .gem-studio-rail ol {
+    flex-direction: column;
+  }
+  .gem-studio-rail button {
+    width: 100%;
+    text-align: left;
+  }
+  .gem-studio-avatar {
+    position: sticky;
+    top: 1rem;
+  }
+  .gem-studio-footer {
+    grid-column: 1 / -1;
+  }
+}

@@ -40,6 +40,24 @@ still shows while loading, without WebGL and on load errors. Auto-spin follows
 the manifest and is always off under reduced motion. Rooms stay rendered images
 (owner decision, 16 Dec 2026). The shipped files are CC0 placeholders.
 
+Beside the avatar are five of the survey's sections (#632). Their questions come
+from `schemas/gem-life/profile/questions.json` at build time, so the survey and the
+screen can't differ. `useProfileDraft` keeps unsaved answers and saves them:
+
+| Section                                                              | Saved to                            |
+| -------------------------------------------------------------------- | ----------------------------------- |
+| Your look                                                            | `PUT /gem-look`                     |
+| You, Culture & heritage, Priorities & aspirations, Home & companions | `PUT /gem-profile`                  |
+| The companion list                                                   | `/gem-companions`, one request each |
+
+- **Saving:** moving to another section saves, and so does **Save**. Look and facts
+  are separate requests, so one can fail without losing the other.
+- **Kept as they are:** the health and privacy answers have no screen here and are
+  sent back unchanged.
+- **Outfits** are for trying on; the profile has no field for a chosen outfit.
+- **A new look on the model** needs a new render. The page says so when the
+  manifest's `built_for_look` differs from the saved look.
+
 **Rooms (`/my-space`, #630):** a room is a picture with real links over it, and
 every link opens an existing route. `features/gem-life/` holds the shared parts:
 `scene.ts` reads a room's files, `SceneStage` draws the picture, the phone chips

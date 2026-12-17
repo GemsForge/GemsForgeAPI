@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { api, APIError } from "../../api";
 import { CreateMyGemPage } from "./CreateMyGemPage";
 import { parseAvatarManifest } from "./avatarManifest";
 
@@ -21,14 +23,23 @@ const sample = {
   ],
 };
 
-const renderPage = () =>
-  render(
+// The avatar works before the profile tables exist, so these tests run with the profile not set up.
+const renderPage = () => {
+  vi.spyOn(api, "getGemProfile").mockRejectedValue(new APIError("Not set up.", 503));
+  vi.spyOn(api, "getGemLook").mockRejectedValue(new APIError("Not set up.", 503));
+  return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <CreateMyGemPage />
+      <MemoryRouter>
+        <CreateMyGemPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
+};
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("avatar manifest", () => {
   it("uses the schema's defaults when the manifest has no viewer settings", () => {
@@ -46,7 +57,7 @@ describe("avatar manifest", () => {
   it("shows the manifest's outfit on the page", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(sample))));
     renderPage();
-    expect(screen.getByRole("status")).toHaveTextContent("Loading your avatar");
+    expect(screen.getByText("Loading your avatar…")).toHaveAttribute("role", "status");
     expect(await screen.findByRole("img", { name: "Your Gem, wearing Cardigan" })).toBeInTheDocument();
   });
 
