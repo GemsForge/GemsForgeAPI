@@ -22,10 +22,13 @@ remain required; no API account authentication is implied.
 
 The API serves the packaged UI at `/app`, keeping API URLs at their existing
 root paths. BrowserRouter uses the build's `/app/` base. Hashed `assets/` files
-are immutable for one year; HTML is revalidated. Missing assets return 404;
+are immutable for one year; HTML and the `gem-life/` avatar and room files are
+revalidated. The app's own files load without a session, because the sign-in page
+is one of them; every API route still needs one. Missing assets return 404;
 missing bundles return an actionable 503. Traversal/symlink escapes outside the
 bundle are rejected. Never point the assets setting at a personal-data folder.
-Content policy allows only same-origin scripts/connections and scoped previews.
+Content policy allows only same-origin scripts/connections, scoped previews and `blob:` reads,
+which the 3D viewer needs for textures packed inside a GLB.
 Rebuild to change the bundle; do not overwrite shipped hashed files in place.
 
 For route tests: `swift test --filter GemLifeAssetRouteTests`. These use temporary
