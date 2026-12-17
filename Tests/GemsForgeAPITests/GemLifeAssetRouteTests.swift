@@ -20,10 +20,14 @@ final class GemLifeAssetRouteTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         try Data("<html>Gem Life</html>".utf8).write(to: directory.appendingPathComponent("index.html"))
         try Data("console.log('bundle')".utf8).write(to: directory.appendingPathComponent("assets/index-test.js"))
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("gem-life/avatar"), withIntermediateDirectories: true)
+        try Data("{\"id\":\"sample-gem\"}".utf8).write(to: directory.appendingPathComponent("gem-life/avatar/avatar.json"))
+        try Data("glTF".utf8).write(to: directory.appendingPathComponent("gem-life/avatar/sample.glb"))
         let outside = FileManager.default.temporaryDirectory.appendingPathComponent("gemlife-outside-\(UUID().uuidString).js")
         try Data("not a packaged asset".utf8).write(to: outside)
         defer { try? FileManager.default.removeItem(at: outside) }
         try FileManager.default.createSymbolicLink(at: directory.appendingPathComponent("assets/escape.js"), withDestinationURL: outside)
+        try FileManager.default.createSymbolicLink(at: directory.appendingPathComponent("gem-life/escape.json"), withDestinationURL: outside)
         try await withApp(configure: { app in registerGemLifeAssetRoutes(app, directory: directory.path) }) { app in
             try await app.test(.GET, "app/education", beforeRequest: { request in request.headers.replaceOrAdd(name: "Accept", value: "text/html") }) { response in
                 XCTAssertEqual(response.status, .ok)
@@ -38,7 +42,17 @@ final class GemLifeAssetRouteTests: XCTestCase {
                 XCTAssertEqual(response.headers.first(name: "Cache-Control"), "public, max-age=31536000, immutable")
                 XCTAssertEqual(response.headers.first(name: "X-Content-Type-Options"), "nosniff")
             }
-            for path in ["app/assets/missing.js", "app/assets/%2e%2e/%2e%2e/private.txt", "app/assets/escape.js", "app/private.txt"] {
+            try await app.test(.GET, "app/gem-life/avatar/avatar.json") { response in
+                XCTAssertEqual(response.status, .ok)
+                XCTAssertTrue(response.body.string.contains("sample-gem"))
+                XCTAssertEqual(response.headers.first(name: "Cache-Control"), "no-cache")
+                XCTAssertEqual(response.headers.first(name: "X-Content-Type-Options"), "nosniff")
+            }
+            try await app.test(.GET, "app/gem-life/avatar/sample.glb") { response in
+                XCTAssertEqual(response.status, .ok)
+                XCTAssertEqual(response.headers.first(name: "Content-Type"), "model/gltf-binary")
+            }
+            for path in ["app/gem-life/missing.glb", "app/gem-life/avatar", "app/gem-life/%2e%2e/%2e%2e/private.txt", "app/gem-life/escape.json", "app/assets/missing.js", "app/assets/%2e%2e/%2e%2e/private.txt", "app/assets/escape.js", "app/private.txt"] {
                 try await app.test(.GET, path) { response in XCTAssertEqual(response.status, .notFound) }
             }
         }
