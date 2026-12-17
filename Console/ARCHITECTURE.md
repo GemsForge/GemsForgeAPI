@@ -28,6 +28,15 @@ existing tables are added from Live Schema.
 Hub-scoped `TableViews` metadata controls which pages appear in the shared
 sidebar.
 
+**Create My Gem (`/my-gem`, #621):** a bespoke screen, an exception to the table
+workspace, because a live 3D avatar is not a table. `features/my-gem/AvatarViewer`
+wraps `<model-viewer>` (`@google/model-viewer`, loaded only on this screen) and
+reads `<outfit>.glb` plus a same-named `<outfit>.png` still from one base folder,
+by default `public/gem-life/avatar/`. Outfit ids are the slug of the Blender
+`Outfit.<name>` collection. The still shows while loading, without WebGL and on
+load errors; auto-spin is off under reduced motion. Rooms stay rendered images
+(owner decision, 16 Dec 2026). The shipped files are CC0 placeholders.
+
 Use router links for web navigation. Direct links and history navigation use the
 same query keys. Unknown paths/IDs show not-found; pending requests and failures
 have loading/retry states. Screen render failures are caught inside `AppShell`.

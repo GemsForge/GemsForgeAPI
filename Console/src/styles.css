@@ -7512,3 +7512,43 @@ dialog {
 ):focus-visible {
   outline-color: var(--fieldFocus, var(--mint)) !important;
 }
+
+/* Create My Gem: live 3D avatar viewer (#621) */
+.avatar-viewer {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 40rem;
+}
+.avatar-stage {
+  aspect-ratio: 3 / 4;
+  max-height: 70vh;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--panel);
+  overflow: hidden;
+}
+.avatar-model,
+.avatar-still {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  --poster-color: transparent;
+}
+.avatar-status:empty {
+  display: none;
+}
+.avatar-controls,
+.avatar-turn,
+.avatar-outfits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.avatar-controls {
+  column-gap: 1.5rem;
+}
+.avatar-outfits [aria-pressed="true"] {
+  border-color: var(--mint);
+  background: var(--panel-light);
+}
