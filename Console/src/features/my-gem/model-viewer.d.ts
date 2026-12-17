@@ -8,6 +8,7 @@ type ModelViewerAttributes = DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTML
   exposure?: string;
   "camera-controls"?: boolean;
   "camera-orbit"?: string;
+  "camera-target"?: string;
   "interaction-prompt"?: string;
   "shadow-intensity"?: string;
   "auto-rotate"?: boolean;

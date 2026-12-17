@@ -1,12 +1,9 @@
-import { AvatarViewer, type AvatarOutfit } from "./AvatarViewer";
-
-/** Outfits shipped as placeholders until the owner's Blender avatar replaces them (#621). */
-export const placeholderOutfits: AvatarOutfit[] = [
-  { id: "cardigan", label: "Cardigan" },
-  { id: "athletic", label: "Athletic" },
-];
+import { AvatarViewer } from "./AvatarViewer";
+import { useAvatarManifestQuery } from "./avatarManifest";
 
 export function CreateMyGemPage() {
+  const manifest = useAvatarManifestQuery();
+
   return (
     <div className="create-my-gem">
       <div className="content-heading">
@@ -15,7 +12,18 @@ export function CreateMyGemPage() {
           <p className="muted">Turn your avatar and try each outfit.</p>
         </div>
       </div>
-      <AvatarViewer label="Your Gem" outfits={placeholderOutfits} />
+      {manifest.data ? (
+        <AvatarViewer label="Your Gem" manifest={manifest.data} />
+      ) : manifest.error ? (
+        <div role="alert">
+          <p>Your avatar's outfits couldn't be loaded.</p>
+          <button type="button" className="secondary-button" onClick={() => void manifest.refetch()}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        <p role="status">Loading your avatar…</p>
+      )}
     </div>
   );
 }

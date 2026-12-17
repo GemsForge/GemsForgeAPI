@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0.0",
+  "id": "placeholder-gem",
+  "alt_text": "Placeholder Gem, a simple stylised figure, standing",
+  "default_outfit": "cardigan",
+  "outfits": [
+    {
+      "id": "cardigan",
+      "label": "Cardigan",
+      "model": {
+        "relative_path": "gem-life/avatar/cardigan.glb",
+        "mime_type": "model/gltf-binary",
+        "byte_size": 71220
+      },
+      "still": { "relative_path": "gem-life/avatar/cardigan.png", "mime_type": "image/png", "byte_size": 156352 },
+      "scenes": ["my-space", "create-my-gem"]
+    },
+    {
+      "id": "athletic",
+      "label": "Athletic",
+      "model": {
+        "relative_path": "gem-life/avatar/athletic.glb",
+        "mime_type": "model/gltf-binary",
+        "byte_size": 71216
+      },
+      "still": { "relative_path": "gem-life/avatar/athletic.png", "mime_type": "image/png", "byte_size": 157523 },
+      "scenes": ["health"]
+    }
+  ],
+  "viewer": { "turntable": true, "auto_rotate": true },
+  "source": { "tool": "blender", "tool_version": "5.3.43", "exporter": "gemlife_export_avatar.py" }
+}
