@@ -3,6 +3,7 @@ import {
   BriefcaseBusiness,
   DoorOpen,
   Gem,
+  GlassWater,
   GraduationCap,
   Laptop,
   Palette,
@@ -21,6 +22,7 @@ const icons: Readonly<Record<string, LucideIcon>> = {
   receipts: ReceiptText,
   "paint-swatches": Palette,
   mirror: ScanFace,
+  "water-bottle": GlassWater,
 };
 
 export const sceneIcon = (objectID: string): LucideIcon => icons[objectID] ?? Gem;

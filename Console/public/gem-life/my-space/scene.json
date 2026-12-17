@@ -70,6 +70,15 @@
       }
     },
     {
+      "id": "water-bottle",
+      "label": "Water bottle · Health and Wellness",
+      "hint": "Your wellness log and targets",
+      "action": {
+        "kind": "route",
+        "to": "/health-wellness"
+      }
+    },
+    {
       "id": "receipts",
       "label": "Receipts · Expense Tracker",
       "hint": "What you spent",

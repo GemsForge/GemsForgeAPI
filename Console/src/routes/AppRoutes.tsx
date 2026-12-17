@@ -53,6 +53,9 @@ const CreateMyGemPage = lazy(() =>
 const MySpacePage = lazy(() =>
   import("../features/my-space/MySpacePage").then((module) => ({ default: module.MySpacePage })),
 );
+const HealthWellnessPage = lazy(() =>
+  import("../features/health/HealthWellnessPage").then((module) => ({ default: module.HealthWellnessPage })),
+);
 const WireframeDemoView = lazy(() =>
   import("../features/workspace/WireframeDemoView").then((module) => ({ default: module.WireframeDemoView })),
 );
@@ -335,6 +338,14 @@ export function AppRoutes() {
             element={
               <ShellPage>
                 <MySpacePage />
+              </ShellPage>
+            }
+          />
+          <Route
+            path="health-wellness"
+            element={
+              <ShellPage>
+                <HealthWellnessPage />
               </ShellPage>
             }
           />
