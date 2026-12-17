@@ -50,6 +50,12 @@ export const gemColors = {
   wireframeGoldLight: "#f3ead6",
   // Field outlines reach 3:1 (WCAG 1.4.11) on every wireframe surface and stay below the focus colour.
   wireframeFieldBorder: "#857f6b",
+  // Gem Life Console rooms (design/DESIGN-BRIEF.md, section 5).
+  gemRoomForest: "#173526",
+  gemRoomGold: "#d5b66c",
+  gemRoomLime: "#a8e83c",
+  gemRoomCream: "#e6dfc9",
+  gemRoomCharcoal: "#303a35",
   lightCanvas: "#f3f8f7",
   lightInk: "#12252b",
   lightBorder: "#c2d4d1",

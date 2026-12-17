@@ -50,6 +50,9 @@ const WorkspaceView = lazy(() =>
 const CreateMyGemPage = lazy(() =>
   import("../features/my-gem/CreateMyGemPage").then((module) => ({ default: module.CreateMyGemPage })),
 );
+const MySpacePage = lazy(() =>
+  import("../features/my-space/MySpacePage").then((module) => ({ default: module.MySpacePage })),
+);
 const WireframeDemoView = lazy(() =>
   import("../features/workspace/WireframeDemoView").then((module) => ({ default: module.WireframeDemoView })),
 );
@@ -324,6 +327,14 @@ export function AppRoutes() {
             element={
               <ShellPage>
                 <CreateMyGemPage />
+              </ShellPage>
+            }
+          />
+          <Route
+            path="my-space"
+            element={
+              <ShellPage>
+                <MySpacePage />
               </ShellPage>
             }
           />

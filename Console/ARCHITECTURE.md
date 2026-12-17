@@ -40,6 +40,22 @@ still shows while loading, without WebGL and on load errors. Auto-spin follows
 the manifest and is always off under reduced motion. Rooms stay rendered images
 (owner decision, 16 Dec 2026). The shipped files are CC0 placeholders.
 
+**Rooms (`/my-space`, #630):** a room is a picture with real links over it, and
+every link opens an existing route. `features/gem-life/` holds the shared parts:
+`scene.ts` reads a room's files, `SceneStage` draws the picture, the phone chips
+and the List view. Each room's files are in `public/gem-life/<room>/`:
+
+- `scene.json` names the pictures, the objects, what each opens and the outfit.
+  Tab follows the order of its `objects`.
+- `hotspots.json` places each object on the desktop and phone pictures.
+- **To swap the gradients for renders:** put the new PNG or WebP files in the same
+  folder, update `backgrounds` in `scene.json` (path, type, size) and replace
+  `hotspots.json` with the one exported for that render. No code changes.
+- A new room also needs a route in `AppRoutes` and an entry in `sceneRoutes`.
+
+My Space's Today panel reads the same query hooks as the Workspace and stores
+nothing of its own.
+
 Use router links for web navigation. Direct links and history navigation use the
 same query keys. Unknown paths/IDs show not-found; pending requests and failures
 have loading/retry states. Screen render failures are caught inside `AppShell`.
