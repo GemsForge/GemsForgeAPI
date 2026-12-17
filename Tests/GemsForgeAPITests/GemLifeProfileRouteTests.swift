@@ -51,7 +51,7 @@ final class GemLifeProfileRouteTests: XCTestCase {
 
             let look: AvatarLookResponse = try await self.send(
                 app, .PUT, "gem-look", token,
-                AvatarLookRequest(schemaVersion: "1.0.0", look: ["skin_depth": .text("deep")], baseRevision: 0)
+                AvatarLookRequest(schemaVersion: "1.1.0", look: ["skin_depth": .text("deep")], baseRevision: 0)
             )
             XCTAssertEqual(look.revision, 1)
             let staleLook: AvatarLookResponse = try await self.send(

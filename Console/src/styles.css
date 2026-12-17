@@ -7975,8 +7975,8 @@ dialog {
   padding: 0.5rem 1rem;
   background: var(--gem-room-forest); /* solid: choices scroll under it */
 }
-.gem-studio-choices :is(input, textarea, button) {
-  scroll-margin-block: 1rem 6rem; /* keeps a focused control clear of the footer */
+html:has(.gem-studio) {
+  scroll-padding-bottom: 8rem; /* keeps a focused control, or the line being typed, clear of the footer */
 }
 .gem-room-panel :is(input, textarea, button, h3):focus-visible {
   outline: 3px solid;

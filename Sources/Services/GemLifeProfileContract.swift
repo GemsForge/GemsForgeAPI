@@ -39,8 +39,8 @@ typealias ProfileSection = [String: ProfileAnswer]
 /// The fields and values of `schemas/gem-life/profile/profile.schema.json`, as the API enforces them.
 /// `GemLifeProfileContractTests` fails when this and the schema file differ.
 enum GemLifeProfileContract {
-    static let currentVersion = "1.0.0"
-    static let supportedVersions: Set<String> = ["1.0.0"]
+    static let currentVersion = "1.1.0"
+    static let supportedVersions: Set<String> = ["1.0.0", "1.1.0"]
     /// Cosmetic, and stored apart from the facts.
     static let lookSection = "look"
 

@@ -9,7 +9,7 @@
 | File | Describes | Written by |
 |---|---|---|
 | **[common.schema.json](common.schema.json)** | Shared pieces: slugs, app links, assets (mirrors `FileMetadata`), bindings, source tags | Hand |
-| **[profile/profile.schema.json](profile/profile.schema.json)** | Your profile, with `look` kept apart from facts | `profile/gen.py` from `profile/questions.json` |
+| **[profile/profile.schema.json](profile/profile.schema.json)** | Your profile, with `look` kept apart from facts | `profile/gen.py`, which also writes `profile/questions.json` |
 | **[avatar.schema.json](avatar.schema.json)** | One GLB per outfit, a still image per outfit, viewer framing | Hand, from `gemlife_export_avatar.py` output |
 | **[scene.schema.json](scene.schema.json)** | A room: backgrounds per camera, outfit, clickable objects, HUD | Hand |
 | **[hotspots.schema.json](hotspots.schema.json)** | Click areas per camera, as fractions of the image | `gemlife_click_areas.py` |
@@ -49,6 +49,13 @@ flowchart LR
 - **Links stay in the app:** actions open a Console route, a panel on a Table View, or another scene. **Example:** `https://…` fails.
 - **Portable paths only:** assets are relative paths from the asset root, never absolute or `..`. **Example:** `/Users/…/avatar.glb` fails.
 - **Every object works without the picture:** the scene's `objects` list is the Tab order and the List view. **Example:** each hotspot id must match an object.
+
+## The profile survey
+
+**To change a question:** edit `profile/gen.py`, raise `VERSION`, then run `python3 gen.py` in `profile/`. Never edit the two JSON files by hand.
+
+- **Version 1.1.0:** adds microlocs, loc bob, curly locs, low bun and bang sweep to the hair styles. Answers saved as 1.0.0 stay valid.
+- **"Other" answers:** `other_separators` in `questions.json` says where typed answers split: a semicolon or a new line, never a comma. **Example:** `Half-up, half-down; Ponytail` is two answers.
 
 ## Check them
 
