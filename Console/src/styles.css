@@ -7897,6 +7897,7 @@ dialog {
   border-radius: 0.5rem;
   background: var(--gem-room-cream);
   color: var(--gem-room-charcoal);
+  color-scheme: light; /* keeps the browser's own date and number controls dark on cream */
   font: inherit;
 }
 .gem-question-other {
@@ -7944,18 +7945,18 @@ dialog {
 .gem-companions {
   width: 100%;
 }
-.gem-companion-actions {
+.gem-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
-.gem-companion-form {
+.gem-form {
   display: grid;
   gap: 0.75rem;
   width: 100%;
 }
-.gem-companion-form label {
+.gem-form label {
   display: grid;
   gap: 0.35rem;
 }
@@ -7977,7 +7978,7 @@ dialog {
 .gem-studio-choices :is(input, textarea, button) {
   scroll-margin-block: 1rem 6rem; /* keeps a focused control clear of the footer */
 }
-.gem-studio .gem-room-panel :is(input, textarea, button, h3):focus-visible {
+.gem-room-panel :is(input, textarea, button, h3):focus-visible {
   outline: 3px solid;
   outline-color: var(--gem-room-lime) !important;
   outline-offset: 2px;
@@ -8006,4 +8007,57 @@ dialog {
   .gem-studio-footer {
     grid-column: 1 / -1;
   }
+}
+
+/* Health and Wellness (#633) */
+.gem-room-panel > .gem-question:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.gem-room > :only-child {
+  grid-column: 1 / -1;
+}
+.gem-health-measures h4 {
+  margin: 0;
+}
+.gem-health-measures {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+}
+.gem-health-measures li {
+  display: grid;
+  justify-content: start;
+  gap: 0.25rem;
+}
+.gem-health-number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+}
+.gem-health-number strong {
+  font-size: 1.25rem;
+}
+.gem-health-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+@media (min-width: 1200px) {
+  .gem-health {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.gem-form-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.gem-form label.gem-choice {
+  display: inline-flex;
 }

@@ -36,6 +36,20 @@
           "cutout": "desktop/cutouts/paint-swatches.png"
         },
         {
+          "id": "water-bottle",
+          "label": "Water bottle · Health and Wellness",
+          "link": "/health-wellness",
+          "bbox": [0.25, 0.74, 0.2, 0.2],
+          "polygon": [
+            [0.25, 0.74],
+            [0.45, 0.74],
+            [0.45, 0.94],
+            [0.25, 0.94]
+          ],
+          "depth": 2.4,
+          "cutout": "desktop/cutouts/water-bottle.png"
+        },
+        {
           "id": "receipts",
           "label": "Receipts · Expense Tracker",
           "link": "/transactions",
@@ -166,6 +180,20 @@
           ],
           "depth": 2.8,
           "cutout": "phone/cutouts/receipts.png"
+        },
+        {
+          "id": "water-bottle",
+          "label": "Water bottle · Health and Wellness",
+          "link": "/health-wellness",
+          "bbox": [0.64, 0.64, 0.32, 0.1],
+          "polygon": [
+            [0.64, 0.64],
+            [0.96, 0.64],
+            [0.96, 0.74],
+            [0.64, 0.74]
+          ],
+          "depth": 3.0,
+          "cutout": "phone/cutouts/water-bottle.png"
         },
         {
           "id": "laptop",

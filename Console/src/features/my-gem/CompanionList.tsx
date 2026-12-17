@@ -45,7 +45,7 @@ export function CompanionList({ surveyAnswer }: { surveyAnswer?: string }) {
                 {companion.details ? ` · ${companion.details}` : null}
               </span>
               {confirming === companion.id ? (
-                <span role="group" aria-label={`Delete ${companion.name}?`} className="gem-companion-actions">
+                <span role="group" aria-label={`Delete ${companion.name}?`} className="gem-actions">
                   <span>Delete {companion.name}? This can&apos;t be undone.</span>
                   <button
                     type="button"
@@ -65,7 +65,7 @@ export function CompanionList({ surveyAnswer }: { surveyAnswer?: string }) {
                   </button>
                 </span>
               ) : (
-                <span className="gem-companion-actions">
+                <span className="gem-actions">
                   <button
                     type="button"
                     className="gem-room-button"
@@ -115,11 +115,7 @@ function CompanionForm({ companion, onClose }: { companion: GemCompanion | null;
     );
   };
   return (
-    <form
-      className="gem-companion-form"
-      aria-label={companion ? `Edit ${companion.name}` : "Add a companion"}
-      onSubmit={submit}
-    >
+    <form className="gem-form" aria-label={companion ? `Edit ${companion.name}` : "Add a companion"} onSubmit={submit}>
       <label>
         Name
         <input name="name" required pattern=".*\S.*" maxLength={80} defaultValue={companion?.name} ref={focusOnMount} />
@@ -133,7 +129,7 @@ function CompanionForm({ companion, onClose }: { companion: GemCompanion | null;
         <input name="details" maxLength={300} defaultValue={companion?.details ?? ""} />
       </label>
       {save.error ? <p role="alert">{saveMessage(save.error)}</p> : null}
-      <div className="gem-companion-actions">
+      <div className="gem-actions">
         <button type="submit" className="gem-room-button" disabled={save.isPending}>
           {companion ? "Save companion" : "Add"}
         </button>

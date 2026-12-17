@@ -23,6 +23,7 @@ export const workflowQueryKeys = {
       : (["schema-page-records", tableName, offset] as const),
   schemaPageQuery: (tableName: string, request: SchemaPageQueryRequest) =>
     ["schema-page-query", tableName, request] as const,
+  schemaPageQueries: (tableName: string) => ["schema-page-query", tableName] as const,
   schemaPageRecord: (tableName: string, recordID: string | null) =>
     ["schema-page-record", tableName, recordID] as const,
   tablePropertyDefinitions: (tableName: string) => ["table-property-definitions", tableName] as const,
@@ -199,7 +200,12 @@ export function useCreateSchemaPageRecordMutation(tableName: string) {
   return useMutation({
     mutationFn: (values: Record<string, string | number | boolean | string[] | null>) =>
       api.createSchemaPageRecord(tableName, values),
-    onSuccess: () => client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageRecords(tableName) }),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageRecords(tableName) }),
+        client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageQueries(tableName) }),
+      ]);
+    },
   });
 }
 export function usePatchSchemaPageRecordMutation(tableName: string) {
@@ -215,6 +221,7 @@ export function usePatchSchemaPageRecordMutation(tableName: string) {
     onSuccess: async (_result, { recordID }) => {
       await Promise.all([
         client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageRecords(tableName) }),
+        client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageQueries(tableName) }),
         client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageRecord(tableName, recordID) }),
       ]);
     },

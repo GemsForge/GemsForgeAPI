@@ -74,6 +74,24 @@ and the List view. Each room's files are in `public/gem-life/<room>/`:
 My Space's Today panel reads the same query hooks as the Workspace and stores
 nothing of its own.
 
+**Health and Wellness (`/health-wellness`, #633):** the log and the targets are one
+ordinary Schema Builder table, `WellnessLog`, read and written through the same
+`/schema-builder/tables` routes as the Workspace. The API has no code for it. The
+screen creates the table only after the owner previews and confirms it.
+
+| Column      | Holds                                                  |
+| ----------- | ------------------------------------------------------ |
+| `Title`     | what was measured, such as Water                       |
+| `EntryDate` | the day, `YYYY-MM-DD`; for a target, the day it starts |
+| `Quantity`  | the number                                             |
+| `Unit`      | its unit, such as cups                                 |
+| `Source`    | `measured`, `you-logged` or `your-target`              |
+
+- **Adding up:** only what the owner logged for Water, Steps, Movement or Sleep, and
+  only in the same unit. Other numbers keep their own line; units aren't converted.
+- **Targets:** the newest one that has started counts. Older ones stay as history.
+- **No scores:** the screen shows the numbers and their sources, never a percentage.
+
 Use router links for web navigation. Direct links and history navigation use the
 same query keys. Unknown paths/IDs show not-found; pending requests and failures
 have loading/retry states. Screen render failures are caught inside `AppShell`.
