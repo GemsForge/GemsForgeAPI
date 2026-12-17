@@ -1,0 +1,347 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gemsforge.com/schemas/gem-life/hud.schema.json",
+  "title": "Gem Life HUD",
+  "description": "The panels drawn over a Console room: time, today, focus, moodlets and measures. Every widget reads existing GemsForgeAPI data through a binding and shows where each value comes from. There are deliberately no currency, level, XP or percentage-score widgets, and nothing floats over the avatar's head.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "top_bar",
+    "panel"
+  ],
+  "properties": {
+    "top_bar": {
+      "description": "A slim bar across the top: the champagne-gold gem badge is always first, then up to three widgets.",
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "$ref": "#/$defs/top_bar_widget"
+      }
+    },
+    "panel": {
+      "description": "The translucent side panel on desktop and tablet, a bottom sheet on phones. Widgets show in this order, which is also the reading and Tab order.",
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/panel_widget"
+      }
+    }
+  },
+  "$defs": {
+    "widget_id": {
+      "$ref": "common.schema.json#/$defs/slug"
+    },
+    "top_bar_widget": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/clock"
+        },
+        {
+          "$ref": "#/$defs/shortcut"
+        }
+      ]
+    },
+    "panel_widget": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/list"
+        },
+        {
+          "$ref": "#/$defs/focus"
+        },
+        {
+          "$ref": "#/$defs/moodlets"
+        },
+        {
+          "$ref": "#/$defs/measure"
+        },
+        {
+          "$ref": "#/$defs/shortcut"
+        }
+      ]
+    },
+    "clock": {
+      "description": "Today's date and the time on this device. No speed controls: Gem Life runs on real time.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "const": "clock"
+        },
+        "id": {
+          "$ref": "#/$defs/widget_id"
+        },
+        "show": {
+          "enum": [
+            "time",
+            "date",
+            "date-time"
+          ],
+          "default": "date-time"
+        }
+      }
+    },
+    "shortcut": {
+      "description": "A button that does what a room object does, for things with no object in the picture.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id",
+        "label",
+        "action"
+      ],
+      "properties": {
+        "type": {
+          "const": "shortcut"
+        },
+        "id": {
+          "$ref": "#/$defs/widget_id"
+        },
+        "label": {
+          "$ref": "common.schema.json#/$defs/label"
+        },
+        "action": {
+          "$ref": "scene.schema.json#/$defs/action"
+        }
+      }
+    },
+    "list": {
+      "description": "Rows from a saved Table View, for example today's calendar items or open tasks. The view's own filter and sort decide which rows.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id",
+        "title",
+        "binding"
+      ],
+      "properties": {
+        "type": {
+          "const": "list"
+        },
+        "id": {
+          "$ref": "#/$defs/widget_id"
+        },
+        "title": {
+          "$ref": "common.schema.json#/$defs/label"
+        },
+        "binding": {
+          "$ref": "#/$defs/view_binding"
+        },
+        "max_items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 5
+        },
+        "empty_text": {
+          "type": "string",
+          "maxLength": 80,
+          "default": "Nothing here today."
+        }
+      }
+    },
+    "focus": {
+      "description": "The one thing you chose to focus on: the first row of a saved view, such as goals marked Focus.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id",
+        "title",
+        "binding"
+      ],
+      "properties": {
+        "type": {
+          "const": "focus"
+        },
+        "id": {
+          "$ref": "#/$defs/widget_id"
+        },
+        "title": {
+          "$ref": "common.schema.json#/$defs/label"
+        },
+        "binding": {
+          "$ref": "#/$defs/view_binding"
+        }
+      }
+    },
+    "moodlets": {
+      "description": "Short chips such as 'Walk done'. A chip shows only when its view has at least one row, so it is always backed by a record, never guessed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id",
+        "items"
+      ],
+      "properties": {
+        "type": {
+          "const": "moodlets"
+        },
+        "id": {
+          "$ref": "#/$defs/widget_id"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label",
+              "source",
+              "binding"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/slug"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24
+              },
+              "source": {
+                "description": "Shown on the chip, for example 'Rested · you logged'.",
+                "enum": [
+                  "measured",
+                  "you-logged"
+                ]
+              },
+              "binding": {
+                "$ref": "#/$defs/view_binding"
+              }
+            }
+          }
+        }
+      }
+    },
+    "measure": {
+      "description": "One number against a target you set, such as '6,200 of 8,000 steps'. The value is measured or you logged it; the target is always yours. A percentage is allowed only when a device measured it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "id",
+        "label",
+        "value",
+        "unit",
+        "source"
+      ],
+      "properties": {
+        "type": {
+          "const": "measure"
+        },
+        "id": {
+          "$ref": "#/$defs/widget_id"
+        },
+        "label": {
+          "$ref": "common.schema.json#/$defs/label"
+        },
+        "value": {
+          "description": "Where the number comes from: a column, usually through a view that picks today's row.",
+          "$ref": "#/$defs/column_binding"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "source": {
+          "enum": [
+            "measured",
+            "you-logged"
+          ]
+        },
+        "target": {
+          "description": "Your target: a fixed number, or a column where you keep it. Leave out to show the value alone.",
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "number"
+              ],
+              "properties": {
+                "number": {
+                  "type": "number"
+                },
+                "source": {
+                  "const": "your-target",
+                  "default": "your-target"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "binding"
+              ],
+              "properties": {
+                "binding": {
+                  "$ref": "#/$defs/column_binding"
+                },
+                "source": {
+                  "const": "your-target",
+                  "default": "your-target"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "unit": {
+            "const": "%"
+          }
+        },
+        "required": [
+          "unit"
+        ]
+      },
+      "then": {
+        "properties": {
+          "source": {
+            "const": "measured"
+          }
+        }
+      }
+    },
+    "view_binding": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/binding"
+        },
+        {
+          "type": "object",
+          "required": [
+            "view_id"
+          ]
+        }
+      ]
+    },
+    "column_binding": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/binding"
+        },
+        {
+          "type": "object",
+          "required": [
+            "column"
+          ]
+        }
+      ]
+    }
+  }
+}

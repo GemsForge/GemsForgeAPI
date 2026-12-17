@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0.0",
+  "id": "sample-gem",
+  "alt_text": "Sample Gem, a stylised adult avatar, standing relaxed",
+  "built_for_look": {
+    "skin_depth": "medium-deep",
+    "undertone": "neutral",
+    "hair_texture": ["4b-coily"],
+    "body_shape": "athletic"
+  },
+  "default_outfit": "cardigan",
+  "outfits": [
+    {
+      "id": "cardigan",
+      "label": "Everyday cardigan",
+      "model": { "relative_path": "gem-life/avatar/cardigan.glb", "mime_type": "model/gltf-binary", "byte_size": 8400000 },
+      "still": { "relative_path": "gem-life/avatar/cardigan.png", "mime_type": "image/png" },
+      "scenes": ["my-space", "create-my-gem"]
+    },
+    {
+      "id": "athletic",
+      "label": "Athletic",
+      "model": { "relative_path": "gem-life/avatar/athletic.glb", "mime_type": "model/gltf-binary" },
+      "still": { "relative_path": "gem-life/avatar/athletic.png", "mime_type": "image/png" },
+      "animations": ["idle", "stretch"],
+      "scenes": ["health"]
+    }
+  ],
+  "viewer": { "camera_target_height_m": 1.1, "camera_distance_m": 3, "turntable": true, "auto_rotate": false },
+  "source": {
+    "tool": "blender",
+    "tool_version": "5.3.1",
+    "blend_file": "sample-avatar.blend",
+    "exporter": "gemlife_export_avatar.py",
+    "exported_at": "2026-12-17T00:00:00Z"
+  }
+}

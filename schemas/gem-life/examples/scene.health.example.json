@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.0.0",
+  "id": "health",
+  "title": "Health and Wellness",
+  "backgrounds": {
+    "desktop": { "relative_path": "gem-life/health/desktop/athletic__stand.png", "mime_type": "image/png" },
+    "phone": { "relative_path": "gem-life/health/phone/athletic__stand.png", "mime_type": "image/png" }
+  },
+  "avatar": { "outfit": "athletic", "mode": "still" },
+  "objects": [
+    { "id": "water-bottle", "label": "Water bottle · Log water", "action": { "kind": "panel", "binding": { "table": "SampleWellnessLog", "view_id": "view-water-today" } } },
+    { "id": "yoga-mat", "label": "Yoga mat · Movement", "action": { "kind": "route", "to": "/schema/SampleWellnessLog" } }
+  ],
+  "hud": {
+    "top_bar": [{ "type": "clock", "id": "clock", "show": "date" }],
+    "panel": [
+      {
+        "type": "measure",
+        "id": "steps",
+        "label": "Steps today",
+        "value": { "table": "SampleWellnessLog", "view_id": "view-today", "column": "Steps" },
+        "unit": "steps",
+        "source": "measured",
+        "target": { "number": 8000, "source": "your-target" }
+      },
+      {
+        "type": "measure",
+        "id": "water",
+        "label": "Water today",
+        "value": { "table": "SampleWellnessLog", "view_id": "view-water-today", "column": "Cups" },
+        "unit": "cups",
+        "source": "you-logged",
+        "target": { "binding": { "table": "SampleTargets", "view_id": "view-water", "column": "Cups" } }
+      },
+      { "type": "shortcut", "id": "back-home", "label": "Back to My Space", "action": { "kind": "scene", "scene": "my-space" } }
+    ]
+  }
+}

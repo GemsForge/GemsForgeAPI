@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0.0",
+  "id": "my-space",
+  "title": "My Space",
+  "description": "Your living room. Each object opens part of your Workspace.",
+  "backgrounds": {
+    "desktop": { "relative_path": "gem-life/my-space/desktop/cardigan__stand.png", "mime_type": "image/png" },
+    "phone": { "relative_path": "gem-life/my-space/phone/cardigan__stand.png", "mime_type": "image/png" }
+  },
+  "hotspots": { "relative_path": "gem-life/my-space/hotspots.json", "mime_type": "application/json" },
+  "avatar": { "outfit": "cardigan", "mode": "still" },
+  "objects": [
+    { "id": "laptop", "label": "Laptop · Workspace", "action": { "kind": "route", "to": "/workspace" } },
+    { "id": "bookshelf", "label": "Bookshelf · Knowledge", "hint": "Your ForgeKeeper pages", "action": { "kind": "route", "to": "/forgekeeper" } },
+    { "id": "planner", "label": "Planner · Today", "action": { "kind": "panel", "binding": { "table": "SampleTasks", "view_id": "view-today" } } },
+    { "id": "mirror", "label": "Mirror · Create My Gem", "action": { "kind": "scene", "scene": "create-my-gem" } }
+  ],
+  "hud": {
+    "top_bar": [
+      { "type": "clock", "id": "clock", "show": "date-time" }
+    ],
+    "panel": [
+      { "type": "focus", "id": "focus", "title": "Focus", "binding": { "table": "SampleGoals", "view_id": "view-focus" } },
+      { "type": "list", "id": "today", "title": "Today", "binding": { "table": "SampleTasks", "view_id": "view-today" }, "max_items": 5 },
+      {
+        "type": "moodlets",
+        "id": "moodlets",
+        "items": [
+          { "id": "walk-done", "label": "Walk done", "source": "you-logged", "binding": { "table": "SampleWellnessLog", "view_id": "view-walk-today" } }
+        ]
+      }
+    ]
+  }
+}

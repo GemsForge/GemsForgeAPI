@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gemsforge.com/schemas/gem-life/common.schema.json",
+  "title": "Gem Life shared definitions",
+  "description": "Pieces the avatar, scene, hotspots and HUD schemas share. Nothing here is personal data.",
+  "$defs": {
+    "slug": {
+      "description": "Lower-case id made of letters, digits and hyphens. Matches the slug() the Blender scripts write.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "label": {
+      "description": "Short text a person reads, also used as the accessible name.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "app_link": {
+      "description": "A Console route inside the app, such as /knowledge. Never an external URL.",
+      "type": "string",
+      "pattern": "^/[A-Za-z0-9/_\\-:.?=&]*$",
+      "maxLength": 200
+    },
+    "camera": {
+      "description": "A Blender camera name without the CAM. prefix. desktop, tablet and phone are the sizes the Console picks between.",
+      "$ref": "#/$defs/slug"
+    },
+    "asset": {
+      "description": "A file the Console loads. Mirrors the FileMetadata table: a relative path from the asset root, never an absolute path or URL.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["relative_path", "mime_type"],
+      "properties": {
+        "relative_path": {
+          "type": "string",
+          "pattern": "^(?!/)(?!.*\\.\\./)[A-Za-z0-9._\\-/]+$",
+          "maxLength": 300
+        },
+        "mime_type": {
+          "type": "string",
+          "enum": ["image/png", "image/webp", "image/jpeg", "model/gltf-binary", "application/json"]
+        },
+        "file_metadata_id": {
+          "description": "The FileMetadataID once the file is stored as an attachment.",
+          "type": "string"
+        },
+        "byte_size": { "type": "integer", "minimum": 0 },
+        "checksum": { "type": "string", "maxLength": 128 }
+      }
+    },
+    "source_tag": {
+      "description": "Where a number or chip comes from. Every value the HUD shows carries one; there is no invented or computed score.",
+      "type": "string",
+      "enum": ["measured", "you-logged", "your-target"]
+    },
+    "binding": {
+      "description": "Points at data that already exists in GemsForgeAPI: a live table, optionally one of its Table Views and one column. A pointer, never a copy.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table"],
+      "properties": {
+        "table": {
+          "description": "TableName as the live schema reports it, for example ExpenseTransactions or a Schema Builder table.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "maxLength": 128
+        },
+        "view_id": {
+          "description": "ViewID of a Table View whose saved filter and sort pick the rows.",
+          "type": "string"
+        },
+        "column": {
+          "description": "ColumnName holding the value, when one value is shown.",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+          "maxLength": 128
+        }
+      }
+    }
+  }
+}
