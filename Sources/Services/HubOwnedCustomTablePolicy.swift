@@ -18,6 +18,7 @@ enum HubOwnedCustomTablePolicy {
         "TablePropertyDefinitions", "TableColumnDefinitions",
         "RecordPresentations", "FileMetadata", "SchemaMigrationAudits", "Domains",
         "EmojiLabelDefinitions", "TrashEntries", "NotionImportReferences",
+        "GemLifeProfiles", "GemLifeLooks", "GemLifeCompanions",
     ]
 
     /// Tables created by repository migrations are never user-owned tables,
@@ -30,6 +31,7 @@ enum HubOwnedCustomTablePolicy {
         "TableViews", "ViewColumnConfigurations", "ViewQueryConfigurations",
         "TablePropertyDefinitions", "TableColumnDefinitions", "RecordPresentations", "RecordBodies",
         "TrashEntries", "SchemaMigrationAudits", "NotionImportReferences",
+        "GemLifeProfiles", "GemLifeLooks", "GemLifeCompanions",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {
