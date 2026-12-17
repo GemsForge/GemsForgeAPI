@@ -47,6 +47,9 @@ const WireframeSchemaPage = lazy(() =>
 const WorkspaceView = lazy(() =>
   import("../features/workspace/WorkspaceView").then((module) => ({ default: module.WorkspaceView })),
 );
+const CreateMyGemPage = lazy(() =>
+  import("../features/my-gem/CreateMyGemPage").then((module) => ({ default: module.CreateMyGemPage })),
+);
 const WireframeDemoView = lazy(() =>
   import("../features/workspace/WireframeDemoView").then((module) => ({ default: module.WireframeDemoView })),
 );
@@ -316,6 +319,14 @@ export function AppRoutes() {
         >
           <Route index element={<WireframeHomePage />} />
           <Route path="wireframe-demo" element={<WireframeDemo />} />
+          <Route
+            path="my-gem"
+            element={
+              <ShellPage>
+                <CreateMyGemPage />
+              </ShellPage>
+            }
+          />
           <Route path="workspace" element={<Workspace />} />
           <Route path="domains" element={<WireframeDomainsPage />} />
           <Route path="domains/:domainID" element={<DomainPagesRedirect />} />
