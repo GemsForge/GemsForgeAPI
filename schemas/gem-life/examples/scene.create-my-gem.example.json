@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "id": "create-my-gem",
+  "title": "Create My Gem",
+  "description": "Turn your Gem and choose its look, outfits and details.",
+  "backgrounds": {
+    "desktop": { "relative_path": "gem-life/create-my-gem/desktop/studio.png", "mime_type": "image/png" },
+    "phone": { "relative_path": "gem-life/create-my-gem/phone/studio.png", "mime_type": "image/png" }
+  },
+  "avatar": { "mode": "live" },
+  "objects": [
+    { "id": "done", "label": "Done · Back to My Space", "action": { "kind": "scene", "scene": "my-space" } }
+  ],
+  "hud": { "top_bar": [], "panel": [] }
+}

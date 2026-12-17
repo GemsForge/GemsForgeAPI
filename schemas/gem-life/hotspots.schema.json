@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gemsforge.com/schemas/gem-life/hotspots.schema.json",
+  "title": "Gem Life scene hotspots",
+  "description": "Where each clickable object sits in a rendered room. Written by gemlife_click_areas.py; never edited by hand. Coordinates are fractions of the image (0 to 1) from the top-left, so one file fits every screen size. Labels and links here are Blender defaults: the scene manifest's objects win.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["scene", "coordinates", "cameras"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "scene": { "$ref": "common.schema.json#/$defs/slug" },
+    "coordinates": { "const": "fractions of the image, origin top-left" },
+    "cameras": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "common.schema.json#/$defs/camera" },
+      "additionalProperties": { "$ref": "#/$defs/camera_hotspots" }
+    }
+  },
+  "$defs": {
+    "fraction": { "type": "number", "minimum": 0, "maximum": 1 },
+    "point": {
+      "type": "array",
+      "prefixItems": [{ "$ref": "#/$defs/fraction" }, { "$ref": "#/$defs/fraction" }],
+      "items": false,
+      "minItems": 2
+    },
+    "camera_hotspots": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "objects"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "objects": {
+          "description": "Nearest first: when areas overlap, the first one wins.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/hotspot" }
+        }
+      }
+    },
+    "hotspot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "link", "bbox", "polygon", "depth", "cutout"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/slug" },
+        "label": { "type": "string", "maxLength": 80 },
+        "link": {
+          "description": "Empty when the Blender object has no link property.",
+          "anyOf": [{ "const": "" }, { "$ref": "common.schema.json#/$defs/app_link" }]
+        },
+        "bbox": {
+          "description": "[x, y, width, height] as fractions.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/fraction" },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "polygon": {
+          "description": "Convex outline of the object, clockwise or counter-clockwise.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/point" },
+          "minItems": 3
+        },
+        "depth": { "description": "Distance from the camera; smaller is nearer.", "type": "number", "minimum": 0 },
+        "cutout": {
+          "description": "Transparent render of only this object, relative to the scene folder, for the hover glow.",
+          "type": "string",
+          "pattern": "^[a-z0-9-]+/cutouts/[a-z0-9-]+\\.png$"
+        }
+      }
+    }
+  }
+}
