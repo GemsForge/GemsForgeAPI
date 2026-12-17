@@ -30,11 +30,14 @@ sidebar.
 
 **Create My Gem (`/my-gem`, #621):** a bespoke screen, an exception to the table
 workspace, because a live 3D avatar is not a table. `features/my-gem/AvatarViewer`
-wraps `<model-viewer>` (`@google/model-viewer`, loaded only on this screen) and
-reads `<outfit>.glb` plus a same-named `<outfit>.png` still from one base folder,
-by default `public/gem-life/avatar/`. Outfit ids are the slug of the Blender
-`Outfit.<name>` collection. The still shows while loading, without WebGL and on
-load errors; auto-spin is off under reduced motion. Rooms stay rendered images
+wraps `<model-viewer>` (`@google/model-viewer`, loaded only on this screen). Its
+outfits, files and framing come from the avatar manifest,
+`public/gem-life/avatar/avatar.json` (#627), which follows
+`schemas/gem-life/avatar.schema.json`; `avatarManifest.ts` reads and checks it.
+Paths in the manifest are relative to the app's base path. To add an outfit, put
+its GLB and still in the folder and add an entry, with no code change. The
+still shows while loading, without WebGL and on load errors. Auto-spin follows
+the manifest and is always off under reduced motion. Rooms stay rendered images
 (owner decision, 16 Dec 2026). The shipped files are CC0 placeholders.
 
 Use router links for web navigation. Direct links and history navigation use the

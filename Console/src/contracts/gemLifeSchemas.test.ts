@@ -1,12 +1,14 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
+import { avatarManifestPath, parseAvatarManifest } from "../features/my-gem/avatarManifest";
 
 // Gem Life Console contracts live in /schemas/gem-life at the repository root
 // so the API, the Console and the Blender scripts share one copy.
 const schemaRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../schemas/gem-life");
+const publicRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../public");
 const readJson = (path: string): unknown => JSON.parse(readFileSync(join(schemaRoot, path), "utf8"));
 
 const schemaFiles = [
@@ -161,6 +163,23 @@ describe("Gem Life examples agree with each other", () => {
     const objectIds = new Set(mySpace.objects.map((object: Json) => object.id));
     for (const camera of Object.values(hotspots.cameras) as Json[]) {
       for (const spot of camera.objects) expect(objectIds.has(spot.id)).toBe(true);
+    }
+  });
+});
+
+describe("Gem Life files shipped with the Console", () => {
+  const shipped = JSON.parse(readFileSync(join(publicRoot, avatarManifestPath), "utf8")) as Json;
+
+  it("ship an avatar manifest that follows the schema and that the Console can read", () => {
+    expect(isValid(ids.avatar, shipped)).toEqual({ ok: true, errors: "No errors" });
+    expect(parseAvatarManifest(shipped).default_outfit).toBe(shipped.default_outfit);
+  });
+
+  it("name only avatar files that exist, at their real size", () => {
+    for (const outfit of shipped.outfits) {
+      for (const file of [outfit.model, outfit.still]) {
+        expect(statSync(join(publicRoot, file.relative_path)).size).toBe(file.byte_size);
+      }
     }
   });
 });

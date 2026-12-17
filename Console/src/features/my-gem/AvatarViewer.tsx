@@ -1,24 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-
-/** One outfit of the avatar. `id` is the slug of the Blender `Outfit.<name>` collection. */
-export interface AvatarOutfit {
-  id: string;
-  label: string;
-}
+import { gemLifeAssetUrl, type AvatarManifest } from "./avatarManifest";
 
 export interface AvatarViewerProps {
   /** Accessible name of the model, for example "Your Gem". */
   label: string;
-  outfits: AvatarOutfit[];
-  /** Folder holding `<outfit>.glb` and `<outfit>.png`. Defaults to the app's `gem-life/avatar/`. */
-  baseUrl?: string;
+  /** Outfits, files and framing, from the avatar manifest (#627). */
+  manifest: AvatarManifest;
   /** Turn step for the turn buttons, in degrees. */
   stepDegrees?: number;
 }
 
 type LoadState = "loading" | "ready" | "error";
-
-export const defaultAvatarBaseUrl = `${import.meta.env.BASE_URL}gem-life/avatar/`;
 
 function hasWebGL(): boolean {
   try {
@@ -42,8 +34,9 @@ function loadModelViewer(): Promise<unknown> {
  * Live 3D avatar for Create My Gem (#621). Shows the outfit's still image while the model loads,
  * and keeps showing it when WebGL is missing or the model fails to load.
  */
-export function AvatarViewer({ label, outfits, baseUrl = defaultAvatarBaseUrl, stepDegrees = 45 }: AvatarViewerProps) {
-  const [outfitId, setOutfitId] = useState(outfits[0]?.id ?? "default");
+export function AvatarViewer({ label, manifest, stepDegrees = 45 }: AvatarViewerProps) {
+  const { outfits, viewer } = manifest;
+  const [outfitId, setOutfitId] = useState(manifest.default_outfit);
   const [angle, setAngle] = useState(0);
   const [state, setState] = useState<LoadState>("loading");
   const [live] = useState(hasWebGL);
@@ -51,8 +44,13 @@ export function AvatarViewer({ label, outfits, baseUrl = defaultAvatarBaseUrl, s
   const viewerRef = useRef<HTMLElement | null>(null);
 
   const outfit = outfits.find((item) => item.id === outfitId) ?? outfits[0];
-  const modelUrl = `${baseUrl}${outfitId}.glb`;
-  const stillUrl = `${baseUrl}${outfitId}.png`;
+  const modelUrl = gemLifeAssetUrl(outfit.model.relative_path);
+  const stillUrl = gemLifeAssetUrl(outfit.still.relative_path);
+  const accessibleName = `${label}, wearing ${outfit.label}`;
+  const autoRotate = viewer.auto_rotate && !reducedMotion;
+  const radius = viewer.camera_distance_m === undefined ? "auto" : `${viewer.camera_distance_m}m`;
+  const target =
+    viewer.camera_target_height_m === undefined ? undefined : `auto ${viewer.camera_target_height_m}m auto`;
 
   useEffect(() => {
     if (!live) return;
@@ -103,18 +101,19 @@ export function AvatarViewer({ label, outfits, baseUrl = defaultAvatarBaseUrl, s
             className="avatar-model"
             src={modelUrl}
             poster={stillUrl}
-            alt={`${label}, wearing ${outfit?.label ?? outfitId}`}
-            camera-controls
-            camera-orbit={`${angle}deg 80deg auto`}
+            alt={accessibleName}
+            camera-controls={viewer.turntable || undefined}
+            camera-orbit={`${angle}deg 80deg ${radius}`}
+            camera-target={target}
             interaction-prompt="none"
             shadow-intensity="0.6"
             exposure="1.05"
             data-testid="avatar-model"
-            auto-rotate={reducedMotion ? undefined : true}
-            auto-rotate-delay={reducedMotion ? undefined : "2000"}
+            auto-rotate={autoRotate || undefined}
+            auto-rotate-delay={autoRotate ? "2000" : undefined}
           />
         ) : (
-          <img className="avatar-still" src={stillUrl} alt={`${label}, wearing ${outfit?.label ?? outfitId}`} />
+          <img className="avatar-still" src={stillUrl} alt={accessibleName} />
         )}
       </div>
       <p className="avatar-status muted" role="status" aria-live="polite">
@@ -146,7 +145,7 @@ export function AvatarViewer({ label, outfits, baseUrl = defaultAvatarBaseUrl, s
                 type="button"
                 key={item.id}
                 className="secondary-button"
-                aria-pressed={item.id === outfitId}
+                aria-pressed={item.id === outfit.id}
                 onClick={() => chooseOutfit(item.id)}
               >
                 {item.label}
