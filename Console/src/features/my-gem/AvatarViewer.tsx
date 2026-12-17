@@ -149,6 +149,7 @@ export function AvatarViewer({ label, manifest, stepDegrees = 45 }: AvatarViewer
                 aria-pressed={item.id === outfit.id}
                 onClick={() => chooseOutfit(item.id)}
               >
+                <img className="avatar-outfit-picture" src={gemLifeAssetUrl(item.still.relative_path)} alt="" />
                 {item.label}
               </button>
             ))}

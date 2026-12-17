@@ -12,6 +12,8 @@ const avatarManifestSchema = z
   .object({
     schema_version: z.literal("1.0.0"),
     alt_text: z.string().min(1),
+    /** The look the model was made from. Placeholder models have none. */
+    built_for_look: z.record(z.string(), z.union([z.string(), z.array(z.string())])).optional(),
     default_outfit: slug,
     outfits: z
       .array(

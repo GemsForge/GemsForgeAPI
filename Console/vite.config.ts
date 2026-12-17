@@ -50,6 +50,8 @@ export default defineConfig(({ mode }) => {
       // "localhost" can select IPv6 while the native WebView tries IPv4.
       host: "127.0.0.1",
       port: 4173,
+      // Create My Gem reads the survey's questions from the shared schemas, which sit beside the Console (#632).
+      fs: { allow: [".", "../schemas/gem-life/profile"] },
       proxy: Object.fromEntries(
         [
           "/domains",
@@ -80,6 +82,9 @@ export default defineConfig(({ mode }) => {
           "/schema-builder",
           "/home-inventory",
           "/operator",
+          "/gem-profile",
+          "/gem-look",
+          "/gem-companions",
         ].map((path) => [
           path,
           {

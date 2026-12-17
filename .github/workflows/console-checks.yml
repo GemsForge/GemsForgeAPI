@@ -4,10 +4,10 @@
 name: Console checks
 on:
   pull_request:
-    paths: ['Console/**', '.github/workflows/console-checks.yml']
+    paths: ['Console/**', 'schemas/gem-life/**', '.github/workflows/console-checks.yml']
   push:
     branches: [staging, master]
-    paths: ['Console/**', '.github/workflows/console-checks.yml']
+    paths: ['Console/**', 'schemas/gem-life/**', '.github/workflows/console-checks.yml']
 permissions:
   contents: read
 jobs:
