@@ -26,7 +26,7 @@ Every route needs a signed-in session and only reads or writes that Hub.
   `PUT /gem-companions/:id` changes one and needs `baseRevision`.
   `DELETE /gem-companions/:id` deletes it for good; it does not go to Trash.
 
-**Example:** `{"schemaVersion":"1.0.0","look":{"skin_depth":"deep"},"baseRevision":0}`
+**Example:** `{"schemaVersion":"1.1.0","look":{"skin_depth":"deep"},"baseRevision":0}`
 
 | Status | Meaning |
 |---|---|

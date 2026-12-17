@@ -1,4 +1,9 @@
 import json
+# Raise VERSION with every change to the questions. Keep the older versions listed while their answers still fit.
+VERSION="1.1.0"
+SUPPORTED=["1.0.0","1.1.0"]
+# Splits typed "other" answers to a multi question. No comma, because an answer may contain one.
+OTHER_SEPARATORS=[";","\n"]
 S=[("you","You","The basics people call you by."),
 ("look","Your look","How your Gem looks. Cosmetic only: kept apart from facts."),
 ("culture","Culture & heritage","What you want celebrated in your rooms and calendar."),
@@ -16,14 +21,14 @@ def q(id,sec,typ,prompt,help="",opts=None,why="",privacy="private",maxn=None,oth
     if maxn: d["max"]=maxn
     if other: d["other"]=True
     Q.append(d)
-q("preferred_name","you","text","What should Gem Life call you?","A first name, nickname or title.","Shown in greetings.",privacy="shown")
+q("preferred_name","you","text","What should Gem Life call you?","A first name, nickname or title.",why="Shown in greetings.",privacy="shown")
 q("pronouns","you","single","Which pronouns should the app use?",opts=["she/her","he/him","they/them"],other=True,why="Used in any sentence the app writes about you.",privacy="shown")
 q("birthday","you","date","When is your birthday?","Optional. Only used for your own celebration scene.",why="Birthday scene and reminders.")
 q("hometown","you","text","Where are you from, or where is home to you?","A city, region or country.",why="Room details and seasonal moments.")
 q("skin_depth","look","single","Which skin depth should your Gem match?","Pick the closest. You can change it any time.",opts=["Light","Light-medium","Medium","Medium-deep","Deep","Deepest"],swatches=["#e8c1a0","#c99a74","#a8754e","#7f5233","#5a3820","#3b2314"],why="Sets the avatar renders and the lighting so your skin looks rich, never ashy.",privacy="shown")
 q("undertone","look","single","Which undertone fits your skin?",opts=["Warm golden","Warm red","Neutral","Cool","Olive","Not sure"],why="Lighting and outfit colours are chosen to flatter it.",privacy="shown")
 q("hair_texture","look","multi","Which hair textures are you?","Pick any that apply.",opts=["2A–2C wavy","3A–3C curly","4A coily","4B coily","4C coily","Relaxed or pressed","Low cut or bald"],why="So hairstyles fall and shine like real hair.",privacy="shown")
-q("hair_styles","look","multi","Which styles do you wear, or want as options?",opts=["Locs","Sisterlocks","Box braids","Knotless braids","Cornrows","Twists","Bantu knots","Afro","TWA","Puff","Silk press","Wig","Sew-in","Low cut"],other=True,why="Each becomes a choice in Create My Gem.",privacy="shown")
+q("hair_styles","look","multi","Which styles do you wear, or want as options?",opts=["Locs","Microlocs","Sisterlocks","Loc bob","Curly locs","Low bun","Bang sweep","Box braids","Knotless braids","Cornrows","Twists","Bantu knots","Afro","TWA","Puff","Silk press","Wig","Sew-in","Low cut"],other=True,why="Each becomes a choice in Create My Gem.",privacy="shown")
 q("hair_accessories","look","multi","Which hair accessories should be available?",opts=["Loc cuffs","Beads","Scarf","Headwrap","Clips and pins","Bonnet","Durag"],other=True,why="Accessory picker in Create My Gem.",privacy="shown")
 q("night_hair","look","single","What does your Gem wear to bed?",opts=["Satin bonnet","Silk scarf","Durag","Nothing"],why="Used in the night scenes.",privacy="shown")
 q("body_shape","look","single","Which body shape should your Gem have?","Optional.",opts=["Petite","Slim","Athletic","Curvy","Plus","Tall","Prefer not to say"],why="Real body shapes, rendered with care.",privacy="shown")
@@ -52,7 +57,7 @@ q("skin_care","health","multi","Any skincare focus?",opts=["Even tone","Dryness"
 q("sources","health","multi","Where should health numbers come from?",opts=["I log them myself","Apple Health export","Strava","Hevy","MyFitnessPal"],why="Every number shows its source.")
 q("on_screen","privacy","multi","Which sections may appear on screen?","Anything not picked stays in your profile only.",opts=["You","Your look","Culture & heritage","Home & companions","Priorities & aspirations","Health & care"],why="Controls what the Console displays.")
 q("ai_access","privacy","single","May AI features read your profile?","The app works fully without AI either way.",opts=["Yes, all of it","Only what is on screen","No"],why="AI can assist but is never required.")
-cat={"version":"1.0.0","updated":"2026-12-17","sections":[{"id":a,"title":b,"intro":c} for a,b,c in S],"questions":Q}
+cat={"version":VERSION,"updated":"2026-12-17","other_separators":OTHER_SEPARATORS,"sections":[{"id":a,"title":b,"intro":c} for a,b,c in S],"questions":Q}
 json.dump(cat,open("questions.json","w"),indent=1,ensure_ascii=False)
 props={}
 for a,b,c in S:
@@ -73,6 +78,6 @@ for x in Q:
     else: p.update({"type":"string","maxLength":2000 if x["type"]=="long" else 300})
     props[x["section"]]["properties"][x["id"]]=p
 schema={"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://gemsforge.com/schemas/gem-life/profile/profile.schema.json","title":"Gem Life profile","description":"Your profile for Gem Life. 'look' is cosmetic avatar data, kept apart from facts. Every field is optional.","type":"object","required":["schema_version"],"additionalProperties":False,
-"properties":{"schema_version":{"const":"1.0.0"},"updated_at":{"type":"string","format":"date-time"},**props}}
+"properties":{"schema_version":{"enum":SUPPORTED},"updated_at":{"type":"string","format":"date-time"},**props}}
 json.dump(schema,open("profile.schema.json","w"),indent=1,ensure_ascii=False)
 print(len(Q))

@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, APIError, type GemCompanion, type GemLook, type GemProfile } from "../../api";
 import { CreateMyGemPage } from "./CreateMyGemPage";
-import { splitOtherAnswers } from "./profileQuestions";
+import { profileSections, splitOtherAnswers } from "./profileQuestions";
 
 vi.mock("@google/model-viewer", () => ({}));
 
@@ -59,7 +59,7 @@ describe("Create My Gem", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Deepest" }));
     fireEvent.click(button("Save"));
     await waitFor(() => expect(screen.getByText("Saved.")).toBeInTheDocument());
-    expect(saveLook).toHaveBeenCalledWith({ schemaVersion: "1.0.0", look: { skin_depth: "deepest" }, baseRevision: 2 });
+    expect(saveLook).toHaveBeenCalledWith({ schemaVersion: "1.1.0", look: { skin_depth: "deepest" }, baseRevision: 2 });
     expect(saveProfile).not.toHaveBeenCalled();
 
     fireEvent.click(button("Next"));
@@ -68,7 +68,7 @@ describe("Create My Gem", () => {
     fireEvent.click(button("Next"));
     await waitFor(() =>
       expect(saveProfile).toHaveBeenCalledWith({
-        schemaVersion: "1.0.0",
+        schemaVersion: "1.1.0",
         sections: { you: { preferred_name: "Example" }, health: { track: ["sleep"] } },
         baseRevision: 3,
       }),
@@ -99,7 +99,7 @@ describe("Create My Gem", () => {
     fireEvent.click(button("Save"));
     await waitFor(() =>
       expect(saveLook).toHaveBeenLastCalledWith({
-        schemaVersion: "1.0.0",
+        schemaVersion: "1.1.0",
         look: { skin_depth: "medium", undertone: "cool" },
         baseRevision: 7,
       }),
@@ -127,6 +127,13 @@ describe("Create My Gem", () => {
       "Half-up, half-down",
       "Ponytail",
     ]);
+  });
+
+  it("offers the loc styles added in survey 1.1.0 and has no stray options on text questions", () => {
+    const questions = profileSections.flatMap((section) => section.questions);
+    const styles = questions.find((item) => item.field === "look.hair_styles")?.options.map((option) => option.value);
+    expect(styles).toEqual(expect.arrayContaining(["microlocs", "loc-bob", "curly-locs", "low-bun", "bang-sweep"]));
+    expect(questions.filter((item) => item.type === "text" && item.options.length > 0)).toEqual([]);
   });
 
   it("types several other answers without losing the separator", async () => {

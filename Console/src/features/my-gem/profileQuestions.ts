@@ -18,6 +18,7 @@ const question = z.object({
 
 const questionCatalog = z.object({
   version: z.string(),
+  other_separators: z.array(z.string().length(1)).min(1),
   sections: z.array(z.object({ id: z.string(), title: z.string(), intro: z.string() })),
   questions: z.array(question),
 });
@@ -48,12 +49,8 @@ export function sectionPrivacy(questions: ProfileQuestion[]): string {
   return "Some answers may show on screen. The ones marked Private stay in your profile only.";
 }
 
-/** Splits typed "other" answers on semicolons and new lines, so an answer may contain a comma. */
-export const splitOtherAnswers = (text: string) => [
-  ...new Set(
-    text
-      .split(/[;\n]/)
-      .map((item) => item.trim())
-      .filter(Boolean),
-  ),
-];
+/** Splits typed "other" answers where the survey says to: at semicolons and new lines, so one may contain a comma. */
+export const splitOtherAnswers = (text: string) => {
+  const parts = parsed.other_separators.reduce((items, mark) => items.flatMap((item) => item.split(mark)), [text]);
+  return [...new Set(parts.map((item) => item.trim()).filter(Boolean))];
+};

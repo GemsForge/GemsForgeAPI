@@ -1,6 +1,10 @@
 {
- "version": "1.0.0",
+ "version": "1.1.0",
  "updated": "2026-12-17",
+ "other_separators": [
+  ";",
+  "\n"
+ ],
  "sections": [
   {
    "id": "you",
@@ -46,86 +50,8 @@
    "type": "text",
    "prompt": "What should Gem Life call you?",
    "help": "A first name, nickname or title.",
-   "why": "",
-   "privacy": "shown",
-   "options": [
-    {
-     "value": "s",
-     "label": "S"
-    },
-    {
-     "value": "h",
-     "label": "h"
-    },
-    {
-     "value": "o",
-     "label": "o"
-    },
-    {
-     "value": "w",
-     "label": "w"
-    },
-    {
-     "value": "n",
-     "label": "n"
-    },
-    {
-     "value": "-",
-     "label": " "
-    },
-    {
-     "value": "i",
-     "label": "i"
-    },
-    {
-     "value": "n",
-     "label": "n"
-    },
-    {
-     "value": "-",
-     "label": " "
-    },
-    {
-     "value": "g",
-     "label": "g"
-    },
-    {
-     "value": "r",
-     "label": "r"
-    },
-    {
-     "value": "e",
-     "label": "e"
-    },
-    {
-     "value": "e",
-     "label": "e"
-    },
-    {
-     "value": "t",
-     "label": "t"
-    },
-    {
-     "value": "i",
-     "label": "i"
-    },
-    {
-     "value": "n",
-     "label": "n"
-    },
-    {
-     "value": "g",
-     "label": "g"
-    },
-    {
-     "value": "s",
-     "label": "s"
-    },
-    {
-     "value": ".",
-     "label": "."
-    }
-   ]
+   "why": "Shown in greetings.",
+   "privacy": "shown"
   },
   {
    "id": "pronouns",
@@ -305,8 +231,28 @@
      "label": "Locs"
     },
     {
+     "value": "microlocs",
+     "label": "Microlocs"
+    },
+    {
      "value": "sisterlocks",
      "label": "Sisterlocks"
+    },
+    {
+     "value": "loc-bob",
+     "label": "Loc bob"
+    },
+    {
+     "value": "curly-locs",
+     "label": "Curly locs"
+    },
+    {
+     "value": "low-bun",
+     "label": "Low bun"
+    },
+    {
+     "value": "bang-sweep",
+     "label": "Bang sweep"
     },
     {
      "value": "box-braids",

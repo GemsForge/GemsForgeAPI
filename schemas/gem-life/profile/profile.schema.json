@@ -10,7 +10,10 @@
  "additionalProperties": false,
  "properties": {
   "schema_version": {
-   "const": "1.0.0"
+   "enum": [
+    "1.0.0",
+    "1.1.0"
+   ]
   },
   "updated_at": {
    "type": "string",
@@ -24,7 +27,7 @@
    "properties": {
     "preferred_name": {
      "title": "What should Gem Life call you?",
-     "description": " Privacy: shown.",
+     "description": "Shown in greetings. Privacy: shown.",
      "type": "string",
      "maxLength": 300
     },

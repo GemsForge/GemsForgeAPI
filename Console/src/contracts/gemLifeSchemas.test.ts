@@ -89,6 +89,16 @@ describe("Gem Life schemas", () => {
     }
   });
 
+  it("accept a profile saved with either survey version, and no other", () => {
+    const profile = (version: string) => ({
+      schema_version: version,
+      look: { hair_styles: ["locs", "Half-up, half-down"] },
+    });
+    expect(isValid(ids.profile, profile("1.0.0")).ok).toBe(true);
+    expect(isValid(ids.profile, profile("1.1.0")).ok).toBe(true);
+    expect(isValid(ids.profile, profile("2.0.0")).ok).toBe(false);
+  });
+
   it("reject a look value the profile does not allow", () => {
     const bad = clone(avatar);
     bad.built_for_look.skin_depth = "grey";
