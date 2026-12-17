@@ -226,3 +226,24 @@ describe("Gem Life files shipped with the Console", () => {
     });
   });
 });
+
+describe("Gem Life schema README", () => {
+  // Every field name in every schema, at any depth, so the README's Fields section can't go stale.
+  const fieldNames = (node: unknown, found = new Set<string>()): Set<string> => {
+    if (Array.isArray(node)) node.forEach((item) => fieldNames(item, found));
+    else if (node && typeof node === "object") {
+      const properties = (node as Json).properties;
+      if (properties && typeof properties === "object") Object.keys(properties).forEach((name) => found.add(name));
+      Object.values(node).forEach((value) => fieldNames(value, found));
+    }
+    return found;
+  };
+
+  it("names every schema field", () => {
+    const readme = readFileSync(join(schemaRoot, "README.md"), "utf8");
+    const names = new Set<string>();
+    for (const file of schemaFiles) fieldNames(readJson(file), names);
+    const missing = [...names].filter((name) => !readme.includes(`\`${name}\``)).sort();
+    expect(missing).toEqual([]);
+  });
+});

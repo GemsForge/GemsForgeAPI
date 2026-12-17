@@ -17,6 +17,111 @@
 
 **Example:** [examples/](examples/) holds synthetic files for an avatar, three rooms (My Space, Create My Gem, Health) and one hotspots file. Table names such as `SampleTasks` are placeholders.
 
+## Schema map
+
+**Gem Life schemas map**
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Comfortaa, Verdana, sans-serif","fontSize":"15px","background":"#ffffff","textColor":"#1f2a22","primaryColor":"#f4f4f2","primaryTextColor":"#1f2a22","primaryBorderColor":"#365e3c","secondaryColor":"#ffffff","secondaryTextColor":"#1f2a22","secondaryBorderColor":"#5f6b66","tertiaryColor":"#ffffff","tertiaryTextColor":"#1f2a22","tertiaryBorderColor":"#5f6b66","lineColor":"#365e3c","clusterBkg":"#ffffff","clusterBorder":"#5f6b66","titleColor":"#1f2a22","edgeLabelBackground":"#ffffff","nodeTextColor":"#1f2a22","cScale0":"#365e3c","cScaleLabel0":"#ffffff","cScale1":"#e3ede4","cScaleLabel1":"#1f2a22","cScale2":"#f4f4f2","cScaleLabel2":"#1f2a22","cScale3":"#e3ede4","cScaleLabel3":"#1f2a22","cScale4":"#f4f4f2","cScaleLabel4":"#1f2a22","cScale5":"#e3ede4","cScaleLabel5":"#1f2a22","cScale6":"#f4f4f2","cScaleLabel6":"#1f2a22","cScale7":"#e3ede4","cScaleLabel7":"#1f2a22","cScale8":"#f4f4f2","cScaleLabel8":"#1f2a22","cScale9":"#e3ede4","cScaleLabel9":"#1f2a22","cScale10":"#f4f4f2","cScaleLabel10":"#1f2a22","cScale11":"#e3ede4","cScaleLabel11":"#1f2a22","cScalePeer0":"#365e3c","cScalePeer1":"#365e3c","cScalePeer2":"#365e3c","cScalePeer3":"#365e3c","cScalePeer4":"#365e3c","cScalePeer5":"#365e3c","cScalePeer6":"#365e3c","cScalePeer7":"#365e3c","cScalePeer8":"#365e3c","cScalePeer9":"#365e3c","cScalePeer10":"#365e3c","cScalePeer11":"#365e3c","cScaleInv0":"#365e3c","cScaleInv1":"#365e3c","cScaleInv2":"#365e3c","cScaleInv3":"#365e3c","cScaleInv4":"#365e3c","cScaleInv5":"#365e3c","cScaleInv6":"#365e3c","cScaleInv7":"#365e3c","cScaleInv8":"#365e3c","cScaleInv9":"#365e3c","cScaleInv10":"#365e3c","cScaleInv11":"#365e3c"},"flowchart":{"curve":"linear","padding":14,"nodeSpacing":36,"rankSpacing":44,"htmlLabels":true,"wrappingWidth":300,"useMaxWidth":false},"themeCSS":".cluster-label, .cluster-label span, .titleText, .section text, b, strong { font-family: Georgia, 'Times New Roman', serif; } .cluster-label span { font-weight: 700; } .edgeLabel { color: #5f6b66; } .eventWrapper { filter: none; }","timeline":{"useMaxWidth":false,"padding":8}}}%%
+flowchart TB
+  S["<b>scene</b><br/>one room"]:::key
+  S -- includes --> H[<b>hud</b><br/>panels over a room]
+  S -. outfit id .-> A[<b>avatar</b><br/>GLB per outfit]
+  S -. file path .-> HS[<b>hotspots</b><br/>Blender click areas]
+  A -- look --> P[<b>profile</b><br/>your answers]
+  Q[<b>questions.json</b><br/>survey catalog] --> G[<b>gen.py</b><br/>builds profile]
+  G -- writes --> P
+  H --> C[<b>common</b><br/>shared pieces]:::done
+  A --> C
+  HS --> C
+  S --> C
+  classDef key fill:#365e3c,stroke:#365e3c,color:#ffffff,font-weight:bold
+  classDef done fill:#e3ede4,stroke:#365e3c,color:#1f2a22
+```
+
+**Caption:** solid lines are schema references (`$ref`); dotted lines are ids or file paths a file points to. Everything rests on common.
+
+**Same map as a tree:**
+
+```text
+schemas/gem-life/
+├── scene.schema.json        one room (start here)
+│   ├── hud.schema.json      panels over the room (, inside each scene)
+│   ├── → hotspots.json      by file path (written by Blender)
+│   └── → avatar outfit      by outfit id
+├── avatar.schema.json       one .glb + still per outfit
+│   └── profile look          to the profile's look section
+├── hotspots.schema.json     click areas per camera, from Blender
+├── hud.schema.json          clock, Today, Focus, moodlets, measures
+│   └── scene action         : a shortcut does what a room object does
+├── common.schema.json       slugs, labels, app links, assets, bindings, source tags
+└── profile/
+    ├── questions.json       survey catalog
+    ├── gen.py               builds profile.schema.json from it
+    └── profile.schema.json  your answers (look kept apart from facts)
+```
+
+## Fields
+
+**How to read this:** **bold** fields are required; the rest are optional. Allowed values and descriptions are in each schema file.
+
+### scene
+
+- **Top level:** **`schema_version`**, **`id`**, **`title`**, `description`, **`backgrounds`**, `hotspots`, `avatar`, **`objects`**, **`hud`**.
+- **`backgrounds`:** one asset per camera; **`desktop`** and **`phone`** are required, `tablet` is optional.
+- **`avatar`:** `outfit` (an avatar outfit id) and `mode` (`live` 3D or `still`).
+- **`objects[]` (`object`):** **`id`**, **`label`**, `hint`, **`action`**, in Tab order; this list is also the List view.
+- **`action`:** **`kind`** plus one of **`to`** (route), **`binding`** (panel on a saved view) or **`scene`** (another room).
+- **Example:** `{ "id": "laptop", "label": "Laptop · Workspace", "action": { "kind": "route", "to": "/workspace" } }`.
+
+### hud
+
+- **Top level:** **`top_bar`** (up to 3 widgets: `clock`, `shortcut`) and **`panel`** (up to 8: `list`, `focus`, `moodlets`, `measure`, `shortcut`).
+- **Every widget:** **`type`** and **`id`**.
+- **`clock`:** `show` (`time`, `date` or `date-time`).
+- **`shortcut`:** **`label`**, **`action`** (same as a scene action).
+- **`list`:** **`title`**, **`binding`** (with `view_id`), `max_items`, `empty_text`.
+- **`focus`:** **`title`**, **`binding`** (with `view_id`); shows the view's first row.
+- **`moodlets`:** **`items`**, up to 6, each **`id`**, **`label`** (24 characters at most), **`source`**, **`binding`**.
+- **`measure`:** **`label`**, **`value`** (binding with `column`), **`unit`**, **`source`** (`measured` or `you-logged`), `target` (`number` or `binding`, always `your-target`).
+- **Example:** "6,200 of 8,000 steps · measured" is a `measure` with a fixed `target`.
+
+### avatar
+
+- **Top level:** **`schema_version`**, **`id`**, **`alt_text`**, `built_for_look`, **`default_outfit`**, **`outfits`**, `viewer`, `source`.
+- **`outfits[]` (`outfit`):** **`id`**, **`label`**, **`model`** (`.glb`), **`still`** (fallback image), `animations`, `scenes`.
+- **`viewer`:** `camera_target_height_m`, `camera_distance_m`, `turntable`, `auto_rotate`.
+- **`source`:** `tool`, `tool_version`, `blend_file`, `exporter`, `exported_at`.
+- **Example:** outfit `cardigan` has `gem-life/avatar/cardigan.glb` and `gem-life/avatar/cardigan.png`.
+
+### hotspots
+
+- **Top level:** `schema_version`, **`scene`**, **`coordinates`**, **`cameras`**.
+- **Each camera (`camera_hotspots`):** **`width`**, **`height`**, **`objects`** (nearest first).
+- **Each object (`hotspot`):** **`id`**, **`label`**, **`link`**, **`bbox`**, **`polygon`**, **`depth`**, **`cutout`**.
+- **Example:** `"bbox": [0.42, 0.55, 0.12, 0.1]` is x, y, width and height as fractions of the picture.
+
+### common
+
+- **`asset`:** **`relative_path`**, **`mime_type`**, `file_metadata_id`, `byte_size`, `checksum` (mirrors the `FileMetadata` table).
+- **`binding`:** **`table`**, `view_id`, `column`: a pointer to existing data, never a copy.
+- **`source_tag`:** `measured`, `you-logged` or `your-target`.
+- **Formats:** `slug` (lower-case id), `label` (1 to 80 characters), `app_link` (a route starting with `/`), `camera` (a slug such as `desktop`).
+
+### profile
+
+- **Top level:** **`schema_version`**, `updated_at`, then seven sections; every field inside them is optional.
+- **`you`:** `preferred_name`, `pronouns`, `birthday`, `hometown`.
+- **`look`:** `skin_depth`, `undertone`, `hair_texture`, `hair_styles`, `hair_accessories`, `night_hair`, `body_shape`, `style_vibe`, `jewellery`.
+- **`culture`:** `roots`, `places`, `celebrations`, `community`, `faith`, `artists`, `authors`, `music`, `patterns`, `foods`.
+- **`home`:** `rooms`, `companions`, `vehicle`, `objects`.
+- **`life`:** `priorities`, `aspirations`, `focus`.
+- **`health`:** `track`, `wash_day`, `skin_care`, `sources`.
+- **`privacy`:** `on_screen`, `ai_access`.
+- **Example:** `look.skin_depth` is one of `light` to `deepest`; the avatar's `built_for_look` reuses it.
+
+**Kept current:** `npm test -- src/contracts` fails when a schema field is missing from this section.
+
 ## How the files fit together
 
 **Gem Life Console files**
