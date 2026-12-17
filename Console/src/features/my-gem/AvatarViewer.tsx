@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { gemLifeAssetUrl, type AvatarManifest } from "./avatarManifest";
+import { gemLifeAssetUrl } from "../gem-life/assets";
+import type { AvatarManifest } from "./avatarManifest";
 
 export interface AvatarViewerProps {
   /** Accessible name of the model, for example "Your Gem". */

@@ -47,6 +47,15 @@
   /* Field outlines must reach 3:1 (WCAG 1.4.11); border-strong stays a decorative line. */
   --gem-wireframe-field-border: #857f6b;
   --gem-wireframe-gold-light: #f3ead6;
+  /* Gem Life Console rooms (design/DESIGN-BRIEF.md, section 5). Keep panels at 90% or more: gold
+     text on a thinner panel drops below 4.5:1 over a light picture. */
+  --gem-room-forest: #173526;
+  --gem-room-gold: #d5b66c;
+  --gem-room-lime: #a8e83c;
+  --gem-room-cream: #e6dfc9;
+  --gem-room-charcoal: #303a35;
+  --gem-room-panel-opacity: 90%;
+  --gem-room-panel: color-mix(in srgb, var(--gem-room-forest) var(--gem-room-panel-opacity), transparent);
   --wireframe-menu-background: var(--gem-wireframe-surface);
   --wireframe-menu-text: var(--gem-wireframe-text);
   --wireframe-menu-hover: var(--gem-wireframe-surface-raised);
@@ -7551,4 +7560,222 @@ dialog {
 .avatar-outfits [aria-pressed="true"] {
   border-color: var(--mint);
   background: var(--panel-light);
+}
+
+/* Gem Life Console rooms: My Space and the rooms after it (#630) */
+.gem-room-page {
+  display: grid;
+  gap: 1rem;
+}
+.gem-room-views {
+  display: flex;
+  gap: 0.5rem;
+}
+.gem-room-views [aria-pressed="true"] {
+  border-color: var(--mint);
+  background: var(--panel-light);
+}
+.gem-room,
+.gem-room-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.gem-room-stage {
+  gap: 0.75rem;
+}
+.gem-room {
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 1rem;
+  background: linear-gradient(var(--gem-room-cream), var(--gem-room-gold) 55%, var(--gem-room-forest));
+  color: var(--gem-room-cream);
+}
+.gem-room-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+:is(p, div).gem-room-main:is([role="status"], [role="alert"]) {
+  color: var(--gem-room-charcoal);
+}
+.gem-room-bar,
+.gem-room-panel,
+.gem-room-object-name,
+.gem-room-list-item {
+  border: 1px solid var(--gem-room-gold);
+  background: var(--gem-room-panel);
+  color: var(--gem-room-cream);
+}
+.gem-room-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+}
+.gem-room-badge {
+  color: var(--gem-room-gold);
+}
+.gem-room-picture {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+.gem-room-picture.is-phone {
+  aspect-ratio: 9 / 16;
+}
+.gem-room-background {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.gem-room-avatar {
+  position: absolute;
+  bottom: -6%;
+  left: 50%;
+  height: 92%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.gem-room-picture.is-phone .gem-room-avatar {
+  bottom: 12%;
+  height: 50%;
+}
+.gem-room-object {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 0.75rem;
+  text-decoration: none;
+}
+.gem-room-object:hover {
+  box-shadow: inset 0 0 0 2px var(--gem-room-forest);
+}
+/* Lime shows on the forest panel, forest shows on the light picture: one of the two is always visible. */
+.gem-room :is(a, button):focus-visible {
+  outline: 3px solid;
+  outline-color: var(--gem-room-lime) !important; /* the canvas sets its own colour with !important */
+  outline-offset: -3px;
+  box-shadow:
+    inset 0 0 0 6px var(--gem-room-forest),
+    0 0 0 2px var(--gem-room-forest);
+}
+.gem-room-object-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.gem-room-object .gem-room-object-name {
+  width: max-content;
+  max-width: 8.5rem;
+  border-radius: 1rem;
+  text-wrap: balance;
+}
+.gem-room-nowrap {
+  white-space: nowrap;
+}
+.gem-room-object-name svg {
+  flex: none;
+  color: var(--gem-room-gold);
+}
+.gem-room-picture.is-phone .gem-room-object-name > span {
+  display: none;
+}
+.gem-room-chips,
+.gem-room-list,
+.gem-room-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gem-room-chips {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-block: 0.25rem;
+}
+.gem-room-chip {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 999px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.gem-room-chip .gem-room-object-name {
+  min-height: 44px;
+}
+.gem-room-list {
+  display: grid;
+  gap: 0.5rem;
+}
+.gem-room-list-item {
+  display: grid;
+  gap: 0.15rem;
+  min-height: 44px;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  text-decoration: none;
+}
+.gem-room-list-item:hover {
+  border-color: var(--gem-room-lime);
+}
+.gem-room-list-item .gem-room-object-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1rem;
+}
+.gem-room-panel {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+}
+.gem-room-panel :is(h3, h4, p) {
+  margin: 0;
+  color: inherit;
+}
+.gem-room-panel h4 {
+  margin-bottom: 0.35rem;
+  color: var(--gem-room-gold);
+}
+.gem-room-panel li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.35rem;
+}
+.gem-room-panel a,
+.gem-room-bar a {
+  color: var(--gem-room-cream);
+  text-decoration: underline;
+}
+.gem-room-source {
+  color: var(--gem-room-gold);
+  font-size: 0.8125rem;
+}
+@media (min-width: 1200px) {
+  .gem-room {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --gem-room-panel-opacity: 100%;
+  }
 }

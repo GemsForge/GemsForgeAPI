@@ -1,8 +1,9 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
+import { parseHotspots, parseScene, scenePath, sceneRoutes } from "../features/gem-life/scene";
 import { avatarManifestPath, parseAvatarManifest } from "../features/my-gem/avatarManifest";
 
 // Gem Life Console contracts live in /schemas/gem-life at the repository root
@@ -181,5 +182,47 @@ describe("Gem Life files shipped with the Console", () => {
         expect(statSync(join(publicRoot, file.relative_path)).size).toBe(file.byte_size);
       }
     }
+  });
+
+  const readPublic = (path: string) => JSON.parse(readFileSync(join(publicRoot, path), "utf8")) as Json;
+  // Every folder with a scene.json is a room the Console can open, so a new room is checked without new tests.
+  const rooms = readdirSync(join(publicRoot, "gem-life")).filter((name) =>
+    existsSync(join(publicRoot, scenePath(name))),
+  );
+
+  it("ship My Space", () => expect(rooms).toContain("my-space"));
+
+  describe.each(rooms)("%s", (room) => {
+    const scene = readPublic(scenePath(room));
+    const areas = readPublic(scene.hotspots.relative_path);
+    const objectIds = scene.objects.map((object: Json) => object.id);
+
+    it("follows the schemas and can be read by the Console", () => {
+      expect(isValid(ids.scene, scene)).toEqual({ ok: true, errors: "No errors" });
+      expect(isValid(ids.hotspots, areas)).toEqual({ ok: true, errors: "No errors" });
+      expect(parseScene(scene).id).toBe(room);
+      expect(parseHotspots(areas).scene).toBe(room);
+    });
+
+    it("has a place for every object on both pictures, at their real size", () => {
+      for (const camera of ["desktop", "phone"] as const) {
+        const picture = scene.backgrounds[camera];
+        const bytes = readFileSync(join(publicRoot, picture.relative_path));
+        expect(bytes.length).toBe(picture.byte_size);
+        // A PNG's width and height sit at bytes 16 and 20.
+        expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([
+          areas.cameras[camera].width,
+          areas.cameras[camera].height,
+        ]);
+        const placed = areas.cameras[camera].objects.map((area: Json) => area.id);
+        expect([...placed].sort()).toEqual([...objectIds].sort());
+      }
+    });
+
+    it("wears an outfit from the avatar manifest and opens only rooms with a route", () => {
+      expect(shipped.outfits.map((outfit: Json) => outfit.id)).toContain(scene.avatar.outfit);
+      for (const { action } of scene.objects)
+        if (action.kind === "scene") expect(sceneRoutes).toHaveProperty(action.scene);
+    });
   });
 });
