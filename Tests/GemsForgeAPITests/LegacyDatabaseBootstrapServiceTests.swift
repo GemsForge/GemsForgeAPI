@@ -186,6 +186,20 @@ final class LegacyDatabaseBootstrapServiceTests: XCTestCase {
         } catch LegacyDatabaseBootstrapError.backupDirectoryMustBeSeparate {
             // Expected.
         }
+        try await withApp(configure: { app in
+            app.databases.use(.sqlite(.file(databaseURL.path)), as: .sqlite)
+        }) { app in
+            do {
+                _ = try await LegacyDatabaseBootstrapService(
+                    environment: .prod,
+                    backupConfiguration: nil,
+                    productionMigrationEnabled: true
+                ).execute(using: app, confirmationFilename: databaseURL.lastPathComponent)
+                XCTFail("The opt-in must not allow a missing backup directory.")
+            } catch LegacyDatabaseBootstrapError.backupNotConfigured {
+                // Expected.
+            }
+        }
 
         let developmentService = LegacyDatabaseBootstrapService(environment: .dev, backupConfiguration: configuration)
         do {

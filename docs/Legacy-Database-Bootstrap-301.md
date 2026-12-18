@@ -55,7 +55,8 @@ GEMLIFE_ENVIRONMENT=prod GEMLIFE_PROD_MIGRATION_ENABLED=true \
 ```
 
 Without the opt-in, PROD is refused and the database is left unchanged. Set the
-opt-in only on that one command, never in `.env`. Later PROD migrations use the
+opt-in only on that one command, never in `.env`; the script refuses to run
+if `.env` contains it. Later PROD migrations use the
 Console's **Repository migrations** preview, like DEV and FIT.
 
 The script loads the ignored `.env` using the same safe environment-loading

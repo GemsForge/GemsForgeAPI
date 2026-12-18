@@ -10,6 +10,10 @@ if [[ -f "$repository_root/.env" ]]; then
     key="${key#export }"
     [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
     [[ -n "${!key+x}" ]] && continue
+    if [[ "$key" == GEMLIFE_PROD_MIGRATION_ENABLED ]]; then
+      echo "Remove GEMLIFE_PROD_MIGRATION_ENABLED from .env; set it only on the approved PROD command." >&2
+      exit 2
+    fi
     value="${value%$'\r'}"
     if [[ "$value" == \"* && "$value" == *\" ]]; then
       value="${value:1:${#value}-2}"

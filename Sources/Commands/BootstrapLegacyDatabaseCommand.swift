@@ -33,6 +33,8 @@ struct BootstrapLegacyDatabaseCommand: AsyncCommand {
         if let directory = backupConfiguration?.destinationDirectory,
            let checksum = Self.sha256(of: directory.appendingPathComponent(result.backupFileName)) {
             context.console.print("Backup SHA-256: \(checksum)")
+        } else {
+            context.console.warning("Backup SHA-256: unavailable. Run `shasum -a 256` on the backup and record it.")
         }
         context.console.print("Status: \(result.status)")
         if environment == .prod {
