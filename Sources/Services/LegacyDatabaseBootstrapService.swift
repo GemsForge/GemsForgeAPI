@@ -4,7 +4,7 @@ import SQLKit
 import Vapor
 
 enum LegacyDatabaseBootstrapError: Error, CustomStringConvertible {
-    case developmentOnly
+    case productionOptInRequired
     case confirmationRequired
     case databaseMissing
     case sqliteFileRequired
@@ -15,8 +15,8 @@ enum LegacyDatabaseBootstrapError: Error, CustomStringConvertible {
 
     var description: String {
         switch self {
-        case .developmentOnly:
-            return "Legacy database bootstrap is restricted to the dev and fit environments."
+        case .productionOptInRequired:
+            return "Legacy database bootstrap is restricted to the dev and fit environments unless GEMLIFE_PROD_MIGRATION_ENABLED=true is set for an approved PROD migration."
         case .confirmationRequired:
             return "Confirm the exact configured database filename before applying migrations."
         case .databaseMissing:
@@ -35,20 +35,20 @@ enum LegacyDatabaseBootstrapError: Error, CustomStringConvertible {
     }
 }
 
-/// Runs the repository migration profile offline for an existing DEV or FIT
-/// database. This path exists for first authenticated startup, when protected
-/// live migration routes cannot yet be reached because auth tables are missing.
+/// Runs the repository migration profile offline for an existing database. This path exists for
+/// first authenticated startup, when protected live migration routes cannot yet be reached because
+/// auth tables are missing. DEV and FIT are always allowed; PROD only with the same
+/// `GEMLIFE_PROD_MIGRATION_ENABLED=true` opt-in the live migration route requires (#650).
 struct LegacyDatabaseBootstrapService: Sendable {
     let environment: DatabaseEnvironment
     let backupConfiguration: LiveDatabaseBackupConfiguration?
+    var productionMigrationEnabled: Bool = Environment.get("GEMLIFE_PROD_MIGRATION_ENABLED") == "true"
 
     func execute(
         using application: Application,
         confirmationFilename: String
     ) async throws -> LiveRepositoryMigrationExecution {
-        guard environment == .dev || environment == .fit else {
-            throw LegacyDatabaseBootstrapError.developmentOnly
-        }
+        try requireAllowedEnvironment()
         guard let backupConfiguration else {
             throw LegacyDatabaseBootstrapError.backupNotConfigured
         }
@@ -92,13 +92,18 @@ struct LegacyDatabaseBootstrapService: Sendable {
         }
     }
 
+    func requireAllowedEnvironment() throws {
+        guard environment == .prod else { return }
+        guard productionMigrationEnabled else {
+            throw LegacyDatabaseBootstrapError.productionOptInRequired
+        }
+    }
+
     func validateTarget(
         _ configuration: LiveDatabaseBackupConfiguration,
         confirmationFilename: String
     ) throws {
-        guard environment == .dev || environment == .fit else {
-            throw LegacyDatabaseBootstrapError.developmentOnly
-        }
+        try requireAllowedEnvironment()
         let sourceURL = configuration.sourceURL.standardizedFileURL
         var isDirectory = ObjCBool(false)
         guard FileManager.default.fileExists(atPath: sourceURL.path, isDirectory: &isDirectory) else {
