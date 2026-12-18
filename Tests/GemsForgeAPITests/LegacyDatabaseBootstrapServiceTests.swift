@@ -7,14 +7,49 @@ import XCTest
 
 final class LegacyDatabaseBootstrapServiceTests: XCTestCase {
     func testBootstrapCreatesBackupAppliesSchemaAndRecordsAudit() async throws {
+        try await assertBootstrapMigratesLegacyDatabase(environment: .dev)
+    }
+
+    func testProductionBootstrapWithOptInBacksUpAppliesSchemaAndRecordsAudit() async throws {
+        try await assertBootstrapMigratesLegacyDatabase(environment: .prod, productionMigrationEnabled: true)
+    }
+
+    func testProductionBootstrapWithoutOptInLeavesDatabaseUnchanged() async throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("GemsForgeAPI-LegacyBootstrap-\(UUID().uuidString)")
-        let databaseURL = root.appendingPathComponent("GemLife_DB_dev.sqlite")
+            .appendingPathComponent("GemsForgeAPI-LegacyBootstrapProd-\(UUID().uuidString)")
+        let databaseURL = root.appendingPathComponent("GemLife_DB_prod.sqlite")
         let backupDirectory = root.appendingPathComponent("backups")
         try FileManager.default.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
         XCTAssertTrue(FileManager.default.createFile(atPath: databaseURL.path, contents: Data()))
         defer { try? FileManager.default.removeItem(at: root) }
+        try await makeLegacyDatabase(at: databaseURL)
+        let before = try Data(contentsOf: databaseURL)
 
+        try await withApp(configure: { app in
+            app.databases.use(.sqlite(.file(databaseURL.path)), as: .sqlite)
+        }) { app in
+            do {
+                _ = try await LegacyDatabaseBootstrapService(
+                    environment: .prod,
+                    backupConfiguration: LiveDatabaseBackupConfiguration(
+                        sourceURL: databaseURL,
+                        destinationDirectory: backupDirectory
+                    ),
+                    productionMigrationEnabled: false
+                ).execute(using: app, confirmationFilename: databaseURL.lastPathComponent)
+                XCTFail("PROD bootstrap without the opt-in must be rejected.")
+            } catch LegacyDatabaseBootstrapError.productionOptInRequired {
+                // Expected.
+            }
+        }
+
+        XCTAssertEqual(try Data(contentsOf: databaseURL), before, "A refused PROD bootstrap must not change the database.")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: backupDirectory.path), [])
+    }
+
+    /// Builds a database shaped like one from before authentication: every other migration applied,
+    /// one legacy Address with no hub, and no auth or hub tables.
+    private func makeLegacyDatabase(at databaseURL: URL) async throws {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.file(databaseURL.path)), as: .sqlite)
         }) { fixtureApp in
@@ -40,6 +75,20 @@ final class LegacyDatabaseBootstrapServiceTests: XCTestCase {
                 try await MigrationLog.query(on: fixtureApp.db).filter(\.$name == migrationName).delete()
             }
         }
+    }
+
+    private func assertBootstrapMigratesLegacyDatabase(
+        environment: DatabaseEnvironment,
+        productionMigrationEnabled: Bool = false
+    ) async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("GemsForgeAPI-LegacyBootstrap-\(UUID().uuidString)")
+        let databaseURL = root.appendingPathComponent("GemLife_DB_\(environment.rawValue).sqlite")
+        let backupDirectory = root.appendingPathComponent("backups")
+        try FileManager.default.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
+        XCTAssertTrue(FileManager.default.createFile(atPath: databaseURL.path, contents: Data()))
+        defer { try? FileManager.default.removeItem(at: root) }
+        try await makeLegacyDatabase(at: databaseURL)
 
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.file(databaseURL.path)), as: .sqlite)
@@ -49,8 +98,9 @@ final class LegacyDatabaseBootstrapServiceTests: XCTestCase {
                 destinationDirectory: backupDirectory
             )
             let result = try await LegacyDatabaseBootstrapService(
-                environment: .dev,
-                backupConfiguration: backupConfiguration
+                environment: environment,
+                backupConfiguration: backupConfiguration,
+                productionMigrationEnabled: productionMigrationEnabled
             ).execute(using: app, confirmationFilename: databaseURL.lastPathComponent)
 
             XCTAssertEqual(result.status, "updated-and-verified")
@@ -104,11 +154,36 @@ final class LegacyDatabaseBootstrapServiceTests: XCTestCase {
             sourceURL: databaseURL,
             destinationDirectory: backupDirectory
         )
-        let productionService = LegacyDatabaseBootstrapService(environment: .prod, backupConfiguration: configuration)
+        let productionService = LegacyDatabaseBootstrapService(
+            environment: .prod,
+            backupConfiguration: configuration,
+            productionMigrationEnabled: false
+        )
         do {
             try productionService.validateTarget(configuration, confirmationFilename: databaseURL.lastPathComponent)
-            XCTFail("Production bootstrap must be rejected.")
-        } catch LegacyDatabaseBootstrapError.developmentOnly {
+            XCTFail("Production bootstrap without the opt-in must be rejected.")
+        } catch LegacyDatabaseBootstrapError.productionOptInRequired {
+            // Expected.
+        }
+
+        let approvedProductionService = LegacyDatabaseBootstrapService(
+            environment: .prod,
+            backupConfiguration: configuration,
+            productionMigrationEnabled: true
+        )
+        do {
+            try approvedProductionService.validateTarget(configuration, confirmationFilename: "another.sqlite")
+            XCTFail("The opt-in must not skip the filename confirmation.")
+        } catch LegacyDatabaseBootstrapError.confirmationRequired {
+            // Expected.
+        }
+        do {
+            try approvedProductionService.validateTarget(
+                LiveDatabaseBackupConfiguration(sourceURL: databaseURL, destinationDirectory: root),
+                confirmationFilename: databaseURL.lastPathComponent
+            )
+            XCTFail("The opt-in must not allow a backup directory next to the database.")
+        } catch LegacyDatabaseBootstrapError.backupDirectoryMustBeSeparate {
             // Expected.
         }
 

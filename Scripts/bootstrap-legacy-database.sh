@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
-# Load ignored local settings and run the offline DEV/FIT database bootstrap.
+# Load ignored local settings and run the offline database bootstrap.
+# PROD also needs GEMLIFE_PROD_MIGRATION_ENABLED=true for the approved session (#650).
 set -Eeuo pipefail
 
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

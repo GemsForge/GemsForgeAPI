@@ -3,8 +3,9 @@
 # brand-new SQLite file, and prove that environment's database configuration:
 #   1. the environment's own keys resolve (dev: DATABASE_PATH, fit: DATABASE_PATH_FIT,
 #      prod: DATABASE_PATH_PROD, each with its LIVE_DATABASE_BACKUP_DIRECTORY*),
-#   2. dev/fit: bootstrap backs up, applies every migration, verifies the schema,
-#      and a second bootstrap is a safe no-op; prod: bootstrap is refused,
+#   2. bootstrap backs up, applies every migration, verifies the schema, and a
+#      second bootstrap is a safe no-op; prod is first refused without
+#      GEMLIFE_PROD_MIGRATION_ENABLED=true and left unchanged, then runs with it,
 #   3. the server starts and answers /health,
 #   4. unsafe settings are refused (missing prod key, prod backup == database,
 #      dev/fit pointing at the production database).
@@ -40,7 +41,7 @@ port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); p
 clean_env() {
   exec env -u DATABASE_PATH -u DATABASE_PATH_FIT -u DATABASE_PATH_PROD \
       -u LIVE_DATABASE_BACKUP_DIRECTORY -u LIVE_DATABASE_BACKUP_DIRECTORY_FIT \
-      -u LIVE_DATABASE_BACKUP_DIRECTORY_PROD GEMLIFE_ENVIRONMENT="$target" "$@"
+      -u LIVE_DATABASE_BACKUP_DIRECTORY_PROD -u GEMLIFE_PROD_MIGRATION_ENABLED GEMLIFE_ENVIRONMENT="$target" "$@"
 }
 configured() {
   local extra=()
@@ -50,26 +51,31 @@ configured() {
 ok() { echo "✓ $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
 
-# 2. Migrations (dev/fit) or refusal (prod).
+# 2. Migrations; prod needs the explicit opt-in first.
+approval=()
 if [[ $target == prod ]]; then
+  before=$(shasum -a 256 "$db")
   if out=$(configured "$bin" bootstrap-legacy-database --confirm-database-filename "$name" 2>&1); then
-    fail "prod: bootstrap ran but must be restricted to dev and fit"
+    fail "prod: bootstrap ran without GEMLIFE_PROD_MIGRATION_ENABLED=true"
   fi
-  grep -q "restricted to the dev and fit" <<<"$out" || fail "prod: unexpected bootstrap error: $out"
-  ok "prod refuses the offline bootstrap"
-else
-  for pass in first second; do
-    out=$(configured "$bin" bootstrap-legacy-database --confirm-database-filename "$name" 2>&1) \
-      || fail "$target: bootstrap ($pass run) failed:\n$out"
-    grep -q "Status: updated-and-verified" <<<"$out" || fail "$target: bootstrap ($pass run) did not verify:\n$out"
-  done
-  tables=$(sqlite3 "$db" "SELECT COUNT(*) FROM sqlite_master WHERE type='table';")
-  migrations=$(sqlite3 "$db" "SELECT COUNT(*) FROM _fluent_migrations;")
-  backups=$(find "$root/backups" -type f | wc -l | tr -d ' ')
-  (( tables > 0 && migrations > 0 )) || fail "$target: schema missing after bootstrap"
-  (( backups >= 2 )) || fail "$target: expected a backup before each bootstrap, found $backups"
-  ok "$target migrations: $migrations applied, $tables tables, $backups backups; second run was a no-op"
+  grep -q "GEMLIFE_PROD_MIGRATION_ENABLED=true" <<<"$out" || fail "prod: unexpected bootstrap error: $out"
+  [[ $(shasum -a 256 "$db") == "$before" ]] || fail "prod: a refused bootstrap changed the database"
+  [[ -z $(find "$root/backups" -type f) ]] || fail "prod: a refused bootstrap wrote a backup"
+  ok "prod refuses the offline bootstrap without the opt-in and leaves the database unchanged"
+  approval=("GEMLIFE_PROD_MIGRATION_ENABLED=true")
 fi
+for pass in first second; do
+  out=$(configured ${approval[@]+"${approval[@]}"} "$bin" bootstrap-legacy-database --confirm-database-filename "$name" 2>&1) \
+    || fail "$target: bootstrap ($pass run) failed:\n$out"
+  grep -q "Status: updated-and-verified" <<<"$out" || fail "$target: bootstrap ($pass run) did not verify:\n$out"
+  grep -q "Backup SHA-256: [0-9a-f]\{64\}" <<<"$out" || fail "$target: bootstrap ($pass run) printed no backup checksum:\n$out"
+done
+tables=$(sqlite3 "$db" "SELECT COUNT(*) FROM sqlite_master WHERE type='table';")
+migrations=$(sqlite3 "$db" "SELECT COUNT(*) FROM _fluent_migrations;")
+backups=$(find "$root/backups" -type f | wc -l | tr -d ' ')
+(( tables > 0 && migrations > 0 )) || fail "$target: schema missing after bootstrap"
+(( backups >= 2 )) || fail "$target: expected a backup before each bootstrap, found $backups"
+ok "$target migrations: $migrations applied, $tables tables, $backups backups; second run was a no-op"
 
 # 3. The server starts with this environment's configuration.
 log="$root/serve.log"
