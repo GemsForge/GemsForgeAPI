@@ -75,6 +75,13 @@ No PROD approval is valid without a successful FIT rehearsal.
 
 ### 5. Preview and execute
 
+- **First PROD migration (no sign-in tables yet):** the Console can't be
+  reached, because every route needs a session stored in the database. Run the
+  offline bootstrap with `GEMLIFE_PROD_MIGRATION_ENABLED=true` on that one
+  command instead, as described in
+  [`Legacy-Database-Bootstrap-301.md`](Legacy-Database-Bootstrap-301.md). It
+  backs up first, prints the backup name and SHA-256, verifies the schema and
+  writes the audit record. Then sign in and continue with **Verify** (#650).
 - Start the API with `GEMLIFE_ENVIRONMENT=prod` and the PROD paths.
 - Request a migration preview and review its confirmation token and expiry.
 - Execute only the reviewed migration set.
