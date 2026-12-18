@@ -141,7 +141,7 @@ codex mcp list
 
 ### 5. Add it to the Claude desktop app
 
-**Rule:** add an entry under `mcpServers` in `~/Library/Application Support/Claude/claude_desktop_config.json`, keep the rest of the file as it is, then quit and reopen the app. The app starts servers with a short `PATH`, so both paths must be absolute.
+**Rule:** add an entry under `mcpServers` in `~/Library/Application Support/Claude/claude_desktop_config.json`, keep the rest of the file as it is, then quit and reopen the app (⌘Q). Developer → Reload MCP Configuration didn't start a newly added server when this was tested, and a page opened before the restart still can't see it. The app starts servers with a short `PATH`, so both paths must be absolute.
 
 ```json
 {
@@ -194,9 +194,10 @@ if (!mcp) {
 | **`HTTP 403 Not allowed: … lacks the notebooks:write scope`** | The token is read-only; use one with both scopes for puts |
 | **`HTTP 404 Not found`** | Check the notebook key with `list_notebooks`, then the slot or row key |
 | **`HTTP 409 Conflict`** | Someone changed the row; re-read it and retry with the new `ifMatch` |
-| **No `gemsforge-notebooks` tools in the client** | Check the absolute paths with `claude mcp get` or `codex mcp list`; restart the desktop app after editing its config |
+| **No `gemsforge-notebooks` tools in the client** | Check the absolute paths with `claude mcp get` or `codex mcp list`; quit and reopen the desktop app after editing its config |
+| **Page shows `server_not_connected` in the desktop app** | The app hasn't started the bridge: quit and reopen it (⌘Q), then open the page again |
 
-**Logs:** Claude Code keeps the bridge's stderr in `~/Library/Caches/claude-cli-nodejs/<project folder>/mcp-logs-gemsforge-notebooks/`; in the desktop app use Developer → Open MCP Log File.
+**Logs:** Claude Code keeps the bridge's stderr in `~/Library/Caches/claude-cli-nodejs/<project folder>/mcp-logs-gemsforge-notebooks/`; the desktop app writes it to `~/Library/Logs/Claude/mcp-server-gemsforge-notebooks.log`.
 
 ## Tests
 
