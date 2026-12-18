@@ -34,6 +34,34 @@ Rebuild to change the bundle; do not overwrite shipped hashed files in place.
 For route tests: `swift test --filter GemLifeAssetRouteTests`. These use temporary
 fixture files only and do not connect to the configured personal database.
 
+## After a release
+
+**Merging isn't deploying:** the app on your Mac runs the bundle from the last
+build, whatever branch that was. A release PR merged into `master` changes
+nothing until you rebuild from `master` and relaunch.
+
+**Steps, in order:**
+
+1. **Quit the app.** Close the running Gem Life host so its API stops.
+2. **Check out `master`.** From the repository root: `git switch master` and
+   `git pull --ff-only`. Never build production from `staging` or a story branch.
+3. **Build.** `node Scripts/build-gem-life.mjs`.
+4. **Relaunch.** `GEM_LIFE_PRODUCTION=1 swift run GemLife` with your production
+   environment settings.
+5. **Check it.** Confirm `GET /health` answers and `/app/` loads, and that
+   `GemLifeHost/Resources/Console/build-version.json` names the `master` commit
+   (`git rev-parse HEAD`); `"dirty": true` means uncommitted changes went into
+   the build. Then open the screens the release changed.
+6. **Migrate, if the release has migrations.** Use the Console's **Repository
+   migrations** preview, with a verified backup first, as in
+   [the database promotion workflow](../docs/Database-Promotion-Workflow.md).
+
+**Example:** release PR #653 merged into `master` as `92a25856`. Until you run
+steps 1–4, `build-version.json` still names the revision you last built and the
+app runs that code; afterwards it names `92a25856…`.
+
+**Rollback:** rebuild and relaunch the previous `master` commit the same way.
+
 ## Local development
 
 For development, run the app launcher from the repository root:

@@ -38,7 +38,7 @@ struct AuthenticationSessionService: Sendable {
         return session.accountID
     }
 
-    private static func randomToken(byteCount: Int) -> String {
+    static func randomToken(byteCount: Int) -> String {
         var generator = SystemRandomNumberGenerator()
         let bytes = (0..<byteCount).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
         return Data(bytes).base64EncodedString()
@@ -47,7 +47,7 @@ struct AuthenticationSessionService: Sendable {
             .replacingOccurrences(of: "=", with: "")
     }
 
-    private static func sha256Hex(_ value: String) -> String {
+    static func sha256Hex(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }

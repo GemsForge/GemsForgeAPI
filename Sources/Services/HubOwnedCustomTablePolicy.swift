@@ -19,6 +19,8 @@ enum HubOwnedCustomTablePolicy {
         "RecordPresentations", "FileMetadata", "SchemaMigrationAudits", "Domains",
         "EmojiLabelDefinitions", "TrashEntries", "NotionImportReferences",
         "GemLifeProfiles", "GemLifeLooks", "GemLifeCompanions",
+        // Token digests and notebook rows stay behind their own routes (#656).
+        "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
     ]
 
     /// Tables created by repository migrations are never user-owned tables,
@@ -32,6 +34,7 @@ enum HubOwnedCustomTablePolicy {
         "TablePropertyDefinitions", "TableColumnDefinitions", "RecordPresentations", "RecordBodies",
         "TrashEntries", "SchemaMigrationAudits", "NotionImportReferences",
         "GemLifeProfiles", "GemLifeLooks", "GemLifeCompanions",
+        "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {
