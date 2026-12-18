@@ -29,7 +29,8 @@ export function validateArguments(schema, args) {
     if (args[name] === undefined) return `${name} is required.`;
   }
   for (const [name, value] of Object.entries(args)) {
-    const property = schema.properties?.[name];
+    // Own properties only, so names such as "constructor" or "__proto__" are refused too.
+    const property = Object.hasOwn(schema.properties ?? {}, name) ? schema.properties[name] : undefined;
     if (!property) {
       return name === "date"
         ? "date can't be sent: the server sets it on every change."

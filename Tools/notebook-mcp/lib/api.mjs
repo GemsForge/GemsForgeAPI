@@ -1,5 +1,6 @@
 import http from "node:http";
 import { BridgeError } from "./errors.mjs";
+import { rememberToken } from "./redact.mjs";
 
 // Fixed on purpose (#660): the bridge talks only to the API on this Mac. There is no
 // setting that points it at another host or port.
@@ -17,6 +18,16 @@ const TIMEOUT_MS = 15_000;
 export function createHttpTransport({ host = API_HOST, port = API_PORT, timeoutMs = TIMEOUT_MS } = {}) {
   const origin = `http://${host}:${port}`;
   return ({ method, path, headers, body }) => new Promise((resolve, reject) => {
+    const tooSlow = () => new BridgeError(`The API at ${origin} didn't answer within ${timeoutMs / 1000} seconds.`);
+    // `timeout` below only catches an idle socket; this deadline also ends an answer that
+    // keeps trickling in.
+    const deadline = setTimeout(() => request.destroy(tooSlow()), timeoutMs);
+    const settle = (fn) => (value) => {
+      clearTimeout(deadline);
+      fn(value);
+    };
+    resolve = settle(resolve);
+    reject = settle(reject);
     const request = http.request({ host, port, method, path, headers, agent: false, timeout: timeoutMs }, (response) => {
       const chunks = [];
       let size = 0;
@@ -31,7 +42,7 @@ export function createHttpTransport({ host = API_HOST, port = API_PORT, timeoutM
       response.on("end", () => resolve({ status: response.statusCode, text: Buffer.concat(chunks).toString("utf8") }));
       response.on("error", reject);
     });
-    request.on("timeout", () => request.destroy(new BridgeError(`The API at ${origin} didn't answer within ${timeoutMs / 1000} seconds.`)));
+    request.on("timeout", () => request.destroy(tooSlow()));
     request.on("error", reject);
     if (body !== undefined) request.write(body);
     request.end();
@@ -66,7 +77,10 @@ export function createApiClient({ readToken, transport = httpTransport }) {
   let cachedToken;
 
   async function token(refresh = false) {
-    if (refresh || cachedToken === undefined) cachedToken = await readToken({ refresh });
+    if (refresh || cachedToken === undefined) {
+      cachedToken = await readToken({ refresh });
+      rememberToken(cachedToken);
+    }
     return cachedToken;
   }
 

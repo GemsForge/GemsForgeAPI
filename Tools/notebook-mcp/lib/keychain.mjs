@@ -4,7 +4,9 @@ import { BridgeError } from "./errors.mjs";
 export const KEYCHAIN_SERVICE = "gemsforge-notebooks";
 export const DEFAULT_ACCOUNT = "notebook MCP bridge";
 const SECURITY_TOOL = "/usr/bin/security";
-const TOKEN_FORMAT = /^gfc_[A-Za-z0-9_-]{20,200}$/;
+// The API issues `gfc_` + 43 base64url characters; anything shorter is refused, so every
+// accepted token also matches the redaction pattern in redact.mjs.
+const TOKEN_FORMAT = /^gfc_[A-Za-z0-9_-]{40,200}$/;
 // `security` exits with 44 when no item matches.
 const ITEM_NOT_FOUND = 44;
 

@@ -44,7 +44,7 @@ describe("Keychain", () => {
   });
 
   test("refuses anything that isn't a gfc_ client token, such as an owner session token", async () => {
-    for (const stdout of ["sessiontokenvalue1234567890abcdefghij\n", "gfc_short\n", `${TOKEN} extra\n`, "\n"]) {
+    for (const stdout of ["sessiontokenvalue1234567890abcdefghij\n", "gfc_short\n", "gfc_tooShortForAClientToken123\n", `${TOKEN} extra\n`, "\n"]) {
       const fake = fakeExecFile({ stdout });
       await assert.rejects(readKeychainToken({ account: DEFAULT_ACCOUNT, execFile: fake.execFile }), /isn't a gfc_ client token/);
     }

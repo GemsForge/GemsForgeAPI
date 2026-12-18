@@ -18,6 +18,9 @@ describe("tools/list", () => {
     }
     const readOnly = reply.result.tools.filter((tool) => tool.annotations.readOnlyHint).map((tool) => tool.name);
     assert.deepEqual(readOnly, ["list_notebooks", "list_slots", "get_slot", "list_rows", "get_row"]);
+    // A put overwrites values, so clients that read the hints ask before calling it.
+    const destructive = reply.result.tools.filter((tool) => tool.annotations.destructiveHint).map((tool) => tool.name);
+    assert.deepEqual(destructive, ["put_slot", "put_row"]);
   });
 
   test("offers no import, delete or token tools", async () => {
@@ -149,6 +152,16 @@ describe("put_slot", () => {
     assert.match(badVersion.content[0].text, /ifMatch must be 0 or more/);
     assert.equal(harness.requests.length, 0);
   });
+
+  test("refuses argument names inherited from Object, such as constructor and __proto__", async () => {
+    const harness = testBridge();
+    for (const json of ['{"constructor":"x"}', '{"toString":5}', '{"__proto__":1}', '{"hasOwnProperty":true}']) {
+      const result = await harness.call("list_notebooks", JSON.parse(json));
+      assert.equal(result.isError, true, `${json} was accepted`);
+      assert.match(result.content[0].text, /Unknown argument/);
+    }
+    assert.equal(harness.requests.length, 0);
+  });
 });
 
 describe("list_rows", () => {
@@ -278,6 +291,23 @@ describe("the token", () => {
     assert.equal(everything.includes(TOKEN), false);
     assert.match(ok.structuredContent.slot.why, /gfc_\[redacted\]/);
     assert.match(failed.content[0].text, /gfc_\[redacted\]/);
+  });
+
+  test("leaves ordinary text that only starts with gfc_ alone", async () => {
+    const why = "set the env var gfc_TOKEN_NAME, see gfc_notes";
+    const harness = testBridge({ routes: { "GET /notebooks/p1/slots/s1": { status: 200, body: { ...SLOT, why } } } });
+    const result = await harness.call("get_slot", { project: "p1", key: "s1" });
+    assert.equal(result.structuredContent.slot.why, why);
+  });
+
+  test("is redacted wherever the token the bridge read appears, whatever its shape", async () => {
+    const odd = "gfc_TESTodd";
+    const harness = testBridge({
+      readToken: async () => odd,
+      routes: { "GET /notebooks/p1/slots/s1": { status: 200, body: { ...SLOT, why: `echo ${odd}!` } } },
+    });
+    const result = await harness.call("get_slot", { project: "p1", key: "s1" });
+    assert.equal(result.structuredContent.slot.why, "echo gfc_[redacted]!");
   });
 
   test("never appears in the log lines", async () => {

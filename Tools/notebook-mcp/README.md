@@ -45,7 +45,7 @@ flowchart LR
 - **Left out on purpose:** the import, DELETE, `PUT /notebooks/{project}` and `/client-tokens`. Do those with an owner session, as `docs/Notebooks.md` describes.
 - **Results:** each tool answers with JSON text and the same value as structured content, for example `{"project":"ai-workspace-suite","status":"Open","slots":[…]}`.
 - **Errors:** an API refusal comes back as a tool error that starts with the status, for example `HTTP 422 Not accepted: …`. A `409` adds the current row so the caller can re-read and retry.
-- **Read-only hints:** the list and get tools are marked read-only, so the desktop app can run them without asking each time; the put tools may ask.
+- **Hints:** the list and get tools are marked read-only; the put tools are marked as changing data (`destructiveHint`), since a put overwrites values. Clients that read the hints can ask before a put; whether they do is the client's own setting.
 
 **Example: the model's view of one change.**
 
@@ -59,10 +59,10 @@ The bridge sends `PUT /notebooks/ai-workspace-suite/slots/work-computer` with `I
 
 ## Safety rules
 
-- **Token:** read from Keychain into memory only. It never goes in arguments, URLs, logs or tool output; any `gfc_…` text that would leave the bridge is shown as `gfc_[redacted]`. Only `gfc_` client tokens are accepted, never an owner session token.
+- **Token:** read from Keychain into memory only. It never goes in arguments, URLs, logs or tool output; the token, or any token-length `gfc_…` text, that would leave the bridge is shown as `gfc_[redacted]`. Only `gfc_` client tokens are accepted, never an owner session token.
 - **Host:** `127.0.0.1:8180` is fixed in the code. There is no setting for another host or port, no proxy and no redirect following.
 - **Paths:** keys are checked with the API's own rule (1 to 80 lowercase letters, digits or hyphens) and lists against the five kinds before any request, so a value like `../client-tokens` never reaches the API.
-- **Logs:** one line per call on stderr, with the tool name and status only, for example `[gemsforge-notebooks] put_slot -> HTTP 409`.
+- **Logs:** stderr only, never row contents: a start line with the API address and Keychain account, the client's name at `initialize`, then one line per call with the tool name and outcome, for example `[gemsforge-notebooks] put_slot -> HTTP 409`, or the reason when the bridge refuses or fails a call.
 - **Work computer:** don't install it there. Nothing in it is meant to leave this Mac.
 
 ## Set it up
@@ -101,13 +101,13 @@ flowchart TB
 
 ### 2. Make a token and store it
 
-**Rule:** one token for the bridge, with both scopes, stored under service `gemsforge-notebooks` and account `notebook MCP bridge`. This keeps the token out of process arguments and shell history: the session and token go to `curl` and `security` on stdin.
+**Rule:** one token for the bridge, with both scopes, stored under service `gemsforge-notebooks` and account `notebook MCP bridge`. This keeps the password, session and token out of process arguments and shell history: `jq` reads the password from its environment, and the session and token go to `curl` and `security` on stdin.
 
 **Example:**
 
 ```bash
 read -rs "PASS?Owner password: "; echo   # zsh; in bash: read -rsp "Owner password: " PASS; echo
-SESSION=$(jq -n --arg u "$LOCAL_AUTH_USERNAME" --arg p "$PASS" '{username:$u,password:$p}' \
+SESSION=$(PASS="$PASS" jq -n --arg u "$LOCAL_AUTH_USERNAME" '{username:$u,password:env.PASS}' \
   | curl -sf http://127.0.0.1:8180/auth/local -H 'Content-Type: application/json' -d @- | jq -r .sessionToken)
 TOKEN=$(printf 'header = "Authorization: Bearer %s"\n' "$SESSION" \
   | curl -sf -K - http://127.0.0.1:8180/client-tokens -H 'Content-Type: application/json' \
@@ -158,7 +158,7 @@ codex mcp list
 
 ### 6. Use it from a notebook page
 
-**Rule:** the page declares the bridge as `host:gemsforge-notebooks` in its `mcp` capability, listing only the tools it calls. It works only while the page is open in the Claude desktop app on this Mac and only for the artifact's owner; anywhere else the call fails with `server_not_connected`, so the page shows its read-only cache instead. The first call asks you to allow the bridge, and a put may ask you to confirm.
+**Rule:** the page declares the bridge as `host:gemsforge-notebooks` in its `mcp` capability, listing only the tools it calls. It works only while the page is open in the Claude desktop app on this Mac and only for the artifact's owner. Elsewhere `claude.use("mcp")` may give no client at all (other viewers), or a call fails (for example `server_not_connected` on the web or a phone), so the page falls back to its read-only cache. The first call asks you to allow the bridge, and a put may ask you to confirm.
 
 **Example declaration and call:**
 
@@ -168,14 +168,18 @@ codex mcp list
 ```
 
 ```js
-const mcp = await claude.use("mcp");
-try {
-  const result = await mcp.callTool("host:gemsforge-notebooks", "list_slots",
-    { project: "ai-workspace-suite", status: "Open" });
-  showSlots(result.payload.slots);          // live rows
-} catch (error) {
-  if (error.code === "server_not_connected") showCachedSlots();   // web, phone, or bridge not running
-  else showError(error.code);
+const mcp = await claude.use("mcp");       // null for viewers who can't use it
+if (!mcp) {
+  showCachedSlots();
+} else {
+  try {
+    const result = await mcp.callTool("host:gemsforge-notebooks", "list_slots",
+      { project: "ai-workspace-suite", status: "Open" });
+    showSlots(result.payload.slots);        // live rows
+  } catch (error) {
+    showCachedSlots();                      // web, phone, or bridge not running
+    if (error.code !== "server_not_connected") showError(error.code);
+  }
 }
 ```
 
@@ -192,7 +196,7 @@ try {
 | **`HTTP 409 Conflict`** | Someone changed the row; re-read it and retry with the new `ifMatch` |
 | **No `gemsforge-notebooks` tools in the client** | Check the absolute paths with `claude mcp get` or `codex mcp list`; restart the desktop app after editing its config |
 
-**Logs:** Claude Code shows the bridge's stderr with `claude --debug`; the desktop app writes it to `~/Library/Logs/Claude/mcp-server-gemsforge-notebooks.log`.
+**Logs:** Claude Code keeps the bridge's stderr in `~/Library/Caches/claude-cli-nodejs/<project folder>/mcp-logs-gemsforge-notebooks/`; in the desktop app use Developer → Open MCP Log File.
 
 ## Tests
 

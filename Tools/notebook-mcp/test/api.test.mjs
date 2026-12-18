@@ -130,6 +130,22 @@ describe("HTTP transport", () => {
     await assert.rejects(transport({ method: "GET", path: "/big", headers: {} }), /larger than 5 MB/);
   });
 
+  test("ends an answer that keeps trickling in past the deadline", async () => {
+    const trickle = http.createServer((request, response) => {
+      response.writeHead(200, { "Content-Type": "application/json" });
+      const timer = setInterval(() => response.write(" "), 50);
+      response.on("close", () => clearInterval(timer));
+    });
+    await new Promise((resolve) => trickle.listen(0, "127.0.0.1", resolve));
+    try {
+      const transport = createHttpTransport({ port: trickle.address().port, timeoutMs: 300 });
+      await assert.rejects(transport({ method: "GET", path: "/notebooks", headers: {} }), /didn't answer within 0.3 seconds/);
+    } finally {
+      trickle.closeAllConnections();
+      await new Promise((resolve) => trickle.close(resolve));
+    }
+  });
+
   test("times out a silent API", async () => {
     const silent = http.createServer(() => {});
     await new Promise((resolve) => silent.listen(0, "127.0.0.1", resolve));

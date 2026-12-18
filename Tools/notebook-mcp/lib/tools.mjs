@@ -26,7 +26,8 @@ const ifMatch = {
 const order = { type: "integer", description: "Position in the list (lower comes first)." };
 
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false };
-const WRITES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+// destructiveHint: a put overwrites values (choice, fields) and can clear slot or status.
+const WRITES = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false };
 
 const segment = (value) => encodeURIComponent(value);
 
