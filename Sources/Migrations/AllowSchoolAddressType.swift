@@ -2,7 +2,7 @@ import Fluent
 import SQLKit
 
 /// Rebuilds the legacy Addresses table so educational institutions are valid
-/// address types in SQLite's CHECK constraint.
+/// address types in SQLite's CHECK constraint. Columns it doesn't know are dropped, as before.
 struct AllowSchoolAddressType: AsyncMigration {
     func prepare(on database: any Database) async throws {
         guard let sql = database as? SQLDatabase else { return }
@@ -19,10 +19,9 @@ struct AllowSchoolAddressType: AsyncMigration {
             throw AddressTypeMigrationError.missingRequiredColumns
         }
 
-        try await sql.raw(SQLQueryString(stringLiteral: "PRAGMA foreign_keys = OFF")).run()
-        try await sql.raw(SQLQueryString(stringLiteral: "ALTER TABLE \"Addresses\" RENAME TO \"Addresses_AddressTypeLegacy\"")).run()
-        try await sql.raw(SQLQueryString(stringLiteral: """
-            CREATE TABLE "Addresses" (
+        // Rebuilt rather than renamed, so Education and Employment keep pointing at Addresses (#646).
+        try await SQLiteTableRebuild.rebuild("Addresses", definition: """
+            (
                 "AddressID" TEXT PRIMARY KEY,
                 "AddressType" TEXT NOT NULL DEFAULT 'Residence' CHECK ("AddressType" IN ('Residence', 'Storage', 'Work', 'School', 'Other')),
                 "AddressLine1" TEXT, "AddressLine2" TEXT, "City" TEXT, "State" TEXT, "PostalCode" TEXT,
@@ -34,16 +33,9 @@ struct AllowSchoolAddressType: AsyncMigration {
                 CHECK ("StartDate" IS NULL OR "EndDate" IS NULL OR date("StartDate") <= date("EndDate")),
                 FOREIGN KEY ("ImageFileMetadataID") REFERENCES "FileMetadata" ("FileMetadataID") ON DELETE SET NULL ON UPDATE CASCADE
             )
-            """)).run()
-        let columnsSQL = preservedColumns.map { "\"\($0)\"" }.joined(separator: ", ")
-        try await sql.raw(SQLQueryString("""
-            INSERT INTO "Addresses" (\(unsafeRaw: columnsSQL))
-            SELECT \(unsafeRaw: columnsSQL) FROM "Addresses_AddressTypeLegacy"
-            """)).run()
-        try await sql.raw(SQLQueryString(stringLiteral: "DROP TABLE \"Addresses_AddressTypeLegacy\"")).run()
-        try await sql.raw(SQLQueryString(stringLiteral: "CREATE INDEX idx_Addresses_Status ON Addresses(AddressStatus)")).run()
-        try await sql.raw(SQLQueryString(stringLiteral: "CREATE INDEX idx_Addresses_CityState ON Addresses(City, State)")).run()
-        try await sql.raw(SQLQueryString(stringLiteral: "PRAGMA foreign_keys = ON")).run()
+            """, on: database)
+        try await sql.raw("CREATE INDEX IF NOT EXISTS idx_Addresses_Status ON Addresses(AddressStatus)").run()
+        try await sql.raw("CREATE INDEX IF NOT EXISTS idx_Addresses_CityState ON Addresses(City, State)").run()
     }
 
     func revert(on database: any Database) async throws {}

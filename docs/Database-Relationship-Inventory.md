@@ -25,8 +25,15 @@ foreign-key-enabled connections.
 ### Address and page relationships
 
 - `Education.LocationAddressID` and `Employment.WorkAddressID` reference
-  `Addresses_AddressTypeLegacy.AddressID` through foreign keys. The API also
-  checks the address belongs to the authenticated Hub.
+  `Addresses.AddressID` through foreign keys. The API also checks the address
+  belongs to the authenticated Hub.
+- **Fixed in #646:** on this inspection both pointed at
+  `Addresses_AddressTypeLegacy`, a table the first version of
+  `AllowSchoolAddressType` renamed `Addresses` to and then dropped. SQLite
+  rewrote their foreign keys during the rename, so new Employment and Education
+  rows failed with "no such table". The migration now rebuilds tables with
+  `SQLiteTableRebuild`, and `RepairAddressForeignKeys` points already-broken
+  tables back at `Addresses` the next time migrations run.
 - `ForgeKeeper.DomainID` references `Domains.DomainID`, and `ForgeKeeper.ParentID`
   references `ForgeKeeper.ForgeKeeperID`.
 - `DigitalEcosystem.ForgeKeeperID` references `ForgeKeeper.ForgeKeeperID`.

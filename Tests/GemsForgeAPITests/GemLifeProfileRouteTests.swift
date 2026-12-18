@@ -24,7 +24,7 @@ final class GemLifeProfileRouteTests: XCTestCase {
             let left = try await LiveSchemaService(database: app.db).inspect().tables.map(\.name)
             XCTAssertFalse(left.contains { $0.hasPrefix("GemLife") })
         }
-        XCTAssertEqual(LocalDatabaseProfile.gemLifeDevelopment.migrationNames.last, "CreateGemLifeProfileTables")
+        XCTAssertTrue(LocalDatabaseProfile.gemLifeDevelopment.migrationNames.contains("CreateGemLifeProfileTables"))
     }
 
     func testProfileAndLookAreSavedApartWithRevisions() async throws {
