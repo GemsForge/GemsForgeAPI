@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gemsforge.com/schemas/gem-life/scene.schema.json",
+  "title": "Gem Life scene",
+  "description": "One Console room, such as My Space, Create My Gem or Health: its rendered backgrounds, which outfit your Gem wears there, and what each clickable object means. Geometry comes from the scene's hotspots.json; meaning (label, link, keyboard order, List view text) comes from here and wins over the Blender defaults.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "title",
+    "backgrounds",
+    "objects",
+    "hud"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "id": {
+      "description": "Matches hotspots.json scene, the slug of the Blender scene name.",
+      "$ref": "common.schema.json#/$defs/slug"
+    },
+    "title": {
+      "$ref": "common.schema.json#/$defs/label"
+    },
+    "description": {
+      "description": "One sentence for the List view and screen readers.",
+      "type": "string",
+      "maxLength": 200
+    },
+    "backgrounds": {
+      "description": "Rendered room image per camera. The Console picks phone for tall screens and desktop otherwise; tablet is optional.",
+      "type": "object",
+      "required": [
+        "desktop",
+        "phone"
+      ],
+      "propertyNames": {
+        "$ref": "common.schema.json#/$defs/camera"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/background"
+      }
+    },
+    "hotspots": {
+      "description": "The hotspots.json for this scene. Optional: without it the objects show only in the List view and the chip row.",
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/asset"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mime_type": {
+              "const": "application/json"
+            }
+          }
+        }
+      ]
+    },
+    "avatar": {
+      "description": "Where your Gem stands in this room. Leave out for a room without the avatar.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "outfit": {
+          "description": "An outfit id from the avatar file. Leave out to use the avatar's default outfit.",
+          "$ref": "common.schema.json#/$defs/slug"
+        },
+        "mode": {
+          "description": "live: the 3D viewer (Create My Gem). still: the outfit's still image. Rooms use still (decided 16 Dec 2026: 3D avatar only in Create My Gem).",
+          "enum": [
+            "live",
+            "still"
+          ],
+          "default": "still"
+        }
+      }
+    },
+    "objects": {
+      "description": "Every clickable object, in keyboard (Tab) order. This list is also the List view, so every object works without the picture.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/object"
+      }
+    },
+    "hud": {
+      "description": "The HUD layout for this room.",
+      "$ref": "hud.schema.json"
+    }
+  },
+  "$defs": {
+    "background": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/asset"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mime_type": {
+              "enum": [
+                "image/png",
+                "image/webp",
+                "image/jpeg"
+              ]
+            }
+          },
+          "required": [
+            "relative_path",
+            "mime_type"
+          ]
+        }
+      ]
+    },
+    "object": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "label",
+        "action"
+      ],
+      "properties": {
+        "id": {
+          "description": "Matches a hotspot id. An object with no hotspot still shows in the List view and the chip row.",
+          "$ref": "common.schema.json#/$defs/slug"
+        },
+        "label": {
+          "description": "Button text and accessible name, for example 'Bookshelf · Knowledge'.",
+          "$ref": "common.schema.json#/$defs/label"
+        },
+        "hint": {
+          "description": "Short help shown on hover and read after the label.",
+          "type": "string",
+          "maxLength": 120
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        }
+      }
+    },
+    "action": {
+      "description": "What happens on click or Enter. Every action opens something that already works in the Workspace.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "to"
+          ],
+          "properties": {
+            "kind": {
+              "const": "route"
+            },
+            "to": {
+              "$ref": "common.schema.json#/$defs/app_link"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "binding"
+          ],
+          "properties": {
+            "kind": {
+              "const": "panel"
+            },
+            "binding": {
+              "$ref": "common.schema.json#/$defs/binding"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "scene"
+          ],
+          "properties": {
+            "kind": {
+              "const": "scene"
+            },
+            "scene": {
+              "$ref": "common.schema.json#/$defs/slug"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

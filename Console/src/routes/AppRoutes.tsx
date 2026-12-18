@@ -47,6 +47,15 @@ const WireframeSchemaPage = lazy(() =>
 const WorkspaceView = lazy(() =>
   import("../features/workspace/WorkspaceView").then((module) => ({ default: module.WorkspaceView })),
 );
+const CreateMyGemPage = lazy(() =>
+  import("../features/my-gem/CreateMyGemPage").then((module) => ({ default: module.CreateMyGemPage })),
+);
+const MySpacePage = lazy(() =>
+  import("../features/my-space/MySpacePage").then((module) => ({ default: module.MySpacePage })),
+);
+const HealthWellnessPage = lazy(() =>
+  import("../features/health/HealthWellnessPage").then((module) => ({ default: module.HealthWellnessPage })),
+);
 const WireframeDemoView = lazy(() =>
   import("../features/workspace/WireframeDemoView").then((module) => ({ default: module.WireframeDemoView })),
 );
@@ -316,6 +325,30 @@ export function AppRoutes() {
         >
           <Route index element={<WireframeHomePage />} />
           <Route path="wireframe-demo" element={<WireframeDemo />} />
+          <Route
+            path="my-gem"
+            element={
+              <ShellPage>
+                <CreateMyGemPage />
+              </ShellPage>
+            }
+          />
+          <Route
+            path="my-space"
+            element={
+              <ShellPage>
+                <MySpacePage />
+              </ShellPage>
+            }
+          />
+          <Route
+            path="health-wellness"
+            element={
+              <ShellPage>
+                <HealthWellnessPage />
+              </ShellPage>
+            }
+          />
           <Route path="workspace" element={<Workspace />} />
           <Route path="domains" element={<WireframeDomainsPage />} />
           <Route path="domains/:domainID" element={<DomainPagesRedirect />} />

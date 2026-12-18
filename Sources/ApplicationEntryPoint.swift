@@ -71,6 +71,7 @@ enum EntryPoint {
         registerGemHueRoutes(app, imageConfiguration: imageConfiguration)
         registerHomeInventoryRoutes(app)
         registerHomeInventoryCSVRoutes(app)
+        registerGemLifeProfileRoutes(app)
         registerGemLifeAssetRoutes(app)
 
         try await app.execute()

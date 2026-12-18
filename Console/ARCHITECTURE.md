@@ -28,6 +28,70 @@ existing tables are added from Live Schema.
 Hub-scoped `TableViews` metadata controls which pages appear in the shared
 sidebar.
 
+**Create My Gem (`/my-gem`, #621):** a bespoke screen, an exception to the table
+workspace, because a live 3D avatar is not a table. `features/my-gem/AvatarViewer`
+wraps `<model-viewer>` (`@google/model-viewer`, loaded only on this screen). Its
+outfits, files and framing come from the avatar manifest,
+`public/gem-life/avatar/avatar.json` (#627), which follows
+`schemas/gem-life/avatar.schema.json`; `avatarManifest.ts` reads and checks it.
+Paths in the manifest are relative to the app's base path. To add an outfit, put
+its GLB and still in the folder and add an entry, with no code change. The
+still shows while loading, without WebGL and on load errors. Auto-spin follows
+the manifest and is always off under reduced motion. Rooms stay rendered images
+(owner decision, 16 Dec 2026). The shipped files are CC0 placeholders.
+
+Beside the avatar are five of the survey's sections (#632). Their questions come
+from `schemas/gem-life/profile/questions.json` at build time, so the survey and the
+screen can't differ. `useProfileDraft` keeps unsaved answers and saves them:
+
+| Section                                                              | Saved to                            |
+| -------------------------------------------------------------------- | ----------------------------------- |
+| Your look                                                            | `PUT /gem-look`                     |
+| You, Culture & heritage, Priorities & aspirations, Home & companions | `PUT /gem-profile`                  |
+| The companion list                                                   | `/gem-companions`, one request each |
+
+- **Saving:** moving to another section saves, and so does **Save**. Look and facts
+  are separate requests, so one can fail without losing the other.
+- **Kept as they are:** the health and privacy answers have no screen here and are
+  sent back unchanged.
+- **Outfits** are for trying on; the profile has no field for a chosen outfit.
+- **A new look on the model** needs a new render. The page says so when the
+  manifest's `built_for_look` differs from the saved look.
+
+**Rooms (`/my-space`, #630):** a room is a picture with real links over it, and
+every link opens an existing route. `features/gem-life/` holds the shared parts:
+`scene.ts` reads a room's files, `SceneStage` draws the picture, the phone chips
+and the List view. Each room's files are in `public/gem-life/<room>/`:
+
+- `scene.json` names the pictures, the objects, what each opens and the outfit.
+  Tab follows the order of its `objects`.
+- `hotspots.json` places each object on the desktop and phone pictures.
+- **To swap the gradients for renders:** put the new PNG or WebP files in the same
+  folder, update `backgrounds` in `scene.json` (path, type, size) and replace
+  `hotspots.json` with the one exported for that render. No code changes.
+- A new room also needs a route in `AppRoutes` and an entry in `sceneRoutes`.
+
+My Space's Today panel reads the same query hooks as the Workspace and stores
+nothing of its own.
+
+**Health and Wellness (`/health-wellness`, #633):** the log and the targets are one
+ordinary Schema Builder table, `WellnessLog`, read and written through the same
+`/schema-builder/tables` routes as the Workspace. The API has no code for it. The
+screen creates the table only after the owner previews and confirms it.
+
+| Column      | Holds                                                  |
+| ----------- | ------------------------------------------------------ |
+| `Title`     | what was measured, such as Water                       |
+| `EntryDate` | the day, `YYYY-MM-DD`; for a target, the day it starts |
+| `Quantity`  | the number                                             |
+| `Unit`      | its unit, such as cups                                 |
+| `Source`    | `measured`, `you-logged` or `your-target`              |
+
+- **Adding up:** only what the owner logged for Water, Steps, Movement or Sleep, and
+  only in the same unit. Other numbers keep their own line; units aren't converted.
+- **Targets:** the newest one that has started counts. Older ones stay as history.
+- **No scores:** the screen shows the numbers and their sources, never a percentage.
+
 Use router links for web navigation. Direct links and history navigation use the
 same query keys. Unknown paths/IDs show not-found; pending requests and failures
 have loading/retry states. Screen render failures are caught inside `AppShell`.

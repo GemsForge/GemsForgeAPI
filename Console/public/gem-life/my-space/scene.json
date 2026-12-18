@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0.0",
+  "id": "my-space",
+  "title": "My Space",
+  "description": "Your living room. Each object opens part of your Workspace.",
+  "backgrounds": {
+    "desktop": {
+      "relative_path": "gem-life/my-space/desktop/gradient.png",
+      "mime_type": "image/png",
+      "byte_size": 5338
+    },
+    "phone": {
+      "relative_path": "gem-life/my-space/phone/gradient.png",
+      "mime_type": "image/png",
+      "byte_size": 6532
+    }
+  },
+  "hotspots": {
+    "relative_path": "gem-life/my-space/hotspots.json",
+    "mime_type": "application/json"
+  },
+  "avatar": {
+    "outfit": "cardigan",
+    "mode": "still"
+  },
+  "objects": [
+    {
+      "id": "laptop",
+      "label": "Laptop · Workspace",
+      "hint": "All your tables and views",
+      "action": {
+        "kind": "route",
+        "to": "/workspace"
+      }
+    },
+    {
+      "id": "bookshelf",
+      "label": "Bookshelf · ForgeKeeper",
+      "hint": "Your knowledge pages",
+      "action": {
+        "kind": "route",
+        "to": "/forgekeeper"
+      }
+    },
+    {
+      "id": "diploma",
+      "label": "Diploma · Education",
+      "hint": "Schools, courses and credentials",
+      "action": {
+        "kind": "route",
+        "to": "/education"
+      }
+    },
+    {
+      "id": "work-bag",
+      "label": "Work bag · Employment",
+      "hint": "Jobs and roles",
+      "action": {
+        "kind": "route",
+        "to": "/employment"
+      }
+    },
+    {
+      "id": "front-door",
+      "label": "Front door · Addresses",
+      "hint": "Places you have lived",
+      "action": {
+        "kind": "route",
+        "to": "/addresses"
+      }
+    },
+    {
+      "id": "water-bottle",
+      "label": "Water bottle · Health and Wellness",
+      "hint": "Your wellness log and targets",
+      "action": {
+        "kind": "route",
+        "to": "/health-wellness"
+      }
+    },
+    {
+      "id": "receipts",
+      "label": "Receipts · Expense Tracker",
+      "hint": "What you spent",
+      "action": {
+        "kind": "route",
+        "to": "/transactions"
+      }
+    },
+    {
+      "id": "paint-swatches",
+      "label": "Paint swatches · Gem Hues",
+      "hint": "Your colour library",
+      "action": {
+        "kind": "route",
+        "to": "/gemhues"
+      }
+    },
+    {
+      "id": "mirror",
+      "label": "Mirror · Create My Gem",
+      "hint": "Your avatar and outfits",
+      "action": {
+        "kind": "scene",
+        "scene": "create-my-gem"
+      }
+    }
+  ],
+  "hud": {
+    "top_bar": [
+      {
+        "type": "clock",
+        "id": "clock",
+        "show": "date-time"
+      }
+    ],
+    "panel": []
+  }
+}

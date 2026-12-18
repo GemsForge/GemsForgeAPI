@@ -1,0 +1,471 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://gemsforge.com/schemas/gem-life/profile/profile.schema.json",
+ "title": "Gem Life profile",
+ "description": "Your profile for Gem Life. 'look' is cosmetic avatar data, kept apart from facts. Every field is optional.",
+ "type": "object",
+ "required": [
+  "schema_version"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema_version": {
+   "enum": [
+    "1.0.0",
+    "1.1.0"
+   ]
+  },
+  "updated_at": {
+   "type": "string",
+   "format": "date-time"
+  },
+  "you": {
+   "type": "object",
+   "title": "You",
+   "description": "The basics people call you by.",
+   "additionalProperties": false,
+   "properties": {
+    "preferred_name": {
+     "title": "What should Gem Life call you?",
+     "description": "Shown in greetings. Privacy: shown.",
+     "type": "string",
+     "maxLength": 300
+    },
+    "pronouns": {
+     "title": "Which pronouns should the app use?",
+     "description": "Used in any sentence the app writes about you. Privacy: shown.",
+     "type": "string",
+     "examples": [
+      "she-her",
+      "he-him",
+      "they-them"
+     ]
+    },
+    "birthday": {
+     "title": "When is your birthday?",
+     "description": "Birthday scene and reminders. Privacy: private.",
+     "type": "string",
+     "format": "date"
+    },
+    "hometown": {
+     "title": "Where are you from, or where is home to you?",
+     "description": "Room details and seasonal moments. Privacy: private.",
+     "type": "string",
+     "maxLength": 300
+    }
+   }
+  },
+  "look": {
+   "type": "object",
+   "title": "Your look",
+   "description": "How your Gem looks. Cosmetic only: kept apart from facts.",
+   "additionalProperties": false,
+   "properties": {
+    "skin_depth": {
+     "title": "Which skin depth should your Gem match?",
+     "description": "Sets the avatar renders and the lighting so your skin looks rich, never ashy. Privacy: shown.",
+     "type": "string",
+     "enum": [
+      "light",
+      "light-medium",
+      "medium",
+      "medium-deep",
+      "deep",
+      "deepest"
+     ]
+    },
+    "undertone": {
+     "title": "Which undertone fits your skin?",
+     "description": "Lighting and outfit colours are chosen to flatter it. Privacy: shown.",
+     "type": "string",
+     "enum": [
+      "warm-golden",
+      "warm-red",
+      "neutral",
+      "cool",
+      "olive",
+      "not-sure"
+     ]
+    },
+    "hair_texture": {
+     "title": "Which hair textures are you?",
+     "description": "So hairstyles fall and shine like real hair. Privacy: shown.",
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "2a–2c-wavy",
+       "3a–3c-curly",
+       "4a-coily",
+       "4b-coily",
+       "4c-coily",
+       "relaxed-or-pressed",
+       "low-cut-or-bald"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "hair_styles": {
+     "title": "Which styles do you wear, or want as options?",
+     "description": "Each becomes a choice in Create My Gem. Privacy: shown.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "hair_accessories": {
+     "title": "Which hair accessories should be available?",
+     "description": "Accessory picker in Create My Gem. Privacy: shown.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "night_hair": {
+     "title": "What does your Gem wear to bed?",
+     "description": "Used in the night scenes. Privacy: shown.",
+     "type": "string",
+     "enum": [
+      "satin-bonnet",
+      "silk-scarf",
+      "durag",
+      "nothing"
+     ]
+    },
+    "body_shape": {
+     "title": "Which body shape should your Gem have?",
+     "description": "Real body shapes, rendered with care. Privacy: shown.",
+     "type": "string",
+     "enum": [
+      "petite",
+      "slim",
+      "athletic",
+      "curvy",
+      "plus",
+      "tall",
+      "prefer-not-to-say"
+     ]
+    },
+    "style_vibe": {
+     "title": "How would you describe your style?",
+     "description": "Outfits in each room follow it. Privacy: shown.",
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "cosy",
+       "sporty",
+       "polished",
+       "boho",
+       "streetwear",
+       "african-prints",
+       "minimalist",
+       "glam"
+      ]
+     },
+     "uniqueItems": true,
+     "maxItems": 3
+    },
+    "jewellery": {
+     "title": "Which jewellery feels like you?",
+     "description": "Accessory picker. Privacy: shown.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    }
+   }
+  },
+  "culture": {
+   "type": "object",
+   "title": "Culture & heritage",
+   "description": "What you want celebrated in your rooms and calendar.",
+   "additionalProperties": false,
+   "properties": {
+    "roots": {
+     "title": "Where are your roots?",
+     "description": "Patterns, food, music and holidays in your rooms. Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "places": {
+     "title": "Any places that matter to you?",
+     "description": "Art and photos in your rooms. Privacy: private.",
+     "type": "string",
+     "maxLength": 300
+    },
+    "celebrations": {
+     "title": "Which days should the Console celebrate?",
+     "description": "Warm scene changes on those days. Privacy: shown.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "community": {
+     "title": "Communities you belong to?",
+     "description": "Colours and keepsakes in your rooms. Privacy: private.",
+     "type": "string",
+     "maxLength": 300
+    },
+    "faith": {
+     "title": "Should faith show up in the app?",
+     "description": "Only shown if you say yes. Privacy: private.",
+     "type": "string",
+     "enum": [
+      "yes-christian",
+      "yes-muslim",
+      "yes-another-faith",
+      "spiritual-not-religious",
+      "no"
+     ]
+    },
+    "artists": {
+     "title": "Artists whose style you love?",
+     "description": "Wall art direction (style only, never copies). Privacy: private.",
+     "type": "string",
+     "maxLength": 300
+    },
+    "authors": {
+     "title": "Authors or books for your shelf?",
+     "description": "Your Knowledge bookshelf. Privacy: private.",
+     "type": "string",
+     "maxLength": 300
+    },
+    "music": {
+     "title": "Which music fills your home?",
+     "description": "The speaker in My Space opens it. Privacy: shown.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "patterns": {
+     "title": "Which patterns would you like as accents?",
+     "description": "Pillows, throws and rugs. Privacy: shown.",
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "kente",
+       "mudcloth",
+       "ankara-wax-print",
+       "adinkra-symbols",
+       "none"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "foods": {
+     "title": "Dishes that feel like home?",
+     "description": "Kitchen details and holiday scenes. Privacy: private.",
+     "type": "string",
+     "maxLength": 300
+    }
+   }
+  },
+  "home": {
+   "type": "object",
+   "title": "Home & companions",
+   "description": "The places, things and companions in your world.",
+   "additionalProperties": false,
+   "properties": {
+    "rooms": {
+     "title": "Which rooms should your world have?",
+     "description": "Each becomes a scene. Privacy: shown.",
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "living-room",
+       "office",
+       "kitchen",
+       "bedroom",
+       "home-gym",
+       "library-corner",
+       "garden",
+       "garage"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "companions": {
+     "title": "Who lives with you?",
+     "description": "Companions and their care records. Privacy: shown.",
+     "type": "string",
+     "maxLength": 300
+    },
+    "vehicle": {
+     "title": "Your vehicle, if you have one?",
+     "description": "The car outside your window. Privacy: shown.",
+     "type": "string",
+     "maxLength": 300
+    },
+    "objects": {
+     "title": "Objects that mean something to you?",
+     "description": "They become buttons in your rooms. Privacy: shown.",
+     "type": "string",
+     "maxLength": 300
+    }
+   }
+  },
+  "life": {
+   "type": "object",
+   "title": "Priorities & aspirations",
+   "description": "What matters most right now.",
+   "additionalProperties": false,
+   "properties": {
+    "priorities": {
+     "title": "What matters most right now?",
+     "description": "Orders what My Space shows first. Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "health",
+       "money",
+       "career",
+       "family",
+       "faith",
+       "learning",
+       "creativity",
+       "rest",
+       "community",
+       "home"
+      ]
+     },
+     "uniqueItems": true,
+     "maxItems": 3
+    },
+    "aspirations": {
+     "title": "What are you working toward?",
+     "description": "Goals and the vision wall. Privacy: private.",
+     "type": "string",
+     "maxLength": 2000
+    },
+    "focus": {
+     "title": "What is your focus this month?",
+     "description": "Today panel. Privacy: shown.",
+     "type": "string",
+     "maxLength": 300
+    }
+   }
+  },
+  "health": {
+   "type": "object",
+   "title": "Health & care",
+   "description": "What you want to track, on your terms. No scores.",
+   "additionalProperties": false,
+   "properties": {
+    "track": {
+     "title": "What do you want to track?",
+     "description": "Only these appear in Health. Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "workouts",
+       "sleep",
+       "water",
+       "nutrition",
+       "medications",
+       "appointments",
+       "cycle",
+       "mood",
+       "hair-care",
+       "skincare"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "wash_day": {
+     "title": "How often is wash day?",
+     "description": "A gentle reminder, if you want one. Privacy: private.",
+     "type": "string",
+     "enum": [
+      "weekly",
+      "every-two-weeks",
+      "monthly",
+      "with-each-style",
+      "not-for-me"
+     ]
+    },
+    "skin_care": {
+     "title": "Any skincare focus?",
+     "description": "Your routine checklist. Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "even-tone",
+       "dryness",
+       "sun-protection",
+       "breakouts",
+       "nothing-specific"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "sources": {
+     "title": "Where should health numbers come from?",
+     "description": "Every number shows its source. Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "i-log-them-myself",
+       "apple-health-export",
+       "strava",
+       "hevy",
+       "myfitnesspal"
+      ]
+     },
+     "uniqueItems": true
+    }
+   }
+  },
+  "privacy": {
+   "type": "object",
+   "title": "Privacy & display",
+   "description": "Who sees what, and what AI may read.",
+   "additionalProperties": false,
+   "properties": {
+    "on_screen": {
+     "title": "Which sections may appear on screen?",
+     "description": "Controls what the Console displays. Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "you",
+       "your-look",
+       "culture-and-heritage",
+       "home-and-companions",
+       "priorities-and-aspirations",
+       "health-and-care"
+      ]
+     },
+     "uniqueItems": true
+    },
+    "ai_access": {
+     "title": "May AI features read your profile?",
+     "description": "AI can assist but is never required. Privacy: private.",
+     "type": "string",
+     "enum": [
+      "yes-all-of-it",
+      "only-what-is-on-screen",
+      "no"
+     ]
+    }
+   }
+  }
+ }
+}

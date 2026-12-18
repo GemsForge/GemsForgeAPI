@@ -33,7 +33,8 @@ extension Request {
     }
 }
 
-/// Protects every API route except the minimal authentication and health allowlist.
+/// Protects every API route except the minimal authentication and health allowlist,
+/// and the packaged Console's static files, which must load before anyone can sign in.
 struct SessionAuthenticationMiddleware: AsyncMiddleware {
     private let operatorAccountID: String?
 
@@ -48,7 +49,8 @@ struct SessionAuthenticationMiddleware: AsyncMiddleware {
 
     func respond(to request: Request, chainingTo next: AsyncResponder) async throws -> Response {
         let routeKey = "\(request.method.rawValue) \(request.url.path)"
-        if Self.publicRoutes.contains(routeKey) {
+        if Self.publicRoutes.contains(routeKey)
+            || Self.isPackagedConsoleRead(method: request.method, path: request.url.path) {
             return try await next.respond(to: request)
         }
 
@@ -81,6 +83,12 @@ struct SessionAuthenticationMiddleware: AsyncMiddleware {
         request.storage[AuthenticatedAccountIDKey.self] = accountID
         request.storage[AuthenticatedHubIDKey.self] = hubID
         return try await next.respond(to: request)
+    }
+
+    /// Reads of the built Console under `/app`. `registerGemLifeAssetRoutes` owns that prefix
+    /// and serves only the packaged build folder, which holds no Hub data.
+    static func isPackagedConsoleRead(method: HTTPMethod, path: String) -> Bool {
+        (method == .GET || method == .HEAD) && (path == "/app" || path.hasPrefix("/app/"))
     }
 
     static func requiresOperatorAuthorization(method: HTTPMethod, path: String) -> Bool {

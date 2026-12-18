@@ -1,0 +1,1116 @@
+{
+ "version": "1.1.0",
+ "updated": "2026-12-17",
+ "other_separators": [
+  ";",
+  "\n"
+ ],
+ "sections": [
+  {
+   "id": "you",
+   "title": "You",
+   "intro": "The basics people call you by."
+  },
+  {
+   "id": "look",
+   "title": "Your look",
+   "intro": "How your Gem looks. Cosmetic only: kept apart from facts."
+  },
+  {
+   "id": "culture",
+   "title": "Culture & heritage",
+   "intro": "What you want celebrated in your rooms and calendar."
+  },
+  {
+   "id": "home",
+   "title": "Home & companions",
+   "intro": "The places, things and companions in your world."
+  },
+  {
+   "id": "life",
+   "title": "Priorities & aspirations",
+   "intro": "What matters most right now."
+  },
+  {
+   "id": "health",
+   "title": "Health & care",
+   "intro": "What you want to track, on your terms. No scores."
+  },
+  {
+   "id": "privacy",
+   "title": "Privacy & display",
+   "intro": "Who sees what, and what AI may read."
+  }
+ ],
+ "questions": [
+  {
+   "id": "preferred_name",
+   "section": "you",
+   "field": "you.preferred_name",
+   "type": "text",
+   "prompt": "What should Gem Life call you?",
+   "help": "A first name, nickname or title.",
+   "why": "Shown in greetings.",
+   "privacy": "shown"
+  },
+  {
+   "id": "pronouns",
+   "section": "you",
+   "field": "you.pronouns",
+   "type": "single",
+   "prompt": "Which pronouns should the app use?",
+   "help": "",
+   "why": "Used in any sentence the app writes about you.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "she-her",
+     "label": "she/her"
+    },
+    {
+     "value": "he-him",
+     "label": "he/him"
+    },
+    {
+     "value": "they-them",
+     "label": "they/them"
+    }
+   ],
+   "other": true
+  },
+  {
+   "id": "birthday",
+   "section": "you",
+   "field": "you.birthday",
+   "type": "date",
+   "prompt": "When is your birthday?",
+   "help": "Optional. Only used for your own celebration scene.",
+   "why": "Birthday scene and reminders.",
+   "privacy": "private"
+  },
+  {
+   "id": "hometown",
+   "section": "you",
+   "field": "you.hometown",
+   "type": "text",
+   "prompt": "Where are you from, or where is home to you?",
+   "help": "A city, region or country.",
+   "why": "Room details and seasonal moments.",
+   "privacy": "private"
+  },
+  {
+   "id": "skin_depth",
+   "section": "look",
+   "field": "look.skin_depth",
+   "type": "single",
+   "prompt": "Which skin depth should your Gem match?",
+   "help": "Pick the closest. You can change it any time.",
+   "why": "Sets the avatar renders and the lighting so your skin looks rich, never ashy.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "light",
+     "label": "Light",
+     "swatch": "#e8c1a0"
+    },
+    {
+     "value": "light-medium",
+     "label": "Light-medium",
+     "swatch": "#c99a74"
+    },
+    {
+     "value": "medium",
+     "label": "Medium",
+     "swatch": "#a8754e"
+    },
+    {
+     "value": "medium-deep",
+     "label": "Medium-deep",
+     "swatch": "#7f5233"
+    },
+    {
+     "value": "deep",
+     "label": "Deep",
+     "swatch": "#5a3820"
+    },
+    {
+     "value": "deepest",
+     "label": "Deepest",
+     "swatch": "#3b2314"
+    }
+   ]
+  },
+  {
+   "id": "undertone",
+   "section": "look",
+   "field": "look.undertone",
+   "type": "single",
+   "prompt": "Which undertone fits your skin?",
+   "help": "",
+   "why": "Lighting and outfit colours are chosen to flatter it.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "warm-golden",
+     "label": "Warm golden"
+    },
+    {
+     "value": "warm-red",
+     "label": "Warm red"
+    },
+    {
+     "value": "neutral",
+     "label": "Neutral"
+    },
+    {
+     "value": "cool",
+     "label": "Cool"
+    },
+    {
+     "value": "olive",
+     "label": "Olive"
+    },
+    {
+     "value": "not-sure",
+     "label": "Not sure"
+    }
+   ]
+  },
+  {
+   "id": "hair_texture",
+   "section": "look",
+   "field": "look.hair_texture",
+   "type": "multi",
+   "prompt": "Which hair textures are you?",
+   "help": "Pick any that apply.",
+   "why": "So hairstyles fall and shine like real hair.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "2a–2c-wavy",
+     "label": "2A–2C wavy"
+    },
+    {
+     "value": "3a–3c-curly",
+     "label": "3A–3C curly"
+    },
+    {
+     "value": "4a-coily",
+     "label": "4A coily"
+    },
+    {
+     "value": "4b-coily",
+     "label": "4B coily"
+    },
+    {
+     "value": "4c-coily",
+     "label": "4C coily"
+    },
+    {
+     "value": "relaxed-or-pressed",
+     "label": "Relaxed or pressed"
+    },
+    {
+     "value": "low-cut-or-bald",
+     "label": "Low cut or bald"
+    }
+   ]
+  },
+  {
+   "id": "hair_styles",
+   "section": "look",
+   "field": "look.hair_styles",
+   "type": "multi",
+   "prompt": "Which styles do you wear, or want as options?",
+   "help": "",
+   "why": "Each becomes a choice in Create My Gem.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "locs",
+     "label": "Locs"
+    },
+    {
+     "value": "microlocs",
+     "label": "Microlocs"
+    },
+    {
+     "value": "sisterlocks",
+     "label": "Sisterlocks"
+    },
+    {
+     "value": "loc-bob",
+     "label": "Loc bob"
+    },
+    {
+     "value": "curly-locs",
+     "label": "Curly locs"
+    },
+    {
+     "value": "low-bun",
+     "label": "Low bun"
+    },
+    {
+     "value": "bang-sweep",
+     "label": "Bang sweep"
+    },
+    {
+     "value": "box-braids",
+     "label": "Box braids"
+    },
+    {
+     "value": "knotless-braids",
+     "label": "Knotless braids"
+    },
+    {
+     "value": "cornrows",
+     "label": "Cornrows"
+    },
+    {
+     "value": "twists",
+     "label": "Twists"
+    },
+    {
+     "value": "bantu-knots",
+     "label": "Bantu knots"
+    },
+    {
+     "value": "afro",
+     "label": "Afro"
+    },
+    {
+     "value": "twa",
+     "label": "TWA"
+    },
+    {
+     "value": "puff",
+     "label": "Puff"
+    },
+    {
+     "value": "silk-press",
+     "label": "Silk press"
+    },
+    {
+     "value": "wig",
+     "label": "Wig"
+    },
+    {
+     "value": "sew-in",
+     "label": "Sew-in"
+    },
+    {
+     "value": "low-cut",
+     "label": "Low cut"
+    }
+   ],
+   "other": true
+  },
+  {
+   "id": "hair_accessories",
+   "section": "look",
+   "field": "look.hair_accessories",
+   "type": "multi",
+   "prompt": "Which hair accessories should be available?",
+   "help": "",
+   "why": "Accessory picker in Create My Gem.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "loc-cuffs",
+     "label": "Loc cuffs"
+    },
+    {
+     "value": "beads",
+     "label": "Beads"
+    },
+    {
+     "value": "scarf",
+     "label": "Scarf"
+    },
+    {
+     "value": "headwrap",
+     "label": "Headwrap"
+    },
+    {
+     "value": "clips-and-pins",
+     "label": "Clips and pins"
+    },
+    {
+     "value": "bonnet",
+     "label": "Bonnet"
+    },
+    {
+     "value": "durag",
+     "label": "Durag"
+    }
+   ],
+   "other": true
+  },
+  {
+   "id": "night_hair",
+   "section": "look",
+   "field": "look.night_hair",
+   "type": "single",
+   "prompt": "What does your Gem wear to bed?",
+   "help": "",
+   "why": "Used in the night scenes.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "satin-bonnet",
+     "label": "Satin bonnet"
+    },
+    {
+     "value": "silk-scarf",
+     "label": "Silk scarf"
+    },
+    {
+     "value": "durag",
+     "label": "Durag"
+    },
+    {
+     "value": "nothing",
+     "label": "Nothing"
+    }
+   ]
+  },
+  {
+   "id": "body_shape",
+   "section": "look",
+   "field": "look.body_shape",
+   "type": "single",
+   "prompt": "Which body shape should your Gem have?",
+   "help": "Optional.",
+   "why": "Real body shapes, rendered with care.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "petite",
+     "label": "Petite"
+    },
+    {
+     "value": "slim",
+     "label": "Slim"
+    },
+    {
+     "value": "athletic",
+     "label": "Athletic"
+    },
+    {
+     "value": "curvy",
+     "label": "Curvy"
+    },
+    {
+     "value": "plus",
+     "label": "Plus"
+    },
+    {
+     "value": "tall",
+     "label": "Tall"
+    },
+    {
+     "value": "prefer-not-to-say",
+     "label": "Prefer not to say"
+    }
+   ]
+  },
+  {
+   "id": "style_vibe",
+   "section": "look",
+   "field": "look.style_vibe",
+   "type": "multi",
+   "prompt": "How would you describe your style?",
+   "help": "",
+   "why": "Outfits in each room follow it.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "cosy",
+     "label": "Cosy"
+    },
+    {
+     "value": "sporty",
+     "label": "Sporty"
+    },
+    {
+     "value": "polished",
+     "label": "Polished"
+    },
+    {
+     "value": "boho",
+     "label": "Boho"
+    },
+    {
+     "value": "streetwear",
+     "label": "Streetwear"
+    },
+    {
+     "value": "african-prints",
+     "label": "African prints"
+    },
+    {
+     "value": "minimalist",
+     "label": "Minimalist"
+    },
+    {
+     "value": "glam",
+     "label": "Glam"
+    }
+   ],
+   "max": 3
+  },
+  {
+   "id": "jewellery",
+   "section": "look",
+   "field": "look.jewellery",
+   "type": "multi",
+   "prompt": "Which jewellery feels like you?",
+   "help": "",
+   "why": "Accessory picker.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "gold-hoops",
+     "label": "Gold hoops"
+    },
+    {
+     "value": "studs",
+     "label": "Studs"
+    },
+    {
+     "value": "nose-ring",
+     "label": "Nose ring"
+    },
+    {
+     "value": "layered-necklaces",
+     "label": "Layered necklaces"
+    },
+    {
+     "value": "rings",
+     "label": "Rings"
+    },
+    {
+     "value": "bracelets",
+     "label": "Bracelets"
+    },
+    {
+     "value": "watch",
+     "label": "Watch"
+    }
+   ],
+   "other": true
+  },
+  {
+   "id": "roots",
+   "section": "culture",
+   "field": "culture.roots",
+   "type": "multi",
+   "prompt": "Where are your roots?",
+   "help": "Pick any. You can add your own.",
+   "why": "Patterns, food, music and holidays in your rooms.",
+   "privacy": "private",
+   "options": [
+    {
+     "value": "black-american",
+     "label": "Black American"
+    },
+    {
+     "value": "caribbean",
+     "label": "Caribbean"
+    },
+    {
+     "value": "african",
+     "label": "African"
+    },
+    {
+     "value": "afro-latina",
+     "label": "Afro-Latina"
+    },
+    {
+     "value": "black-british",
+     "label": "Black British"
+    },
+    {
+     "value": "mixed-heritage",
+     "label": "Mixed heritage"
+    }
+   ],
+   "other": true
+  },
+  {
+   "id": "places",
+   "section": "culture",
+   "field": "culture.places",
+   "type": "text",
+   "prompt": "Any places that matter to you?",
+   "help": "A state, island, country, neighbourhood or family home.",
+   "why": "Art and photos in your rooms.",
+   "privacy": "private"
+  },
+  {
+   "id": "celebrations",
+   "section": "culture",
+   "field": "culture.celebrations",
+   "type": "multi",
+   "prompt": "Which days should the Console celebrate?",
+   "help": "",
+   "why": "Warm scene changes on those days.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "juneteenth",
+     "label": "Juneteenth"
+    },
+    {
+     "value": "black-history-month",
+     "label": "Black History Month"
+    },
+    {
+     "value": "kwanzaa",
+     "label": "Kwanzaa"
+    },
+    {
+     "value": "christmas",
+     "label": "Christmas"
+    },
+    {
+     "value": "easter",
+     "label": "Easter"
+    },
+    {
+     "value": "eid",
+     "label": "Eid"
+    },
+    {
+     "value": "carnival",
+     "label": "Carnival"
+    },
+    {
+     "value": "emancipation-day",
+     "label": "Emancipation Day"
+    },
+    {
+     "value": "hbcu-homecoming",
+     "label": "HBCU homecoming"
+    },
+    {
+     "value": "family-reunion",
+     "label": "Family reunion"
+    }
+   ],
+   "other": true
+  },
+  {
+   "id": "community",
+   "section": "culture",
+   "field": "culture.community",
+   "type": "text",
+   "prompt": "Communities you belong to?",
+   "help": "An HBCU, sorority or fraternity, church, or local group. Optional.",
+   "why": "Colours and keepsakes in your rooms.",
+   "privacy": "private"
+  },
+  {
+   "id": "faith",
+   "section": "culture",
+   "field": "culture.faith",
+   "type": "single",
+   "prompt": "Should faith show up in the app?",
+   "help": "",
+   "why": "Only shown if you say yes.",
+   "privacy": "private",
+   "options": [
+    {
+     "value": "yes-christian",
+     "label": "Yes, Christian"
+    },
+    {
+     "value": "yes-muslim",
+     "label": "Yes, Muslim"
+    },
+    {
+     "value": "yes-another-faith",
+     "label": "Yes, another faith"
+    },
+    {
+     "value": "spiritual-not-religious",
+     "label": "Spiritual, not religious"
+    },
+    {
+     "value": "no",
+     "label": "No"
+    }
+   ]
+  },
+  {
+   "id": "artists",
+   "section": "culture",
+   "field": "culture.artists",
+   "type": "text",
+   "prompt": "Artists whose style you love?",
+   "help": "Their style can inspire the art on your walls.",
+   "why": "Wall art direction (style only, never copies).",
+   "privacy": "private"
+  },
+  {
+   "id": "authors",
+   "section": "culture",
+   "field": "culture.authors",
+   "type": "text",
+   "prompt": "Authors or books for your shelf?",
+   "help": "",
+   "why": "Your Knowledge bookshelf.",
+   "privacy": "private"
+  },
+  {
+   "id": "music",
+   "section": "culture",
+   "field": "culture.music",
+   "type": "multi",
+   "prompt": "Which music fills your home?",
+   "help": "",
+   "why": "The speaker in My Space opens it.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "randb",
+     "label": "R&B"
+    },
+    {
+     "value": "neo-soul",
+     "label": "Neo-soul"
+    },
+    {
+     "value": "hip-hop",
+     "label": "Hip-hop"
+    },
+    {
+     "value": "gospel",
+     "label": "Gospel"
+    },
+    {
+     "value": "jazz",
+     "label": "Jazz"
+    },
+    {
+     "value": "blues",
+     "label": "Blues"
+    },
+    {
+     "value": "afrobeats",
+     "label": "Afrobeats"
+    },
+    {
+     "value": "amapiano",
+     "label": "Amapiano"
+    },
+    {
+     "value": "reggae-and-dancehall",
+     "label": "Reggae and dancehall"
+    },
+    {
+     "value": "house",
+     "label": "House"
+    }
+   ],
+   "other": true
+  },
+  {
+   "id": "patterns",
+   "section": "culture",
+   "field": "culture.patterns",
+   "type": "multi",
+   "prompt": "Which patterns would you like as accents?",
+   "help": "Used respectfully, as accents.",
+   "why": "Pillows, throws and rugs.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "kente",
+     "label": "Kente"
+    },
+    {
+     "value": "mudcloth",
+     "label": "Mudcloth"
+    },
+    {
+     "value": "ankara-wax-print",
+     "label": "Ankara wax print"
+    },
+    {
+     "value": "adinkra-symbols",
+     "label": "Adinkra symbols"
+    },
+    {
+     "value": "none",
+     "label": "None"
+    }
+   ]
+  },
+  {
+   "id": "foods",
+   "section": "culture",
+   "field": "culture.foods",
+   "type": "text",
+   "prompt": "Dishes that feel like home?",
+   "help": "",
+   "why": "Kitchen details and holiday scenes.",
+   "privacy": "private"
+  },
+  {
+   "id": "rooms",
+   "section": "home",
+   "field": "home.rooms",
+   "type": "multi",
+   "prompt": "Which rooms should your world have?",
+   "help": "",
+   "why": "Each becomes a scene.",
+   "privacy": "shown",
+   "options": [
+    {
+     "value": "living-room",
+     "label": "Living room"
+    },
+    {
+     "value": "office",
+     "label": "Office"
+    },
+    {
+     "value": "kitchen",
+     "label": "Kitchen"
+    },
+    {
+     "value": "bedroom",
+     "label": "Bedroom"
+    },
+    {
+     "value": "home-gym",
+     "label": "Home gym"
+    },
+    {
+     "value": "library-corner",
+     "label": "Library corner"
+    },
+    {
+     "value": "garden",
+     "label": "Garden"
+    },
+    {
+     "value": "garage",
+     "label": "Garage"
+    }
+   ]
+  },
+  {
+   "id": "companions",
+   "section": "home",
+   "field": "home.companions",
+   "type": "text",
+   "prompt": "Who lives with you?",
+   "help": "Pets with name, species and breed. For example: Pepper, dog, dachshund.",
+   "why": "Companions and their care records.",
+   "privacy": "shown"
+  },
+  {
+   "id": "vehicle",
+   "section": "home",
+   "field": "home.vehicle",
+   "type": "text",
+   "prompt": "Your vehicle, if you have one?",
+   "help": "Type and colour is enough, e.g. blue SUV.",
+   "why": "The car outside your window.",
+   "privacy": "shown"
+  },
+  {
+   "id": "objects",
+   "section": "home",
+   "field": "home.objects",
+   "type": "text",
+   "prompt": "Objects that mean something to you?",
+   "help": "A record player, a plant, a family photo.",
+   "why": "They become buttons in your rooms.",
+   "privacy": "shown"
+  },
+  {
+   "id": "priorities",
+   "section": "life",
+   "field": "life.priorities",
+   "type": "multi",
+   "prompt": "What matters most right now?",
+   "help": "Pick up to three.",
+   "why": "Orders what My Space shows first.",
+   "privacy": "private",
+   "options": [
+    {
+     "value": "health",
+     "label": "Health"
+    },
+    {
+     "value": "money",
+     "label": "Money"
+    },
+    {
+     "value": "career",
+     "label": "Career"
+    },
+    {
+     "value": "family",
+     "label": "Family"
+    },
+    {
+     "value": "faith",
+     "label": "Faith"
+    },
+    {
+     "value": "learning",
+     "label": "Learning"
+    },
+    {
+     "value": "creativity",
+     "label": "Creativity"
+    },
+    {
+     "value": "rest",
+     "label": "Rest"
+    },
+    {
+     "value": "community",
+     "label": "Community"
+    },
+    {
+     "value": "home",
+     "label": "Home"
+    }
+   ],
+   "max": 3
+  },
+  {
+   "id": "aspirations",
+   "section": "life",
+   "field": "life.aspirations",
+   "type": "long",
+   "prompt": "What are you working toward?",
+   "help": "A few lines. This is yours alone.",
+   "why": "Goals and the vision wall.",
+   "privacy": "private"
+  },
+  {
+   "id": "focus",
+   "section": "life",
+   "field": "life.focus",
+   "type": "text",
+   "prompt": "What is your focus this month?",
+   "help": "",
+   "why": "Today panel.",
+   "privacy": "shown"
+  },
+  {
+   "id": "track",
+   "section": "health",
+   "field": "health.track",
+   "type": "multi",
+   "prompt": "What do you want to track?",
+   "help": "",
+   "why": "Only these appear in Health.",
+   "privacy": "private",
+   "options": [
+    {
+     "value": "workouts",
+     "label": "Workouts"
+    },
+    {
+     "value": "sleep",
+     "label": "Sleep"
+    },
+    {
+     "value": "water",
+     "label": "Water"
+    },
+    {
+     "value": "nutrition",
+     "label": "Nutrition"
+    },
+    {
+     "value": "medications",
+     "label": "Medications"
+    },
+    {
+     "value": "appointments",
+     "label": "Appointments"
+    },
+    {
+     "value": "cycle",
+     "label": "Cycle"
+    },
+    {
+     "value": "mood",
+     "label": "Mood"
+    },
+    {
+     "value": "hair-care",
+     "label": "Hair care"
+    },
+    {
+     "value": "skincare",
+     "label": "Skincare"
+    }
+   ]
+  },
+  {
+   "id": "wash_day",
+   "section": "health",
+   "field": "health.wash_day",
+   "type": "single",
+   "prompt": "How often is wash day?",
+   "help": "",
+   "why": "A gentle reminder, if you want one.",
+   "privacy": "private",
+   "options": [
+    {
+     "value": "weekly",
+     "label": "Weekly"
+    },
+    {
+     "value": "every-two-weeks",
+     "label": "Every two weeks"
+    },
+    {
+     "value": "monthly",
+     "label": "Monthly"
+    },
+    {
+     "value": "with-each-style",
+     "label": "With each style"
+    },
+    {
+     "value": "not-for-me",
+     "label": "Not for me"
+    }
+   ]
+  },
+  {
+   "id": "skin_care",
+   "section": "health",
+   "field": "health.skin_care",
+   "type": "multi",
+   "prompt": "Any skincare focus?",
+   "help": "",
+   "why": "Your routine checklist.",
+   "privacy": "private",
+   "options": [
+    {
+     "value": "even-tone",
+     "label": "Even tone"
+    },
+    {
+     "value": "dryness",
+     "label": "Dryness"
+    },
+    {
+     "value": "sun-protection",
+     "label": "Sun protection"
+    },
+    {
+     "value": "breakouts",
+     "label": "Breakouts"
+    },
+    {
+     "value": "nothing-specific",
+     "label": "Nothing specific"
+    }
+   ]
+  },
+  {
+   "id": "sources",
+   "section": "health",
+   "field": "health.sources",
+   "type": "multi",
+   "prompt": "Where should health numbers come from?",
+   "help": "",
+   "why": "Every number shows its source.",
+   "privacy": "private",
+   "options": [
+    {
+     "value": "i-log-them-myself",
+     "label": "I log them myself"
+    },
+    {
+     "value": "apple-health-export",
+     "label": "Apple Health export"
+    },
+    {
+     "value": "strava",
+     "label": "Strava"
+    },
+    {
+     "value": "hevy",
+     "label": "Hevy"
+    },
+    {
+     "value": "myfitnesspal",
+     "label": "MyFitnessPal"
+    }
+   ]
+  },
+  {
+   "id": "on_screen",
+   "section": "privacy",
+   "field": "privacy.on_screen",
+   "type": "multi",
+   "prompt": "Which sections may appear on screen?",
+   "help": "Anything not picked stays in your profile only.",
+   "why": "Controls what the Console displays.",
+   "privacy": "private",
+   "options": [
+    {
+     "value": "you",
+     "label": "You"
+    },
+    {
+     "value": "your-look",
+     "label": "Your look"
+    },
+    {
+     "value": "culture-and-heritage",
+     "label": "Culture & heritage"
+    },
+    {
+     "value": "home-and-companions",
+     "label": "Home & companions"
+    },
+    {
+     "value": "priorities-and-aspirations",
+     "label": "Priorities & aspirations"
+    },
+    {
+     "value": "health-and-care",
+     "label": "Health & care"
+    }
+   ]
+  },
+  {
+   "id": "ai_access",
+   "section": "privacy",
+   "field": "privacy.ai_access",
+   "type": "single",
+   "prompt": "May AI features read your profile?",
+   "help": "The app works fully without AI either way.",
+   "why": "AI can assist but is never required.",
+   "privacy": "private",
+   "options": [
+    {
+     "value": "yes-all-of-it",
+     "label": "Yes, all of it"
+    },
+    {
+     "value": "only-what-is-on-screen",
+     "label": "Only what is on screen"
+    },
+    {
+     "value": "no",
+     "label": "No"
+    }
+   ]
+  }
+ ]
+}

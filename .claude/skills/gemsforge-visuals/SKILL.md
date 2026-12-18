@@ -2,7 +2,7 @@
 name: gemsforge-visuals
 description: Draw every diagram, flowchart, timeline, chart, dashboard or visual asset in the GemsForge brand style without being asked. Use whenever you make a Mermaid diagram, a picture for a doc, PR, issue, Notion page or chat, a dashboard or status page, or a visual built in code.
 ---
-<!-- Managed by GemsForge/platform v0.21.1 (skills/gemsforge-visuals/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.22.0 (skills/gemsforge-visuals/SKILL.md). Edit it there, not here. -->
 
 # GemsForge visuals
 
@@ -82,11 +82,52 @@ flowchart LR
 |---|---|
 | **GitHub (PR, issue, README, repo docs)** | A `mermaid` code block with the init line, a bold title above and **Caption:** below. No image |
 | **Notion** | The same `mermaid` code block (Notion renders it); title as bold text, caption below |
-| **Google Docs** | Render the PNG (no `--with-title`; the Doc carries the bold title and caption as text). Publish it at the portfolio Worker's unguessable `/charts/<id>.png` route (owner decision 12 Dec 2026, scannability standard §3), insert it at 482 pt wide, and keep the `.mmd` source beside the doc (repo or Notion copy) so it can be edited. **Always** add the chart's text equivalent right below it: a From / To / How table with one row per arrow (for example: *Pick a pattern* → *Write the Mermaid* → "Copy a pattern file so the theme line comes with it"). Docs can't render Mermaid, so the table is the chart's readable copy; until the route is live it stands alone, with a note above it saying the image is pending (owner rule, 12 Dec 2026, #92) |
+| **Google Docs** | A PNG image above a From / To / How table (one row per arrow), every time: follow **Google Docs: image and table** below (owner rules, 12 Dec 2026 #92 and 17 Dec 2026 PLAT-190) |
 | **Chat, email or a standalone image** | Render with `--with-title` so the title and caption are in the picture; attach the PNG |
 | **A dashboard, status page or process map (web page or artifact)** | The dashboard kit: inline `dashboard/kit.css`, `dashboard/kit.js` and `dashboard/logo.datauri.txt`, rename the status trio in plain words, build with the `GF` helpers listed in `dashboard/components.json` (one schema per component; `dashboard/catalog.html` shows them). Rules and page order: `references/dashboards.md`; every component: `dashboard/example.html` (owner approved the look 13 Dec 2026, #105) |
 | **An app or code-built asset** | React + TypeScript with `@gemsforge/ui` and tokens: `references/react.md` and `templates/BrandMermaid.tsx` |
 | **Client deliverable** | The client's brand, not this one (the BRAND Google Doc, "Branding by audience"). Use these patterns with the client's palette |
+
+### Google Docs: image and table
+
+**Purpose:** every chart in a Google Doc is a real image with its From / To / How table right below it (owner, 17 Dec 2026, PLAT-190). Docs can only embed an image from a public link, so the image goes through the portfolio's `/charts/` route first.
+
+```mermaid
+%% title: How a chart image gets into a Google Doc
+%% caption: Render and check here, publish through the portfolio, then embed and check the PDF.
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Comfortaa, Verdana, sans-serif","fontSize":"15px","background":"#ffffff","textColor":"#1f2a22","primaryColor":"#f4f4f2","primaryTextColor":"#1f2a22","primaryBorderColor":"#365e3c","secondaryColor":"#ffffff","secondaryTextColor":"#1f2a22","secondaryBorderColor":"#5f6b66","tertiaryColor":"#ffffff","tertiaryTextColor":"#1f2a22","tertiaryBorderColor":"#5f6b66","lineColor":"#365e3c","clusterBkg":"#ffffff","clusterBorder":"#5f6b66","titleColor":"#1f2a22","edgeLabelBackground":"#ffffff","nodeTextColor":"#1f2a22","cScale0":"#365e3c","cScaleLabel0":"#ffffff","cScale1":"#e3ede4","cScaleLabel1":"#1f2a22","cScale2":"#f4f4f2","cScaleLabel2":"#1f2a22","cScale3":"#e3ede4","cScaleLabel3":"#1f2a22","cScale4":"#f4f4f2","cScaleLabel4":"#1f2a22","cScale5":"#e3ede4","cScaleLabel5":"#1f2a22","cScale6":"#f4f4f2","cScaleLabel6":"#1f2a22","cScale7":"#e3ede4","cScaleLabel7":"#1f2a22","cScale8":"#f4f4f2","cScaleLabel8":"#1f2a22","cScale9":"#e3ede4","cScaleLabel9":"#1f2a22","cScale10":"#f4f4f2","cScaleLabel10":"#1f2a22","cScale11":"#e3ede4","cScaleLabel11":"#1f2a22","cScalePeer0":"#365e3c","cScalePeer1":"#365e3c","cScalePeer2":"#365e3c","cScalePeer3":"#365e3c","cScalePeer4":"#365e3c","cScalePeer5":"#365e3c","cScalePeer6":"#365e3c","cScalePeer7":"#365e3c","cScalePeer8":"#365e3c","cScalePeer9":"#365e3c","cScalePeer10":"#365e3c","cScalePeer11":"#365e3c","cScaleInv0":"#365e3c","cScaleInv1":"#365e3c","cScaleInv2":"#365e3c","cScaleInv3":"#365e3c","cScaleInv4":"#365e3c","cScaleInv5":"#365e3c","cScaleInv6":"#365e3c","cScaleInv7":"#365e3c","cScaleInv8":"#365e3c","cScaleInv9":"#365e3c","cScaleInv10":"#365e3c","cScaleInv11":"#365e3c"},"flowchart":{"curve":"linear","padding":14,"nodeSpacing":36,"rankSpacing":44,"htmlLabels":true,"wrappingWidth":300,"useMaxWidth":false},"themeCSS":".cluster-label, .cluster-label span, .titleText, .section text, b, strong { font-family: Georgia, 'Times New Roman', serif; } .cluster-label span { font-weight: 700; } .edgeLabel { color: #5f6b66; } .eventWrapper { filter: none; }","timeline":{"useMaxWidth":false,"padding":8}}}%%
+flowchart TB
+  A["<b>Render for Docs</b><br/>top to bottom, no title"]:::key --> B["<b>Check and look</b><br/>check-visual, open the PNG"]
+  B --> C["<b>Publish</b><br/>portfolio story PR to /charts"]
+  C --> D["<b>Release</b><br/>owner approves production"]
+  D --> E["<b>Embed</b><br/>image above its table"]
+  E --> F["<b>Check the PDF</b><br/>export and look"]
+  classDef key fill:#365e3c,stroke:#365e3c,color:#ffffff,font-weight:bold
+```
+
+**Caption:** render and check here, publish through the portfolio, then embed and check the PDF.
+
+| From | To | How |
+|---|---|---|
+| **Render for Docs** | Check and look | `render.mjs` without `--with-title`; draw top to bottom |
+| **Check and look** | Publish | `check-visual: ok` and every label readable in the PNG |
+| **Publish** | Release | Story PR merged into the portfolio's `staging` |
+| **Release** | Embed | Owner-approved release to `main`; production deploy passed |
+| **Embed** | Check the PDF | Image inserted above the table; pending notes removed |
+
+1. **Render for Docs:** run `render.mjs` without `--with-title` (the Doc carries the title and caption as text). Draw top to bottom; if the renderer prints a width note, redraw rather than shrink.
+2. **Check and look:** `check-visual.mjs` passes and you have opened the PNG. Charts on this route are public to anyone with the link, so never show secrets, account ids, client data or personal details.
+3. **Publish:** in GemsForge/professional-portfolio, open a story whose title matches the PR title (the label policy compares them), add the PNG as `public/charts/<id>.png` with `node -e "console.log(require('crypto').randomBytes(12).toString('hex'))"` as the id, run `node --test tests/charts.test.mjs`, link the `.mmd` source in the PR body, review and merge into `staging`. Rules: the portfolio's `docs/charts.md`.
+4. **Release:** the link works only on `www.gemsforge.com`, so the image needs a release to `main`. Ask the owner once (decision card), naming what else on `staging` ships with it; then open the `chore/PORT-<n>-release-<date>` PR (or the owner presses the dashboard's Release button), merge it when green, and wait for the "Deploy production Worker" run to pass.
+5. **Embed:** with the Google Docs connector, in one batch: `insertText` a newline at the start of the paragraph above the table, `deleteParagraphBullets` on it, set it centred with no indent and `keepWithNext`, then `insertInlineImage` with `https://www.gemsforge.com/charts/<id>.png` at that index. Docs fetches the image itself, so your session doesn't need network access to the site.
+6. **Size it:** width in pt at least two-thirds of the PNG's CSS width (half its pixel width at 2x), so 15 px labels show at about 10 pt; at most 482 pt wide and about 600 pt tall (one Letter page). Height = width × PNG height ÷ PNG width.
+7. **Tidy and check:** remove any note that says the image is pending, export the Doc as a PDF and look at every page with a chart: image sharp, table right under it, nothing cut across pages.
+
+**Example:** the visuals guide (catalog DOC-85), 17 Dec 2026.
+
+- **Sizes:** the workflow chart (301 × 823 CSS px) went in at 200 × 547 pt; the goal tree (658 × 728 CSS px) at 440 × 486 pt.
+- **Shipping:** portfolio PR 462 published both PNGs and release PR 467 put them live; the PDF showed both sharp, each above its table.
+- **Until the image is live:** the From / To / How table stands alone, with one line above it saying the image is pending.
 
 ## 5. Report
 

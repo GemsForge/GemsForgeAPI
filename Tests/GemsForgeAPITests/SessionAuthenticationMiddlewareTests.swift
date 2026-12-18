@@ -147,6 +147,24 @@ final class SessionAuthenticationMiddlewareTests: XCTestCase {
         }
     }
 
+    func testPackagedConsoleFilesLoadBeforeSignInButNothingElseDoes() async throws {
+        try await withApp(configure: { app in
+            try await self.configureTestApp(app)
+            app.get("app") { _ async in "console" }
+            app.get("app", .catchall) { _ async in "console" }
+            app.post("app", .catchall) { _ async in "write" }
+            app.get("apple") { _ async in "private" }
+        }) { app in
+            for path in ["app/", "app/my-gem", "app/gem-life/avatar/avatar.json"] {
+                try await app.test(.GET, path) { XCTAssertEqual($0.status, .ok, path) }
+            }
+            try await app.test(.POST, "app/my-gem") { XCTAssertEqual($0.status, .unauthorized) }
+            for path in ["apple", "private", "//private"] {
+                try await app.test(.GET, path) { XCTAssertEqual($0.status, .unauthorized, path) }
+            }
+        }
+    }
+
     private func configureTestApp(_ app: Application, operatorAccountID: String? = nil) async throws {
         app.databases.use(.sqlite(.memory), as: .sqlite)
         app.migrations.add(CreateAuthenticationSchema())

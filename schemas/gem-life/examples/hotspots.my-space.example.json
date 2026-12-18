@@ -1,0 +1,45 @@
+{
+  "scene": "my-space",
+  "coordinates": "fractions of the image, origin top-left",
+  "cameras": {
+    "desktop": {
+      "width": 2560,
+      "height": 1440,
+      "objects": [
+        {
+          "id": "laptop",
+          "label": "Laptop · Workspace",
+          "link": "/workspace",
+          "bbox": [0.42, 0.55, 0.12, 0.1],
+          "polygon": [[0.42, 0.55], [0.54, 0.55], [0.54, 0.65], [0.42, 0.65]],
+          "depth": 3.2,
+          "cutout": "desktop/cutouts/laptop.png"
+        },
+        {
+          "id": "bookshelf",
+          "label": "Bookshelf",
+          "link": "",
+          "bbox": [0.05, 0.2, 0.2, 0.6],
+          "polygon": [[0.05, 0.2], [0.25, 0.2], [0.25, 0.8], [0.05, 0.8]],
+          "depth": 5.0,
+          "cutout": "desktop/cutouts/bookshelf.png"
+        }
+      ]
+    },
+    "phone": {
+      "width": 1080,
+      "height": 1920,
+      "objects": [
+        {
+          "id": "laptop",
+          "label": "Laptop · Workspace",
+          "link": "/workspace",
+          "bbox": [0.3, 0.5, 0.3, 0.08],
+          "polygon": [[0.3, 0.5], [0.6, 0.5], [0.6, 0.58]],
+          "depth": 2.8,
+          "cutout": "phone/cutouts/laptop.png"
+        }
+      ]
+    }
+  }
+}
