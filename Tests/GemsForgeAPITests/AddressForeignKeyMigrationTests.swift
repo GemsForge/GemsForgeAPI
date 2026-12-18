@@ -101,6 +101,40 @@ final class AddressForeignKeyMigrationTests: XCTestCase {
         }
     }
 
+    func testRebuildCopesWithViewsDroppedColumnsAndUnrelatedBrokenKeys() async throws {
+        try await F.withSQLiteFile { app, sql in
+            try await F.createLegacyTables(addressTarget: "Addresses", on: sql)
+            for statement in [
+                // A view and another table's trigger that name Addresses.
+                "CREATE VIEW ActiveAddresses AS SELECT AddressID FROM Addresses WHERE AddressStatus = 'Active'",
+                "CREATE TRIGGER trg_Employment_Touch AFTER UPDATE ON Employment BEGIN SELECT COUNT(*) FROM Addresses; END",
+                // A column the new definition leaves out, with its own index.
+                "ALTER TABLE Addresses ADD COLUMN Label TEXT",
+                "CREATE INDEX idx_Addresses_Label ON Addresses(Label)",
+                // An unrelated key that points at a column that isn't unique.
+                "CREATE TABLE Labels (Name TEXT)",
+                "CREATE TABLE Tags (Name TEXT REFERENCES Labels(Name))",
+            ] {
+                try await sql.raw("\(unsafeRaw: statement)").run()
+            }
+
+            try await AllowSchoolAddressType().prepare(on: app.db)
+
+            let parents = try await F.parents(of: "Employment", on: sql)
+            XCTAssertEqual(parents, ["Addresses"])
+            let view = try await sql.raw("SELECT COUNT(*) AS total FROM ActiveAddresses").first()?.decode(column: "total", as: Int.self)
+            XCTAssertEqual(view, 1)
+            let labelIndex = try await F.objectExists("idx_Addresses_Label", on: sql)
+            XCTAssertFalse(labelIndex)
+            let statusIndex = try await F.objectExists("idx_Addresses_Status", on: sql)
+            XCTAssertTrue(statusIndex)
+            let touch = try await F.objectExists("trg_Employment_Touch", on: sql)
+            XCTAssertTrue(touch)
+            let legacy = try await sql.raw("PRAGMA legacy_alter_table").first()?.decode(column: "legacy_alter_table", as: Int.self)
+            XCTAssertEqual(legacy, 0)
+        }
+    }
+
     func testRebuildThatWouldBreakAForeignKeyChangesNothing() async throws {
         try await F.withSQLiteFile { app, sql in
             try await F.createLegacyTables(addressTarget: "Addresses", on: sql)
