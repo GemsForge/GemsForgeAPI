@@ -1,6 +1,6 @@
 # GemsForge project agent context
 
-<!-- gemsforge:agents-block:start v0.22.0 (managed by GemsForge/platform; edit it there, not here) -->
+<!-- gemsforge:agents-block:start v0.23.0 (managed by GemsForge/platform; edit it there, not here) -->
 ## GemsForge shared rules
 
 These rules apply in every GemsForge repository and to every AI agent (Claude Code, Codex or any other). The project section of this file adds local facts: stack, commands, environments, release branch. Where the two differ, the **project section wins** for local facts, and **this block wins** for safety and approval boundaries.
@@ -12,6 +12,11 @@ The lead agent owns story creation, planning, implementation, review and the sta
 - **Read the role files:** use the Builder and Reviewer instructions for their respective passes. A separate reviewer session is optional.
 - **Skills** named in this block (`refine-story`, `verify-ui`, `design-brief`, `setup-repo-board`, `gemsforge-visuals`, `gemsforge-email`, `gemsforge-docs`, `gemsforge-posts`) are folders with a `SKILL.md`: `.agents/skills/<name>/` for Codex and `.claude/skills/<name>/` for Claude Code, whichever exists. If your tool doesn't load skills, open the `SKILL.md` and follow it.
 - **Platform paths** (`standards/…`, `decisions/…`, `agents/…`) aren't in this repository. GemsForge/platform is public: read them at `https://github.com/GemsForge/platform/blob/staging/<path>`. The rules you need every time are in this block.
+
+### How the owner works: Earned structure
+- **Philosophy:** the workspace starts as plain chat and gains structure only when a need has proved it is real (owner decision, 18 Dec 2026, `decisions/0015`).
+- **Five principles:** files, not memory; earn it by repeating it; one copy, every tool; machines guard the must-nevers; fresh eyes, and retire one to add one.
+- **Before adding a piece:** before adding a rule, setting, skill, hook, agent or automation, use the decision path and the 11-slot schema in `standards/ai-workspace.md` to pick the smallest tool that fits, and say which slot it fills.
 
 ### Work only from a story
 - Every change starts from a GitHub issue. The owner gives the goal, in a story or in plain words in a chat; when the owner gives it in words, the agent writes the story itself (**Story**, **Outcome**, optional **Acceptance criteria** and **Notes**, the default Story template in GemsForge/.github), quotes the owner's request in Notes, and goes ahead without asking for approval of the story. Create stories with this repository's story script (for example `scripts/create-github-story.mjs`; check the path, some repositories use `Scripts/`) where it has one, otherwise with `gh issue create`.
