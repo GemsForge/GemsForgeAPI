@@ -140,6 +140,12 @@ GemsForgeAPI/
 │       ├── ServiceAccountService.swift
 │       ├── ForgeKeeperService.swift
 │       └── GemHueService.swift
+├── Tools/
+│   └── notebook-mcp/
+│       ├── server.mjs
+│       ├── lib/
+│       ├── test/
+│       └── README.md
 ├── Tests/
 │   └── GemsForgeAPITests/
 │       ├── HealthTests.swift
@@ -345,7 +351,12 @@ Scripts and agents use named client tokens (`gfc_…`) whose scopes reach only
 - `Tests/GemsForgeAPITests/NotebookRouteTests.swift` and
   `ClientTokenRouteTests.swift` verify upserts, scopes and hub isolation.
 
-See [`Notebooks.md`](Notebooks.md) for endpoints, sign-in and the import.
+- `Tools/notebook-mcp/` is the local stdio MCP server (`gemsforge-notebooks`) that
+  gives Claude Code, Codex and notebook pages in the Claude desktop app the notebook
+  routes as tools, with a client token from Keychain (#660).
+
+See [`Notebooks.md`](Notebooks.md) for endpoints, sign-in and the import, and
+[`Tools/notebook-mcp/README.md`](../Tools/notebook-mcp/README.md) for the bridge's setup.
 
 FileMetadata is the local-file bridge for future image, document, and other
 asset workflows. It stores portable file descriptions in SQLite rather than

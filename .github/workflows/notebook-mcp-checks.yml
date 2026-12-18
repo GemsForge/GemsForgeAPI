@@ -1,0 +1,19 @@
+# Notebook MCP bridge (#660): its tests use Node built-ins only, so there is nothing to install.
+name: Notebook MCP bridge checks
+on:
+  pull_request:
+    paths: ['Tools/notebook-mcp/**', '.github/workflows/notebook-mcp-checks.yml']
+  push:
+    branches: [staging, master]
+    paths: ['Tools/notebook-mcp/**', '.github/workflows/notebook-mcp-checks.yml']
+permissions:
+  contents: read
+jobs:
+  notebook-mcp:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: node --test Tools/notebook-mcp/test/*.test.mjs
