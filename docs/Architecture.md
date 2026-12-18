@@ -330,6 +330,23 @@ Emoji Label feature files are organized with the other table-backed features:
 See [`Emoji-Labels.md`](Emoji-Labels.md) for the field map and presentation
 boundary.
 
+Project notebooks keep a project's slots and lists (tools, suggestions, audit,
+inventory, refresh) as hub-owned rows that any tool can read and update in place.
+Scripts and agents use named client tokens (`gfc_…`) whose scopes reach only
+`/notebooks/*`; owner sessions are unchanged.
+
+- `Sources/Models/Notebook/Notebook.swift` maps notebooks, slots and items.
+- `Sources/Models/Authentication/ClientToken.swift` maps client tokens.
+- `Sources/Services/NotebookService.swift` holds keys, status words and dates.
+- `Sources/Services/NotebookImporter.swift` previews and applies bulk imports.
+- `Sources/Services/ClientTokenService.swift` issues and checks client tokens.
+- `Sources/Routes/NotebookRoutes.swift` and `ClientTokenRoutes.swift` expose the
+  HTTP contract.
+- `Tests/GemsForgeAPITests/NotebookRouteTests.swift` and
+  `ClientTokenRouteTests.swift` verify upserts, scopes and hub isolation.
+
+See [`Notebooks.md`](Notebooks.md) for endpoints, sign-in and the import.
+
 FileMetadata is the local-file bridge for future image, document, and other
 asset workflows. It stores portable file descriptions in SQLite rather than
 large binary file contents. The current feature deliberately stops at metadata:
