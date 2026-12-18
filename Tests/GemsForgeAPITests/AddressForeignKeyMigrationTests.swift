@@ -83,6 +83,24 @@ final class AddressForeignKeyMigrationTests: XCTestCase {
         }
     }
 
+    func testRebuildLeavesRowsThatWereAlreadyOrphaned() async throws {
+        try await F.withSQLiteFile { app, sql in
+            try await F.createLegacyTables(addressTarget: "Addresses", on: sql)
+            try await sql.raw("PRAGMA foreign_keys = OFF").run()
+            try await sql.raw("INSERT INTO Education VALUES ('EDU-2', 'ADDR-9999')").run()
+            try await sql.raw("PRAGMA foreign_keys = ON").run()
+
+            try await AllowSchoolAddressType().prepare(on: app.db)
+
+            let parents = try await F.parents(of: "Education", on: sql)
+            XCTAssertEqual(parents, ["Addresses"])
+            let education = try await F.count("Education", on: sql)
+            XCTAssertEqual(education, 2)
+            let violations = try await sql.raw("PRAGMA foreign_key_check").all()
+            XCTAssertEqual(violations.count, 1)
+        }
+    }
+
     func testRebuildThatWouldBreakAForeignKeyChangesNothing() async throws {
         try await F.withSQLiteFile { app, sql in
             try await F.createLegacyTables(addressTarget: "Addresses", on: sql)

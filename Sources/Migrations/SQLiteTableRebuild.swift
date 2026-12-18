@@ -54,6 +54,7 @@ enum SQLiteTableRebuild {
             """).all().map { try $0.decode(column: "sql", as: String.self) }
         let oldColumns = try await columns(of: table, on: sql)
         let missingBefore = try await missingParents(on: sql)
+        let violationsBefore = try await violationCounts(on: sql)
 
         try await sql.raw("CREATE TABLE \(ident: temporary) \(unsafeRaw: definition)").run()
         let newColumns = Set(try await columns(of: temporary, on: sql))
@@ -66,7 +67,8 @@ enum SQLiteTableRebuild {
         }
 
         // No other table may still name the temporary table or point at a table that is missing when it didn't before,
-        // and no row of the rebuilt table or of a table that points at it may reference a missing row.
+        // and the rebuilt table and the tables that point at it may not gain rows that reference a missing row.
+        // Rows that were already orphaned before the rebuild are left as they were.
         let renamed = try await sql.raw("SELECT name FROM sqlite_master WHERE sql LIKE \(bind: "%\(temporary)%")").all()
         if let first = renamed.first { throw Failure.brokenForeignKeys(table: try first.decode(column: "name", as: String.self)) }
         let missingAfter = try await missingParents(on: sql)
@@ -74,13 +76,21 @@ enum SQLiteTableRebuild {
         if let broken = missingAfter.subtracting(missingBefore).first(where: { $0.child != table }) {
             throw Failure.brokenForeignKeys(table: broken.child)
         }
-        let tables = try await tableNames(on: sql)
-        for name in tables where !missingAfter.contains(where: { $0.child == name }) {
+        let violationsAfter = try await violationCounts(on: sql)
+        for name in try await tableNames(on: sql) where (violationsAfter[name] ?? 0) > (violationsBefore[name] ?? 0) {
             let parents = try await parentTables(of: name, on: sql)
-            guard name == table || parents.contains(where: { $0.caseInsensitiveCompare(table) == .orderedSame }) else { continue }
-            let violations = try await sql.raw("SELECT 1 FROM pragma_foreign_key_check(\(bind: name)) LIMIT 1").all()
-            if !violations.isEmpty { throw Failure.brokenForeignKeys(table: name) }
+            if name == table || parents.contains(where: { $0.caseInsensitiveCompare(table) == .orderedSame }) {
+                throw Failure.brokenForeignKeys(table: name)
+            }
         }
+    }
+
+    /// Rows per table whose foreign key names a missing row, or a table that doesn't exist.
+    private static func violationCounts(on sql: any SQLDatabase) async throws -> [String: Int] {
+        try await sql.raw("SELECT \"table\" AS child, COUNT(*) AS total FROM pragma_foreign_key_check GROUP BY \"table\"").all()
+            .reduce(into: [:]) { counts, row in
+                counts[try row.decode(column: "child", as: String.self)] = try row.decode(column: "total", as: Int.self)
+            }
     }
 
     private struct MissingParent: Hashable {
