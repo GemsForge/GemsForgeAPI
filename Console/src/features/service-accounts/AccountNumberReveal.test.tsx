@@ -1,0 +1,63 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { TamaguiProvider } from "tamagui";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
+import { api } from "../../api";
+import { AccountNumberReveal } from "./AccountNumberReveal";
+
+const reveal = vi.fn();
+
+function renderReveal(onRowClick = vi.fn(), masked: string | null = "••••7890") {
+  render(
+    <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
+      <div onClick={onRowClick} onKeyDown={onRowClick}>
+        <AccountNumberReveal serviceID={7} service="Internet" masked={masked} />
+      </div>
+    </TamaguiProvider>,
+  );
+  return onRowClick;
+}
+
+describe("AccountNumberReveal", () => {
+  beforeEach(() => {
+    reveal.mockReset();
+    vi.spyOn(api, "revealServiceAccountNumber").mockImplementation(reveal);
+  });
+
+  it("shows the full number after Reveal and hides it again on Hide", async () => {
+    reveal.mockResolvedValue({ id: 7, accountNumber: "1234567890" });
+    renderReveal();
+    expect(screen.queryByText("1234567890")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reveal account number for Internet" }));
+    await screen.findByText("1234567890");
+    expect(reveal).toHaveBeenCalledWith(7);
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide account number for Internet" }));
+    expect(screen.queryByText("1234567890")).toBeNull();
+    expect(screen.getByRole("button", { name: "Reveal account number for Internet" })).toBeTruthy();
+  });
+
+  it("says so and shows no number when the reveal fails", async () => {
+    reveal.mockRejectedValue(new Error("Request failed"));
+    renderReveal();
+    fireEvent.click(screen.getByRole("button", { name: "Reveal account number for Internet" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Couldn't reveal the account number");
+    expect(screen.getByRole("button", { name: "Retry revealing account number for Internet" })).toBeTruthy();
+  });
+
+  it("doesn't pass a press through to the row around it", async () => {
+    reveal.mockResolvedValue({ id: 7, accountNumber: "1234567890" });
+    const onRowClick = renderReveal();
+    const button = screen.getByRole("button", { name: "Reveal account number for Internet" });
+    fireEvent.keyDown(button, { key: "Enter" });
+    fireEvent.click(button);
+    await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
+
+  it("shows no button when there is no number", () => {
+    renderReveal(vi.fn(), null);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});

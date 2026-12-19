@@ -13,6 +13,7 @@ import type {
 import type { RecordAdapter, RecordImage, RecordPropertyDefinition } from "../../table-kit";
 import { formatRecordNumber } from "../../table-kit";
 import { formatAddress } from "../addresses/formatAddress";
+import { AccountNumberReveal } from "../service-accounts/AccountNumberReveal";
 
 const display = (value: unknown) => ({ raw: value, display: value == null || value === "" ? "—" : String(value) });
 const url = (value: string | null | undefined) => ({ ...display(value), href: value || undefined });
@@ -499,7 +500,19 @@ export function createServiceAccountTableAdapter(
           id: "accountNumber",
           label: "Account number",
           kind: "text",
-          getValue: (record) => display(record.accountNumber),
+          // The API sends the number masked (#676); the raw and shown values stay masked, so sorting, copying and
+          // editing never see the full number. Reveal sits beside it and shows the full number on request (#686).
+          getValue: (record) => ({
+            ...display(record.accountNumber),
+            action: record.accountNumber ? (
+              <AccountNumberReveal
+                key={record.id}
+                serviceID={record.id}
+                service={record.service}
+                masked={record.accountNumber}
+              />
+            ) : undefined,
+          }),
         },
         {
           id: "emailUpdated",
