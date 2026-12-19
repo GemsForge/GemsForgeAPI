@@ -73,9 +73,10 @@ final class NormalizeLegacyTextTimestampsTests: XCTestCase {
             try await sql.raw("CREATE TABLE ServiceLogoAssets (LogoAssetID INTEGER PRIMARY KEY AUTOINCREMENT, HubID TEXT, Logo BLOB NOT NULL, MimeType TEXT NOT NULL, FileName TEXT, FileSizeBytes INTEGER, DateCreated TEXT NOT NULL, DateUpdated TEXT NOT NULL, LogoKey TEXT, FileMetadataID TEXT)").run()
             try await sql.raw("INSERT INTO ServiceLogoAssets (Logo, MimeType, DateCreated, DateUpdated) VALUES (X'00', 'image/png', '1794864793.508033', '1794864793.508033')").run()
             try await NormalizeLegacyTextTimestamps().prepare(on: app.db)
+            try await CreateFileMetadata().prepare(on: app.db)
+            try await MakeLegacyImageBlobsOptional().prepare(on: app.db)
         }) { app in
             let created = ServiceLogoAsset()
-            created.logo = Data([1, 2, 3])
             created.mimeType = "image/png"
             created.fileName = "created.png"
             created.fileSizeBytes = 3

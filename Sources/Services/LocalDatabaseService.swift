@@ -60,7 +60,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "RepairAddressForeignKeys",
             "CreateClientTokens",
             "CreateNotebooks",
-            "AddHubOwnershipToReferenceTables"
+            "AddHubOwnershipToReferenceTables",
+            "MakeLegacyImageBlobsOptional"
         ]
     }
 
@@ -123,6 +124,7 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(CreateNotebooks())
             // Schema review fixes (#676): additive, and safe to run more than once.
             app.migrations.add(AddHubOwnershipToReferenceTables())
+            app.migrations.add(MakeLegacyImageBlobsOptional())
         }
     }
 }
