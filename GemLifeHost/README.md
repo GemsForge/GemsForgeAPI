@@ -52,6 +52,8 @@ nothing until you rebuild from `master` and relaunch.
    `GemLifeHost/Resources/Console/build-version.json` names the `master` commit
    (`git rev-parse HEAD`); `"dirty": true` means uncommitted changes went into
    the build. Then open the screens the release changed.
+   A `/app/` 503 while `/health` answers means the Console assets weren't
+   found (`GEM_LIFE_ASSETS_DIRECTORY`): rerun the build step and relaunch.
 6. **Migrate, if the release has migrations.** Use the Console's **Repository
    migrations** preview, with a verified backup first, as in
    [the database promotion workflow](../docs/Database-Promotion-Workflow.md).
