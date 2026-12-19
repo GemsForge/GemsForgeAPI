@@ -92,6 +92,10 @@ No PROD approval is valid without a successful FIT rehearsal.
   `--confirm-database-filename` and `--owner-approved <env>` in DEV, then FIT,
   then PROD. It backs up first and prints the backup's SHA-256; PROD also needs
   `GEMLIFE_PROD_MIGRATION_ENABLED=true`. See [`Workspace.md`](Workspace.md).
+- **Table registry (#665):** outside that gate, the `RegisterBuiltInWorkspaceTables`
+  migration, an owner's `GET /tables` and `POST /views` add missing `Tables`
+  rows (and a "Workspace" space) and fill the new `TableID` columns. They only
+  write the new workspace tables and columns, so the bootstrap's backup covers them.
 
 ### 6. Verify
 
