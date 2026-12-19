@@ -534,6 +534,9 @@ struct SchemaPageService: Sendable {
                 throw SchemaPageError.invalidPropertyValue(error.description)
             }
             switch propertyType {
+            case .plain:
+                // A display format only; the stored value is unchanged (#665).
+                continue
             case .multiSelect:
                 let incoming: [String]
                 switch value {

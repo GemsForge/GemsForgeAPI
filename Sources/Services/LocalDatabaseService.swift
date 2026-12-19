@@ -59,7 +59,11 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "CreateGemLifeProfileTables",
             "RepairAddressForeignKeys",
             "CreateClientTokens",
-            "CreateNotebooks"
+            "CreateNotebooks",
+            "CreateWorkspaceSchema",
+            "AddViewRevisionTwoFields",
+            "AddWorkspaceTableReferences",
+            "RegisterBuiltInWorkspaceTables"
         ]
     }
 
@@ -120,6 +124,9 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             // Hub-owned and additive (#656).
             app.migrations.add(CreateClientTokens())
             app.migrations.add(CreateNotebooks())
+            // Workspace schema revision 2 (#665): additive tables first, then the columns that
+            // reference them, then the table registry.
+            app.migrations.add(WorkspaceSchemaMigrations.all)
         }
     }
 }
