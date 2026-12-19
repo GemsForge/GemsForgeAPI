@@ -162,6 +162,10 @@ func registerExpenseTransactionRoutes(_ app: Application) {
         }
 
         try await validateCategoryReferences(input, database: request.db, hubID: request.authenticatedHubID)
+        if let merchantCode = input.merchantCode,
+           try await MerchantService(database: request.db, hubID: request.authenticatedHubID).find(code: merchantCode) == nil {
+            throw Abort(.unprocessableEntity, reason: "merchantCode must reference an existing merchant in this Hub.")
+        }
 
         let transaction = makeTransaction(from: input, id: id)
         _ = try await AttachmentReferenceService(database: request.db, hubID: request.authenticatedHubID).attach(metadataID: transaction.image, ownerType: "ExpenseTransaction", ownerID: id)
@@ -204,7 +208,8 @@ func registerExpenseTransactionRoutes(_ app: Application) {
             else { throw Abort(.unprocessableEntity, reason: "subcategoryID must belong to categoryID.") }
         }
         let merchantCode = input.merchantCode ?? transaction.merchantCode
-        if let merchantCode {
+        // Only a merchant the request sets is checked, so edits to other fields keep working (#676).
+        if case .some(.some(let merchantCode)) = input.merchantCode {
             guard try await MerchantService(database: request.db, hubID: request.authenticatedHubID).find(code: merchantCode) != nil else {
                 throw Abort(.unprocessableEntity, reason: "merchantCode must reference an existing merchant in this Hub.")
             }

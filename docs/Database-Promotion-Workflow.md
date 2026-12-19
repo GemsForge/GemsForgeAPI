@@ -105,7 +105,8 @@ owner's approval before FIT and again before PROD.
    stored-image columns optional without removing any bytes.
 2. **Hub ownership:** `GET /operator/hub-ownership/preview` shows the unowned rows per
    table. `POST /operator/hub-ownership/assign` with the confirmation phrase and those
-   counts assigns them to the operator's hub.
+   counts assigns them to the operator's hub. Run it right after the migrations in
+   each environment: until then `/domains` and `/merchants` return no rows for anyone.
 3. **Images to files:** `POST /file-metadata/migrate-legacy` with `confirm=true` writes
    any image still stored in the database to a file and links its `FileMetadata` row.
 4. **Verify and retire:** `GET /file-metadata/legacy-images/preview` checks every file
