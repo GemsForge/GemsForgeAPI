@@ -81,6 +81,22 @@ export const gemLayout = {
   inspectorCompact: 320,
 } as const;
 
+/**
+ * Compact density for dense workspace screens (tables, sidebars, dashboards) on a pointer device.
+ * Standard sizes stay the default; rooms and forms keep them. Touch screens grow compact controls back to 44 px.
+ */
+export const gemLayoutCompact = {
+  toolbar: 44,
+  sidebar: 232,
+  sidebarRow: 32,
+  pageHead: 40,
+  viewBar: 36,
+  control: 32,
+  inspector: 330,
+} as const;
+
+export const gemSpacingCompact = { control: 8, section: 12, page: 24 } as const;
+
 /** Timing roles for small transitions; reduced motion disables nonessential motion. */
 export const gemMotion = { quick: 120, standard: 180, emphasized: 240 } as const;
 
@@ -130,6 +146,9 @@ export const tamaguiConfig = createTamagui({
       gemControl: gemSpacing.control,
       gemSection: gemSpacing.section,
       gemPage: gemSpacing.page,
+      gemCompactControl: gemSpacingCompact.control,
+      gemCompactSection: gemSpacingCompact.section,
+      gemCompactPage: gemSpacingCompact.page,
       wireframePane: wireframeSpacing.pane,
       wireframeContent: wireframeSpacing.content,
       wireframeCard: wireframeSpacing.card,
@@ -152,6 +171,13 @@ export const tamaguiConfig = createTamagui({
       gemInspector: gemLayout.inspector,
       gemInspectorCompact: gemLayout.inspectorCompact,
       gemTouchTarget: 44,
+      gemCompactToolbar: gemLayoutCompact.toolbar,
+      gemCompactSidebar: gemLayoutCompact.sidebar,
+      gemCompactSidebarRow: gemLayoutCompact.sidebarRow,
+      gemCompactPageHead: gemLayoutCompact.pageHead,
+      gemCompactViewBar: gemLayoutCompact.viewBar,
+      gemCompactControl: gemLayoutCompact.control,
+      gemCompactInspector: gemLayoutCompact.inspector,
     },
     radius: {
       ...defaultConfig.tokens.radius,

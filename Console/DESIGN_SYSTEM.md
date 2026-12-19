@@ -89,8 +89,8 @@ descendant font rules that override these semantic roles.
 Keep inspector sizing in these semantic components. The inspector layout may set
 color and wrapping, but should not assign separate font sizes to labels and values.
 Use `density="compact"` for inspector and inline pagination controls: it sets a
-36px desktop minimum height, removes field margins, and retains a 44px minimum
-height on touch devices. Shared buttons default to the compact `sm` size; icon
+32px desktop minimum height (`gemCompactControl`), removes field margins, and
+retains a 44px minimum height on touch devices. Shared buttons default to the compact `sm` size; icon
 controls retain their dedicated 44px target where needed.
 
 Keep heading levels in document order. A visual size does not justify skipping
@@ -107,7 +107,31 @@ the semantic heading level.
 | `fieldControl`, `gemTouchTarget`                           | 44px                     | Standard field and touch target height            |
 | Shared button minimum                                      | 36px desktop; 44px touch | Compact action controls with touch-sized targets  |
 | `gemBorderHairline`, `gemBorderEmphasis`                   | 1, 2px                   | Separators and emphasized outlines                |
+| `gemCompactControl`, `gemCompactSection`, `gemCompactPage` | 8, 12, 24px              | Compact density gaps and padding                  |
 | `gemElevation.card`, `gemElevation.floating`               | shared shadows           | Raised cards and floating surfaces                |
+
+### Compact density
+
+Dense workspace screens (tables, sidebars, dashboards) use the compact density;
+rooms, forms and dialogs keep standard sizes. Compact sizes come from
+`gemLayoutCompact` and `gemSpacingCompact`, also registered as `size` and
+`space` tokens. Never hand-size a compact screen.
+
+| Size token             | Value | Use                                  |
+| ---------------------- | ----- | ------------------------------------ |
+| `gemCompactToolbar`    | 44px  | The one toolbar above a dense screen |
+| `gemCompactSidebar`    | 232px | Workspace sidebar width              |
+| `gemCompactSidebarRow` | 32px  | Sidebar and list row height          |
+| `gemCompactPageHead`   | 40px  | Page title row                       |
+| `gemCompactViewBar`    | 36px  | View tabs, filters and sort row      |
+| `gemCompactControl`    | 32px  | Compact buttons and fields           |
+| `gemCompactInspector`  | 330px | Inspector width                      |
+
+`GemButton` and the field controls take `density="compact"`: 32px tall on a
+pointer device, and back to the 44px touch target on touch screens through the
+`gem-button--compact` and `gem-field-control--compact` rules in
+`src/styles.css`. Leaving `density` out
+keeps standard sizes.
 
 Use semantic theme roles (`action`, `actionText`, `focus`, `success`,
 `warning`, and `danger`) in shared components. CSS compatibility styles map the

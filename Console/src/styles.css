@@ -1828,6 +1828,10 @@ dialog::backdrop {
   .create-form-control.gem-field-control--compact {
     min-height: 2.75rem !important;
   }
+  .gem-button--compact {
+    height: auto !important;
+    min-height: 2.75rem !important;
+  }
 }
 .g-status-select-trigger {
   padding: 0.5rem 0.75rem;
