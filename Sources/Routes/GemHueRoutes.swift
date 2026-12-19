@@ -92,6 +92,13 @@ func registerGemHueRoutes(
             )
         }
 
+        // Until the operator retires the stored-image column, an image not yet moved to a file is served from it.
+        guard let imageID = image.id,
+              let bytes = try await LegacyImageBlobReader(database: request.db).blob(.gemHueImages, id: imageID)
+        else {
+            throw Abort(.notFound)
+        }
+
         let mediaTypeParts = image.mimeType.split(separator: "/", maxSplits: 1)
         guard mediaTypeParts.count == 2 else {
             throw Abort(.internalServerError, reason: "Stored image MIME type is invalid.")
@@ -102,7 +109,7 @@ func registerGemHueRoutes(
             type: String(mediaTypeParts[0]),
             subType: String(mediaTypeParts[1])
         )
-        response.body = .init(data: image.image)
+        response.body = .init(data: bytes)
         return response
     }
 }

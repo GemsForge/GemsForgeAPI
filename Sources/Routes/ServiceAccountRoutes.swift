@@ -94,7 +94,9 @@ func registerServiceAccountRoutes(_ app: Application) {
 
     accounts.get { request async throws -> [ServiceAccount] in
         // Returns recurring service accounts, not individual expense transactions.
+        // Account numbers are masked in lists; only the detail route can reveal one (#676).
         try await ServiceAccountService(database: request.db, hubID: request.authenticatedHubID).list()
+            .map { $0.maskingAccountNumber() }
     }
 
     accounts.post { request async throws -> ServiceAccount in
@@ -121,6 +123,8 @@ func registerServiceAccountRoutes(_ app: Application) {
         }
 
         let account = makeServiceAccount(from: input, id: input.id)
+        // A masked number copied from another row is never stored (#676).
+        account.accountNumber = SensitiveFieldMask.incoming(account.accountNumber, current: nil)
         // Production requests have a hub because SessionAuthenticationMiddleware
         // resolves it from the validated account. Nil is retained for the route's
         // isolated legacy unit tests, which do not install authentication middleware.
@@ -133,7 +137,7 @@ func registerServiceAccountRoutes(_ app: Application) {
                 try await transactionalService.save(account)
             }
         }
-        return account
+        return account.maskingAccountNumber()
     }
 
     accounts.get(":id") { request async throws -> ServiceAccount in
@@ -141,7 +145,11 @@ func registerServiceAccountRoutes(_ app: Application) {
             try await ServiceAccountService(database: request.db, hubID: request.authenticatedHubID).find(id: $0)
         }
 
-        // Returns one recurring service account by its stable ServiceID.
+        // Returns one recurring service account by its stable ServiceID. The account number stays
+        // masked unless the caller asks for it explicitly with ?reveal=accountNumber (#676).
+        guard request.query[String.self, at: "reveal"] == SensitiveFieldMask.revealAccountNumber else {
+            return account.maskingAccountNumber()
+        }
         return account
     }
 
@@ -205,7 +213,7 @@ func registerServiceAccountRoutes(_ app: Application) {
         account.notes = try string("notes", account.notes)
         account.notionPage = try string("notionPage", account.notionPage)
         account.paymentMethod = try string("paymentMethod", account.paymentMethod)
-        account.accountNumber = try string("accountNumber", account.accountNumber)
+        account.accountNumber = SensitiveFieldMask.incoming(try string("accountNumber", account.accountNumber), current: account.accountNumber)
         account.emailUpdated = try boolean("emailUpdated", account.emailUpdated)
         account.associatedAddress = try string("associatedAddress", account.associatedAddress)
         account.serviceKey = serviceKey
@@ -217,7 +225,7 @@ func registerServiceAccountRoutes(_ app: Application) {
                 .replace(oldMetadataID: oldLogoFileMetadataID, newMetadataID: logoFileMetadataID, ownerType: "ServiceAccount", ownerID: String(id))
             try await ServiceAccountService(database: database, hubID: hubID).save(account)
         }
-        return account
+        return account.maskingAccountNumber()
     }
 
     accounts.put(":id") { request async throws -> ServiceAccount in
@@ -243,13 +251,13 @@ func registerServiceAccountRoutes(_ app: Application) {
         account.notes = replacement.notes
         account.notionPage = replacement.notionPage
         account.paymentMethod = replacement.paymentMethod
-        account.accountNumber = replacement.accountNumber
+        account.accountNumber = SensitiveFieldMask.incoming(replacement.accountNumber, current: account.accountNumber)
         account.emailUpdated = replacement.emailUpdated
         account.associatedAddress = replacement.associatedAddress
         account.serviceKey = replacement.serviceKey
         account.logoFileMetadataID = replacement.logoFileMetadataID
         try await ServiceAccountService(database: request.db, hubID: request.authenticatedHubID).save(account)
-        return account
+        return account.maskingAccountNumber()
     }
 
     accounts.delete(":id") { request async throws -> HTTPStatus in

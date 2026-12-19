@@ -1,3 +1,4 @@
+import SQLKit
 import FluentSQLiteDriver
 import XCTest
 import VaporTesting
@@ -11,6 +12,7 @@ final class GemHueRouteTests: XCTestCase {
             app.migrations.add(CreateGemHueImages())
             app.migrations.add(CreateFileMetadata())
             app.migrations.add(AddGemHueImageFileMetadataReference())
+            app.migrations.add(MakeLegacyImageBlobsOptional())
             try await app.autoMigrate()
             registerGemHueRoutes(app)
 
@@ -24,10 +26,11 @@ final class GemHueRouteTests: XCTestCase {
 
             let image = GemHueImage()
             image.$hue.id = hue.id!
-            image.image = Data([0x01, 0x02, 0x03])
             image.mimeType = "image/png"
             image.fileSizeBytes = 3
             try await image.create(on: app.db)
+            // A row whose bytes are still in the legacy column is served from it.
+            try await (app.db as! SQLDatabase).raw("UPDATE \"GemHueImages\" SET \"Image\" = X'010203'").run()
         }) { app in
             try await app.test(.GET, "gemhues") { response async throws in
                 XCTAssertEqual(response.status, .ok)
@@ -56,6 +59,7 @@ final class GemHueRouteTests: XCTestCase {
             app.migrations.add(CreateGemHueImages())
             app.migrations.add(CreateFileMetadata())
             app.migrations.add(AddGemHueImageFileMetadataReference())
+            app.migrations.add(MakeLegacyImageBlobsOptional())
             try await app.autoMigrate()
             registerGemHueRoutes(app)
         }) { app in

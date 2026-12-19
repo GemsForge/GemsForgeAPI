@@ -1,7 +1,8 @@
 import Foundation
 import Fluent
 
-/// Maps a retained legacy catalog row for logo-reference backfill and BLOB migration.
+/// Maps a retained legacy catalog row for logo-reference backfill. The logo is a file referenced through
+/// `FileMetadataID`; the optional legacy `Logo` bytes column is not mapped (#676).
 final class ServiceLogoAsset: Model, @unchecked Sendable {
     static let schema = "ServiceLogoAssets"
 
@@ -10,9 +11,6 @@ final class ServiceLogoAsset: Model, @unchecked Sendable {
 
     @OptionalField(key: "HubID")
     var hubID: String?
-
-    @Field(key: "Logo")
-    var logo: Data
 
     @Field(key: "MimeType")
     var mimeType: String
