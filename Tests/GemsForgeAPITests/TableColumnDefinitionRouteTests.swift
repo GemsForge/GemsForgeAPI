@@ -19,6 +19,7 @@ final class TableColumnDefinitionRouteTests: XCTestCase {
             app.migrations.add(AddTableViewWorkspaceState())
             app.migrations.add(CreateTableColumnDefinitions())
             app.migrations.add(CreateTablePropertyDefinitions())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
             try await app.db.schema("TagRecords")
                 .field("ID", .string, .identifier(auto: false))

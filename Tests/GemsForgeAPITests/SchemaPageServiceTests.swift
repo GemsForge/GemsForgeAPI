@@ -56,6 +56,7 @@ final class SchemaPageServiceTests: XCTestCase {
             app.migrations.add(CreateTableViews())
             app.migrations.add(AddTableViewWorkspaceState())
             app.migrations.add(CreateSchemaPageFixtures())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
             guard let sql = app.db as? SQLDatabase else { return XCTFail("Expected SQLite SQL database.") }
             try await sql.raw("INSERT INTO AppleAccounts (AccountID, AppleSubject) VALUES ('account-a', 'subject-a'), ('account-b', 'subject-b')").run()
@@ -147,6 +148,7 @@ final class SchemaPageServiceTests: XCTestCase {
             app.migrations.add(CreateTableColumnDefinitions())
             app.migrations.add(CreateFileMetadata())
             app.migrations.add(CreateSchemaPageFixtures())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
             app.middleware.use(SessionAuthenticationMiddleware(operatorAccountID: "account-a"))
             registerSchemaPageRoutes(app)

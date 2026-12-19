@@ -47,7 +47,6 @@ func registerAttachmentReferenceRoutes(_ app: Application) {
             if existingImage == nil {
                 image.$hue.id = hueID
                 image.hubID = hubID
-                image.image = Data()
                 image.mimeType = metadata.mimeType
                 image.fileName = metadata.fileName
                 image.fileSizeBytes = metadata.byteSize

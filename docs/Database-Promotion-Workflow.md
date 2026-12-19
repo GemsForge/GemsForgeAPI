@@ -87,12 +87,47 @@ No PROD approval is valid without a successful FIT rehearsal.
 - Execute only the reviewed migration set.
 - Record migration identity, source backup, environment, operator, and result.
 
+- **Data moves (#665):** `GemsForgeAPI workspace-move` is a dry run by
+  default. Review its row counts, then run it with `--apply`,
+  `--confirm-database-filename` and `--owner-approved <env>` in DEV, then FIT,
+  then PROD. It backs up first and prints the backup's SHA-256; PROD also needs
+  `GEMLIFE_PROD_MIGRATION_ENABLED=true`. See [`Workspace.md`](Workspace.md).
+- **Table registry (#665):** outside that gate, the `RegisterBuiltInWorkspaceTables`
+  migration, an owner's `GET /tables` and `POST /views` add missing `Tables`
+  rows (and a "Workspace" space) and fill the new `TableID` columns. They only
+  write the new workspace tables and columns, so the bootstrap's backup covers them.
+
 ### 6. Verify
 
 - Reopen the schema view and verify tables, columns, indexes, and foreign keys.
 - Run the affected API routes and attachment or relationship checks.
 - Confirm the migration audit records a successful result.
 - Keep the pre-change backup until all checks pass.
+
+## Data steps for the schema review fixes (#676)
+
+**Decided:** these steps change real rows, so each runs in DEV first and needs the
+owner's approval before FIT and again before PROD.
+
+1. **Migrations:** apply the repository migrations (backup first, as above).
+   `AddHubOwnershipToReferenceTables` adds an empty `HubID` to Affiliations,
+   DigitalEcosystem, Domains and Merchants; `MakeLegacyImageBlobsOptional` makes the
+   stored-image columns optional without removing any bytes.
+2. **Hub ownership:** `GET /operator/hub-ownership/preview` shows the unowned rows per
+   table. `POST /operator/hub-ownership/assign` with the confirmation phrase and those
+   counts assigns them to the operator's hub. Run it right after the migrations in
+   each environment: until then `/domains` and `/merchants` return no rows for anyone.
+3. **Images to files:** `POST /file-metadata/migrate-legacy` with `confirm=true` writes
+   any image still stored in the database to a file and links its `FileMetadata` row.
+4. **Verify and retire:** `GET /file-metadata/legacy-images/preview` checks every file
+   against the stored bytes and its checksum. Only when it reports `ready`,
+   `POST /file-metadata/legacy-images/retire` with the confirmation phrase and the
+   preview's `verifiedCount` per table backs up the database and removes the
+   stored-image columns. Keep that backup until the images are checked in the app.
+
+**Example:** a FIT preview lists `GemHueImages` with 23 rows, `verifiedCount` 23 and no
+missing or mismatched IDs; the retire request sends
+`{"confirmation": "retire-verified-legacy-image-columns", "expectedVerifiedCounts": {"GemHueImages": 23, "ServiceLogoAssets": 42}}`.
 
 ## Rollback and restore
 

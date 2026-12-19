@@ -51,8 +51,14 @@ struct ClientTokenService: Sendable {
 
     /// The scope a client token needs for this request, or nil when no client token may
     /// make it. Client tokens reach only `/notebooks` routes, never the import.
+    /// Workspace routes a `workspace:read` token may read (#665). Writes stay owner-only.
+    static let workspaceReadPrefixes: Set<String> = ["spaces", "tables", "pages", "blocks", "views", "sidebar-pins"]
+
     static func requiredScope(method: HTTPMethod, path: String) -> ClientTokenScope? {
         let normalized = path.hasSuffix("/") && path != "/" ? String(path.dropLast()) : path
+        if let first = normalized.split(separator: "/").first, workspaceReadPrefixes.contains(String(first)) {
+            return method == .GET || method == .HEAD ? .workspaceRead : nil
+        }
         guard normalized == "/notebooks" || normalized.hasPrefix("/notebooks/") else { return nil }
         let segments = normalized.split(separator: "/")
         if segments.count == 3, segments[2] == "import" { return nil }

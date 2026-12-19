@@ -8,6 +8,9 @@ enum TableViewType: String, CaseIterable, Codable, Content, Sendable {
     case list = "List"
     case gallery = "Gallery"
     case grid = "Grid"
+    case board = "Board"
+    case calendar = "Calendar"
+    case timeline = "Timeline"
 }
 
 enum ViewQueryNodeType: String, CaseIterable, Codable, Content, Sendable {
@@ -236,6 +239,10 @@ struct TableViewResponse: Content, Sendable, Equatable {
     let sortOrder: Int
     let configurationVersion: Int
     let workspaceState: String?
+    /// Board and Timeline group by this column; nil for other layouts (#665).
+    var groupByField: String? = nil
+    /// Calendar and Timeline place records by this column (#665).
+    var dateField: String? = nil
     let createdAt: Date?
     let updatedAt: Date?
 }
@@ -255,6 +262,8 @@ struct ViewColumnConfigurationResponse: Content, Sendable, Equatable {
     let isVisible: Bool
     let sortOrder: Int
     let width: Double?
+    /// The shared field key for a view that reads several tables (#665).
+    var fieldKey: String? = nil
 }
 
 struct ViewQueryConfigurationRequest: Content, Sendable {
@@ -282,6 +291,9 @@ struct ViewQueryConfigurationResponse: Content, Sendable, Equatable {
     let booleanOperator: ViewQueryBooleanOperator?
     let direction: ViewQuerySortDirection?
     let sortOrder: Int
+    /// Cross-table views filter on a shared field key, optionally within one source (#665).
+    var fieldKey: String? = nil
+    var sourceID: String? = nil
 }
 
 typealias TableViewCreateRequest = TableViewRequest

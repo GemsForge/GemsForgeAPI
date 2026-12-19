@@ -54,6 +54,7 @@ final class TableDropWorkflowServiceTests: XCTestCase {
             app.migrations.add(CreateTrashEntries())
             app.migrations.add(CreateFileMetadata())
             app.migrations.add(CreateTableDropFixture())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
         }) { app in
             try await AuthenticationAccount(id: "account-a").save(on: app.db)
@@ -134,6 +135,7 @@ final class TableDropWorkflowServiceTests: XCTestCase {
             app.migrations.add(CreateSchemaMigrationAudits())
             app.migrations.add(CreateNotionImportReferences())
             app.migrations.add(CreateTableDropFixture())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
         }) { app in
             try await AuthenticationAccount(id: "account-a").save(on: app.db)
@@ -250,6 +252,7 @@ final class TableDropWorkflowServiceTests: XCTestCase {
             app.migrations.add(CreateTableViews())
             app.migrations.add(CreateTablePropertyDefinitions())
             app.migrations.add(CreateSchemaPageFixtures())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
         }) { app in
             try await AuthenticationAccount(id: "account-a").save(on: app.db)

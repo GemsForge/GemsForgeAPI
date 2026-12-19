@@ -23,7 +23,7 @@ Since              service start date or text value
 Website / Notes    reference information
 NotionPage         legacy/reference page value
 PaymentMethod      payment method description
-AccountNumber      existing account reference
+AccountNumber      existing account reference; masked in responses (#676)
 EmailUpdated       existing email-update metadata
 AssociatedAddress existing address reference value
 ServiceKey         stable service key when present
@@ -31,6 +31,26 @@ ServiceKey         stable service key when present
 
 `DateCreated` and `DateUpdated` remain database-managed text columns and are
 not claimed by the Fluent model in this first mapping.
+
+## Account number masking
+
+**Decided (#676):** `accountNumber` is returned as `••••` plus its last four characters
+(or `••••` alone for four characters or fewer) by every `/service-accounts` response and
+by the record views. `GET /service-accounts/:id?reveal=accountNumber` is the only request
+that returns it in full. A write that sends the masked value back keeps the stored number.
+
+**Example:** a stored `1234567890` lists as `••••7890`; a `PATCH` with
+`{"notes": "Checked", "accountNumber": "••••7890"}` changes only the notes.
+
+**Console Reveal (#686):** the Service Catalog's table and record inspector show the masked
+number with a **Reveal** button beside it. Reveal makes the one `?reveal=accountNumber`
+request and shows the full number for that record only; **Hide** masks it again. The full
+number lives only in that button's state, never in the query cache, and sorting, copying
+and editing still see the masked value. A failed reveal keeps the number masked and shows
+**Retry**; the inspector also shows the error message.
+
+**Example:** in the table, `••••7890 Reveal` becomes `1234567890 Hide`; in the inspector,
+the full number appears under `••••7890`, which stays the edit trigger.
 
 ## API contract
 
