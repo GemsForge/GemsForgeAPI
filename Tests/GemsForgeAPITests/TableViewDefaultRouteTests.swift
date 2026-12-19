@@ -50,6 +50,7 @@ final class TableViewDefaultRouteTests: XCTestCase {
             app.migrations.add(CreateViewColumnConfigurations())
             app.migrations.add(CreateViewQueryConfigurations())
             app.migrations.add(AddTableViewWorkspaceState())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
             app.middleware.use(SessionAuthenticationMiddleware(operatorAccountID: "account-a"))
             registerTableViewRoutes(app)

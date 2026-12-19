@@ -60,6 +60,8 @@ struct SavedTableColumnRequest: Content, Sendable {
     let isVisible: Bool
     let sortOrder: Int
     let width: Double?
+    /// The shared field key in a view that reads several tables (#665).
+    var fieldKey: String? = nil
 }
 
 struct SavedTableQueryRequest: Content, Sendable {
@@ -73,6 +75,9 @@ struct SavedTableQueryRequest: Content, Sendable {
     let booleanOperator: ViewQueryBooleanOperator?
     let direction: ViewQuerySortDirection?
     let sortOrder: Int
+    /// Cross-table views filter on a shared field key, optionally within one source (#665).
+    var fieldKey: String? = nil
+    var sourceID: String? = nil
 }
 
 /// Loads and replaces the saved presentation metadata for a table view.
@@ -93,6 +98,7 @@ func registerTableViewRoutes(_ app: Application) {
             .filter(\.$hubID == hubID)
             .filter(\.$tableName == tableName)
             .filter(\.$viewType == viewType.rawValue)
+            .sort(\.$isDefault, .descending).sort(\.$sortOrder).sort(\.$createdAt)
             .first()
         else { throw Abort(.notFound) }
 
@@ -128,53 +134,10 @@ func registerTableViewRoutes(_ app: Application) {
         let view = try await existingOrNewTableView(
             hubID: hubID, tableName: tableName, viewType: viewType, name: input.name, on: request.db
         )
-        let viewID = view.id ?? UUID().uuidString
-        view.id = viewID
-        if !input.queries.isEmpty {
-            let proposedQueries = input.queries.map { query in
-                ViewQueryConfiguration(
-                    id: query.id ?? UUID().uuidString,
-                    viewID: viewID,
-                    parentQueryID: query.parentQueryID,
-                    nodeType: query.nodeType,
-                    columnName: query.columnName,
-                    comparisonOperator: query.comparisonOperator,
-                    valueType: query.valueType,
-                    value: query.value,
-                    booleanOperator: query.booleanOperator,
-                    direction: query.direction,
-                    sortOrder: query.sortOrder
-                )
-            }
-            do {
-                _ = try await ViewQueryConfigurationValidator(database: request.db, hubID: hubID).validate(
-                    proposedQueries,
-                    viewID: viewID,
-                    tableName: tableName,
-                    context: TableViewReferenceContext(viewID: viewID)
-                )
-            } catch let error as ViewQueryConfigurationValidationError {
-                throw Abort(.badRequest, reason: error.description)
-            }
-        }
-        view.name = input.name
-        // Older clients omit this field. Preserve state they do not know about.
-        if let workspaceState = input.workspaceState {
-            view.workspaceState = workspaceState
-        }
-        try await view.save(on: request.db)
-        try await ViewColumnConfiguration.query(on: request.db).filter(\.$viewID == viewID).delete()
-        try await ViewQueryConfiguration.query(on: request.db).filter(\.$viewID == viewID).delete()
-        for column in input.columns {
-            try await ViewColumnConfiguration(viewID: viewID, columnName: column.columnName, isVisible: column.isVisible, sortOrder: column.sortOrder, width: column.width).save(on: request.db)
-        }
-        for query in input.queries {
-            try await ViewQueryConfiguration(id: query.id ?? UUID().uuidString, viewID: viewID, parentQueryID: query.parentQueryID, nodeType: query.nodeType, columnName: query.columnName, comparisonOperator: query.comparisonOperator, valueType: query.valueType, value: query.value, booleanOperator: query.booleanOperator, direction: query.direction, sortOrder: query.sortOrder).save(on: request.db)
-        }
-
-        let columns = try await ViewColumnConfiguration.query(on: request.db).filter(\.$viewID == viewID).sort(\.$sortOrder).all()
-        let queries = try await ViewQueryConfiguration.query(on: request.db).filter(\.$viewID == viewID).sort(\.$sortOrder).all()
-        return SavedTableViewResponse(view: try TableViewResponse(model: view), columns: try columns.map(ViewColumnConfigurationResponse.init(model:)), queries: try queries.map(ViewQueryConfigurationResponse.init(model:)))
+        return try await saveTableViewConfiguration(
+            view, name: input.name, columns: input.columns, queries: input.queries,
+            workspaceState: input.workspaceState, hubID: hubID, on: request.db
+        )
     }
 
     // Workspace navigation changes are independent from column and query edits.
@@ -194,6 +157,7 @@ func registerTableViewRoutes(_ app: Application) {
             .filter(\.$hubID == hubID)
             .filter(\.$tableName == tableName)
             .filter(\.$viewType == viewType.rawValue)
+            .sort(\.$isDefault, .descending).sort(\.$sortOrder).sort(\.$createdAt)
             .first()
 
         let savedView: TableView
@@ -252,6 +216,83 @@ func registerTableViewRoutes(_ app: Application) {
     }
 }
 
+/// Validates and saves a view's name, columns, query tree and workspace state, replacing its
+/// columns and queries. Shared by the table-and-type routes and the ViewID routes (#665).
+func saveTableViewConfiguration(
+    _ view: TableView,
+    name: String,
+    columns: [SavedTableColumnRequest],
+    queries: [SavedTableQueryRequest],
+    workspaceState: String?,
+    hubID: String,
+    on database: any Database
+) async throws -> SavedTableViewResponse {
+    let tableName = view.tableName
+    let viewID = view.id ?? UUID().uuidString
+    view.id = viewID
+    if !queries.isEmpty {
+        let proposedQueries = queries.map { query in
+            ViewQueryConfiguration(
+                id: query.id ?? UUID().uuidString,
+                viewID: viewID,
+                parentQueryID: query.parentQueryID,
+                nodeType: query.nodeType,
+                columnName: query.columnName,
+                comparisonOperator: query.comparisonOperator,
+                valueType: query.valueType,
+                value: query.value,
+                booleanOperator: query.booleanOperator,
+                direction: query.direction,
+                sortOrder: query.sortOrder
+            )
+        }
+        do {
+            _ = try await ViewQueryConfigurationValidator(database: database, hubID: hubID).validate(
+                proposedQueries,
+                viewID: viewID,
+                tableName: tableName,
+                context: TableViewReferenceContext(viewID: viewID)
+            )
+        } catch let error as ViewQueryConfigurationValidationError {
+            throw Abort(.badRequest, reason: error.description)
+        }
+    }
+    let sourceIDs = Set(queries.compactMap(\.sourceID))
+    if !sourceIDs.isEmpty {
+        let known = Set(try await ViewSource.query(on: database).filter(\.$viewID == viewID).all(\.$id).compactMap { $0 })
+        guard sourceIDs.isSubset(of: known) else {
+            throw Abort(.badRequest, reason: "A query names a source this view doesn't read.")
+        }
+    }
+    view.name = name
+    // Older clients omit this field. Preserve state they do not know about.
+    if let workspaceState {
+        view.workspaceState = workspaceState
+    }
+    try await view.save(on: database)
+    try await ViewColumnConfiguration.query(on: database).filter(\.$viewID == viewID).delete()
+    try await ViewQueryConfiguration.query(on: database).filter(\.$viewID == viewID).delete()
+    for column in columns {
+        try await ViewColumnConfiguration(viewID: viewID, columnName: column.columnName, isVisible: column.isVisible, sortOrder: column.sortOrder, width: column.width, fieldKey: column.fieldKey).save(on: database)
+    }
+    for query in queries {
+        try await ViewQueryConfiguration(id: query.id ?? UUID().uuidString, viewID: viewID, parentQueryID: query.parentQueryID, nodeType: query.nodeType, columnName: query.columnName, comparisonOperator: query.comparisonOperator, valueType: query.valueType, value: query.value, booleanOperator: query.booleanOperator, direction: query.direction, sortOrder: query.sortOrder, fieldKey: query.fieldKey, sourceID: query.sourceID).save(on: database)
+    }
+    return try await savedTableViewResponse(view, on: database)
+}
+
+/// The view with its columns and query nodes.
+func savedTableViewResponse(_ view: TableView, on database: any Database) async throws -> SavedTableViewResponse {
+    let viewID = try view.requireID()
+    let columns = try await ViewColumnConfiguration.query(on: database).filter(\.$viewID == viewID).sort(\.$sortOrder).all()
+    let queries = try await ViewQueryConfiguration.query(on: database).filter(\.$viewID == viewID).sort(\.$sortOrder).all()
+    return SavedTableViewResponse(
+        view: try TableViewResponse(model: view),
+        columns: try columns.map(ViewColumnConfigurationResponse.init(model:)),
+        queries: try queries.map(ViewQueryConfigurationResponse.init(model:))
+    )
+}
+
 /// Whether the hub already has a default view for the table. Only one default
 /// is allowed per hub and table (`uq_TableViews_DefaultPerHubTable`).
 private func tableHasDefaultView(hubID: String, tableName: String, on database: any Database) async throws -> Bool {
@@ -275,6 +316,7 @@ private func existingOrNewTableView(
         .filter(\.$hubID == hubID)
         .filter(\.$tableName == tableName)
         .filter(\.$viewType == viewType.rawValue)
+        .sort(\.$isDefault, .descending).sort(\.$sortOrder).sort(\.$createdAt)
         .first() {
         return view
     }

@@ -30,6 +30,7 @@ enum EntryPoint {
             throw error
         }
         app.asyncCommands.use(BootstrapLegacyDatabaseCommand(), as: "bootstrap-legacy-database")
+        app.asyncCommands.use(WorkspaceMoveCommand(), as: "workspace-move")
         app.middleware.use(SessionAuthenticationMiddleware())
         registerLocalAuthenticationRoutes(app)
         registerLocalDatabaseRoutes(app, configuration: .fromEnvironment())
@@ -74,6 +75,7 @@ enum EntryPoint {
         registerGemLifeProfileRoutes(app)
         registerClientTokenRoutes(app)
         registerNotebookRoutes(app)
+        registerWorkspaceRoutes(app)
         registerGemLifeAssetRoutes(app)
 
         try await app.execute()

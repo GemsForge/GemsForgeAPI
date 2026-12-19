@@ -20,6 +20,7 @@ final class TrashRouteTests: XCTestCase {
             app.migrations.add(CreateRecordPresentations())
             app.migrations.add(CreateRecordBodies())
             app.migrations.add(CreateTrashEntries())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
             app.middleware.use(SessionAuthenticationMiddleware(operatorAccountID: "account-a"))
             registerTrashRoutes(app)

@@ -358,6 +358,23 @@ Scripts and agents use named client tokens (`gfc_…`) whose scopes reach only
 See [`Notebooks.md`](Notebooks.md) for endpoints, sign-in and the import, and
 [`Tools/notebook-mcp/README.md`](../Tools/notebook-mcp/README.md) for the bridge's setup.
 
+The workspace schema (#665) adds spaces, pages, blocks, view sources and
+sidebar pins, registers every data table in `Tables`, and serves them to owner
+sessions and to client tokens with the `workspace:read` scope.
+
+- `Sources/Models/Workspace/WorkspaceModels.swift` maps the workspace tables.
+- `Sources/Migrations/CreateWorkspaceSchema.swift`, `AddViewRevisionTwoFields.swift`
+  and `AddWorkspaceTableReferences.swift` add them without changing existing rows.
+- `Sources/Services/WorkspaceTableRegistry.swift` registers tables; `SortKey.swift`
+  orders blocks; `WorkspaceMoveService.swift` copies old data across.
+- `Sources/Routes/WorkspaceRoutes.swift`, `PageRoutes.swift`, `BlockRoutes.swift`
+  and `ViewRoutes.swift` expose the HTTP contract.
+- `Tests/GemsForgeAPITests/WorkspaceSchemaTests.swift` and
+  `WorkspaceRouteTests.swift` verify the schema, the move and hub isolation.
+
+See [`Workspace.md`](Workspace.md) for tables, routes and the `workspace-move`
+command.
+
 FileMetadata is the local-file bridge for future image, document, and other
 asset workflows. It stores portable file descriptions in SQLite rather than
 large binary file contents. The current feature deliberately stops at metadata:

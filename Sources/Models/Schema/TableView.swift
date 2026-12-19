@@ -14,6 +14,8 @@ final class TableView: Model, @unchecked Sendable {
     @Field(key: "SortOrder") var sortOrder: Int
     @Field(key: "ConfigurationVersion") var configurationVersion: Int
     @OptionalField(key: "WorkspaceState") var workspaceState: String?
+    @OptionalField(key: "GroupByField") var groupByField: String?
+    @OptionalField(key: "DateField") var dateField: String?
     @Timestamp(key: "CreatedAt", on: .create) var createdAt: Date?
     @Timestamp(key: "UpdatedAt", on: .update) var updatedAt: Date?
 
@@ -56,6 +58,7 @@ extension TableViewResponse {
         self.init(viewID: viewID, hubID: model.hubID, tableName: model.tableName, name: model.name,
                   viewType: viewType, isDefault: model.isDefault, sortOrder: model.sortOrder,
                   configurationVersion: model.configurationVersion, workspaceState: model.workspaceState,
+                  groupByField: model.groupByField, dateField: model.dateField,
                   createdAt: model.createdAt,
                   updatedAt: model.updatedAt)
     }
