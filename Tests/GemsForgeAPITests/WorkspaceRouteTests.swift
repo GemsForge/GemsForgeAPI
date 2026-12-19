@@ -197,6 +197,23 @@ final class WorkspaceRouteTests: XCTestCase {
         }
     }
 
+    func testOldRoutesReadAndSaveTheSameViewAfterTheDefaultMoves() async throws {
+        try await R.withWorkspace { app, a, _ in
+            _ = try await R.send(app, .POST, "views", token: a, body: ViewCreateRequest(tableName: "Addresses", viewType: .board, name: "By status"),
+                                 expect: .created, as: WorkspaceViewResponse.self)!
+            let second = try await R.send(app, .POST, "views", token: a, body: ViewCreateRequest(tableName: "Addresses", viewType: .board, name: "By city"),
+                                          expect: .created, as: WorkspaceViewResponse.self)!
+            _ = try await R.send(app, .PUT, "views/\(second.view.viewID)/default", token: a, expect: .ok, as: TableViewResponse.self)
+
+            let read = try await R.send(app, .GET, "table-views/Addresses/Board", token: a, expect: .ok, as: SavedTableViewResponse.self)!
+            XCTAssertEqual(read.view.viewID, second.view.viewID)
+            let save = SavedTableViewRequest(viewType: .board, name: "By city", columns: [SavedTableColumnRequest(columnName: "City", isVisible: true, sortOrder: 0, width: nil)],
+                                             queries: [], workspaceState: nil)
+            let saved = try await R.send(app, .PUT, "table-views/Addresses/Board", token: a, body: save, expect: .ok, as: SavedTableViewResponse.self)!
+            XCTAssertEqual(saved.view.viewID, second.view.viewID)
+        }
+    }
+
     func testViewSourcesReadSeveralTablesThroughAFieldMap() async throws {
         try await R.withWorkspace { app, a, b in
             let view = try await R.send(app, .POST, "views", token: a, body: ViewCreateRequest(tableName: "Addresses", viewType: .timeline, name: "Dates"),
@@ -260,6 +277,7 @@ final class WorkspaceRouteTests: XCTestCase {
             _ = try await R.send(app, .PUT, "pages/\(page.pageID)/share", token: b, body: PageShareRequest(mode: .link), expect: .notFound)
             let closed = try await R.send(app, .PUT, "pages/\(page.pageID)/share", token: a, body: PageShareRequest(mode: .private), expect: .ok, as: PageShareResponse.self)!
             XCTAssertNil(closed.shareToken)
+            _ = try await R.send(app, .PUT, "pages/\(page.pageID)/share", token: a, body: PageShareRequest(mode: .link), ifMatch: 1, expect: .conflict)
             let cleared = try await Page.find(page.pageID, on: app.db)
             XCTAssertNil(cleared?.shareTokenHash)
         }
