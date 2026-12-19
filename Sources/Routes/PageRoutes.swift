@@ -187,8 +187,12 @@ func registerPageRoutes(_ app: Application) {
     /// `Link` makes a new token (replacing any earlier one); `Private` removes it.
     pages.put(":pageID", "share") { request async throws -> PageShareResponse in
         let hubID = try request.requireAuthenticatedHubID()
-        let page = try await WorkspaceRules.page(try WorkspaceRules.requireParameter(request, "pageID"), hubID: hubID, on: request.db)
+        let id = try WorkspaceRules.requireParameter(request, "pageID")
+        let expected = try NotebookRules.expectedVersion(request)
         let input = try request.content.decode(PageShareRequest.self)
+        return try await request.db.transaction { database -> PageShareResponse in
+        let page = try await WorkspaceRules.page(id, hubID: hubID, on: database)
+        if let conflict = WorkspaceRules.versionConflict(expected: expected, current: page.version) { throw conflict }
         var token: String?
         switch input.mode {
         case .private:
@@ -204,8 +208,9 @@ func registerPageRoutes(_ app: Application) {
         }
         page.shareMode = input.mode.rawValue
         page.version += 1
-        try await page.save(on: request.db)
+        try await page.save(on: database)
         return PageShareResponse(pageID: try page.requireID(), shareMode: input.mode, shareToken: token)
+        }
     }
 }
 
