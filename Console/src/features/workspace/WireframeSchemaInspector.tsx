@@ -166,6 +166,7 @@ export function WireframeSchemaInspector<Record extends object>({
             (multiSelectDisplay ?? checkboxDisplay ?? value.display)
           ),
         display: linkedDisplayValue,
+        action: propertyValue.action,
         relatedHref: property.kind === "relation" ? propertyValue.href : undefined,
         kind: resolvedKind,
         propertyKind: property.kind,

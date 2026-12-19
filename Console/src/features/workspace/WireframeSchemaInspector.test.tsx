@@ -17,6 +17,42 @@ import {
 type Record = { id: string; monthlyAmount: number };
 
 describe("WireframeSchemaInspector property metadata", () => {
+  it("renders a property's action beside its value, outside the edit trigger (#686)", () => {
+    const record = { id: "SVC-1", accountNumber: "••••4321" };
+    const onAction = vi.fn();
+    const properties: RecordPropertyDefinition<typeof record>[] = [
+      {
+        id: "accountNumber",
+        label: "Account number",
+        kind: "text",
+        getValue: (item) => ({
+          raw: item.accountNumber,
+          display: item.accountNumber,
+          action: (
+            <button type="button" onClick={onAction}>
+              Reveal
+            </button>
+          ),
+        }),
+        edit: { inputType: "text", onSave: vi.fn(async () => undefined) },
+      },
+    ];
+
+    render(
+      <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
+        <MemoryRouter>
+          <WireframeSchemaInspector record={record} properties={properties} />
+        </MemoryRouter>
+      </TamaguiProvider>,
+    );
+
+    const reveal = screen.getByRole("button", { name: "Reveal" });
+    expect(reveal.parentElement?.closest("button")).toBeNull();
+    fireEvent.click(reveal);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
   it("passes the inferred type and icon into the property editor", () => {
     const record: Record = { id: "EXP-1", monthlyAmount: 125 };
     const properties: RecordPropertyDefinition<Record>[] = [
