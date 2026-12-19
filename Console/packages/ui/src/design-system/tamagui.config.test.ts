@@ -5,9 +5,11 @@ import {
   gemElevation,
   gemFontFamily,
   gemLayout,
+  gemLayoutCompact,
   gemMotion,
   gemRadii,
   gemSpacing,
+  gemSpacingCompact,
   gemZIndex,
   tamaguiConfig,
 } from "./tamagui.config";
@@ -75,5 +77,28 @@ describe("Gem Life design foundation", () => {
     expect(unresolved).toEqual([]);
     expect(tamaguiConfig.themes.knowledge.borderColor.val).toBe(gemColors.gemKnowledgeLine);
     expect(tamaguiConfig.themes.dark.borderColor.val).toBe(gemColors.gemPanelLight);
+  });
+
+  it("defines a compact density that is tighter than standard and keeps a 24 px minimum target", () => {
+    expect(gemLayoutCompact).toEqual({
+      toolbar: 44,
+      sidebar: 232,
+      sidebarRow: 32,
+      pageHead: 40,
+      viewBar: 36,
+      control: 32,
+      inspector: 330,
+    });
+    expect(gemLayoutCompact.toolbar).toBeLessThan(gemLayout.appHeader);
+    expect(gemLayoutCompact.sidebar).toBeLessThan(gemLayout.workspaceSidebar);
+    expect(gemLayoutCompact.inspector).toBeLessThan(gemLayout.inspector);
+    expect(gemLayoutCompact.control).toBeGreaterThanOrEqual(24);
+    expect(gemLayoutCompact.control).toBeLessThan(tamaguiConfig.tokens.size.gemTouchTarget.val);
+    expect(gemSpacingCompact.page).toBeLessThan(gemSpacing.page);
+    expect(gemSpacingCompact.section).toBeLessThan(gemSpacing.section);
+    expect(tamaguiConfig.tokens.size.gemCompactControl.val).toBe(gemLayoutCompact.control);
+    expect(tamaguiConfig.tokens.size.gemCompactToolbar.val).toBe(gemLayoutCompact.toolbar);
+    expect(tamaguiConfig.tokens.size.gemCompactSidebarRow.val).toBe(gemLayoutCompact.sidebarRow);
+    expect(tamaguiConfig.tokens.space.gemCompactPage.val).toBe(gemSpacingCompact.page);
   });
 });

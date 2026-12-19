@@ -3,11 +3,14 @@ import { Button } from "tamagui";
 
 export interface GemButtonProps extends ComponentProps<typeof Button> {
   tone?: "primary" | "secondary" | "wireframe";
+  /** `compact` is 32 px tall with 13 px text on a pointer device and 44 px on touch; leave it out for standard size. */
+  density?: "standard" | "compact";
 }
 
 /** Shared Tamagui button that preserves native variants while applying Gem Life's semantic tones. */
 export function GemButton({
   tone = "primary",
+  density = "standard",
   variant = "outlined",
   size = "sm",
   asChild,
@@ -24,11 +27,22 @@ export function GemButton({
   const wrapperProps = asChild
     ? ({ render: "div", role: "none", tabIndex: -1, focusable: false, type: undefined } as const)
     : ({ type: "button" } as const);
+  const densityProps =
+    density === "compact"
+      ? ({
+          height: "$gemCompactControl",
+          minHeight: "$gemCompactControl",
+          paddingHorizontal: "$2.5",
+          fontSize: "$2",
+          $touchable: { height: "$gemTouchTarget", minHeight: "$gemTouchTarget" },
+        } as const)
+      : {};
   return (
     <Button
       {...wrapperProps}
       {...props}
       size={size}
+      {...densityProps}
       variant={variant}
       backgroundColor={isQuiet || tone === "secondary" ? "transparent" : isWireframe ? "$surface" : "$action"}
       borderColor={borderColor}
