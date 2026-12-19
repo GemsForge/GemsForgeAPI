@@ -310,7 +310,10 @@ struct SchemaPageService: Sendable {
         guard !values.isEmpty else { throw SchemaPageError.invalidRecord("At least one property is required.") }
         // A masked value shown by the record view is never written back over the stored one (#676).
         let values = SensitiveFieldMask.unmaskedWrites(values, table: table.name)
-        guard !values.isEmpty else { return }
+        guard !values.isEmpty else {
+            guard try await containsRecord(recordID, in: tableName) else { throw SchemaPageError.recordUnavailable }
+            return
+        }
         let protectedColumns = Set(["HubID", primaryKey.name])
         let columnsByName = Dictionary(uniqueKeysWithValues: table.columns.map { ($0.name, $0) })
         let unknown = Set(values.keys).subtracting(columnsByName.keys)

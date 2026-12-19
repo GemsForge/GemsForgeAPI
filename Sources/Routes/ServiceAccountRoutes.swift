@@ -123,6 +123,8 @@ func registerServiceAccountRoutes(_ app: Application) {
         }
 
         let account = makeServiceAccount(from: input, id: input.id)
+        // A masked number copied from another row is never stored (#676).
+        account.accountNumber = SensitiveFieldMask.incoming(account.accountNumber, current: nil)
         // Production requests have a hub because SessionAuthenticationMiddleware
         // resolves it from the validated account. Nil is retained for the route's
         // isolated legacy unit tests, which do not install authentication middleware.

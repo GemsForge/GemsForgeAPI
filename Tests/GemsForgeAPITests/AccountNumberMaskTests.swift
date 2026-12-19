@@ -59,6 +59,15 @@ final class AccountNumberMaskTests: XCTestCase {
             }
             let changed = try await ServiceAccount.find(id, on: app.db)
             XCTAssertEqual(changed?.accountNumber, "123")
+
+            // A masked number copied into a new account is not stored.
+            try await app.test(.POST, "service-accounts", beforeRequest: { request in
+                try request.content.encode(["service": "Example Water", "accountNumber": "••••7890"])
+            }) { response async throws in
+                let created = try response.content.decode(ServiceAccount.self)
+                let stored = try await ServiceAccount.find(created.id, on: app.db)
+                XCTAssertNil(stored?.accountNumber)
+            }
         }
     }
 
