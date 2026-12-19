@@ -75,6 +75,7 @@ enum EntryPoint {
         registerGemLifeProfileRoutes(app)
         registerClientTokenRoutes(app)
         registerNotebookRoutes(app)
+        registerWorkspaceRoutes(app)
         registerGemLifeAssetRoutes(app)
 
         try await app.execute()
