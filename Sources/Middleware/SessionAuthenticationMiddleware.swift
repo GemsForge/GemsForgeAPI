@@ -104,7 +104,7 @@ struct SessionAuthenticationMiddleware: AsyncMiddleware {
     /// and is refused there as an invalid bearer token. Owner sessions are unchanged.
     private func respondToClientToken(_ record: ClientToken, request: Request, next: AsyncResponder) async throws -> Response {
         guard let required = ClientTokenService.requiredScope(method: request.method, path: request.url.path) else {
-            throw Abort(.forbidden, reason: "Client tokens can reach only notebook routes.")
+            throw Abort(.forbidden, reason: "Client tokens can reach only notebook routes and, with workspace:read, workspace reads.")
         }
         let scopes = record.scopeSet
         guard scopes.contains(required) else {

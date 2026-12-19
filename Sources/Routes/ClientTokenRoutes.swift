@@ -49,7 +49,7 @@ func registerClientTokenRoutes(_ app: Application) {
             throw Abort(.unprocessableEntity, reason: "Name must be 1 to 80 characters.")
         }
         guard !input.scopes.isEmpty else {
-            throw Abort(.unprocessableEntity, reason: "Give at least one scope: notebooks:read, notebooks:write.")
+            throw Abort(.unprocessableEntity, reason: "Give at least one scope: notebooks:read, notebooks:write, workspace:read.")
         }
         let (token, record) = try await ClientTokenService.issue(
             hubID: hubID,
