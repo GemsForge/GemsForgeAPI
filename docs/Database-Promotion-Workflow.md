@@ -94,6 +94,30 @@ No PROD approval is valid without a successful FIT rehearsal.
 - Confirm the migration audit records a successful result.
 - Keep the pre-change backup until all checks pass.
 
+## Data steps for the schema review fixes (#676)
+
+**Decided:** these steps change real rows, so each runs in DEV first and needs the
+owner's approval before FIT and again before PROD.
+
+1. **Migrations:** apply the repository migrations (backup first, as above).
+   `AddHubOwnershipToReferenceTables` adds an empty `HubID` to Affiliations,
+   DigitalEcosystem, Domains and Merchants; `MakeLegacyImageBlobsOptional` makes the
+   stored-image columns optional without removing any bytes.
+2. **Hub ownership:** `GET /operator/hub-ownership/preview` shows the unowned rows per
+   table. `POST /operator/hub-ownership/assign` with the confirmation phrase and those
+   counts assigns them to the operator's hub.
+3. **Images to files:** `POST /file-metadata/migrate-legacy` with `confirm=true` writes
+   any image still stored in the database to a file and links its `FileMetadata` row.
+4. **Verify and retire:** `GET /file-metadata/legacy-images/preview` checks every file
+   against the stored bytes and its checksum. Only when it reports `ready`,
+   `POST /file-metadata/legacy-images/retire` with the confirmation phrase and the
+   preview's `verifiedCount` per table backs up the database and removes the
+   stored-image columns. Keep that backup until the images are checked in the app.
+
+**Example:** a FIT preview lists `GemHueImages` with 23 rows, `verifiedCount` 23 and no
+missing or mismatched IDs; the retire request sends
+`{"confirmation": "retire-verified-legacy-image-columns", "expectedVerifiedCounts": {"GemHueImages": 23, "ServiceLogoAssets": 42}}`.
+
 ## Rollback and restore
 
 If preview, execution, or verification fails:
