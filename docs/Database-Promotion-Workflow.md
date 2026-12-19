@@ -87,6 +87,12 @@ No PROD approval is valid without a successful FIT rehearsal.
 - Execute only the reviewed migration set.
 - Record migration identity, source backup, environment, operator, and result.
 
+- **Data moves (#665):** `GemsForgeAPI workspace-move` is a dry run by
+  default. Review its row counts, then run it with `--apply`,
+  `--confirm-database-filename` and `--owner-approved <env>` in DEV, then FIT,
+  then PROD. It backs up first and prints the backup's SHA-256; PROD also needs
+  `GEMLIFE_PROD_MIGRATION_ENABLED=true`. See [`Workspace.md`](Workspace.md).
+
 ### 6. Verify
 
 - Reopen the schema view and verify tables, columns, indexes, and foreign keys.
