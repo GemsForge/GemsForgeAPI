@@ -60,6 +60,7 @@ final class FileMetadataRouteTests: XCTestCase {
             app.migrations.add(CreateFileMetadata())
             app.migrations.add(CreateRecordBodies())
             app.migrations.add(CreateAddresses())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
             registerFileMetadataRoutes(app)
         }) { app in

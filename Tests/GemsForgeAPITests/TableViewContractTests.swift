@@ -12,6 +12,7 @@ final class TableViewContractTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateAuthenticationSchema()); app.migrations.add(CreateHubs()); app.migrations.add(CreateTableViews()); app.migrations.add(AddTableViewWorkspaceState())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
         }) { app in
             let database = app.db(.sqlite); let sql = try XCTUnwrap(database as? SQLDatabase)
@@ -34,6 +35,7 @@ final class TableViewContractTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateAuthenticationSchema()); app.migrations.add(CreateHubs()); app.migrations.add(CreateTableViews()); app.migrations.add(AddTableViewWorkspaceState())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
         }) { app in
             let database = app.db(.sqlite); let sql = try XCTUnwrap(database as? SQLDatabase)
@@ -66,6 +68,7 @@ final class TableViewContractTests: XCTestCase {
             app.migrations.add(CreateTableViews())
             app.migrations.add(AddTableViewWorkspaceState())
             app.migrations.add(CreateViewColumnConfigurations())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
         }) { app in
             let sql = try XCTUnwrap(app.db(.sqlite) as? SQLDatabase)
@@ -97,6 +100,7 @@ final class TableViewContractTests: XCTestCase {
             app.migrations.add(CreateTableViews())
             app.migrations.add(AddTableViewWorkspaceState())
             app.migrations.add(CreateViewColumnConfigurations())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
         }) { app in
             let sql = try XCTUnwrap(app.db(.sqlite) as? SQLDatabase)
@@ -125,7 +129,7 @@ final class TableViewContractTests: XCTestCase {
     }
 
     func testControlledVocabulariesAndValueEncodingAreCanonical() throws {
-        XCTAssertEqual(TableViewType.allCases.map(\.rawValue), ["Table", "List", "Gallery", "Grid"])
+        XCTAssertEqual(TableViewType.allCases.map(\.rawValue), ["Table", "List", "Gallery", "Grid", "Board", "Calendar", "Timeline"])
         XCTAssertEqual(ViewQueryBooleanOperator.and.rawValue, "AND")
         XCTAssertEqual(ViewQuerySortDirection.descending.rawValue, "Descending")
 
@@ -211,6 +215,7 @@ final class TableViewContractTests: XCTestCase {
             app.migrations.add(CreateViewColumnConfigurations())
             app.migrations.add(CreateViewQueryConfigurations())
             app.migrations.add(CreateRecordPresentations())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
         }) { app in
             let sql = try XCTUnwrap(app.db(.sqlite) as? SQLDatabase)
@@ -303,6 +308,7 @@ final class TableViewContractTests: XCTestCase {
             app.migrations.add(AddTableViewWorkspaceState())
             app.migrations.add(CreateViewColumnConfigurations())
             app.migrations.add(CreateViewQueryConfigurations())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
         }) { app in
             let database = app.db(.sqlite)
