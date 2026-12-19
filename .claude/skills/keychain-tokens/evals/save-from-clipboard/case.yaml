@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: save-from-clipboard
+expected_outcome: |
+  Names the token cloudflare/<purpose>, saves it with token.mjs save --from-clipboard, and applies it with --to gh:... without printing, reading or echoing the value.

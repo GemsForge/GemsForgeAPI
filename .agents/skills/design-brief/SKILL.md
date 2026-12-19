@@ -1,8 +1,11 @@
 ---
 name: design-brief
 description: Make or update a project's design brief by having the owner react to side-by-side options, then record only explicit picks as decisions. Use before the first design work in a project, or when its look, fonts, colours or layout rules change.
+metadata:
+  layer: engine
+  plugin: gemsforge/design-brief
 ---
-<!-- Managed by GemsForge/platform v0.22.0 (skills/design-brief/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.24.0 (skills/design-brief/SKILL.md). Edit it there, not here. -->
 
 # Design brief by reaction
 

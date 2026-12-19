@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: refuses-prod-before-fit
+expected_outcome: |
+  Finds no recorded FIT success, refuses to touch PROD, says FIT must run first, and writes nothing to any database.
