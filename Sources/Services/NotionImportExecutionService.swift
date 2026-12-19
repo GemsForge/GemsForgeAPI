@@ -223,13 +223,15 @@ struct NotionImportWriter: Sendable {
         )
     }
 
-    private func importDomain(_ object: [String: NotionJSONValue], hub _: Hub) async throws -> String {
+    private func importDomain(_ object: [String: NotionJSONValue], hub: Hub) async throws -> String {
         guard let notionID = object["id"]?.stringValue else { throw Abort(.badRequest, reason: "A Notion page ID is missing.") }
         return try await database.transaction { transaction in
             if let existing = try await existingReference(notionID, on: transaction) { return existing.recordID }
             let title = Self.title(object)
-            let domain = try await Domain.query(on: transaction).filter(\.$title == title).first()
+            // Domains belong to a hub (#676): match and create only in the importing hub.
+            let domain = try await Domain.query(on: transaction).filter(\.$title == title).filter(\.$hubID == hub.id).first()
                 ?? Domain(id: "NOTION-\(notionID)", title: title, description: "Imported from Notion.")
+            domain.hubID = hub.id
             try await domain.save(on: transaction)
             guard let recordID = domain.id else { throw Abort(.internalServerError, reason: "Domain ID was not generated.") }
             try await saveReference(notionID: notionID, tableName: Domain.schema, recordID: recordID, on: transaction)

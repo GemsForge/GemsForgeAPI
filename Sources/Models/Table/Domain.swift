@@ -14,6 +14,10 @@ final class Domain: Model, Content, @unchecked Sendable {
     @ID(custom: "DomainID")
     var id: String?
 
+    /// The hub that owns this domain (#676). Routes only read and write the signed-in hub's rows.
+    @OptionalField(key: "HubID")
+    var hubID: String?
+
     // The human-readable name of the domain, such as "Life".
     @Field(key: "Title")
     var title: String

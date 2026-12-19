@@ -132,6 +132,7 @@ struct SessionAuthenticationMiddleware: AsyncMiddleware {
             "/operator",
             "/notion-import",
             "/file-metadata/migrate-legacy",
+            "/file-metadata/legacy-images",
         ]
         if operatorPrefixes.contains(where: { normalizedPath == $0 || normalizedPath.hasPrefix($0 + "/") }) {
             return true

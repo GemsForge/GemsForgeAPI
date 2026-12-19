@@ -151,7 +151,7 @@ struct SchemaPageService: Sendable {
             for column in schemaTable.columns {
                 values[column.name] = try row.decode(column: column.name, as: String?.self)
             }
-            return values
+            return SensitiveFieldMask.maskRow(values, table: schemaTable.name)
         }
         return SchemaPageRecordsResponse(
             table: SchemaPageTableResponse(name: schemaTable.name, columns: schemaTable.columns, supportsServerQuery: !HubOwnedCustomTablePolicy.liveRecordTables.contains(schemaTable.name)),
@@ -202,6 +202,7 @@ struct SchemaPageService: Sendable {
         guard let row = try await sql.raw(query).first() else { throw SchemaPageError.invalidRecord("The record is unavailable to this Hub.") }
         var values: [String: String?] = [:]
         for column in table.columns { values[column.name] = try row.decode(column: column.name, as: String?.self) }
+        values = SensitiveFieldMask.maskRow(values, table: table.name)
         return SchemaPageRecordResponse(table: SchemaPageTableResponse(name: table.name, columns: table.columns, supportsServerQuery: !HubOwnedCustomTablePolicy.liveRecordTables.contains(table.name)), row: values)
     }
 
@@ -307,6 +308,12 @@ struct SchemaPageService: Sendable {
         else { throw SchemaPageError.tableUnavailable }
 
         guard !values.isEmpty else { throw SchemaPageError.invalidRecord("At least one property is required.") }
+        // A masked value shown by the record view is never written back over the stored one (#676).
+        let values = SensitiveFieldMask.unmaskedWrites(values, table: table.name)
+        guard !values.isEmpty else {
+            guard try await containsRecord(recordID, in: tableName) else { throw SchemaPageError.recordUnavailable }
+            return
+        }
         let protectedColumns = Set(["HubID", primaryKey.name])
         let columnsByName = Dictionary(uniqueKeysWithValues: table.columns.map { ($0.name, $0) })
         let unknown = Set(values.keys).subtracting(columnsByName.keys)

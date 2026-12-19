@@ -60,6 +60,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "RepairAddressForeignKeys",
             "CreateClientTokens",
             "CreateNotebooks",
+            "AddHubOwnershipToReferenceTables",
+            "MakeLegacyImageBlobsOptional",
             "CreateWorkspaceSchema",
             "AddViewRevisionTwoFields",
             "AddWorkspaceTableReferences",
@@ -124,6 +126,9 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             // Hub-owned and additive (#656).
             app.migrations.add(CreateClientTokens())
             app.migrations.add(CreateNotebooks())
+            // Schema review fixes (#676): additive, and safe to run more than once.
+            app.migrations.add(AddHubOwnershipToReferenceTables())
+            app.migrations.add(MakeLegacyImageBlobsOptional())
             // Workspace schema revision 2 (#665): additive tables first, then the columns that
             // reference them, then the table registry.
             app.migrations.add(WorkspaceSchemaMigrations.all)

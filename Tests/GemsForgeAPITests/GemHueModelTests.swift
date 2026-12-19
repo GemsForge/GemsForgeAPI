@@ -11,6 +11,7 @@ final class GemHueModelTests: XCTestCase {
             app.migrations.add(CreateGemHueImages())
             app.migrations.add(CreateFileMetadata())
             app.migrations.add(AddGemHueImageFileMetadataReference())
+            app.migrations.add(MakeLegacyImageBlobsOptional())
             try await app.autoMigrate()
         }) { app in
             let hue = GemHue(
@@ -28,10 +29,9 @@ final class GemHueModelTests: XCTestCase {
 
             let image = GemHueImage()
             image.$hue.id = hue.id!
-            image.image = Data([0x89, 0x50, 0x4E, 0x47])
             image.mimeType = "image/png"
             image.fileName = "muted-sage.png"
-            image.fileSizeBytes = image.image.count
+            image.fileSizeBytes = 4
             try await image.create(on: app.db)
 
             let savedHue = try await GemHue.find("HUE-0001", on: app.db)
@@ -43,7 +43,6 @@ final class GemHueModelTests: XCTestCase {
             XCTAssertEqual(savedHue?.hexCode, "#9CAF88")
             XCTAssertEqual(savedHue?.createdDate, "2026-10-08")
             XCTAssertEqual(savedImage?.$hue.id, "HUE-0001")
-            XCTAssertEqual(savedImage?.image, Data([0x89, 0x50, 0x4E, 0x47]))
             XCTAssertEqual(savedImage?.mimeType, "image/png")
             XCTAssertEqual(savedImage?.fileSizeBytes, 4)
         }

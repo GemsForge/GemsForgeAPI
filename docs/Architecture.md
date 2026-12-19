@@ -416,6 +416,29 @@ data, but their existing tables do not contain a `DomainID`; the API preserves
 that schema instead of inventing a relationship. Address references are
 expanded into response DTOs when they resolve.
 
+### Schema rules from the schema review (#676)
+
+- **Hub ownership:** every user table has a `HubID`. `AddHubOwnershipToReferenceTables`
+  adds it to Affiliations, DigitalEcosystem, Domains and Merchants (a table the database
+  doesn't have is skipped). Existing rows stay unowned until the operator runs the
+  hub-ownership preview and assign routes (`/operator/hub-ownership/preview`, then
+  `/operator/hub-ownership/assign`). `/domains` and `/merchants` read and write only the
+  signed-in hub's rows; another hub gets `404`.
+- **Stored images:** Gem Hue images and service logos are files referenced through
+  `FileMetadata`. `MakeLegacyImageBlobsOptional` makes the old `GemHueImages.Image` and
+  `ServiceLogoAssets.Logo` columns optional, and the models no longer map them. The operator
+  retires them with `GET /file-metadata/legacy-images/preview` and
+  `POST /file-metadata/legacy-images/retire`: every file is checked against the stored bytes
+  and its `FileMetadata` checksum, and the database is backed up before the columns go.
+- **Timestamps:** new tables use `CreatedAt` and `UpdatedAt`, Fluent `.datetime` columns
+  set by `@Timestamp`. Older tables keep `DateCreated` and `DateUpdated` text columns, read
+  with the `.legacyCompatible` format; they are mapped to `createdAt` and `updatedAt` in the
+  API and not renamed in place. A rebuilt older table keeps its own columns.
+- **Masking:** `Services.AccountNumber` is shown as `••••` plus its last four characters in
+  `/service-accounts` responses and in the record views. Only
+  `GET /service-accounts/:id?reveal=accountNumber` returns it in full. A masked value sent
+  back in a write keeps the stored number (`SensitiveFieldMask`).
+
 ## Testing boundary
 
 Route tests create an application configured with an in-memory SQLite database,

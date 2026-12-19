@@ -15,6 +15,7 @@ final class ApprovedSchemaChangeRouteTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.file(sourceURL.path)), as: .sqlite)
             app.migrations.add(CreateDomains())
+            app.migrations.add(AddHubOwnershipToReferenceTables())
             app.migrations.add(CreateFileMetadata())
             try await app.autoMigrate()
             registerLiveMigrationRoutes(app, backupConfiguration: .init(sourceURL: sourceURL, destinationDirectory: backupDirectory))

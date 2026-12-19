@@ -9,6 +9,7 @@ final class ForgeKeeperRouteTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateDomains())
+            app.migrations.add(AddHubOwnershipToReferenceTables())
             app.migrations.add(CreateForgeKeeper())
             try await app.autoMigrate()
             registerForgeKeeperRoutes(app)
@@ -64,6 +65,7 @@ final class ForgeKeeperRouteTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateDomains())
+            app.migrations.add(AddHubOwnershipToReferenceTables())
             app.migrations.add(CreateForgeKeeper())
             try await app.autoMigrate()
             registerForgeKeeperRoutes(app)
@@ -78,6 +80,7 @@ final class ForgeKeeperRouteTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateDomains())
+            app.migrations.add(AddHubOwnershipToReferenceTables())
             app.migrations.add(CreateForgeKeeper())
             try await app.autoMigrate()
             registerForgeKeeperRoutes(app)
@@ -122,6 +125,7 @@ final class ForgeKeeperRouteTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateDomains())
+            app.migrations.add(AddHubOwnershipToReferenceTables())
             app.migrations.add(CreateForgeKeeper())
             try await app.autoMigrate()
             registerForgeKeeperRoutes(app)
@@ -155,6 +159,7 @@ final class ForgeKeeperRouteTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateDomains())
+            app.migrations.add(AddHubOwnershipToReferenceTables())
             app.migrations.add(CreateForgeKeeper())
             try await app.autoMigrate()
             registerForgeKeeperRoutes(app)
@@ -198,6 +203,7 @@ final class ForgeKeeperRouteTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateDomains())
+            app.migrations.add(AddHubOwnershipToReferenceTables())
             app.migrations.add(CreateForgeKeeper())
             try await app.autoMigrate()
             registerForgeKeeperRoutes(app)
