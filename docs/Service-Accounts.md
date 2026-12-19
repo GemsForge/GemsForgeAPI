@@ -42,6 +42,16 @@ that returns it in full. A write that sends the masked value back keeps the stor
 **Example:** a stored `1234567890` lists as `••••7890`; a `PATCH` with
 `{"notes": "Checked", "accountNumber": "••••7890"}` changes only the notes.
 
+**Console Reveal (#686):** the Service Catalog's table and record inspector show the masked
+number with a **Reveal** button beside it. Reveal makes the one `?reveal=accountNumber`
+request and shows the full number for that record only; **Hide** masks it again. The full
+number lives only in that button's state, never in the query cache, and sorting, copying
+and editing still see the masked value. A failed reveal keeps the number masked and shows
+**Retry**; the inspector also shows the error message.
+
+**Example:** in the table, `••••7890 Reveal` becomes `1234567890 Hide`; in the inspector,
+the full number appears under `••••7890`, which stays the edit trigger.
+
 ## API contract
 
 The route layer uses the clearer Service Account concept while preserving the
