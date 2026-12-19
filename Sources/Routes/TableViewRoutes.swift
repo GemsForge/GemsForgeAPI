@@ -125,11 +125,9 @@ func registerTableViewRoutes(_ app: Application) {
             try await validateWorkspaceSelection(workspaceState, tableName: tableName, hubID: hubID, database: request.db)
         }
 
-        let view = try await TableView.query(on: request.db)
-            .filter(\.$hubID == hubID)
-            .filter(\.$tableName == tableName)
-            .filter(\.$viewType == viewType.rawValue)
-            .first() ?? TableView(hubID: hubID, tableName: tableName, name: input.name, viewType: viewType, isDefault: true)
+        let view = try await existingOrNewTableView(
+            hubID: hubID, tableName: tableName, viewType: viewType, name: input.name, on: request.db
+        )
         let viewID = view.id ?? UUID().uuidString
         view.id = viewID
         if !input.queries.isEmpty {
@@ -203,11 +201,7 @@ func registerTableViewRoutes(_ app: Application) {
             view.workspaceState = input.workspaceState
             savedView = view
         } else {
-            let hasDefaultView = try await TableView.query(on: request.db)
-                .filter(\.$hubID == hubID)
-                .filter(\.$tableName == tableName)
-                .filter(\.$isDefault == true)
-                .first() != nil
+            let hasDefaultView = try await tableHasDefaultView(hubID: hubID, tableName: tableName, on: request.db)
             savedView = TableView(
                 hubID: hubID,
                 tableName: tableName,
@@ -232,11 +226,9 @@ func registerTableViewRoutes(_ app: Application) {
         }
         let input = try request.content.decode(TableViewColumnsRequest.self)
         return try await request.db.transaction { database in
-            let view = try await TableView.query(on: database)
-                .filter(\.$hubID == hubID)
-                .filter(\.$tableName == tableName)
-                .filter(\.$viewType == viewType.rawValue)
-                .first() ?? TableView(hubID: hubID, tableName: tableName, name: viewType.rawValue, viewType: viewType, isDefault: true)
+            let view = try await existingOrNewTableView(
+                hubID: hubID, tableName: tableName, viewType: viewType, name: viewType.rawValue, on: database
+            )
             try await view.save(on: database)
             guard let viewID = view.id else { throw Abort(.internalServerError) }
             try await ViewColumnConfiguration.query(on: database).filter(\.$viewID == viewID).delete()
@@ -258,4 +250,34 @@ func registerTableViewRoutes(_ app: Application) {
             )
         }
     }
+}
+
+/// Whether the hub already has a default view for the table. Only one default
+/// is allowed per hub and table (`uq_TableViews_DefaultPerHubTable`).
+private func tableHasDefaultView(hubID: String, tableName: String, on database: any Database) async throws -> Bool {
+    try await TableView.query(on: database)
+        .filter(\.$hubID == hubID)
+        .filter(\.$tableName == tableName)
+        .filter(\.$isDefault == true)
+        .first() != nil
+}
+
+/// Returns the saved view of this type, or a new unsaved one that becomes the
+/// default only when the table has no default view yet.
+private func existingOrNewTableView(
+    hubID: String,
+    tableName: String,
+    viewType: TableViewType,
+    name: String,
+    on database: any Database
+) async throws -> TableView {
+    if let view = try await TableView.query(on: database)
+        .filter(\.$hubID == hubID)
+        .filter(\.$tableName == tableName)
+        .filter(\.$viewType == viewType.rawValue)
+        .first() {
+        return view
+    }
+    let hasDefaultView = try await tableHasDefaultView(hubID: hubID, tableName: tableName, on: database)
+    return TableView(hubID: hubID, tableName: tableName, name: name, viewType: viewType, isDefault: !hasDefaultView)
 }
