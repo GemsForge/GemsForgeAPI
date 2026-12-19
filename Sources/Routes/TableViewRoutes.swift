@@ -316,6 +316,7 @@ private func existingOrNewTableView(
         .filter(\.$hubID == hubID)
         .filter(\.$tableName == tableName)
         .filter(\.$viewType == viewType.rawValue)
+        .sort(\.$isDefault, .descending).sort(\.$sortOrder).sort(\.$createdAt)
         .first() {
         return view
     }
