@@ -165,7 +165,7 @@ curl -s "http://127.0.0.1:8180/notebooks/ai-workspace-suite/slots?status=Open" -
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"Comfortaa, Verdana, sans-serif","fontSize":"15px","background":"#ffffff","textColor":"#1f2a22","primaryColor":"#f4f4f2","primaryTextColor":"#1f2a22","primaryBorderColor":"#365e3c","secondaryColor":"#ffffff","secondaryTextColor":"#1f2a22","secondaryBorderColor":"#5f6b66","tertiaryColor":"#ffffff","tertiaryTextColor":"#1f2a22","tertiaryBorderColor":"#5f6b66","lineColor":"#365e3c","clusterBkg":"#ffffff","clusterBorder":"#5f6b66","titleColor":"#1f2a22","edgeLabelBackground":"#ffffff","nodeTextColor":"#1f2a22","cScale0":"#365e3c","cScaleLabel0":"#ffffff","cScale1":"#e3ede4","cScaleLabel1":"#1f2a22","cScale2":"#f4f4f2","cScaleLabel2":"#1f2a22","cScale3":"#e3ede4","cScaleLabel3":"#1f2a22","cScale4":"#f4f4f2","cScaleLabel4":"#1f2a22","cScale5":"#e3ede4","cScaleLabel5":"#1f2a22","cScale6":"#f4f4f2","cScaleLabel6":"#1f2a22","cScale7":"#e3ede4","cScaleLabel7":"#1f2a22","cScale8":"#f4f4f2","cScaleLabel8":"#1f2a22","cScale9":"#e3ede4","cScaleLabel9":"#1f2a22","cScale10":"#f4f4f2","cScaleLabel10":"#1f2a22","cScale11":"#e3ede4","cScaleLabel11":"#1f2a22","cScalePeer0":"#365e3c","cScalePeer1":"#365e3c","cScalePeer2":"#365e3c","cScalePeer3":"#365e3c","cScalePeer4":"#365e3c","cScalePeer5":"#365e3c","cScalePeer6":"#365e3c","cScalePeer7":"#365e3c","cScalePeer8":"#365e3c","cScalePeer9":"#365e3c","cScalePeer10":"#365e3c","cScalePeer11":"#365e3c","cScaleInv0":"#365e3c","cScaleInv1":"#365e3c","cScaleInv2":"#365e3c","cScaleInv3":"#365e3c","cScaleInv4":"#365e3c","cScaleInv5":"#365e3c","cScaleInv6":"#365e3c","cScaleInv7":"#365e3c","cScaleInv8":"#365e3c","cScaleInv9":"#365e3c","cScaleInv10":"#365e3c","cScaleInv11":"#365e3c"},"flowchart":{"curve":"linear","padding":14,"nodeSpacing":36,"rankSpacing":44,"htmlLabels":true,"wrappingWidth":300,"useMaxWidth":false},"themeCSS":".cluster-label, .cluster-label span, .titleText, .section text, b, strong { font-family: Georgia, 'Times New Roman', serif; } .cluster-label span { font-weight: 700; } .edgeLabel { color: #5f6b66; } .eventWrapper { filter: none; }","timeline":{"useMaxWidth":false,"padding":8}}}%%
 flowchart LR
-  C1["<b>Claude or Codex</b><br/>any repo"] --> M["<b>Notebook MCP bridge</b><br/>local, follow-up story"]:::todo
+  C1["<b>Claude or Codex</b><br/>any repo"] --> M["<b>Notebook MCP bridge</b><br/>Tools/notebook-mcp"]
   C2["<b>Notebook page</b><br/>in the Claude desktop app"] --> M
   M --> API["<b>GemsForge API</b><br/>127.0.0.1 only"]:::key
   C3["<b>Scripts, Shortcuts</b><br/>scheduled refreshes"] --> API
@@ -183,8 +183,8 @@ flowchart LR
 
 | From | To | How |
 |---|---|---|
-| **Claude or Codex** | Notebook MCP bridge | Local MCP server (follow-up story) |
-| **Notebook page** | Notebook MCP bridge | The artifact's `mcp` capability with `host:` server, Claude desktop app only |
+| **Claude or Codex** | Notebook MCP bridge | Local stdio MCP server `gemsforge-notebooks` ([setup](../Tools/notebook-mcp/README.md), #660) |
+| **Notebook page** | Notebook MCP bridge | The artifact's `mcp` capability with server `host:gemsforge-notebooks`, Claude desktop app only |
 | **Notebook MCP bridge** | GemsForge API | Client token from Keychain |
 | **Scripts, Shortcuts** | GemsForge API | `curl` with a client token from Keychain |
 | **GemsForge API** | Notebook tables | Fluent, SQLite |
@@ -193,7 +193,7 @@ flowchart LR
 | **Studio dashboard** | GemsForge API | Not yet: reads the cache until remote access exists |
 
 - **Local only:** the API still listens on `127.0.0.1`. No CORS, tunnel or public route is added (`docs/Deployment-Security.md`).
-- **Claude artifact pages** can't `fetch()` other hosts. They reach the API only through a local MCP server in the Claude desktop app (decided 18 Dec 2026, #656).
+- **Claude artifact pages** can't `fetch()` other hosts. They reach the API only through the local notebook MCP bridge in the Claude desktop app (decided 18 Dec 2026, #656; built in #660, see [`Tools/notebook-mcp/README.md`](../Tools/notebook-mcp/README.md)).
 - **Work computer:** nothing here is installed or synced there.
 
 ## Moving an artifact's rows in

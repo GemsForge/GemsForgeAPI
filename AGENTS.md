@@ -157,7 +157,7 @@ Local facts for GemsForge/GemsForgeAPI. Where they differ from the shared block 
 
 ### Release and rollback
 - Story branch → `staging` → `chore/<issue>-release-<date>` PR → `master`, as in the shared block and platform `standards/git-and-release.md`. The Builder merges a story PR into `staging` once the Reviewer has approved it and CI is green; a human merges every release PR into `master`.
-- Smoke check (before the release PR): build `staging` with `node Scripts/build-gem-life.mjs`, start it with `GEMLIFE_ENVIRONMENT=fit` and the `fit` database and backup paths, then confirm `GET /health` answers and `/app/` loads, and open the screens the release changed.
+- Smoke check (before the release PR): build `staging` with `node Scripts/build-gem-life.mjs`, start it with `GEMLIFE_ENVIRONMENT=fit` and the `fit` database and backup paths, then confirm `GET /health` answers and `/app/` loads, and open the screens the release changed. `/app/` needs the built Console: `GEM_LIFE_PRODUCTION=1 swift run GemLife` sets `GEM_LIFE_ASSETS_DIRECTORY` itself, but a bare `GemsForgeAPI serve` needs it set to the bundle's `Console` folder. A `/app/` 503 with `/health` 200 means the assets weren't found, not that the release or a migration failed.
 - After a release merges into `master`, the running app is unchanged until it is rebuilt from a `master` checkout and relaunched: follow "After a release" in `GemLifeHost/README.md`.
 - Database changes follow `docs/Database-Promotion-Workflow.md`: DEV → FIT → PROD, each with a verified backup first.
 - Rollback: rebuild and relaunch the previous `master` commit, and restore the pre-migration backup as described in "Rollback and restore" in `docs/Database-Promotion-Workflow.md`. Migrations are not undone in place.
