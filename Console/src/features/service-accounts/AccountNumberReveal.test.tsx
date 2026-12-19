@@ -8,14 +8,13 @@ import { AccountNumberReveal } from "./AccountNumberReveal";
 const reveal = vi.fn();
 
 function renderReveal(onRowClick = vi.fn(), masked: string | null = "••••7890") {
-  render(
+  return render(
     <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
       <div onClick={onRowClick} onKeyDown={onRowClick}>
         <AccountNumberReveal serviceID={7} service="Internet" masked={masked} />
       </div>
     </TamaguiProvider>,
   );
-  return onRowClick;
 }
 
 describe("AccountNumberReveal", () => {
@@ -48,7 +47,8 @@ describe("AccountNumberReveal", () => {
 
   it("doesn't pass a press through to the row around it", async () => {
     reveal.mockResolvedValue({ id: 7, accountNumber: "1234567890" });
-    const onRowClick = renderReveal();
+    const onRowClick = vi.fn();
+    renderReveal(onRowClick);
     const button = screen.getByRole("button", { name: "Reveal account number for Internet" });
     fireEvent.keyDown(button, { key: "Enter" });
     fireEvent.click(button);
@@ -59,5 +59,24 @@ describe("AccountNumberReveal", () => {
   it("shows no button when there is no number", () => {
     renderReveal(vi.fn(), null);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("drops a late answer once the masked number has changed", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    reveal.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const view = renderReveal();
+    fireEvent.click(screen.getByRole("button", { name: "Reveal account number for Internet" }));
+    view.rerender(
+      <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
+        <div>
+          <AccountNumberReveal serviceID={7} service="Internet" masked="••••1111" />
+        </div>
+      </TamaguiProvider>,
+    );
+    answer({ id: 7, accountNumber: "1234567890" });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Reveal account number for Internet" })).not.toBeDisabled(),
+    );
+    expect(screen.queryByText("1234567890")).toBeNull();
   });
 });

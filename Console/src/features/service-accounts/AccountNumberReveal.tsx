@@ -1,4 +1,4 @@
-import { useEffect, useState, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { GemButton } from "@gemsforge/ui-tamagui";
 import { api } from "../../api";
 
@@ -24,24 +24,29 @@ export function AccountNumberReveal({
   const [revealed, setRevealed] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Each reveal and each change of record or masked value takes a new number, so a late answer is dropped.
+  const request = useRef(0);
 
   useEffect(() => {
+    request.current += 1;
     setRevealed(null);
     setError(null);
+    setPending(false);
   }, [serviceID, masked]);
 
   if (!masked) return null;
 
   async function reveal() {
+    const current = ++request.current;
     setPending(true);
     setError(null);
     try {
       const account = await api.revealServiceAccountNumber(serviceID);
-      setRevealed(account.accountNumber ?? null);
+      if (current === request.current) setRevealed(account.accountNumber ?? null);
     } catch {
-      setError("Couldn't reveal the account number.");
+      if (current === request.current) setError("Couldn't reveal the account number.");
     } finally {
-      setPending(false);
+      if (current === request.current) setPending(false);
     }
   }
 
@@ -56,7 +61,7 @@ export function AccountNumberReveal({
       onKeyDown={stop}
     >
       <span className="account-number-reveal__value" aria-live="polite">
-        {revealed ? <span aria-label={`Full account number for ${service}`}>{revealed}</span> : null}
+        {revealed}
       </span>
       <GemButton
         type="button"
