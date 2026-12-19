@@ -128,9 +128,9 @@ rooms, forms and dialogs keep standard sizes. Compact sizes come from
 | `gemCompactInspector`  | 330px | Inspector width                      |
 
 `GemButton` and the field controls take `density="compact"`: 32px tall on a
-pointer device, and back to the 44px touch target on touch screens (buttons
-through the `touchable` media query, fields through the
-`gem-field-control--compact` rule in `src/styles.css`). Leaving `density` out
+pointer device, and back to the 44px touch target on touch screens through the
+`gem-button--compact` and `gem-field-control--compact` rules in
+`src/styles.css`. Leaving `density` out
 keeps standard sizes.
 
 Use semantic theme roles (`action`, `actionText`, `focus`, `success`,

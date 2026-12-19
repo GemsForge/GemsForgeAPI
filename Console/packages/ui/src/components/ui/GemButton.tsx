@@ -3,7 +3,7 @@ import { Button } from "tamagui";
 
 export interface GemButtonProps extends ComponentProps<typeof Button> {
   tone?: "primary" | "secondary" | "wireframe";
-  /** `compact` is 32 px tall with 13 px text on a pointer device and 44 px on touch; leave it out for standard size. */
+  /** `compact` is 32 px tall on a pointer device and 44 px on touch; leave it out for standard size. */
   density?: "standard" | "compact";
 }
 
@@ -14,6 +14,7 @@ export function GemButton({
   variant = "outlined",
   size = "sm",
   asChild,
+  className,
   children,
   ...props
 }: GemButtonProps) {
@@ -33,16 +34,19 @@ export function GemButton({
           height: "$gemCompactControl",
           minHeight: "$gemCompactControl",
           paddingHorizontal: "$2.5",
-          fontSize: "$2",
-          $touchable: { height: "$gemTouchTarget", minHeight: "$gemTouchTarget" },
         } as const)
       : {};
+  // Touch screens grow compact buttons back to 44 px through the `gem-button--compact` rule in the
+  // Console's CSS compatibility layer, as compact fields do (Tamagui media props aren't used here).
+  const mergedClassName =
+    [density === "compact" ? "gem-button--compact" : "", className].filter(Boolean).join(" ") || undefined;
   return (
     <Button
       {...wrapperProps}
-      {...props}
       size={size}
       {...densityProps}
+      {...props}
+      className={mergedClassName}
       variant={variant}
       backgroundColor={isQuiet || tone === "secondary" ? "transparent" : isWireframe ? "$surface" : "$action"}
       borderColor={borderColor}

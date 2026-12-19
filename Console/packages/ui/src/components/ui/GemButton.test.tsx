@@ -49,4 +49,18 @@ describe("GemButton", () => {
       .filter(Boolean);
     expect(heights.includes("var(--c-size-gemCompactControl)")).toBe(usesCompactHeight);
   });
+
+  it("marks compact buttons for the touch-size rule and keeps the caller's class", () => {
+    render(
+      <TamaguiProvider config={tamaguiConfig} defaultTheme="knowledge">
+        <GemButton density="compact" className="toolbar-action">
+          Sort
+        </GemButton>
+        <GemButton>Share</GemButton>
+      </TamaguiProvider>,
+    );
+
+    expect(screen.getByRole("button", { name: "Sort" })).toHaveClass("gem-button--compact", "toolbar-action");
+    expect(screen.getByRole("button", { name: "Share" })).not.toHaveClass("gem-button--compact");
+  });
 });
