@@ -28,12 +28,14 @@ final class LegacyImageRetirementTests: XCTestCase {
         try await app.autoMigrate()
         try await GemHue(id: "HUE-1", colorName: "Sage", colorFamily: "Green", hexCode: "#9CAF88").create(on: app.db)
         try await GemHue(id: "HUE-2", colorName: "Rose", colorFamily: "Pink", hexCode: "#E8B4B8").create(on: app.db)
+        try await GemHue(id: "HUE-3", colorName: "Slate", colorFamily: "Grey", hexCode: "#708090").create(on: app.db)
         let sql = try XCTUnwrap(app.db as? SQLDatabase)
         // Rows written the legacy way, with the image bytes in the database.
         try await sql.raw("""
             INSERT INTO GemHueImages (ImageID, HubID, HueID, Image, MimeType, FileSizeBytes, DateCreated, DateUpdated)
             VALUES (1, 'hub-a', 'HUE-1', X'89504E47', 'image/png', 4, '2026-01-01', '2026-01-01'),
-                   (2, 'hub-a', 'HUE-2', X'0A0B0C', 'image/png', 3, '2026-01-01', '2026-01-01')
+                   (2, 'hub-a', 'HUE-2', X'0A0B0C', 'image/png', 3, '2026-01-01', '2026-01-01'),
+                   (3, 'hub-a', 'HUE-3', X'', 'image/png', 0, '2026-01-01', '2026-01-01')
             """).run()
         try await sql.raw("""
             INSERT INTO ServiceLogoAssets (LogoAssetID, HubID, Logo, MimeType, DateCreated, DateUpdated, LogoKey)
@@ -67,6 +69,8 @@ final class LegacyImageRetirementTests: XCTestCase {
             XCTAssertTrue(preview.ready)
             let counts = Dictionary(uniqueKeysWithValues: preview.tables.map { ($0.table, $0.verifiedCount) })
             XCTAssertEqual(counts, ["GemHueImages": 2, "ServiceLogoAssets": 1])
+            // An empty placeholder blob holds nothing, so it doesn't block the retirement.
+            XCTAssertEqual(preview.tables.first { $0.table == "GemHueImages" }?.emptyCount, 1)
 
             // A file that no longer matches its stored image blocks the retirement.
             let metadata = try await FileMetadata.find("gem-hue-image-2", on: app.db)
@@ -111,7 +115,13 @@ final class LegacyImageRetirementTests: XCTestCase {
             XCTAssertNil(gemHueBlobAfter)
             XCTAssertNil(logoBlobAfter)
             let images = try await GemHueImage.query(on: app.db).sort(\.$id).all()
-            XCTAssertEqual(images.map(\.fileMetadataID), ["gem-hue-image-1", "gem-hue-image-2"])
+            XCTAssertEqual(images.map(\.fileMetadataID), ["gem-hue-image-1", "gem-hue-image-2", nil])
+            // The rebuilt tables keep the one legacy timestamp style: DateCreated and DateUpdated text columns.
+            for table in LegacyImageTable.allCases {
+                let timestamps = try await sql.raw("SELECT name, type FROM pragma_table_info(\(bind: table.table)) WHERE name LIKE 'Date%'").all()
+                    .map { "\(try $0.decode(column: "name", as: String.self)) \(try $0.decode(column: "type", as: String.self))" }
+                XCTAssertEqual(timestamps, ["DateCreated TEXT", "DateUpdated TEXT"], table.table)
+            }
             let logo = try await ServiceLogoAsset.query(on: app.db).first()
             XCTAssertEqual(logo?.logoKey, "POWER")
             let after = try await service.preview()

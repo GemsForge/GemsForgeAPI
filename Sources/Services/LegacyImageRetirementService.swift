@@ -18,7 +18,7 @@ struct LegacyImageBlobReader: Sendable {
         let row = try await sql().raw("""
             SELECT \(ident: table.blobColumn) AS "blob" FROM \(ident: table.table) WHERE \(ident: table.primaryKey) = \(bind: id)
             """).first()
-        return try row?.decode(column: "blob", as: Data?.self)
+        return try row?.decode(column: "blob", as: Data?.self).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     private func sql() throws -> any SQLDatabase {
@@ -142,7 +142,8 @@ struct LegacyImageRetirementService: Sendable {
         var missing: [Int] = [], mismatched: [Int] = []
         for row in rows {
             let id = try row.decode(column: "id", as: Int.self)
-            let blob = try row.decode(column: "blob", as: Data?.self)
+            // An empty blob was written as a placeholder for images created from a file: nothing is stored.
+            let blob = try row.decode(column: "blob", as: Data?.self).flatMap { $0.isEmpty ? nil : $0 }
             let metadataID = try row.decode(column: "fileMetadataID", as: String?.self)
             guard let metadataID, let metadata = try await FileMetadata.find(metadataID, on: database),
                   let file = readFile(metadata.relativePath)
