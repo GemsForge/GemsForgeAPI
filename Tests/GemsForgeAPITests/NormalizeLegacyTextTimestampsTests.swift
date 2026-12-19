@@ -16,6 +16,7 @@ final class NormalizeLegacyTextTimestampsTests: XCTestCase {
             try await sql.raw("INSERT INTO Domains VALUES ('legacy', 'Legacy', '', '2026-10-08 07:11:41', '2026-10-08 07:11:41')").run()
             try await sql.raw("INSERT INTO ForgeKeeper (DomainID, Title, Description, DateCreated, DateUpdated) VALUES ('legacy', 'Legacy page', '', '1794864793.508033', '1794864793.508033')").run()
             try await NormalizeLegacyTextTimestamps().prepare(on: app.db)
+            try await AddHubOwnershipToReferenceTables().prepare(on: app.db)
         }) { app in
             let domainService = DomainService(database: app.db)
             let domain = Domain(id: "created", title: "Created", description: "Created after migration")
@@ -43,6 +44,7 @@ final class NormalizeLegacyTextTimestampsTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateDomains())
+            app.migrations.add(AddHubOwnershipToReferenceTables())
             app.migrations.add(CreateForgeKeeper())
             try await app.autoMigrate()
         }) { app in

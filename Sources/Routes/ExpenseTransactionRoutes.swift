@@ -205,8 +205,8 @@ func registerExpenseTransactionRoutes(_ app: Application) {
         }
         let merchantCode = input.merchantCode ?? transaction.merchantCode
         if let merchantCode {
-            guard try await Merchant.query(on: request.db).filter(\.$id == merchantCode).first() != nil else {
-                throw Abort(.unprocessableEntity, reason: "merchantCode must reference an existing merchant.")
+            guard try await MerchantService(database: request.db, hubID: request.authenticatedHubID).find(code: merchantCode) != nil else {
+                throw Abort(.unprocessableEntity, reason: "merchantCode must reference an existing merchant in this Hub.")
             }
         }
         let quantity = input.quantity ?? transaction.quantity

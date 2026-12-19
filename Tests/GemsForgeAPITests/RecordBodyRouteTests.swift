@@ -150,6 +150,7 @@ final class RecordBodyRouteTests: XCTestCase {
             app.migrations.add(CreateHubs())
             app.migrations.add(MakeAuthenticationProviderAgnostic())
             app.migrations.add(CreateDomains())
+            app.migrations.add(AddHubOwnershipToReferenceTables())
             app.migrations.add(CreateForgeKeeper())
             app.migrations.add(CreateServiceAccounts())
             app.migrations.add(CreateFileMetadata())

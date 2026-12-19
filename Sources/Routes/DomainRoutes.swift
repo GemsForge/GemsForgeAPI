@@ -58,7 +58,7 @@ func registerDomainRoutes(_ app: Application) {
     let domains = app.grouped("domains")
 
     domains.get { request async throws -> [Domain] in
-        try await DomainService(database: request.db).list()
+        try await DomainService(database: request.db, hubID: request.authenticatedHubID).list()
     }
 
     domains.post { request async throws -> Domain in
@@ -67,6 +67,7 @@ func registerDomainRoutes(_ app: Application) {
         try validate(input)
 
         let normalizedTitle = input.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Titles and IDs are unique across the whole table, so these two checks look past the hub.
         if try await DomainService(database: request.db).list().contains(where: {
             $0.title.caseInsensitiveCompare(normalizedTitle) == .orderedSame
         }) {
@@ -85,13 +86,13 @@ func registerDomainRoutes(_ app: Application) {
             description: input.description
         )
 
-        try await DomainService(database: request.db).save(domain)
+        try await DomainService(database: request.db, hubID: request.authenticatedHubID).save(domain)
         return domain
     }
 
     domains.get(":id") { request async throws -> Domain in
         guard let id = request.parameters.get("id"),
-              let domain = try await DomainService(database: request.db).find(id: id)
+              let domain = try await DomainService(database: request.db, hubID: request.authenticatedHubID).find(id: id)
         else {
             throw Abort(.notFound)
         }
@@ -101,7 +102,7 @@ func registerDomainRoutes(_ app: Application) {
 
     domains.patch(":id") { request async throws -> Domain in
         guard let id = request.parameters.get("id"),
-              let domain = try await DomainService(database: request.db).find(id: id)
+              let domain = try await DomainService(database: request.db, hubID: request.authenticatedHubID).find(id: id)
         else {
             throw Abort(.notFound)
         }
@@ -120,13 +121,13 @@ func registerDomainRoutes(_ app: Application) {
 
         domain.title = title
         domain.description = description
-        try await DomainService(database: request.db).save(domain)
+        try await DomainService(database: request.db, hubID: request.authenticatedHubID).save(domain)
         return domain
     }
 
     domains.put(":id") { request async throws -> Domain in
         guard let id = request.parameters.get("id"),
-              let domain = try await DomainService(database: request.db).find(id: id)
+              let domain = try await DomainService(database: request.db, hubID: request.authenticatedHubID).find(id: id)
         else {
             throw Abort(.notFound)
         }
@@ -135,18 +136,18 @@ func registerDomainRoutes(_ app: Application) {
         try validate(input)
         domain.title = input.title
         domain.description = input.description
-        try await DomainService(database: request.db).save(domain)
+        try await DomainService(database: request.db, hubID: request.authenticatedHubID).save(domain)
         return domain
     }
 
     domains.delete(":id") { request async throws -> HTTPStatus in
         guard let id = request.parameters.get("id"),
-              try await DomainService(database: request.db).find(id: id) != nil
+              try await DomainService(database: request.db, hubID: request.authenticatedHubID).find(id: id) != nil
         else {
             throw Abort(.notFound)
         }
 
-        try await DomainService(database: request.db).delete(id: id)
+        try await DomainService(database: request.db, hubID: request.authenticatedHubID).delete(id: id)
         return .noContent
     }
 }
