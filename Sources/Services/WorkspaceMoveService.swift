@@ -6,6 +6,9 @@ import SQLKit
 struct WorkspaceMoveHubReport: Codable, Sendable, Equatable {
     let hubID: String
     var tablesToRegister = 0
+    /// Registered tables that still have the default title and no icon and would take the
+    /// title and icon saved on their views (#697).
+    var tablesToRetitle: [String] = []
     var spacesToCreate = 0
     var pagesToCreate = 0
     var blocksToCreate = 0
@@ -30,9 +33,11 @@ struct WorkspaceMoveReport: Codable, Sendable, Equatable {
 /// - every ForgeKeeper page becomes a Page (`Pages.ForgeKeeperID`), in its Domain's Space, under
 ///   its parent's Page, with its description as one Text block;
 /// - every TableView gains one ViewSource for its table, including views saved under a table's
-///   Console alias (`HubOwnedCustomTablePolicy.savedTableNameAliases`).
+///   Console alias (`HubOwnedCustomTablePolicy.savedTableNameAliases`);
+/// - a registered table that still has its default title and no icon takes the title and icon
+///   saved on its views (#697).
 ///
-/// It only adds rows and never changes or deletes the old ones, which stay read-only until the
+/// It never changes or deletes the old tables, which stay read-only until the
 /// move is accepted. A row already moved is skipped, so it can run again. A dry run writes
 /// nothing.
 struct WorkspaceMoveService: Sendable {
@@ -75,6 +80,7 @@ struct WorkspaceMoveService: Sendable {
                 .union(schema.tables.filter { HubOwnedCustomTablePolicy.isDropEligible($0) }.map(\.name))
             report.tablesToRegister = candidates.subtracting(registered).count
         }
+        report.tablesToRetitle = try await WorkspaceTableRegistry(hubID: hubID).backfillPresentation(on: database, write: write)
 
         // Domains → Spaces.
         let domainRows = try await WorkspaceSchemaSQL.columnExists("HubID", in: "Domains", on: sql)

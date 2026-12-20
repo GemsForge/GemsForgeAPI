@@ -56,6 +56,32 @@ struct WorkspaceTableRegistry: Sendable {
         return outcome
     }
 
+    /// Gives registered tables that still have their default title and no icon the title and
+    /// icon saved on their views (#697), for tables registered before their saved presentation
+    /// was found. A table the owner renamed or gave an icon is left alone. Returns the physical
+    /// names it fills, sorted; with `write: false` it only reports them. `sync` never calls it:
+    /// it runs as part of the approved `workspace-move`.
+    @discardableResult
+    func backfillPresentation(on database: any Database, write: Bool) async throws -> [String] {
+        let untouched = try await WorkspaceTable.query(on: database).filter(\.$hubID == hubID).all()
+            .filter { $0.icon == nil && $0.title == Self.defaultTitle(for: $0.physicalName) }
+            .sorted { $0.physicalName < $1.physicalName }
+        guard !untouched.isEmpty else { return [] }
+        let presentation = try await savedPresentation(on: database)
+        var filled: [String] = []
+        for table in untouched {
+            guard let saved = presentation[table.physicalName] else { continue }
+            let title = saved.title ?? table.title
+            guard title != table.title || saved.icon != nil else { continue }
+            filled.append(table.physicalName)
+            guard write else { continue }
+            table.title = title
+            table.icon = saved.icon
+            try await table.save(on: database)
+        }
+        return filled
+    }
+
     /// The hub's first Space, or a new "Workspace" Space when it has none.
     private func defaultSpaceID(on database: any Database) async throws -> (String, Bool) {
         if let space = try await Space.query(on: database)
