@@ -45,6 +45,7 @@ final class UserTableCreationRouteTests: XCTestCase {
             app.migrations.add(CreateHubs())
             app.migrations.add(CreateTableViews())
             app.migrations.add(AddTableViewWorkspaceState())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
             registerLiveMigrationRoutes(app, backupConfiguration: configuration)
         }) { app in

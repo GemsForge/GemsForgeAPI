@@ -1520,7 +1520,8 @@ function WireframeAgGrid<T extends WireframeRecord>({
       field: field as ColDefField<T>,
       headerName: property?.label ?? propertyLabel(field),
       flex: 1,
-      minWidth: 140,
+      // A column whose cells hold a control beside the value, such as Reveal (#686), needs room for both.
+      minWidth: property && records.some((record) => property.getValue(record).action) ? 220 : 140,
       valueGetter: ({ data }) => {
         if (!data) return undefined;
         if (field === "image") return cardImage?.(data)?.src;
@@ -1573,11 +1574,17 @@ function WireframeAgGrid<T extends WireframeRecord>({
               </a>
             );
           }
-          return typeof display === "string" || typeof display === "number"
-            ? String(display)
-            : display == null
-              ? "—"
-              : "";
+          const text =
+            typeof display === "string" || typeof display === "number" ? String(display) : display == null ? "—" : "";
+          // A property's own control, such as the account number's Reveal button, sits beside its value (#686).
+          return value.action ? (
+            <span className="wireframe-table-value-action">
+              <span className="wireframe-table-value-text">{text}</span>
+              {value.action}
+            </span>
+          ) : (
+            text
+          );
         }
         return formatWireframeTableValue(field, rawValue);
       },
@@ -1590,7 +1597,20 @@ function WireframeAgGrid<T extends WireframeRecord>({
         rowData={[...records]}
         columnDefs={columns}
         getRowId={({ data }) => data.id}
-        onRowClicked={({ data }) => data && onRecordSelect(data.id)}
+        onRowClicked={({ data, event }) => {
+          // A press on a control inside a cell, such as Reveal (#686), is for that control, not the row.
+          if (event?.target instanceof Element && event.target.closest("button")) return;
+          if (data) onRecordSelect(data.id);
+        }}
+        onCellKeyDown={({ event }) => {
+          // Enter on a cell that holds a control, such as Reveal (#686), moves focus into that control.
+          if (!(event instanceof KeyboardEvent) || event.key !== "Enter") return;
+          const control = event.target instanceof Element ? event.target.querySelector("button") : null;
+          if (control) {
+            event.preventDefault();
+            control.focus();
+          }
+        }}
         domLayout="autoHeight"
       />
     </div>

@@ -11,6 +11,7 @@ final class ViewColumnConfiguration: Model, @unchecked Sendable {
     @Field(key: "IsVisible") var isVisible: Bool
     @Field(key: "SortOrder") var sortOrder: Int
     @OptionalField(key: "Width") var width: Double?
+    @OptionalField(key: "FieldKey") var fieldKey: String?
 
     init() {}
 
@@ -20,7 +21,8 @@ final class ViewColumnConfiguration: Model, @unchecked Sendable {
         columnName: String,
         isVisible: Bool = true,
         sortOrder: Int = 0,
-        width: Double? = nil
+        width: Double? = nil,
+        fieldKey: String? = nil
     ) {
         self.id = id
         self.viewID = viewID
@@ -28,6 +30,7 @@ final class ViewColumnConfiguration: Model, @unchecked Sendable {
         self.isVisible = isVisible
         self.sortOrder = sortOrder
         self.width = width
+        self.fieldKey = fieldKey
     }
 }
 
@@ -35,6 +38,7 @@ extension ViewColumnConfigurationResponse {
     init(model: ViewColumnConfiguration) throws {
         guard let id = model.id else { throw TableViewModelMappingError.invalidPersistedValue }
         self.init(viewColumnID: id, viewID: model.viewID, columnName: model.columnName,
-                  isVisible: model.isVisible, sortOrder: model.sortOrder, width: model.width)
+                  isVisible: model.isVisible, sortOrder: model.sortOrder, width: model.width,
+                  fieldKey: model.fieldKey)
     }
 }

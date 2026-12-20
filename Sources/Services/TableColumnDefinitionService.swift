@@ -34,7 +34,14 @@ struct TableColumnDefinitionService: Sendable {
         } catch let error as SQLiteSchemaReferenceValidationError {
             throw TableColumnDefinitionError.invalidColumn(error.description)
         }
-        guard column.hasTextAffinity else {
+        if input.propertyType == .plain {
+            guard input.options.isEmpty, (input.renames ?? []).isEmpty else {
+                throw TableColumnDefinitionError.invalidOption("A Plain column has a display format and no options.")
+            }
+            guard input.displayFormat != nil else {
+                throw TableColumnDefinitionError.invalidOption("A Plain column needs a display format.")
+            }
+        } else if !column.hasTextAffinity {
             throw TableColumnDefinitionError.invalidColumn("Column \"\(columnName)\" in table \"\(tableName)\" must have TEXT affinity.")
         }
         let normalizedOptions = try Self.validateOptions(input.options)
@@ -50,6 +57,7 @@ struct TableColumnDefinitionService: Sendable {
                 model = existing
                 model.propertyType = input.propertyType.rawValue
                 model.optionsJSON = try Self.encodeOptions(normalizedOptions)
+                model.displayFormat = input.displayFormat?.rawValue
             } else {
                 model = try TableColumnDefinition(
                     hubID: self.hubID,
@@ -58,6 +66,7 @@ struct TableColumnDefinitionService: Sendable {
                     propertyType: input.propertyType,
                     options: normalizedOptions
                 )
+                model.displayFormat = input.displayFormat?.rawValue
             }
             if existing == nil { try await model.create(on: transaction) }
             else { try await model.update(on: transaction) }

@@ -1,11 +1,12 @@
 import Foundation
 import Fluent
 
-/// An image blob associated with one Gem Hue.
+/// The image associated with one Gem Hue.
 ///
-/// Images live in the separate `GemHueImages` table so regular Gem Hue list
-/// queries do not need to load binary data. The image model is intentionally
-/// not `Content`; API responses should use a purpose-built DTO or image route.
+/// The image itself is a file referenced through `FileMetadataID` (#676). Older rows may still have
+/// their bytes in the optional `Image` column until the operator retires it; the model doesn't map that
+/// column, so it works before and after retirement (`LegacyImageBlobReader` reads it). The model is
+/// intentionally not `Content`; API responses use a purpose-built DTO or the image route.
 final class GemHueImage: Model, @unchecked Sendable {
     // Matches the existing image table name in GemLife_DB_rebuild.sqlite.
     static let schema = "GemHueImages"
@@ -18,9 +19,6 @@ final class GemHueImage: Model, @unchecked Sendable {
 
     @Parent(key: "HueID")
     var hue: GemHue
-
-    @Field(key: "Image")
-    var image: Data
 
     @Field(key: "MimeType")
     var mimeType: String

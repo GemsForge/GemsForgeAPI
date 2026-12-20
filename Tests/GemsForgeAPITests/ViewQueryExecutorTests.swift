@@ -19,6 +19,7 @@ final class ViewQueryExecutorTests: XCTestCase {
             app.migrations.add(CreateTableColumnDefinitions())
             app.migrations.add(CreateTrashEntries())
             app.migrations.add(CreateSchemaPageFixtures())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
         }) { app in
             guard let sql = app.db as? SQLDatabase else { return XCTFail("Expected SQLite SQL database.") }

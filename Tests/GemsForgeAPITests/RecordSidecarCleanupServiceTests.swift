@@ -17,6 +17,7 @@ final class RecordSidecarCleanupServiceTests: XCTestCase {
             app.migrations.add(CreateTableViews())
             app.migrations.add(CreateRecordPresentations())
             app.migrations.add(CreateRecordBodies())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
         }) { app in
             _ = try await self.seedSession(on: app.db, accountID: "account-a", hubID: "hub-a")

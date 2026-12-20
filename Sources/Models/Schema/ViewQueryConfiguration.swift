@@ -17,6 +17,8 @@ final class ViewQueryConfiguration: Model, @unchecked Sendable {
     @OptionalField(key: "BooleanOperator") var booleanOperator: String?
     @OptionalField(key: "Direction") var direction: String?
     @Field(key: "SortOrder") var sortOrder: Int
+    @OptionalField(key: "FieldKey") var fieldKey: String?
+    @OptionalField(key: "SourceID") var sourceID: String?
 
     init() {}
 
@@ -31,7 +33,9 @@ final class ViewQueryConfiguration: Model, @unchecked Sendable {
         value: String? = nil,
         booleanOperator: ViewQueryBooleanOperator? = nil,
         direction: ViewQuerySortDirection? = nil,
-        sortOrder: Int = 0
+        sortOrder: Int = 0,
+        fieldKey: String? = nil,
+        sourceID: String? = nil
     ) {
         self.id = id
         self.viewID = viewID
@@ -44,6 +48,8 @@ final class ViewQueryConfiguration: Model, @unchecked Sendable {
         self.booleanOperator = booleanOperator?.rawValue
         self.direction = direction?.rawValue
         self.sortOrder = sortOrder
+        self.fieldKey = fieldKey
+        self.sourceID = sourceID
     }
 
     var typedNodeType: ViewQueryNodeType? { ViewQueryNodeType(rawValue: nodeType) }
@@ -94,6 +100,7 @@ extension ViewQueryConfigurationResponse {
                   nodeType: nodeType, columnName: model.columnName,
                   comparisonOperator: comparisonOperator, valueType: valueType,
                   value: model.value, booleanOperator: booleanOperator,
-                  direction: direction, sortOrder: model.sortOrder)
+                  direction: direction, sortOrder: model.sortOrder,
+                  fieldKey: model.fieldKey, sourceID: model.sourceID)
     }
 }

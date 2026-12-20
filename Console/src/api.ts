@@ -339,6 +339,9 @@ export const api = {
     request<ServiceAccount>("/service-accounts", { method: "POST", body: JSON.stringify(payload) }),
   getServiceAccount: (serviceID: number, signal?: AbortSignal) =>
     request<ServiceAccount>(`/service-accounts/${serviceID}`, { signal }),
+  /** The one request that returns a service's full account number (#676); callers must not cache it. */
+  revealServiceAccountNumber: (serviceID: number) =>
+    request<ServiceAccount>(`/service-accounts/${serviceID}?reveal=accountNumber`, { cache: "no-store" }),
   patchServiceAccount: (serviceID: number, patch: Partial<ServiceAccount>) =>
     request<ServiceAccount>(`/service-accounts/${serviceID}`, {
       method: "PATCH",

@@ -41,7 +41,11 @@ struct HubOwnershipMigrationService: Sendable {
     private let database: any Database
     private let tables: [String]
 
-    init(database: any Database, tables: [String] = AddHubOwnershipFields.ownedTables) {
+    /// Every table whose rows belong to a hub. Tables a database doesn't have, or that have no
+    /// `HubID` yet, are left out when the service runs.
+    static let defaultTables = AddHubOwnershipFields.ownedTables + AddHubOwnershipToReferenceTables.tables
+
+    init(database: any Database, tables: [String] = HubOwnershipMigrationService.defaultTables) {
         self.database = database
         self.tables = tables
     }
@@ -72,12 +76,13 @@ struct HubOwnershipMigrationService: Sendable {
             guard let sql = transaction as? SQLDatabase else {
                 throw HubOwnershipMigrationError.unsupportedDatabase
             }
-            for table in self.tables {
+            let present = try await self.ownedTables(on: sql)
+            for table in present {
                 try await sql.raw(
                     "UPDATE \(ident: table) SET \"HubID\" = \(bind: hubID) WHERE \"HubID\" IS NULL"
                 ).run()
             }
-            if self.tables.contains(ServiceAccount.schema), self.tables.contains(ServiceLogoAsset.schema) {
+            if present.contains(ServiceAccount.schema), present.contains(ServiceLogoAsset.schema) {
                 try await ServiceAccountLogoFileMetadataBackfill().run(on: transaction)
             }
             return currentCounts
@@ -91,7 +96,7 @@ struct HubOwnershipMigrationService: Sendable {
             throw HubOwnershipMigrationError.unsupportedDatabase
         }
         var result: [String: Int] = [:]
-        for table in tables {
+        for table in try await ownedTables(on: sql) {
             let row = try await sql.raw(
                 "SELECT COUNT(*) AS \"rowCount\" FROM \(ident: table) WHERE \"HubID\" IS NULL"
             ).first()
@@ -99,5 +104,14 @@ struct HubOwnershipMigrationService: Sendable {
             result[table] = try row.decode(column: "rowCount", as: Int.self)
         }
         return result
+    }
+
+    /// The configured tables that exist in this database and have a `HubID` column.
+    private func ownedTables(on sql: any SQLDatabase) async throws -> [String] {
+        var present: [String] = []
+        for table in tables where try await AddHubOwnershipToReferenceTables.columns(of: table, on: sql)?.contains("HubID") == true {
+            present.append(table)
+        }
+        return present
     }
 }

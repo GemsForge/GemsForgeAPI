@@ -45,4 +45,6 @@ final class ClientToken: Model, @unchecked Sendable {
 enum ClientTokenScope: String, Codable, CaseIterable, Sendable {
     case notebooksRead = "notebooks:read"
     case notebooksWrite = "notebooks:write"
+    /// Read Spaces, Tables, Pages, Blocks, Views and sidebar pins, for the avatar app (#665).
+    case workspaceRead = "workspace:read"
 }
