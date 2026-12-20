@@ -43,6 +43,10 @@
 
 **Command:** `GemsForgeAPI workspace-move` copies `Domains` into `Spaces`, `ForgeKeeper` rows into `Pages` (description as a Text block), and gives each view a `ViewSource`. It never changes the old tables and is safe to run twice.
 
+**Titles and icons:** a registered table that still has its default title and no icon takes the title and icon saved on its views, including views saved under its Console alias (#697). The dry run lists these tables; a table you renamed or gave an icon is never touched.
+
+**Example:** DEV's `Transactions` table, registered as "Transactions" before #695, takes the title and icon saved on its `ExpenseTransaction` views.
+
 **Gates:** it is a dry run by default. `--apply` needs `--confirm-database-filename <name>` and `--owner-approved <env>`; PROD also needs `GEMLIFE_PROD_MIGRATION_ENABLED=true`. It backs up first, prints the backup's SHA-256 and records the run in the migration audit.
 
 **Example:**

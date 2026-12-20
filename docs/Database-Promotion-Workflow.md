@@ -91,7 +91,9 @@ No PROD approval is valid without a successful FIT rehearsal.
   default. Review its row counts, then run it with `--apply`,
   `--confirm-database-filename` and `--owner-approved <env>` in DEV, then FIT,
   then PROD. It backs up first and prints the backup's SHA-256; PROD also needs
-  `GEMLIFE_PROD_MIGRATION_ENABLED=true`. See [`Workspace.md`](Workspace.md).
+  `GEMLIFE_PROD_MIGRATION_ENABLED=true`. It also gives registered tables that
+  still have their default title and no icon the title and icon saved on their
+  views (#697), and lists them in the dry run. See [`Workspace.md`](Workspace.md).
 - **Table registry (#665):** outside that gate, the `RegisterBuiltInWorkspaceTables`
   migration, an owner's `GET /tables` and `POST /views` add missing `Tables`
   rows (and a "Workspace" space) and fill the new `TableID` columns. They only

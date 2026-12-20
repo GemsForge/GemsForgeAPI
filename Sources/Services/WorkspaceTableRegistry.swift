@@ -8,7 +8,8 @@ import SQLKit
 /// stable `TableID` and a Space. Title and icon come from the newest saved view's
 /// `WorkspaceState` (`title`, `tableIcon`), where the Console keeps them today, including views
 /// saved under the table's Console alias (#695). Running it again
-/// only adds what is missing; it never renames, moves or deletes a registered table.
+/// only adds what is missing; it never renames, moves or deletes a registered table. Only the
+/// approved `workspace-move` back-fills a registered table's untouched title and icon (#697).
 struct WorkspaceTableRegistry: Sendable {
     /// The Space new tables land in when a hub has none yet.
     static let defaultSpaceName = "Workspace"
@@ -54,6 +55,32 @@ struct WorkspaceTableRegistry: Sendable {
         }
         try await linkDefinitions(on: sql)
         return outcome
+    }
+
+    /// Gives registered tables that still have their default title and no icon the title and
+    /// icon saved on their views (#697), for tables registered before their saved presentation
+    /// was found. A table the owner renamed or gave an icon is left alone. Returns the physical
+    /// names it fills, sorted; with `write: false` it only reports them. `sync` never calls it:
+    /// it runs as part of the approved `workspace-move`.
+    @discardableResult
+    func backfillPresentation(on database: any Database, write: Bool) async throws -> [String] {
+        let untouched = try await WorkspaceTable.query(on: database).filter(\.$hubID == hubID).all()
+            .filter { $0.icon == nil && $0.title == Self.defaultTitle(for: $0.physicalName) }
+            .sorted { $0.physicalName < $1.physicalName }
+        guard !untouched.isEmpty else { return [] }
+        let presentation = try await savedPresentation(on: database)
+        var filled: [String] = []
+        for table in untouched {
+            guard let saved = presentation[table.physicalName] else { continue }
+            let title = saved.title ?? table.title
+            guard title != table.title || saved.icon != nil else { continue }
+            filled.append(table.physicalName)
+            guard write else { continue }
+            table.title = title
+            table.icon = saved.icon
+            try await table.save(on: database)
+        }
+        return filled
     }
 
     /// The hub's first Space, or a new "Workspace" Space when it has none.
