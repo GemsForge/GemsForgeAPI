@@ -134,6 +134,42 @@ final class WorkspaceSchemaTests: XCTestCase {
         }
     }
 
+    func testRegistryTakesTitleAndIconFromViewsSavedUnderTheConsoleAlias() async throws {
+        try await W.withProfileDatabase { app, _ in
+            try await AuthenticationAccount(id: "account-a").save(on: app.db)
+            try await Hub(id: "hub-a", accountID: "account-a").save(on: app.db)
+            try await TableView(hubID: "hub-a", tableName: "ExpenseTransaction", name: "Table", viewType: .table, isDefault: true,
+                                workspaceState: #"{"title":"Expense Tracker"}"#).save(on: app.db)
+            try await TableView(hubID: "hub-a", tableName: "ExpenseTransaction", name: "List", viewType: .list, isDefault: false,
+                                workspaceState: #"{"tableIcon":"Wallet"}"#).save(on: app.db)
+
+            try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: app.db)
+
+            let table = try await WorkspaceTable.query(on: app.db).filter(\.$hubID == "hub-a").filter(\.$physicalName == "Transactions").first()
+            let transactions = try XCTUnwrap(table)
+            XCTAssertEqual(transactions.title, "Expense Tracker")
+            XCTAssertEqual(transactions.icon, "Wallet")
+        }
+    }
+
+    func testRegistryKeepsTheTitleOfATableThatIsAlreadyRegistered() async throws {
+        try await W.withProfileDatabase { app, _ in
+            try await AuthenticationAccount(id: "account-a").save(on: app.db)
+            try await Hub(id: "hub-a", accountID: "account-a").save(on: app.db)
+            try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: app.db)
+            try await TableView(hubID: "hub-a", tableName: "ExpenseTransaction", name: "Table", viewType: .table, isDefault: true,
+                                workspaceState: #"{"title":"Expense Tracker","tableIcon":"Wallet"}"#).save(on: app.db)
+
+            let again = try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: app.db)
+
+            XCTAssertEqual(again.registered, [])
+            let table = try await WorkspaceTable.query(on: app.db).filter(\.$hubID == "hub-a").filter(\.$physicalName == "Transactions").first()
+            let transactions = try XCTUnwrap(table)
+            XCTAssertEqual(transactions.title, "Transactions")
+            XCTAssertNil(transactions.icon)
+        }
+    }
+
     func testDisplayFormatNeedsAPlainColumnWithoutOptions() async throws {
         try await W.withProfileDatabase { app, _ in
             try await AuthenticationAccount(id: "account-a").save(on: app.db)

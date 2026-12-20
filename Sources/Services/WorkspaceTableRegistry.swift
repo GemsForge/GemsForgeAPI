@@ -6,7 +6,8 @@ import SQLKit
 ///
 /// Every built-in record table and every user-created hub-owned table gets one row with a
 /// stable `TableID` and a Space. Title and icon come from the newest saved view's
-/// `WorkspaceState` (`title`, `tableIcon`), where the Console keeps them today. Running it again
+/// `WorkspaceState` (`title`, `tableIcon`), where the Console keeps them today, including views
+/// saved under the table's Console alias (#695). Running it again
 /// only adds what is missing; it never renames, moves or deletes a registered table.
 struct WorkspaceTableRegistry: Sendable {
     /// The Space new tables land in when a hub has none yet.
@@ -69,7 +70,8 @@ struct WorkspaceTableRegistry: Sendable {
         return (try space.requireID(), true)
     }
 
-    /// Title and icon per table from the newest view whose WorkspaceState names them.
+    /// Title and icon per physical table from the newest view whose WorkspaceState names them.
+    /// Views saved under a Console alias (`ExpenseTransaction`) count for their table (#695).
     private func savedPresentation(on database: any Database) async throws -> [String: (title: String?, icon: String?)] {
         let views = try await TableView.query(on: database)
             .filter(\.$hubID == hubID)
@@ -84,8 +86,9 @@ struct WorkspaceTableRegistry: Sendable {
             let icon = (state["tableIcon"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             guard title != nil || icon != nil else { continue }
             // Later (newer) views win, field by field.
-            let previous = result[view.tableName]
-            result[view.tableName] = (title ?? previous?.title, icon ?? previous?.icon)
+            let tableName = HubOwnedCustomTablePolicy.physicalTableName(for: view.tableName)
+            let previous = result[tableName]
+            result[tableName] = (title ?? previous?.title, icon ?? previous?.icon)
         }
         return result
     }
