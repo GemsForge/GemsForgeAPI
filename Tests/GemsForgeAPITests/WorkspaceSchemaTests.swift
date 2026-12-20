@@ -238,6 +238,54 @@ final class WorkspaceSchemaTests: XCTestCase {
         }
     }
 
+    func testMoveLinksViewsSavedUnderTheExpenseTrackerAliasToTransactions() async throws {
+        try await W.withProfileDatabase { app, sql in
+            try await AuthenticationAccount(id: "account-a").save(on: app.db)
+            try await Hub(id: "hub-a", accountID: "account-a").save(on: app.db)
+            for (name, type) in [("Table", TableViewType.table), ("List", .list), ("Gallery", .gallery)] {
+                try await TableView(hubID: "hub-a", tableName: "ExpenseTransaction", name: name, viewType: type, isDefault: type == .table).save(on: app.db)
+            }
+            try await TableColumnDefinition(hubID: "hub-a", tableName: "ExpenseTransaction", columnName: "Amount", propertyType: .plain, options: []).save(on: app.db)
+            // A second hub's alias rows link to its own Transactions table.
+            try await AuthenticationAccount(id: "account-b").save(on: app.db)
+            try await Hub(id: "hub-b", accountID: "account-b").save(on: app.db)
+            try await TableColumnDefinition(hubID: "hub-b", tableName: "ExpenseTransaction", columnName: "Amount", propertyType: .plain, options: []).save(on: app.db)
+
+            let previewReport = try await WorkspaceMoveService().run(on: app.db, dryRun: true)
+            let preview = try XCTUnwrap(previewReport.hubs.first)
+            XCTAssertEqual(preview.viewSourcesToCreate, 3)
+            XCTAssertEqual(preview.viewsWithoutTable, [])
+
+            let appliedReport = try await WorkspaceMoveService().run(on: app.db, dryRun: false)
+            let applied = try XCTUnwrap(appliedReport.hubs.first)
+            XCTAssertEqual(applied.viewSourcesToCreate, 3)
+            XCTAssertEqual(applied.viewsWithoutTable, [])
+            let registered = try await WorkspaceTable.query(on: app.db).filter(\.$hubID == "hub-a").filter(\.$physicalName == "Transactions").first()
+            let transactions = try XCTUnwrap(registered)
+            let sources = try await ViewSource.query(on: app.db).all()
+            XCTAssertEqual(sources.count, 3)
+            XCTAssertTrue(sources.allSatisfy { $0.tableID == transactions.id && $0.alias == "ExpenseTransaction" })
+            for hubID in ["hub-a", "hub-b"] {
+                let table = try await WorkspaceTable.query(on: app.db).filter(\.$hubID == hubID).filter(\.$physicalName == "Transactions").first()
+                let expected = try XCTUnwrap(table?.id)
+                let linked = try await sql.raw(#"SELECT "TableID" FROM "TableColumnDefinitions" WHERE "TableName" = 'ExpenseTransaction' AND "HubID" = \#(bind: hubID)"#)
+                    .first()?.decode(column: "TableID", as: String?.self)
+                XCTAssertEqual(linked, expected, hubID)
+            }
+
+            let againReport = try await WorkspaceMoveService().run(on: app.db, dryRun: true)
+            let again = try XCTUnwrap(againReport.hubs.first)
+            XCTAssertEqual(again.viewSourcesToCreate, 0)
+            XCTAssertEqual(again.viewsWithoutTable, [])
+        }
+    }
+
+    func testPhysicalTableNameMapsOnlyTheConsoleAlias() {
+        XCTAssertEqual(HubOwnedCustomTablePolicy.physicalTableName(for: "ExpenseTransaction"), "Transactions")
+        XCTAssertEqual(HubOwnedCustomTablePolicy.physicalTableName(for: "Transactions"), "Transactions")
+        XCTAssertEqual(HubOwnedCustomTablePolicy.physicalTableName(for: "HomeInventory"), "HomeInventory")
+    }
+
     func testMoveApplyNeedsTheOwnersApprovalForTheEnvironment() throws {
         func check(_ env: DatabaseEnvironment, _ file: String?, _ approved: String?, prodOptIn: Bool = false) throws {
             try WorkspaceMoveCommand.requireApproval(

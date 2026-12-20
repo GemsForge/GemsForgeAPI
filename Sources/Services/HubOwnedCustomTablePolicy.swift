@@ -12,6 +12,15 @@ enum HubOwnedCustomTablePolicy {
     /// Keep these available to CSV import while preventing duplicate generic pages.
     static let tablesWithDedicatedCollections: Set<String> = ["Transactions"]
 
+    /// Saved table names the Console uses in place of a physical table's name (#693). Views,
+    /// presentations and definitions may be saved under the alias; the data lives in the table.
+    static let savedTableNameAliases: [String: String] = ["ExpenseTransaction": "Transactions"]
+
+    /// The physical SQLite table a saved table name refers to: the alias's table, or the name itself.
+    static func physicalTableName(for savedName: String) -> String {
+        savedTableNameAliases[savedName] ?? savedName
+    }
+
     static let protectedTables: Set<String> = [
         "Hubs", "Accounts", "AccountIdentities", "AuthenticationSessions", "AppleAccounts",
         "AppleAuthChallenges", "TableViews", "ViewColumnConfigurations", "ViewQueryConfigurations",

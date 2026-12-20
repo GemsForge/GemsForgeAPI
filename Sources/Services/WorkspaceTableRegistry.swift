@@ -90,7 +90,8 @@ struct WorkspaceTableRegistry: Sendable {
         return result
     }
 
-    /// Fills `TableID` on this hub's column definitions, property definitions and record bodies.
+    /// Fills `TableID` on this hub's column definitions, property definitions and record bodies,
+    /// including rows saved under a table's Console alias.
     private func linkDefinitions(on sql: any SQLDatabase) async throws {
         for table in ["TableColumnDefinitions", "TablePropertyDefinitions", "RecordBodies"]
             where try await WorkspaceSchemaSQL.columnExists("TableID", in: table, on: sql) {
@@ -101,6 +102,15 @@ struct WorkspaceTableRegistry: Sendable {
                 )
                 WHERE "TableID" IS NULL AND "HubID" = \(bind: hubID)
                 """).run()
+            for (alias, physicalName) in HubOwnedCustomTablePolicy.savedTableNameAliases.sorted(by: { $0.key < $1.key }) {
+                try await sql.raw("""
+                    UPDATE \(ident: table) SET "TableID" = (
+                        SELECT "Tables"."TableID" FROM "Tables"
+                        WHERE "Tables"."HubID" = \(ident: table)."HubID" AND "Tables"."PhysicalName" = \(bind: physicalName)
+                    )
+                    WHERE "TableID" IS NULL AND "HubID" = \(bind: hubID) AND "TableName" = \(bind: alias)
+                    """).run()
+            }
         }
     }
 
