@@ -8,7 +8,8 @@ import SQLKit
 /// stable `TableID` and a Space. Title and icon come from the newest saved view's
 /// `WorkspaceState` (`title`, `tableIcon`), where the Console keeps them today, including views
 /// saved under the table's Console alias (#695). Running it again
-/// only adds what is missing; it never renames, moves or deletes a registered table.
+/// only adds what is missing; it never renames, moves or deletes a registered table. Only the
+/// approved `workspace-move` back-fills a registered table's untouched title and icon (#697).
 struct WorkspaceTableRegistry: Sendable {
     /// The Space new tables land in when a hub has none yet.
     static let defaultSpaceName = "Workspace"
