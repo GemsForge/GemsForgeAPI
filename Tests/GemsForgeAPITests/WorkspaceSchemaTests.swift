@@ -342,6 +342,8 @@ final class WorkspaceSchemaTests: XCTestCase {
             let education = try await table("Education")
             education.icon = "Book"
             try await education.save(on: app.db)
+            // Saved presentation that matches the defaults: nothing to fill.
+            try await view("Employment", "Table", #"{"title":"Employment"}"#)
             let registry = WorkspaceTableRegistry(hubID: "hub-a")
 
             let preview = try await registry.backfillPresentation(on: app.db, write: false)
