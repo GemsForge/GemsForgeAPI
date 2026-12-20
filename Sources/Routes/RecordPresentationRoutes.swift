@@ -90,7 +90,7 @@ func validateOwnedHubRecord(
     hubID: String,
     database: any Database
 ) async throws {
-    let physicalTableName = tableName == "ExpenseTransaction" ? "Transactions" : tableName
+    let physicalTableName = HubOwnedCustomTablePolicy.physicalTableName(for: tableName)
     guard AddHubOwnershipFields.ownedTables.contains(physicalTableName) else {
         throw Abort(.notFound, reason: "The record is unavailable in this Hub.")
     }
@@ -139,7 +139,7 @@ func validatePresentationRecord(
     hubID: String,
     database: any Database
 ) async throws {
-    let physicalTableName = tableName == "ExpenseTransaction" ? "Transactions" : tableName
+    let physicalTableName = HubOwnedCustomTablePolicy.physicalTableName(for: tableName)
     if AddHubOwnershipFields.ownedTables.contains(physicalTableName) {
         try await validateOwnedHubRecord(tableName: tableName, recordID: recordID, hubID: hubID, database: database)
         return
