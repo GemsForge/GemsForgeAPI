@@ -210,17 +210,17 @@ Use these established types:
 - `chore` — maintenance and tooling.
 
 Install local push blocking with `node Scripts/install-git-hooks.mjs`.
-The GitHub **Commit policy** Action uses the same validator and checks PR
-titles for squash merging. See [Commit-Policy.md](Commit-Policy.md) for setup,
+The GitHub **Commit policy** Action runs the shared GemsForge/.github
+validator, which follows the same rule, and checks PR titles for squash merging. See [Commit-Policy.md](Commit-Policy.md) for setup,
 legacy history, merge/revert rules, and required-check configuration.
 
 Examples:
 
 ```text
-feat(crud): #34 add expense tracker model
-docs(database): #48 clarify local database configuration
-test(service): #34 cover transaction persistence
-chore(ui): #35 organize testing console
+feat(crud): GLIFE-34 add expense tracker model
+docs(database): GLIFE-48 clarify local database configuration
+test(service): GLIFE-34 cover transaction persistence
+chore(ui): GLIFE-35 organize testing console
 ```
 
 The expected sequence is:
