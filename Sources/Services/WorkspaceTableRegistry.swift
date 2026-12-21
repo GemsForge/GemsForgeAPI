@@ -5,11 +5,12 @@ import SQLKit
 /// Keeps the `Tables` registry in step with the SQLite tables a hub can use (#665).
 ///
 /// Every built-in record table and every user-created hub-owned table gets one row with a
-/// stable `TableID` and a Space. Title and icon come from the newest saved view's
-/// `WorkspaceState` (`title`, `tableIcon`), where the Console keeps them today, including views
-/// saved under the table's Console alias (#695). Running it again
-/// only adds what is missing; it never renames, moves or deletes a registered table. Only the
-/// approved `workspace-move` back-fills a registered table's untouched title and icon (#697).
+/// stable `TableID` and a Space. The registry is the only home of a table's title and icon:
+/// the Console reads them from `GET /tables` and saves them with `PATCH /tables/:id` (#710).
+/// A new row starts with the title and icon saved on the table's views before #710 (including
+/// views saved under its Console alias, #695), or its default title. Running it again only adds
+/// what is missing; it never renames, moves or deletes a registered table. Only the approved
+/// `workspace-move` copies saved titles and icons into rows that already exist (#697, #710).
 struct WorkspaceTableRegistry: Sendable {
     /// The Space new tables land in when a hub has none yet.
     static let defaultSpaceName = "Workspace"
@@ -57,30 +58,50 @@ struct WorkspaceTableRegistry: Sendable {
         return outcome
     }
 
-    /// Gives registered tables that still have their default title and no icon the title and
-    /// icon saved on their views (#697), for tables registered before their saved presentation
-    /// was found. A table the owner renamed or gave an icon is left alone. Returns the physical
-    /// names it fills, sorted; with `write: false` it only reports them. `sync` never calls it:
-    /// it runs as part of the approved `workspace-move`.
+    /// One table whose registry title or icon the presentation copy changes (#697, #710).
+    struct PresentationChange: Codable, Sendable, Equatable {
+        let physicalName: String
+        let oldTitle: String
+        let newTitle: String
+        let oldIcon: String?
+        let newIcon: String?
+    }
+
+    /// Copies the title and icon saved on a table's views into its registry row (#710). Before
+    /// #710 the Console kept them only in `TableViews.WorkspaceState`, so the newest saved value
+    /// is the owner's latest choice. A saved value is copied when it was saved after the
+    /// registry row last changed, or when the row is untouched (default title, no icon: #697).
+    /// A title or icon set in the registry after the view was saved (`PATCH /tables/:id`, which
+    /// the Console uses from #710) is never overwritten by an older view, so running it again is
+    /// safe. A table with no saved title keeps its registry title. Returns the changes, sorted by
+    /// physical name; with `write: false` it only reports them. `sync` never calls it: it runs as
+    /// part of the approved `workspace-move`.
     @discardableResult
-    func backfillPresentation(on database: any Database, write: Bool) async throws -> [String] {
-        let untouched = try await WorkspaceTable.query(on: database).filter(\.$hubID == hubID).all()
-            .filter { $0.icon == nil && $0.title == Self.defaultTitle(for: $0.physicalName) }
+    func copyPresentation(on database: any Database, write: Bool) async throws -> [PresentationChange] {
+        let tables = try await WorkspaceTable.query(on: database).filter(\.$hubID == hubID).all()
             .sorted { $0.physicalName < $1.physicalName }
-        guard !untouched.isEmpty else { return [] }
+        guard !tables.isEmpty else { return [] }
         let presentation = try await savedPresentation(on: database)
-        var filled: [String] = []
-        for table in untouched {
+        var changes: [PresentationChange] = []
+        for table in tables {
             guard let saved = presentation[table.physicalName] else { continue }
-            let title = saved.title ?? table.title
-            guard title != table.title || saved.icon != nil else { continue }
-            filled.append(table.physicalName)
+            let untouched = table.icon == nil && Self.isDefaultTitle(table.title, for: table.physicalName)
+            let copies = { (savedAt: Date?) -> Bool in
+                guard !untouched, let changedAt = table.updatedAt, let savedAt else { return true }
+                return savedAt > changedAt
+            }
+            var title = table.title
+            var icon = table.icon
+            if let savedTitle = saved.title, copies(saved.titleSavedAt) { title = savedTitle }
+            if let savedIcon = saved.icon, copies(saved.iconSavedAt) { icon = savedIcon }
+            guard title != table.title || icon != table.icon else { continue }
+            changes.append(PresentationChange(physicalName: table.physicalName, oldTitle: table.title, newTitle: title, oldIcon: table.icon, newIcon: icon))
             guard write else { continue }
             table.title = title
-            table.icon = saved.icon
+            table.icon = icon
             try await table.save(on: database)
         }
-        return filled
+        return changes
     }
 
     /// The hub's first Space, or a new "Workspace" Space when it has none.
@@ -97,15 +118,24 @@ struct WorkspaceTableRegistry: Sendable {
         return (try space.requireID(), true)
     }
 
+    /// What a table's views saved, field by field, with when the view holding each was saved.
+    struct SavedPresentation: Sendable, Equatable {
+        var title: String?
+        var titleSavedAt: Date?
+        var icon: String?
+        var iconSavedAt: Date?
+    }
+
     /// Title and icon per physical table from the newest view whose WorkspaceState names them.
     /// Views saved under a Console alias (`ExpenseTransaction`) count for their table (#695).
-    private func savedPresentation(on database: any Database) async throws -> [String: (title: String?, icon: String?)] {
+    /// The Console stops writing them from #710; views saved before then still hold them.
+    private func savedPresentation(on database: any Database) async throws -> [String: SavedPresentation] {
         let views = try await TableView.query(on: database)
             .filter(\.$hubID == hubID)
             .filter(\.$workspaceState != nil)
             .sort(\.$updatedAt, .ascending)
             .all()
-        var result: [String: (title: String?, icon: String?)] = [:]
+        var result: [String: SavedPresentation] = [:]
         for view in views {
             guard let data = view.workspaceState?.data(using: .utf8),
                   let state = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
@@ -114,8 +144,10 @@ struct WorkspaceTableRegistry: Sendable {
             guard title != nil || icon != nil else { continue }
             // Later (newer) views win, field by field.
             let tableName = HubOwnedCustomTablePolicy.physicalTableName(for: view.tableName)
-            let previous = result[tableName]
-            result[tableName] = (title ?? previous?.title, icon ?? previous?.icon)
+            var saved = result[tableName] ?? SavedPresentation()
+            if let title { saved.title = title; saved.titleSavedAt = view.updatedAt }
+            if let icon { saved.icon = icon; saved.iconSavedAt = view.updatedAt }
+            result[tableName] = saved
         }
         return result
     }
@@ -142,6 +174,11 @@ struct WorkspaceTableRegistry: Sendable {
                     """).run()
             }
         }
+    }
+
+    /// Whether `title` is a title the registry gave the table itself, not one the owner chose.
+    static func isDefaultTitle(_ title: String, for physicalName: String) -> Bool {
+        title == defaultTitle(for: physicalName)
     }
 
     /// `HomeInventory` → "Home Inventory", `GemHueImages` → "Gem Hue Images".
