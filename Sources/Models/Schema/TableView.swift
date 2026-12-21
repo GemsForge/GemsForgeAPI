@@ -84,6 +84,14 @@ extension TableView {
         if incoming != nil || next != workspaceState { workspaceState = next }
     }
 
+    /// Like `keepPresentationSaveTimes(replacingWorkspaceStateWith:)` for a caller that changed
+    /// this instance itself: `stored` and `savedAt` are the row's state and save time as read
+    /// before the change, and this instance's state is the new one.
+    func keepPresentationSaveTimes(of stored: String?, savedAt: Date?) {
+        let next = Self.workspaceState(keepingPresentationOf: stored, savedAt: savedAt, in: workspaceState)
+        if next != workspaceState { workspaceState = next }
+    }
+
     /// The state to store: `incoming`, or the stored state when there is none, with each old
     /// `title`/`tableIcon` of `stored` and its save time (the carried one, else `savedAt`).
     /// A key `incoming` leaves out is copied from `stored`; a key it sends with the same value

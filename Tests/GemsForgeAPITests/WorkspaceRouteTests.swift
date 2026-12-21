@@ -271,6 +271,26 @@ final class WorkspaceRouteTests: XCTestCase {
             let again = try await WorkspaceTableRegistry(hubID: "hub-a").copyPresentation(on: app.db, write: false)
             XCTAssertEqual(again.filter { $0.physicalName == "Addresses" }, [])
 
+            // Each route records the time itself, not only after /default did.
+            try await oldState(second.view.viewID, #"{"title":"Homes"}"#)
+            _ = try await R.send(app, .PUT, "views/\(second.view.viewID)", token: a, body: rename, expect: .ok, as: WorkspaceViewResponse.self)
+            try await expectState(second.view.viewID, ["title": "Homes", "titleSavedAt": earlyText])
+            try await oldState(board.view.viewID, #"{"tableIcon":"House"}"#)
+            _ = try await R.send(app, .PUT, "table-views/Addresses/Board/workspace-state", token: a,
+                                 body: TableViewWorkspaceStateRequest(workspaceState: #"{"query":"z"}"#), expect: .ok, as: TableViewResponse.self)
+            try await expectState(board.view.viewID, ["tableIcon": "House", "tableIconSavedAt": earlyText, "query": "z"])
+
+            // TableViewService keeps them too, for the view it saves and the default it demotes.
+            try await oldState(board.view.viewID, #"{"tableIcon":"House"}"#)
+            try await oldState(second.view.viewID, #"{"title":"Homes"}"#)
+            let service = TableViewService(database: app.db)
+            let found = try await TableView.find(board.view.viewID, on: app.db)
+            let promoted = try XCTUnwrap(found)
+            promoted.name = "Status"
+            try await service.update(promoted, isDefault: true)
+            try await expectState(board.view.viewID, ["tableIcon": "House", "tableIconSavedAt": earlyText])
+            try await expectState(second.view.viewID, ["title": "Homes", "titleSavedAt": earlyText])
+
             // A different title is a new save: it is stored as sent, with no old time.
             _ = try await R.send(app, .PUT, "views/\(second.view.viewID)", token: a,
                                  body: ViewUpdateRequest(name: "Cities", columns: [], queries: [], workspaceState: #"{"title":"Mine"}"#), expect: .ok, as: WorkspaceViewResponse.self)
