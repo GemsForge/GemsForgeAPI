@@ -100,26 +100,31 @@ stop_port_listener() {
   done
 }
 
+# Prints a status line. Once the terminal or pipe is gone (a closed tab, or a reader stopped by the same Ctrl-C), the
+# write fails; the rest of the output then goes to /dev/null so cleanup still runs to the end (#724).
+say() { printf "%s\n" "$*" 2>/dev/null || exec >/dev/null 2>&1; }
+
 # Stops everything this script started. Takes the exit status to use, or keeps the last command's.
 cleanup() {
   local exit_code=$?
   if [[ "$#" -gt 0 ]]; then exit_code="$1"; fi
-  # Ignore further stop signals, so a second Ctrl-C can't cut the cleanup short.
-  trap '' INT TERM HUP
+  # A failed step must not end the cleanup early, and further stop signals (or a closed pipe) can't cut it short.
+  set +e
+  trap '' INT TERM HUP PIPE
   trap - EXIT
 
   if [[ -n "$host_pid" ]]; then
-    echo "Stopping GemLifeHost (pid $host_pid)…"
+    say "Stopping GemLifeHost (pid $host_pid)…"
     stop_process_tree "$host_pid"
   fi
 
   if [[ -n "$console_pid" ]]; then
-    echo "Stopping Gem Life Console (pid $console_pid)…"
+    say "Stopping Gem Life Console (pid $console_pid)…"
     stop_process_tree "$console_pid"
   fi
 
   if [[ -n "$api_pid" ]]; then
-    echo "Stopping GemsForgeAPI (pid $api_pid)…"
+    say "Stopping GemsForgeAPI (pid $api_pid)…"
     stop_process_tree "$api_pid"
   fi
 
