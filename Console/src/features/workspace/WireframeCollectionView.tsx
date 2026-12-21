@@ -57,12 +57,14 @@ import {
   useSaveTableViewWorkspaceStateMutation,
   useTableViewsQuery,
 } from "../../data/presentationQueries";
+import { useRegistryTable, useUpdateTableMutation } from "../../data/tableRegistryQueries";
 import { useRecordBodyExcerptsQuery } from "../../data/recordBodyQueries";
 import { buildSchemaPageQuery } from "../schema/serverQuery";
 
 export type WireframeRecord = { id: string };
+// A view's saved state. A table's title and icon live in the table registry (#710); views saved
+// before then also hold `title` and `tableIcon`, which are ignored and no longer written.
 type WireframeWorkspaceState = {
-  title?: string;
   description?: string;
   activeViewId?: "table" | "list" | "gallery";
   selectedRecordId?: string | null;
@@ -76,7 +78,6 @@ type WireframeWorkspaceState = {
   groupBy?: string;
   pageIndex?: number;
   pageSize?: number;
-  tableIcon?: string;
   propertyIcons?: Record<string, string>;
   propertyTypes?: Record<string, string>;
   propertySelectOptions?: Record<string, string[]>;
@@ -162,19 +163,12 @@ export function WireframeCollectionView<T extends WireframeRecord>({
   const location = useLocation();
   const navigate = useNavigate();
   const recordPageID = location.pathname.match(/\/record\/([^/]+)$/)?.[1];
-  const tableIconStorageKey = `gemsforge:table-icon:${config.tableName ?? config.title}`;
   const [view, setView] = useState<"table" | "list" | "gallery">("gallery");
-  const [tableTitle, setTableTitle] = useState(config.title);
   const [tableDescription, setTableDescription] = useState(config.description);
   const [mobileViewMenuOpen, setMobileViewMenuOpen] = useState(false);
   const [galleryCardSize, setGalleryCardSize] = useState<GalleryCardSize>("small");
   const [galleryFillMedia, setGalleryFillMedia] = useState(true);
   const [galleryImageSelection, setGalleryImageSelection] = useState("__canvas");
-  const [tableIcon, setTableIcon] = useState(() => {
-    if (typeof window === "undefined") return "Folder";
-    return window.localStorage.getItem(tableIconStorageKey) || "Folder";
-  });
-  const tableIconDirty = useRef(false);
   const [propertyIcons, setPropertyIcons] = useState<Record<string, string>>({});
   const [propertyTypes, setPropertyTypes] = useState<Record<string, string>>({});
   const [propertySelectOptions, setPropertySelectOptions] = useState<Record<string, string[]>>({});
@@ -209,6 +203,26 @@ export function WireframeCollectionView<T extends WireframeRecord>({
   const propertyDetailsDialogRef = useRef<HTMLElement | null>(null);
   const propertyDetailsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const presentationTableName = config.tableName ?? config.title;
+  // The table's title and icon come from its registry row (#710), found through the Console alias.
+  const registryTable = useRegistryTable(presentationTableName);
+  const updateTable = useUpdateTableMutation();
+  const [tablePresentationError, setTablePresentationError] = useState<string | null>(null);
+  const tableTitle = registryTable?.title ?? config.title;
+  const tableIcon = registryTable?.icon ?? "Folder";
+  const saveTablePresentation = registryTable
+    ? (patch: { title?: string; icon?: string }) => {
+        setTablePresentationError(null);
+        updateTable.mutate(
+          { tableID: registryTable.tableID, patch },
+          {
+            onError: (error) =>
+              setTablePresentationError(
+                `Couldn't save the table's ${patch.title !== undefined ? "title" : "icon"}: ${error instanceof Error ? error.message : String(error)}`,
+              ),
+          },
+        );
+      }
+    : undefined;
   const serverRequest = useMemo(() => {
     const filterColumn =
       (config.properties ?? []).find((property) => /status/i.test(property.id))?.sourceField ??
@@ -326,7 +340,6 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     // Applying persisted values causes several state updates. Do not let the
     // save effect write the component defaults while those updates settle.
     skipWorkspaceSaveOnce.current = true;
-    if (typeof state.title === "string") setTableTitle(state.title);
     if (typeof state.description === "string") setTableDescription(state.description);
     if (state.activeViewId) setView(state.activeViewId);
     if (state.selectedRecordId) pendingSelectedID.current = state.selectedRecordId;
@@ -340,10 +353,6 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     if (typeof state.groupBy === "string") setGroupBy(state.groupBy);
     if (typeof state.pageIndex === "number") setPageIndex(state.pageIndex);
     if (typeof state.pageSize === "number") setPageSize(state.pageSize);
-    if (typeof state.tableIcon === "string" && !tableIconDirty.current) {
-      setTableIcon(state.tableIcon);
-      window.localStorage.setItem(tableIconStorageKey, state.tableIcon);
-    }
     if (state.propertyIcons && typeof state.propertyIcons === "object") {
       setPropertyIcons(
         Object.fromEntries(
@@ -394,7 +403,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
       ]);
     }
     setWorkspaceReady(true);
-  }, [savedViewsQuery.data, savedViewsQuery.isSuccess, presentationTableName, tableIconStorageKey]);
+  }, [savedViewsQuery.data, savedViewsQuery.isSuccess, presentationTableName]);
   useEffect(() => {
     const pendingID = pendingSelectedID.current;
     if (!pendingID) return;
@@ -413,7 +422,6 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     setWorkspaceSelectionRevision((revision) => revision + 1);
   }, [activeRecords, savedViewsQuery.isSuccess, compactInspector]);
   const workspaceStateSnapshot: WireframeWorkspaceState = {
-    title: tableTitle,
     description: tableDescription,
     activeViewId: view,
     selectedRecordId: workspaceSelectedID,
@@ -427,7 +435,6 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     groupBy,
     pageIndex,
     pageSize,
-    tableIcon,
     propertyIcons,
     ...(config.onSaveColumnDefinition ? {} : { propertyTypes, propertySelectOptions }),
     dateConfigurations,
@@ -499,11 +506,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
   const selectedCover = selected ? (config.cover?.(selected) ?? storedCovers[selected.id]) : undefined;
   const selectedEmoji = selected ? (storedEmojis[selected.id] ?? config.recordEmoji ?? null) : null;
   const TableIcon = getPropertyIconByName(tableIcon).icon;
-  const updateTableIcon = (value: string) => {
-    tableIconDirty.current = true;
-    setTableIcon(value);
-    window.localStorage.setItem(tableIconStorageKey, value);
-  };
+  const updateTableIcon = saveTablePresentation ? (icon: string) => saveTablePresentation({ icon }) : undefined;
   const persistPresentation = async (record: T, update: Partial<StoredPresentation>) => {
     const existing = storedPresentations[record.id] ?? { cover: null, emoji: null };
     const next: StoredPresentation = { ...existing, ...update };
@@ -911,9 +914,14 @@ export function WireframeCollectionView<T extends WireframeRecord>({
           domainHue={config.domainHue}
           recordCount={sortedRecords.length}
           tableIcon={<TableIcon size={20} aria-hidden="true" />}
-          onTitleChange={workspaceReady ? setTableTitle : undefined}
+          onTitleChange={saveTablePresentation ? (title) => saveTablePresentation({ title }) : undefined}
           onDescriptionChange={workspaceReady ? setTableDescription : undefined}
         >
+          {tablePresentationError ? (
+            <p className="wireframe-system-error" role="alert">
+              {tablePresentationError}
+            </p>
+          ) : null}
           <div className="demo-toolbar">
             <div className="demo-view-tabs" role="tablist" aria-label={`${tableTitle} view mode`}>
               {(["table", "list", "gallery"] as const).map((mode) => (
