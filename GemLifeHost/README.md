@@ -49,7 +49,7 @@ nothing until you rebuild from `master` and relaunch.
 
 **Steps, in order:**
 
-1. **Quit the app.** Close the running Gem Life host so its API stops.
+1. **Quit the app.** Close the Gem Life window (or press Cmd-Q): the host quits and its API stops.
 2. **Check out `master`.** From the repository root: `git switch master` and
    `git pull --ff-only`. Never build production from `staging` or a story branch.
 3. **Build.** `node Scripts/build-gem-life.mjs`.
