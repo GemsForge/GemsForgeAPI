@@ -176,13 +176,22 @@ struct WorkspaceTableRegistry: Sendable {
         }
     }
 
+    /// Built-in tables the Console names differently from their physical name. A new registry
+    /// row starts with this title, so the registry shows what the Console always showed (#710).
+    static let builtInTitles: [String: String] = ["Transactions": "Expense Tracker", "Services": "Service Catalog"]
+
+    /// The title a new registry row starts with: the built-in title, or the generated one.
+    static func defaultTitle(for physicalName: String) -> String {
+        builtInTitles[physicalName] ?? generatedTitle(for: physicalName)
+    }
+
     /// Whether `title` is a title the registry gave the table itself, not one the owner chose.
     static func isDefaultTitle(_ title: String, for physicalName: String) -> Bool {
-        title == defaultTitle(for: physicalName)
+        title == defaultTitle(for: physicalName) || title == generatedTitle(for: physicalName)
     }
 
     /// `HomeInventory` → "Home Inventory", `GemHueImages` → "Gem Hue Images".
-    static func defaultTitle(for physicalName: String) -> String {
+    static func generatedTitle(for physicalName: String) -> String {
         var words: [String] = []
         var current = ""
         for character in physicalName {
