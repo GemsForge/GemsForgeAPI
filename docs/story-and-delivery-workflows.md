@@ -23,7 +23,8 @@ An explicit issue supplied with a PR must agree with its working issue.
 PR creation and merging remain separate, authorized steps.
 
 Commits and proposed squash-merge PR titles must follow
-`type(scope): #issue short imperative description`. The **Commit policy**
+`type(scope): GLIFE-issue short imperative description` (`#issue` passes
+until 2027-01-01). The **Commit policy**
 Action and installed local pre-push hook check the same rules. See
 [Commit policy enforcement](../docs/Commit-Policy.md). An Action cannot stop
 a transfer that has already reached GitHub.
@@ -183,7 +184,7 @@ The existing repository rules remain authoritative. The issue is the source of t
 
 ### Story and delivery format
 
-Stories include Story, Outcome, Acceptance criteria, Verification, Delivery checks, and Relationships sections. Branches use <type>/<issue-number>-<short-description>. Commit and PR titles use type(scope): #issue-number short imperative description.
+Stories include Story, Outcome, Acceptance criteria, Verification, Delivery checks, and Relationships sections. Branches use <type>/<issue-number>-<short-description>. Commit and PR titles use type(scope): GLIFE-issue-number short imperative description.
 
 Approved commit types: feat, fix, refactor, test, docs, chore. Approved chore scopes: ci, deps, build. `docs` is a type, not a scope. Existing labels only are used; automation creates no labels.
 
