@@ -16,6 +16,7 @@ const repositoryRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const consolePort = 4173;
 let launcherBinary;
 const roots = [];
+const runs = [];
 
 before(() => {
   launcherBinary = process.env.GEM_LIFE_LAUNCHER;
@@ -25,7 +26,9 @@ before(() => {
   launcherBinary = join(binPath, "GemLife");
 });
 
+// A failed case can leave the launcher, the script or a stub running: stop them all before removing the folders.
 after(() => {
+  for (const run of runs) for (const pid of run.pids) stop(pid);
   for (const root of roots) {
     for (const pid of recordedPids(root)) stop(pid);
     rmSync(root, { recursive: true, force: true });
@@ -169,19 +172,26 @@ async function startGemLife({ production, env = {} }) {
   child.stderr.on("data", (chunk) => (output += chunk));
   const exited = new Promise((resolve) => child.on("exit", (code, signal) => resolve({ code, signal })));
   await waitFor(() => existsSync(join(root, "pids/host.pid")), "the host to start");
+  const run = { root, child, exited, apiPort, production, pids: [child.pid], output: () => output };
+  runs.push(run);
   const script = execFileSync("pgrep", ["-P", String(child.pid)], { encoding: "utf8" }).trim().split("\n").map(Number);
-  return { root, child, exited, apiPort, pids: [child.pid, ...script, ...recordedPids(root)], output: () => output };
+  run.pids.push(...script, ...recordedPids(root));
+  return run;
 }
 
 async function assertAllStopped(run) {
   await waitFor(() => run.pids.every((pid) => !isAlive(pid)), `every process to stop (${run.pids.join(", ")})`, 10_000);
   assert.equal(await portIsFree(run.apiPort), true, `port ${run.apiPort} is still in use`);
+  if (!run.production) assert.equal(await portIsFree(consolePort), true, `Console port ${consolePort} is still in use`);
 }
 
-for (const production of [true, false]) {
-  const mode = production ? "production" : "dev";
-  const skip = !production && !(await portIsFree(consolePort)) && `port ${consolePort} is in use, so the dev Console stub can't start`;
+const consoleBusy = !(await portIsFree(consolePort));
+const modes = [
+  { mode: "production", production: true, skip: false },
+  { mode: "dev", production: false, skip: consoleBusy && `port ${consolePort} is in use, so the dev Console stub can't start` },
+];
 
+for (const { mode, production, skip } of modes) {
   test(`${mode}: Ctrl-C stops the launcher, ${production ? "API and host" : "API, Console and host"}`, { skip }, async () => {
     const run = await startGemLife({ production });
     process.kill(-run.child.pid, "SIGINT");
@@ -189,16 +199,40 @@ for (const production of [true, false]) {
     assert.match(run.output(), /Stopping GemLifeHost/);
     await assertAllStopped(run);
   });
-}
 
-for (const [signal, code] of [["SIGTERM", 143], ["SIGHUP", 129]]) {
-  test(`production: ${signal} on GemLife stops everything`, async () => {
-    const run = await startGemLife({ production: true });
-    process.kill(run.child.pid, signal);
-    assert.deepEqual(await run.exited, { code, signal: null }, run.output());
+  test(`${mode}: SIGTERM on GemLife stops everything`, { skip }, async () => {
+    const run = await startGemLife({ production });
+    process.kill(run.child.pid, "SIGTERM");
+    assert.deepEqual(await run.exited, { code: 143, signal: null }, run.output());
+    await assertAllStopped(run);
+  });
+
+  test(`${mode}: closing the host window still stops everything else`, { skip }, async () => {
+    const run = await startGemLife({ production, env: { FAKE_HOST_EXIT_MS: "1500" } });
+    assert.deepEqual(await run.exited, { code: 0, signal: null }, run.output());
     await assertAllStopped(run);
   });
 }
+
+test("production: SIGHUP on GemLife stops everything", async () => {
+  const run = await startGemLife({ production: true });
+  process.kill(run.child.pid, "SIGHUP");
+  assert.deepEqual(await run.exited, { code: 129, signal: null }, run.output());
+  await assertAllStopped(run);
+});
+
+// A closed terminal tab, or a reader such as tee stopped by the same Ctrl-C, makes every write fail. The cleanup's
+// status lines must not end it before everything is stopped.
+test("production: Ctrl-C with the output already closed still stops everything", async () => {
+  const run = await startGemLife({ production: true });
+  run.child.stdout.destroy();
+  run.child.stderr.destroy();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  process.kill(-run.child.pid, "SIGINT");
+  await run.exited;
+  await assertAllStopped(run);
+  assert.equal(existsSync(join(run.root, ".build/gemlife-api-port")), false, "the port file was left behind");
+});
 
 test("production: a second Ctrl-C during cleanup still stops everything", async () => {
   const run = await startGemLife({ production: true, env: { FAKE_HOST_STOP_MS: "800" } });
@@ -206,11 +240,5 @@ test("production: a second Ctrl-C during cleanup still stops everything", async 
   await new Promise((resolve) => setTimeout(resolve, 200));
   process.kill(-run.child.pid, "SIGINT");
   assert.deepEqual(await run.exited, { code: 130, signal: null }, run.output());
-  await assertAllStopped(run);
-});
-
-test("production: closing the host window still stops the API", async () => {
-  const run = await startGemLife({ production: true, env: { FAKE_HOST_EXIT_MS: "1500" } });
-  assert.deepEqual(await run.exited, { code: 0, signal: null }, run.output());
   await assertAllStopped(run);
 });
