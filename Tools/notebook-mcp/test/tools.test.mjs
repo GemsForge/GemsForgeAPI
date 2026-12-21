@@ -33,7 +33,7 @@ describe("tools/list", () => {
 
 describe("list_notebooks", () => {
   test("GETs /notebooks and returns the notebooks", async () => {
-    const notebooks = [{ key: "ai-workspace-suite", title: "AI workspace suite", counts: { slots: 1, open: 1, proposed: 0, decided: 0 } }];
+    const notebooks = [{ key: "ai-workspace-suite", title: "AI workspace suite", counts: { slots: 1, blocked: 0, open: 1, proposed: 0, decided: 0 } }];
     const harness = testBridge({ routes: { "GET /notebooks": { status: 200, body: notebooks } } });
     const result = await harness.call("list_notebooks", {});
     assert.equal(result.isError, false);
@@ -64,8 +64,24 @@ describe("list_slots", () => {
     const harness = testBridge();
     const result = await harness.call("list_slots", { project: "ai-workspace-suite", status: "Done" });
     assert.equal(result.isError, true);
-    assert.match(result.content[0].text, /Decided, Proposed, Open/);
+    assert.match(result.content[0].text, /Decided, Blocked, Open, Proposed/);
     assert.equal(harness.requests.length, 0);
+  });
+
+  test("accepts Blocked as a slot status when listing and when writing", async () => {
+    const blocked = { ...SLOT, status: "Blocked", version: 4 };
+    const harness = testBridge({
+      routes: {
+        "GET /notebooks/ai-workspace-suite/slots?status=Blocked": { status: 200, body: [blocked] },
+        "PUT /notebooks/ai-workspace-suite/slots/work-computer": { status: 200, body: blocked },
+      },
+    });
+    const listed = await harness.call("list_slots", { project: "ai-workspace-suite", status: "Blocked" });
+    assert.equal(listed.isError, false);
+    assert.equal(listed.structuredContent.slots[0].status, "Blocked");
+    const written = await harness.call("put_slot", { project: "ai-workspace-suite", key: "work-computer", status: "Blocked", ifMatch: 3 });
+    assert.equal(written.isError, false);
+    assert.deepEqual(JSON.parse(harness.requests[1].body), { status: "Blocked" });
   });
 });
 

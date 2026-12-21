@@ -23,8 +23,10 @@ enum NotebookItemKind: String, CaseIterable, Sendable {
     }
 }
 
+/// The status words a slot may have. "Open" needs the owner, "Proposed" waits for the owner's yes,
+/// and "Blocked" is decided but waits on something else.
 enum NotebookSlotStatus {
-    static let allowed = ["Decided", "Proposed", "Open"]
+    static let allowed = ["Decided", "Blocked", "Open", "Proposed"]
 }
 
 /// Validation, dates and lookups shared by the notebook routes and the import.

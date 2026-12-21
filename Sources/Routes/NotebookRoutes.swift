@@ -4,8 +4,10 @@ import Vapor
 
 // MARK: - Contracts
 
+/// How many slots a notebook has, and how many carry each status word.
 struct NotebookCounts: Content, Sendable {
     let slots: Int
+    let blocked: Int
     let open: Int
     let proposed: Int
     let decided: Int
@@ -407,6 +409,7 @@ private func notebookResponse(_ notebook: Notebook, on database: any Database) a
         updatedAt: notebook.updatedAt,
         counts: NotebookCounts(
             slots: statuses.count,
+            blocked: statuses.filter { $0 == "Blocked" }.count,
             open: statuses.filter { $0 == "Open" }.count,
             proposed: statuses.filter { $0 == "Proposed" }.count,
             decided: statuses.filter { $0 == "Decided" }.count
