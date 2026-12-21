@@ -142,14 +142,40 @@ struct WorkspaceTableRegistry: Sendable {
             let title = (state["title"] as? String).flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
             let icon = (state["tableIcon"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             guard title != nil || icon != nil else { continue }
-            // Later (newer) views win, field by field.
+            // Newer values win, field by field.
             let tableName = HubOwnedCustomTablePolicy.physicalTableName(for: view.tableName)
+            // From #710 the Console carries these keys forward unchanged, with when they were
+            // first saved (`titleSavedAt`, `tableIconSavedAt`); a later save of the view for other
+            // settings must not make an old title look new.
+            let titleSavedAt = Self.carriedDate(state["titleSavedAt"]) ?? view.updatedAt
+            let iconSavedAt = Self.carriedDate(state["tableIconSavedAt"]) ?? view.updatedAt
             var saved = result[tableName] ?? SavedPresentation()
-            if let title { saved.title = title; saved.titleSavedAt = view.updatedAt }
-            if let icon { saved.icon = icon; saved.iconSavedAt = view.updatedAt }
+            if let title, saved.title == nil || Self.isAtLeast(titleSavedAt, saved.titleSavedAt) {
+                saved.title = title
+                saved.titleSavedAt = titleSavedAt
+            }
+            if let icon, saved.icon == nil || Self.isAtLeast(iconSavedAt, saved.iconSavedAt) {
+                saved.icon = icon
+                saved.iconSavedAt = iconSavedAt
+            }
             result[tableName] = saved
         }
         return result
+    }
+
+    /// A save time the Console carried forward in `WorkspaceState` (ISO 8601), if valid.
+    static func carriedDate(_ value: Any?) -> Date? {
+        guard let text = value as? String else { return nil }
+        let precise = ISO8601DateFormatter()
+        precise.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return precise.date(from: text) ?? ISO8601DateFormatter().date(from: text)
+    }
+
+    /// Whether `date` is at least as new as `other`; an unknown time counts as oldest.
+    private static func isAtLeast(_ date: Date?, _ other: Date?) -> Bool {
+        guard let other else { return true }
+        guard let date else { return false }
+        return date >= other
     }
 
     /// Fills `TableID` on this hub's column definitions, property definitions and record bodies,
