@@ -143,7 +143,7 @@ final class NotebookRouteTests: XCTestCase {
         try await withApp(configure: S.configure) { app in
             let token = try await S.seedSession(on: app.db, accountID: "account-a", hubID: "hub-a")
             try await S.createNotebook(app, token: token)
-            for (key, status, order) in [("goal", "Decided", 2), ("scope", "Open", 1), ("format", "Proposed", 3)] {
+            for (key, status, order) in [("goal", "Decided", 2), ("scope", "Open", 1), ("format", "Proposed", 3), ("release", "Blocked", 4)] {
                 try await app.test(.PUT, "notebooks/ai-suite/slots/\(key)", beforeRequest: { request in
                     request.headers.bearerAuthorization = .init(token: token)
                     try request.content.encode(NotebookSlotWriteRequest(slot: key, branch: "Direction", choice: "c", status: status, why: nil, order: order))
@@ -154,10 +154,15 @@ final class NotebookRouteTests: XCTestCase {
 
             try await app.test(.GET, "notebooks/ai-suite/slots", beforeRequest: S.bearer(token)) { response async throws in
                 let rows = try response.content.decode([NotebookSlotResponse].self)
-                XCTAssertEqual(rows.map(\.key), ["scope", "goal", "format"])
+                XCTAssertEqual(rows.map(\.key), ["scope", "goal", "format", "release"])
             }
             try await app.test(.GET, "notebooks/ai-suite/slots?status=Open", beforeRequest: S.bearer(token)) { response async throws in
                 XCTAssertEqual(try response.content.decode([NotebookSlotResponse].self).map(\.key), ["scope"])
+            }
+            try await app.test(.GET, "notebooks/ai-suite/slots?status=Blocked", beforeRequest: S.bearer(token)) { response async throws in
+                let rows = try response.content.decode([NotebookSlotResponse].self)
+                XCTAssertEqual(rows.map(\.key), ["release"])
+                XCTAssertEqual(rows.first?.status, "Blocked")
             }
             try await app.test(.GET, "notebooks/ai-suite/slots?status=Maybe", beforeRequest: S.bearer(token)) { response async throws in
                 XCTAssertEqual(response.status, .unprocessableEntity)
@@ -167,7 +172,7 @@ final class NotebookRouteTests: XCTestCase {
                 try request.content.encode(["status": "Done"])
             }) { response async throws in
                 XCTAssertEqual(response.status, .unprocessableEntity)
-                XCTAssertTrue(response.body.string.contains("Decided, Proposed, Open"))
+                XCTAssertTrue(response.body.string.contains("Decided, Blocked, Open, Proposed"))
             }
             try await app.test(.PUT, "notebooks/ai-suite/slots/new-one", beforeRequest: { request in
                 request.headers.bearerAuthorization = .init(token: token)
@@ -177,7 +182,7 @@ final class NotebookRouteTests: XCTestCase {
             }
             try await app.test(.GET, "notebooks/ai-suite", beforeRequest: S.bearer(token)) { response async throws in
                 let counts = try response.content.decode(NotebookResponse.self).counts
-                XCTAssertEqual([counts.slots, counts.open, counts.proposed, counts.decided], [3, 1, 1, 1])
+                XCTAssertEqual([counts.slots, counts.blocked, counts.open, counts.proposed, counts.decided], [4, 1, 1, 1, 1])
             }
         }
     }
@@ -300,6 +305,43 @@ final class NotebookRouteTests: XCTestCase {
                 try request.content.encode(NotebookSlotWriteRequest(slot: "Goal", branch: "b", choice: "c", status: "Open", why: nil, order: nil))
             }) { response async throws in
                 XCTAssertEqual(response.status, .notFound)
+            }
+        }
+    }
+
+    func testImportAcceptsABlockedSlotAndCountsIt() async throws {
+        try await withApp(configure: S.configure) { app in
+            let operatorToken = try await S.seedSession(on: app.db, accountID: "account-a", hubID: "hub-a")
+            let payload = NotebookImportRequest(
+                notebook: NotebookWriteRequest(title: "Sample notebook", purpose: nil, artifactSlug: nil),
+                slots: [
+                    .init(key: "goal", slot: "Goal", branch: "Direction", choice: "Optimize", status: "Decided", why: nil, date: "2026-12-18", order: 1),
+                    .init(key: "release", slot: "Release", branch: "Tracking", choice: "Ship in January", status: "Blocked", why: "Waits on the vendor.", date: "2026-12-18", order: 2),
+                ],
+                items: nil
+            )
+            try await app.test(.POST, "notebooks/sample/import?dryRun=false", beforeRequest: { request in
+                request.headers.bearerAuthorization = .init(token: operatorToken)
+                try request.content.encode(payload)
+            }) { response async throws in
+                XCTAssertEqual(response.status, .ok)
+                XCTAssertEqual(try response.content.decode(NotebookImportResponse.self).slots.create, ["goal", "release"])
+            }
+            try await app.test(.GET, "notebooks/sample", beforeRequest: S.bearer(operatorToken)) { response async throws in
+                let counts = try response.content.decode(NotebookResponse.self).counts
+                XCTAssertEqual([counts.slots, counts.blocked, counts.open, counts.proposed, counts.decided], [2, 1, 0, 0, 1])
+            }
+
+            // Once nothing is Blocked, the count is 0 and the other counts carry on as before.
+            try await app.test(.PUT, "notebooks/sample/slots/release", beforeRequest: { request in
+                request.headers.bearerAuthorization = .init(token: operatorToken)
+                try request.content.encode(["status": "Decided"])
+            }) { response async throws in
+                XCTAssertEqual(response.status, .ok)
+            }
+            try await app.test(.GET, "notebooks/sample", beforeRequest: S.bearer(operatorToken)) { response async throws in
+                let counts = try response.content.decode(NotebookResponse.self).counts
+                XCTAssertEqual([counts.slots, counts.blocked, counts.open, counts.proposed, counts.decided], [2, 0, 0, 0, 2])
             }
         }
     }
