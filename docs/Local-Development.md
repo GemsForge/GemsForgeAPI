@@ -190,11 +190,12 @@ master
 Commit messages use the Conventional Commits shape:
 
 ```text
-type(scope): #issue short imperative description
+type(scope): GLIFE-issue short imperative description
 ```
 
 The `type` and `scope` are always lowercase. Keep the scope specific to the
-primary focus of the commit and include the issue number for tracked work.
+primary focus of the commit and include the project key and issue number for
+tracked work, such as `GLIFE-718` (`#718` passes until 2027-01-01).
 Separate significant changes into focused commits rather than combining a
 model, service, route, migration, test, and documentation change into one
 large commit.
