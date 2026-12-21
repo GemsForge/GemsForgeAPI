@@ -4,6 +4,8 @@ Read this whole file before designing any Gem Life Console screen. It overrides 
 
 **Scope:** the Console is the set of rooms (My Space, Create My Gem, Health and Wellness) drawn over your data. The Workspace (tables, records, Schema Builder) keeps the rules in [Console/DESIGN_SYSTEM.md](../Console/DESIGN_SYSTEM.md).
 
+**Workspace wireframes:** the Workspace's approved screens are drawn in [wireframes.md](wireframes.md).
+
 **Source:** [Gem Life Console visual direction](https://docs.google.com/document/d/11ghpofiJElv6o8SV6soiH-F0XaIbR_JUhnWq_3pRF6I/edit), called "the direction doc" below. Words in **bold** are shared vocabulary (see the glossary).
 
 ### Decided vs proposed
