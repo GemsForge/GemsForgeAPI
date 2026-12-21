@@ -43,9 +43,11 @@
 
 **Command:** `GemsForgeAPI workspace-move` copies `Domains` into `Spaces`, `ForgeKeeper` rows into `Pages` (description as a Text block), and gives each view a `ViewSource`. It never changes the old tables and is safe to run twice.
 
-**Titles and icons:** a registered table that still has its default title and no icon takes the title and icon saved on its views, including views saved under its Console alias (#697). The dry run lists these tables; a table you renamed or gave an icon is never touched.
+**One home for titles and icons (#710):** the `Tables` registry is the only home of a table's title and icon. The Console reads them from `GET /tables` and saves them with `PATCH /tables/:id`; it no longer reads or changes `title` or `tableIcon` in a view's `WorkspaceState`. A view saved before #710 keeps those keys: the Console carries them forward unchanged, with when they were saved (`titleSavedAt`, `tableIconSavedAt`), so the move below and a rollback still have them. New rows start with the Console's name for built-in tables ("Expense Tracker" for `Transactions`, "Service Catalog" for `Services`).
 
-**Example:** DEV's `Transactions` table, registered as "Transactions" before #695, takes the title and icon saved on its `ExpenseTransaction` views.
+**Titles and icons in the move:** for each registered table, the move copies the title and icon saved on its views, including views saved under its Console alias, when they were saved (the carried `titleSavedAt`/`tableIconSavedAt`, else the view's save time) after the registry row last changed, or when the row still has its default title and no icon (#697, #710). A title or icon set in the registry later is never replaced by an older view, so it is safe to run twice. A table with no saved title keeps its registry title. The dry run lists each change with the old and new title and icon.
+
+**Example:** `Addresses` registered as "Places", then renamed to "Homes" in the Console before #710: the dry run prints `Addresses: title "Places" → "Homes", icon none → House`, and `--apply` copies it.
 
 **Gates:** it is a dry run by default. `--apply` needs `--confirm-database-filename <name>` and `--owner-approved <env>`; PROD also needs `GEMLIFE_PROD_MIGRATION_ENABLED=true`. It backs up first, prints the backup's SHA-256 and records the run in the migration audit.
 

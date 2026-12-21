@@ -85,6 +85,16 @@ export interface SavedTableViewInput {
   workspaceState: string;
 }
 
+/** One row of the hub's table registry (`GET /tables`): the only home of a table's title and icon (#710). */
+export interface WorkspaceTable {
+  tableID: string;
+  physicalName: string;
+  title: string;
+  icon: string | null;
+  spaceID: string | null;
+  isBuiltIn: boolean;
+}
+
 export interface RecordBody {
   recordID: string;
   markdown: string;
@@ -223,6 +233,9 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
+  listTables: (signal?: AbortSignal) => request<WorkspaceTable[]>("/tables", { signal }),
+  patchTable: (tableID: string, patch: Partial<Pick<WorkspaceTable, "title" | "icon">>) =>
+    request<WorkspaceTable>(`/tables/${encodeURIComponent(tableID)}`, { method: "PATCH", body: JSON.stringify(patch) }),
   saveTableViewWorkspaceState: (tableName: string, viewType: SavedTableViewInput["viewType"], workspaceState: string) =>
     request<SavedTableView["view"]>(
       `/table-views/${encodeURIComponent(tableName)}/${encodeURIComponent(viewType)}/workspace-state`,

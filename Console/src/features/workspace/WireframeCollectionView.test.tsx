@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TamaguiProvider } from "tamagui";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import {
   matchesCollectionFilter,
+  newestLegacyTablePresentation,
   resolveColumnPropertyMetadata,
   WireframeCollectionView,
   type WireframeCollectionConfig,
@@ -21,9 +22,33 @@ vi.mock("../../data/trashQueries", () => ({
   useTrashEntriesQuery: () => ({ data: [] }),
   useArchiveRecordMutation: () => ({ mutateAsync: vi.fn() }),
 }));
+const mocks = vi.hoisted(() => ({
+  saveWorkspaceState: vi.fn(),
+  updateTable: vi.fn(),
+  savedViews: { List: null, Gallery: null, Table: null } as Record<string, unknown>,
+  registryTables: [] as Array<{
+    tableID: string;
+    physicalName: string;
+    title: string;
+    icon: string | null;
+    spaceID: string | null;
+    isBuiltIn: boolean;
+  }>,
+}));
+
+vi.mock("../../data/tableRegistryQueries", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../data/tableRegistryQueries")>();
+  return {
+    ...actual,
+    useRegistryTable: (tableName: string) => actual.findRegistryTable(mocks.registryTables, tableName),
+    useUpdateTableMutation: () => ({ mutate: mocks.updateTable }),
+  };
+});
 vi.mock("../../data/presentationQueries", () => ({
-  useTableViewsQuery: () => ({ isSuccess: true, data: { List: null, Gallery: null, Table: null } }),
-  useSaveTableViewWorkspaceStateMutation: () => ({ mutateAsync: vi.fn().mockResolvedValue(undefined) }),
+  useTableViewsQuery: () => ({ isSuccess: true, data: mocks.savedViews }),
+  useSaveTableViewWorkspaceStateMutation: () => ({
+    mutateAsync: mocks.saveWorkspaceState.mockResolvedValue(undefined),
+  }),
   useRecordPresentationsQuery: () => ({ data: [] }),
   useSaveRecordPresentationMutation: () => ({ mutateAsync: vi.fn() }),
   useDeleteRecordPresentationMutation: () => ({ mutateAsync: vi.fn() }),
@@ -104,5 +129,134 @@ describe("WireframeCollectionView multi-select filters", () => {
         .filter((record) => matchesCollectionFilter(record, "🏡 Home", "status", true, config.cardStatus))
         .map((record) => record.id),
     ).toEqual(["r1"]);
+  });
+});
+
+describe("WireframeCollectionView table title and icon", () => {
+  const config: WireframeCollectionConfig<{ id: string }> = {
+    tableName: "ExpenseTransaction",
+    title: "Expense Tracker",
+    description: "Expense records",
+    activeCollection: "Expense Tracker",
+    records: [],
+    searchValues: () => [],
+    cardTitle: (record) => record.id,
+    cardSubtitle: () => "",
+    cardStatus: () => "",
+    cardMeta: () => "",
+    inspector: () => null,
+  };
+  const renderView = () =>
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
+          <MemoryRouter>
+            <WireframeCollectionView config={config} />
+          </MemoryRouter>
+        </TamaguiProvider>
+      </QueryClientProvider>,
+    );
+
+  it("shows the registry title, renames through the registry and keeps title and icon out of the view", async () => {
+    mocks.registryTables.splice(0, mocks.registryTables.length, {
+      tableID: "t-transactions",
+      physicalName: "Transactions",
+      title: "Spending",
+      icon: "Wallet",
+      spaceID: null,
+      isBuiltIn: true,
+    });
+    // A view saved before #710 still holds a title and icon: both are ignored.
+    mocks.savedViews.Table = {
+      view: {
+        viewID: "v1",
+        tableName: "ExpenseTransaction",
+        name: "Table",
+        viewType: "Table",
+        workspaceState: JSON.stringify({ title: "Old name", tableIcon: "Box", query: "coffee" }),
+        updatedAt: "2026-12-01T00:00:00Z",
+      },
+      columns: [],
+      queries: [],
+    };
+    mocks.saveWorkspaceState.mockClear();
+    mocks.updateTable.mockClear();
+    renderView();
+
+    expect(document.getElementById("wireframe-page-title")).toHaveTextContent("Spending");
+    expect(screen.queryByText("Old name")).not.toBeInTheDocument();
+
+    fireEvent.click(document.querySelector<HTMLButtonElement>("#wireframe-page-title .gem-field-display-value")!);
+    const input = screen.getByLabelText("Page title");
+    fireEvent.change(input, { target: { value: "Money" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() =>
+      expect(mocks.updateTable).toHaveBeenCalledWith(
+        { tableID: "t-transactions", patch: { title: "Money" } },
+        expect.anything(),
+      ),
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "List view" }));
+    await waitFor(() => expect(mocks.saveWorkspaceState).toHaveBeenCalled());
+    // The old keys pass through unchanged, with when they were saved, for workspace-move (#710).
+    for (const [{ workspaceState }] of mocks.saveWorkspaceState.mock.calls as [[{ workspaceState: string }]]) {
+      const state = JSON.parse(workspaceState) as Record<string, unknown>;
+      expect(state).toMatchObject({
+        title: "Old name",
+        titleSavedAt: "2026-12-01T00:00:00.000Z",
+        tableIcon: "Box",
+        tableIconSavedAt: "2026-12-01T00:00:00.000Z",
+      });
+    }
+  });
+
+  it("writes no title or icon into a view that never had one", async () => {
+    mocks.registryTables.splice(0, mocks.registryTables.length, {
+      tableID: "t-transactions",
+      physicalName: "Transactions",
+      title: "Spending",
+      icon: null,
+      spaceID: null,
+      isBuiltIn: true,
+    });
+    mocks.savedViews.Table = null;
+    mocks.saveWorkspaceState.mockClear();
+    renderView();
+    fireEvent.click(screen.getByRole("tab", { name: "List view" }));
+    await waitFor(() => expect(mocks.saveWorkspaceState).toHaveBeenCalled());
+    for (const [{ workspaceState }] of mocks.saveWorkspaceState.mock.calls as [[{ workspaceState: string }]]) {
+      const state = JSON.parse(workspaceState) as Record<string, unknown>;
+      expect(state).not.toHaveProperty("title");
+      expect(state).not.toHaveProperty("tableIcon");
+    }
+  });
+
+  it("shows the Console title and offers no rename while the table has no registry row", () => {
+    mocks.registryTables.splice(0, mocks.registryTables.length);
+    mocks.savedViews.Table = null;
+    renderView();
+    expect(screen.getByRole("heading", { name: "Expense Tracker" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Page title")).not.toBeInTheDocument();
+  });
+});
+
+describe("newestLegacyTablePresentation", () => {
+  it("keeps the newest title and icon field by field with when each was first saved", () => {
+    expect(
+      newestLegacyTablePresentation([
+        { updatedAt: Date.parse("2026-12-03T00:00:00Z"), state: { title: "Newest" } },
+        {
+          updatedAt: Date.parse("2026-12-02T00:00:00Z"),
+          state: { title: "Older", tableIcon: "Box", tableIconSavedAt: "2026-11-01T00:00:00.000Z" },
+        },
+      ]),
+    ).toEqual({
+      title: "Newest",
+      titleSavedAt: "2026-12-03T00:00:00.000Z",
+      tableIcon: "Box",
+      tableIconSavedAt: "2026-11-01T00:00:00.000Z",
+    });
+    expect(newestLegacyTablePresentation([{ updatedAt: 1, state: {} }])).toEqual({});
   });
 });
