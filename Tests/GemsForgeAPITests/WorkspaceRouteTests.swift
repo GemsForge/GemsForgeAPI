@@ -76,6 +76,11 @@ final class WorkspaceRouteTests: XCTestCase {
             XCTAssertEqual(moved.title, "Places")
             XCTAssertEqual(moved.spaceID, space.spaceID)
             XCTAssertEqual(moved.physicalName, "Addresses")
+            let listed = try await R.send(app, .GET, "tables", token: a, expect: .ok, as: [WorkspaceTableResponse].self)!
+            let renamed = try XCTUnwrap(listed.first { $0.tableID == addresses.tableID })
+            XCTAssertEqual(renamed.title, "Places")
+            XCTAssertEqual(renamed.icon, "Map")
+            XCTAssertEqual(listed.first { $0.physicalName == "Transactions" }?.title, "Expense Tracker")
             _ = try await R.send(app, .GET, "tables/\(addresses.tableID)", token: b, expect: .notFound)
             _ = try await R.send(app, .PATCH, "tables/\(addresses.tableID)", token: b, body: WorkspaceTableUpdateRequest(title: "Mine"), expect: .notFound)
         }
