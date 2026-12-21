@@ -28,6 +28,16 @@ existing tables are added from Live Schema.
 Hub-scoped `TableViews` metadata controls which pages appear in the shared
 sidebar.
 
+**Life areas (#699):** the sidebar groups tables by Domain and then by life area,
+read from `/domains`, `/life-areas` and the `/tables` registry
+(`features/workspace/lifeAreaGroups.ts`); no group list lives in the code. A
+table with no area, or an archived one, shows under "No area yet". Collection
+pages take their domain bar and hue from the same area through
+`useCollectionArea`. `/life-areas` (`features/life-areas/LifeAreasView.tsx`) adds,
+renames, reorders (Move up and Move down buttons), archives and restores areas,
+and sets each table's and budget category's area. An area's `HueToken` names a
+`--gem-area-*` colour in `styles.css`.
+
 **Create My Gem (`/my-gem`, #621):** a bespoke screen, an exception to the table
 workspace, because a live 3D avatar is not a table. `features/my-gem/AvatarViewer`
 wraps `<model-viewer>` (`@google/model-viewer`, loaded only on this screen). Its

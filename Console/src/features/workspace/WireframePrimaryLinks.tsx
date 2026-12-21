@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { Boxes, House, Network, ShieldCheck, Sofa } from "lucide-react";
+import { Boxes, House, Layers, Network, ShieldCheck, Sofa } from "lucide-react";
 import { GemButton } from "@gemsforge/ui-tamagui";
 
 const primaryNavigation = [
@@ -7,6 +7,7 @@ const primaryNavigation = [
   { label: "My Space", icon: Sofa, to: "/my-space" },
   { label: "Workspace", icon: Boxes, to: "/workspace" },
   { label: "Domains", icon: Network, to: "/domains" },
+  { label: "Life areas", icon: Layers, to: "/life-areas" },
   { label: "ForgeKeeper", icon: ShieldCheck, to: "/forgekeeper" },
 ] as const;
 

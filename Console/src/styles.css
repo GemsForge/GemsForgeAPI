@@ -47,6 +47,14 @@
   /* Field outlines must reach 3:1 (WCAG 1.4.11); border-strong stays a decorative line. */
   --gem-wireframe-field-border: #857f6b;
   --gem-wireframe-gold-light: #f3ead6;
+  /* Life area hues (#699): a life area's HueToken names one of these. The sidebar dot, domain bar
+     and breadcrumb dot use them, always beside the area's name, never as the only sign. */
+  --gem-area-garnet: #a33b4a;
+  --gem-area-amethyst: #7650a8;
+  --gem-area-sapphire: #2f5fa8;
+  --gem-area-peridot: #5c8a26;
+  --gem-area-topaz: #a9771c;
+  --gem-area-aquamarine: #237f8e;
   /* Gem Life Console rooms (design/DESIGN-BRIEF.md, section 5). Keep panels at 90% or more: gold
      text on a thinner panel drops below 4.5:1 over a light picture. */
   --gem-room-forest: #173526;

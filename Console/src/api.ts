@@ -9,6 +9,8 @@ import type {
   EmploymentCreate,
   ExpenseTransaction,
   ExpenseCategory,
+  LifeArea,
+  LifeAreaWrite,
   Merchant,
   ExpenseSubcategory,
   FileMetadata,
@@ -51,6 +53,7 @@ import type {
   UserTablePreview,
   TableDropPreview,
   TableDropResult,
+  WorkspaceTable,
 } from "./types";
 import { getBearerToken, notifySessionExpired } from "./auth/session";
 
@@ -321,6 +324,28 @@ export const api = {
     }),
   listTransactions: (signal?: AbortSignal) => request<ExpenseTransaction[]>("/transactions", { signal }),
   listExpenseCategories: (signal?: AbortSignal) => request<ExpenseCategory[]>("/expense-categories", { signal }),
+  /** `areaID: ""` clears the category's area; leaving it out keeps it. */
+  updateExpenseCategory: (category: Pick<ExpenseCategory, "id" | "name"> & { areaID?: string }) =>
+    request<ExpenseCategory>(`/expense-categories/${category.id}`, { method: "PUT", body: JSON.stringify(category) }),
+  listLifeAreas: (includeArchived: boolean, signal?: AbortSignal) =>
+    request<LifeArea[]>(`/life-areas${includeArchived ? "?includeArchived=true" : ""}`, { signal }),
+  createLifeArea: (payload: LifeAreaWrite) =>
+    request<LifeArea>("/life-areas", { method: "POST", body: JSON.stringify(payload) }),
+  patchLifeArea: (areaID: string, patch: LifeAreaWrite) =>
+    request<LifeArea>(`/life-areas/${encodeURIComponent(areaID)}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  orderLifeAreas: (areaIDs: string[]) =>
+    request<LifeArea[]>("/life-areas/order", { method: "PUT", body: JSON.stringify({ areaIDs }) }),
+  archiveLifeArea: (areaID: string) =>
+    request<LifeArea>(`/life-areas/${encodeURIComponent(areaID)}/archive`, { method: "POST" }),
+  restoreLifeArea: (areaID: string) =>
+    request<LifeArea>(`/life-areas/${encodeURIComponent(areaID)}/restore`, { method: "POST" }),
+  listWorkspaceTables: (signal?: AbortSignal) => request<WorkspaceTable[]>("/tables", { signal }),
+  /** `areaID: ""` clears the table's default area. */
+  setWorkspaceTableArea: (tableID: string, areaID: string) =>
+    request<WorkspaceTable>(`/tables/${encodeURIComponent(tableID)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ areaID }),
+    }),
   listExpenseSubcategories: (categoryID: number | null, signal?: AbortSignal) =>
     request<ExpenseSubcategory[]>(`/expense-subcategories${categoryID === null ? "" : `?categoryID=${categoryID}`}`, {
       signal,

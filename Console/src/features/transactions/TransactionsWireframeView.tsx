@@ -3,13 +3,14 @@ import { useTransactionPatchMutation } from "../../data/recordQueries";
 import { useExpenseCategoriesQuery, useExpenseSubcategoriesQuery, useMerchantsQuery } from "../../data/lifeQueries";
 import { createTransactionTableAdapter } from "../database/recordTableAdapters";
 import { WireframeCollectionView } from "../workspace/WireframeCollectionView";
-import { domainConfigFor } from "../workspace/collectionDomains";
+import { useCollectionArea } from "../workspace/lifeAreaGroups";
 import { TransactionsInspector } from "./TransactionsInspector";
 import { useTablePropertyDefinitionsQuery } from "../../data/workflowQueries";
 import { useTransactionRecordActions } from "./useTransactionRecordActions";
 import type { RecordPropertyDefinition } from "../../table-kit";
 
 export function TransactionsWireframeView({ records }: { records: readonly ExpenseTransaction[] }) {
+  const collectionArea = useCollectionArea("Transactions");
   const recordActions = useTransactionRecordActions({ onCreated: () => undefined });
   const patch = useTransactionPatchMutation();
   const categories = useExpenseCategoriesQuery(true);
@@ -68,7 +69,7 @@ export function TransactionsWireframeView({ records }: { records: readonly Expen
             Subcategory or clears one that no longer belongs. This notice does not change the database.
           </>
         ),
-        ...domainConfigFor("Expense Tracker"),
+        ...collectionArea,
         recordEmoji: "💳",
         activeCollection: "Expense Tracker",
         records,

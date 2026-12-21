@@ -85,6 +85,9 @@ export default defineConfig(({ mode }) => {
           "/gem-profile",
           "/gem-look",
           "/gem-companions",
+          // Life areas and the table registry (#699).
+          "/life-areas",
+          "/tables",
         ].map((path) => [
           path,
           {

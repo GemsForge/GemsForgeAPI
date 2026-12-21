@@ -2,13 +2,14 @@ import type { Employment } from "../../types";
 import { useEmploymentPatchMutation } from "../../data/recordQueries";
 import { employmentTableAdapter } from "../database/recordTableAdapters";
 import { WireframeCollectionView } from "../workspace/WireframeCollectionView";
-import { domainConfigFor } from "../workspace/collectionDomains";
+import { useCollectionArea } from "../workspace/lifeAreaGroups";
 import { WireframeSchemaInspector } from "../workspace/WireframeSchemaInspector";
 import { useAddressesQuery } from "../../data/lifeQueries";
 import { employmentOptions, toOptions, useEmploymentRecordActions } from "./useEmploymentRecordActions";
 import type { RecordPropertyDefinition, RecordSelectOption } from "../../table-kit";
 
 export function EmploymentWireframeView({ records }: { records: readonly Employment[] }) {
+  const collectionArea = useCollectionArea("Employment");
   const addresses = useAddressesQuery(true);
   const recordActions = useEmploymentRecordActions({ addresses: addresses.data ?? [], onCreated: () => undefined });
   const patch = useEmploymentPatchMutation();
@@ -48,7 +49,7 @@ export function EmploymentWireframeView({ records }: { records: readonly Employm
         tableName: "Employment",
         title: "Employment",
         description: "Employers, roles, dates, and professional history.",
-        ...domainConfigFor("Employment"),
+        ...collectionArea,
         recordEmoji: "💼",
         activeCollection: "Employment",
         records,
