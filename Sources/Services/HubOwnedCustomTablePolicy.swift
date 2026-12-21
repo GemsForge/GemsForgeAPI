@@ -32,6 +32,8 @@ enum HubOwnedCustomTablePolicy {
         "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
         // The workspace schema has its own routes (#665).
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
+        // Life areas have their own routes (#699).
+        "LifeAreas",
     ]
 
     /// Tables created by repository migrations are never user-owned tables,
@@ -47,6 +49,7 @@ enum HubOwnedCustomTablePolicy {
         "GemLifeProfiles", "GemLifeLooks", "GemLifeCompanions",
         "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
+        "LifeAreas",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {

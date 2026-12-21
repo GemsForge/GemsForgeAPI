@@ -1,25 +1,31 @@
 import Vapor
 
+/// `areaID` (#699): leave it out to keep the saved area, send `""` to clear it, or send an
+/// active area's ID so the category's spending counts toward that area.
 struct ExpenseCategoryRequest: Content {
     let id: Int?
     let name: String
+    var areaID: String? = nil
 }
 
 struct ExpenseCategoryCreateRequest: Content {
     let id: Int?
     let name: String
+    let areaID: String?
 
-    init(id: Int?, name: String) {
+    init(id: Int?, name: String, areaID: String? = nil) {
         self.id = id
         self.name = name
+        self.areaID = areaID
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: DynamicCodingKey.self)
-        let allowed = Set(["id", "name"])
+        let allowed = Set(["id", "name", "areaID"])
         guard let unknown = container.allKeys.first(where: { !allowed.contains($0.stringValue) }) else {
             id = try container.decodeIfPresent(Int.self, forKey: DynamicCodingKey(stringValue: "id"))
             name = try container.decode(String.self, forKey: DynamicCodingKey(stringValue: "name"))
+            areaID = try container.decodeIfPresent(String.self, forKey: DynamicCodingKey(stringValue: "areaID"))
             return
         }
         throw DecodingError.dataCorruptedError(forKey: unknown, in: container, debugDescription: "Unknown create field: \(unknown.stringValue).")
@@ -49,7 +55,7 @@ func registerExpenseCategoryRoutes(_ app: Application) {
 
     categories.post { request async throws -> ExpenseCategory in
         let createInput = try request.content.decode(ExpenseCategoryCreateRequest.self)
-        let input = ExpenseCategoryRequest(id: createInput.id, name: createInput.name)
+        let input = ExpenseCategoryRequest(id: createInput.id, name: createInput.name, areaID: createInput.areaID)
         try validate(input)
 
         if let id = input.id,
@@ -69,6 +75,9 @@ func registerExpenseCategoryRoutes(_ app: Application) {
             id: input.id,
             name: input.name.trimmingCharacters(in: .whitespacesAndNewlines)
         )
+        if case .some(let areaID) = try await LifeAreaRules.assignment(input.areaID, current: nil, hubID: request.authenticatedHubID, on: request.db) {
+            category.areaID = areaID
+        }
         try await ExpenseCategoryService(database: request.db, hubID: request.authenticatedHubID).save(category)
         return category
     }
@@ -93,6 +102,9 @@ func registerExpenseCategoryRoutes(_ app: Application) {
         let input = try request.content.decode(ExpenseCategoryRequest.self)
         try validate(input)
         category.name = input.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if case .some(let areaID) = try await LifeAreaRules.assignment(input.areaID, current: category.areaID, hubID: request.authenticatedHubID, on: request.db) {
+            category.areaID = areaID
+        }
         try await ExpenseCategoryService(database: request.db, hubID: request.authenticatedHubID).save(category)
         return category
     }

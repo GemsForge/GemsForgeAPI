@@ -65,7 +65,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "CreateWorkspaceSchema",
             "AddViewRevisionTwoFields",
             "AddWorkspaceTableReferences",
-            "RegisterBuiltInWorkspaceTables"
+            "RegisterBuiltInWorkspaceTables",
+            "CreateLifeAreas"
         ]
     }
 
@@ -132,6 +133,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             // Workspace schema revision 2 (#665): additive tables first, then the columns that
             // reference them, then the table registry.
             app.migrations.add(WorkspaceSchemaMigrations.all)
+            // Life areas (#699): additive, after the Tables registry it links to.
+            app.migrations.add(CreateLifeAreas())
         }
     }
 }
