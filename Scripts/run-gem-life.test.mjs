@@ -26,9 +26,10 @@ before(() => {
   launcherBinary = join(binPath, "GemLife");
 });
 
-// A failed case can leave the launcher, the script or a stub running: stop them all before removing the folders.
+// A failed case can leave the launcher, the script or a stub running: stop those before removing the folders. A run
+// already seen to stop is skipped, so a pid the system has since reused is never killed.
 after(() => {
-  for (const run of runs) for (const pid of run.pids) stop(pid);
+  for (const run of runs) if (!run.stopped) for (const pid of run.pids) stop(pid);
   for (const root of roots) {
     for (const pid of recordedPids(root)) stop(pid);
     rmSync(root, { recursive: true, force: true });
@@ -183,6 +184,7 @@ async function assertAllStopped(run) {
   await waitFor(() => run.pids.every((pid) => !isAlive(pid)), `every process to stop (${run.pids.join(", ")})`, 10_000);
   assert.equal(await portIsFree(run.apiPort), true, `port ${run.apiPort} is still in use`);
   if (!run.production) assert.equal(await portIsFree(consolePort), true, `Console port ${consolePort} is still in use`);
+  run.stopped = true;
 }
 
 const consoleBusy = !(await portIsFree(consolePort));
@@ -229,7 +231,7 @@ test("production: Ctrl-C with the output already closed still stops everything",
   run.child.stderr.destroy();
   await new Promise((resolve) => setTimeout(resolve, 100));
   process.kill(-run.child.pid, "SIGINT");
-  await run.exited;
+  assert.deepEqual(await run.exited, { code: 130, signal: null });
   await assertAllStopped(run);
   assert.equal(existsSync(join(run.root, ".build/gemlife-api-port")), false, "the port file was left behind");
 });
