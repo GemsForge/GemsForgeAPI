@@ -3,7 +3,7 @@ import type { GemHue } from "../../types";
 import { api } from "../../api";
 import { createGemHueTableAdapter } from "../database/recordTableAdapters";
 import { WireframeCollectionView } from "../workspace/WireframeCollectionView";
-import { domainConfigFor } from "../workspace/collectionDomains";
+import { useCollectionArea } from "../workspace/lifeAreaGroups";
 import { WireframeSchemaInspector } from "../workspace/WireframeSchemaInspector";
 import { WireframeImagePreview } from "../workspace/WireframeImagePreview";
 import { useCreateGemHueMutation, useGemHuePatchMutation } from "../../data/recordQueries";
@@ -12,6 +12,7 @@ import type { RecordPropertyDefinition } from "../../table-kit";
 import { gemHueFieldDefinitions } from "./gemHueFields";
 
 export function GemHuesWireframeView({ records }: { records: readonly GemHue[] }) {
+  const collectionArea = useCollectionArea("GemHues");
   const create = useCreateGemHueMutation();
   const patch = useGemHuePatchMutation();
   const [imageURLs, setImageURLs] = useState<Record<string, string>>({});
@@ -68,7 +69,7 @@ export function GemHuesWireframeView({ records }: { records: readonly GemHue[] }
         tableName: "GemHues",
         title: "Gem Hues",
         description: "Foundation colors, palettes, moods, and visual language for GemsForge.",
-        ...domainConfigFor("Gem Hues"),
+        ...collectionArea,
         recordEmoji: "🌅",
         activeCollection: "Gem Hues",
         records,

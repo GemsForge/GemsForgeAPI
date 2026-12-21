@@ -3,7 +3,7 @@ import type { RecordPropertyDefinition } from "../../table-kit";
 import { useServiceAccountPatchMutation } from "../../data/recordQueries";
 import { createServiceAccountTableAdapter } from "../database/recordTableAdapters";
 import { WireframeCollectionView } from "../workspace/WireframeCollectionView";
-import { domainConfigFor } from "../workspace/collectionDomains";
+import { useCollectionArea } from "../workspace/lifeAreaGroups";
 import { WireframeSchemaInspector } from "../workspace/WireframeSchemaInspector";
 import { WireframeImagePreview } from "../workspace/WireframeImagePreview";
 import { useServiceAccountRecordActions } from "./useServiceAccountRecordActions";
@@ -11,6 +11,7 @@ import { useServiceAccountLogoURLs } from "./useServiceAccountLogoURLs";
 import { serviceAccountFieldsWithDue } from "./serviceAccountCreateFields";
 
 export function ServiceCatalogWireframeView({ records }: { records: readonly ServiceAccount[] }) {
+  const collectionArea = useCollectionArea("Services");
   const recordActions = useServiceAccountRecordActions({ onCreated: () => undefined });
   const patch = useServiceAccountPatchMutation();
   const logoURLs = useServiceAccountLogoURLs(records);
@@ -35,7 +36,7 @@ export function ServiceCatalogWireframeView({ records }: { records: readonly Ser
         tableName: "Services",
         title: "Service Catalog",
         description: "Recurring services, accounts, costs, and renewal details.",
-        ...domainConfigFor("Services"),
+        ...collectionArea,
         recordEmoji: "☁️",
         activeCollection: "Services",
         records: wireframeRecords,

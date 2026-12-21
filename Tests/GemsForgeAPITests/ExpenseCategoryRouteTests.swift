@@ -8,6 +8,7 @@ final class ExpenseCategoryRouteTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateBudgetCategories())
+            app.migrations.add(CreateLifeAreas())
             try await app.autoMigrate()
             registerExpenseCategoryRoutes(app)
         }) { app in
@@ -53,6 +54,7 @@ final class ExpenseCategoryRouteTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateBudgetCategories())
+            app.migrations.add(CreateLifeAreas())
             try await app.autoMigrate()
             registerExpenseCategoryRoutes(app)
         }) { app in

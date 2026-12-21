@@ -16,6 +16,7 @@ const transactions: WorkspaceTable = {
   title: "Expense Tracker",
   icon: null,
   spaceID: null,
+  areaID: null,
   isBuiltIn: true,
 };
 

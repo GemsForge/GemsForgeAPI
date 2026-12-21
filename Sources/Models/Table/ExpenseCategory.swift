@@ -18,10 +18,16 @@ final class ExpenseCategory: Model, Content, @unchecked Sendable {
     @Field(key: "Category")
     var name: String
 
+    /// The life area this category's spending counts toward (#699). Nil falls back to the
+    /// Transactions table's area.
+    @OptionalField(key: "AreaID")
+    var areaID: String?
+
     init() {}
 
-    init(id: Int? = nil, name: String) {
+    init(id: Int? = nil, name: String, areaID: String? = nil) {
         self.id = id
         self.name = name
+        self.areaID = areaID
     }
 }

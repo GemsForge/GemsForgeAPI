@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
     title: string;
     icon: string | null;
     spaceID: string | null;
+    areaID: string | null;
     isBuiltIn: boolean;
   }>,
 }));
@@ -164,6 +165,7 @@ describe("WireframeCollectionView table title and icon", () => {
       title: "Spending",
       icon: "Wallet",
       spaceID: null,
+      areaID: null,
       isBuiltIn: true,
     });
     // A view saved before #710 still holds a title and icon: both are ignored.
@@ -218,6 +220,7 @@ describe("WireframeCollectionView table title and icon", () => {
       title: "Spending",
       icon: null,
       spaceID: null,
+      areaID: null,
       isBuiltIn: true,
     });
     mocks.savedViews.Table = null;
