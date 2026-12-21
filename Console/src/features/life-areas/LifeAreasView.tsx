@@ -67,6 +67,16 @@ export function LifeAreasView() {
   const setTableArea = useSetTableAreaMutation();
   const setCategoryArea = useSetCategoryAreaMutation();
   const [status, setStatus] = useState<{ message: string; error?: boolean } | null>(null);
+  // Archive and Restore move a row to another list, which drops keyboard focus: this names the
+  // button that should take it once the list has caught up.
+  const [focusLabel, setFocusLabel] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusLabel) return;
+    const target = document.querySelector<HTMLElement>(`[aria-label="${CSS.escape(focusLabel)}"]`);
+    if (!target) return;
+    target.focus();
+    setFocusLabel(null);
+  }, [focusLabel, areas.data]);
 
   const domainList = domains.data ?? [];
   const allAreas = areas.data ?? [];
@@ -175,7 +185,7 @@ export function LifeAreasView() {
                         onArchive={() =>
                           void run(`Archived ${area.name}. Its tables and categories keep their link.`, () =>
                             archive.mutateAsync({ areaID: area.areaID, archived: true }),
-                          )
+                          ).then((done) => done && setFocusLabel(`Restore ${area.name}`))
                         }
                       />
                     ))}
@@ -200,7 +210,7 @@ export function LifeAreasView() {
                   onClick={() =>
                     void run(`Restored ${area.name}.`, () =>
                       archive.mutateAsync({ areaID: area.areaID, archived: false }),
-                    )
+                    ).then((done) => done && setFocusLabel(`Archive ${area.name}`))
                   }
                   aria-label={`Restore ${area.name}`}
                 >

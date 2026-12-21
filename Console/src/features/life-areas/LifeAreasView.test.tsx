@@ -152,6 +152,22 @@ describe("Life areas page", () => {
     await waitFor(() => expect(restore).toHaveBeenCalledWith("Z"));
   });
 
+  it("keeps keyboard focus on the area after archiving it", async () => {
+    vi.spyOn(api, "archiveLifeArea").mockResolvedValue(area("A1", "D1", 0));
+    setup([area("A1", "D1", 0), area("A2", "D1", 1)]);
+    const button = await screen.findByRole("button", { name: "Archive Area A1" }, lazyScreen);
+    vi.mocked(api.listLifeAreas).mockResolvedValue([
+      area("A1", "D1", 0, { archivedAt: "2026-12-20T00:00:00Z" }),
+      area("A2", "D1", 1),
+    ]);
+
+    button.focus();
+    fireEvent.click(button);
+
+    // The row moves to Archived, and focus follows it to its Restore button.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Restore Area A1" })));
+  });
+
   it("adds an area to the chosen domain", async () => {
     const create = vi.spyOn(api, "createLifeArea").mockResolvedValue(area("N", "D1", 0, { name: "Made-up area" }));
     setup([]);
