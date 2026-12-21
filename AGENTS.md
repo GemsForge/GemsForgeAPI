@@ -152,7 +152,7 @@ Local facts for GemsForge/GemsForgeAPI. Where they differ from the shared block 
 - Console (`cd Console`): `npm ci`, `npm run format:check`, `npm run lint`, `npm test`, `npm run build`.
 - Database environments: `Scripts/validate-database-environment.sh <dev|fit|prod>`.
 - Packaged app: `node Scripts/build-gem-life.mjs`, then `GEM_LIFE_PRODUCTION=1 swift run GemLife` (see `GemLifeHost/README.md`).
-- Stories: `node Scripts/create-github-story.mjs` with this repository's milestone (see `docs/story-and-delivery-workflows.md`). Commit subjects: `Scripts/commit-policy.mjs` (see `docs/Commit-Policy.md`); this repository's types are `feat`, `fix`, `refactor`, `test`, `docs`, `chore` (CI work uses `chore(ci)`).
+- Stories: `node Scripts/create-github-story.mjs` with this repository's milestone (see `docs/story-and-delivery-workflows.md`). Commit subjects and PR titles use `type(scope): GLIFE-<issue> description`, checked by `Scripts/commit-policy.mjs` (see `docs/Commit-Policy.md`; `#<issue>` passes until 2027-01-01); this repository's types are `feat`, `fix`, `refactor`, `test`, `docs`, `chore` (CI work uses `chore(ci)`).
 - CI: `Console checks` and `Database validation` run on PRs and on pushes to `staging` and `master`.
 
 ### Environments
@@ -162,7 +162,8 @@ Local facts for GemsForge/GemsForgeAPI. Where they differ from the shared block 
 
 ### Release and rollback
 - Story branch → `staging` → `chore/<issue>-release-<date>` PR → `master`, as in the shared block and platform `standards/git-and-release.md`. The Builder merges a story PR into `staging` once the Reviewer has approved it and CI is green; a human merges every release PR into `master`.
-- Smoke check (before the release PR): build `staging` with `node Scripts/build-gem-life.mjs`, start it with `GEMLIFE_ENVIRONMENT=fit` and the `fit` database and backup paths, then confirm `GET /health` answers and `/app/` loads, and open the screens the release changed.
+- Smoke check (before the release PR): build `staging` with `node Scripts/build-gem-life.mjs`, start it with `GEMLIFE_ENVIRONMENT=fit` and the `fit` database and backup paths, then confirm `GET /health` answers and `/app/` loads, and open the screens the release changed. `/app/` needs the built Console: `GEM_LIFE_PRODUCTION=1 swift run GemLife` sets `GEM_LIFE_ASSETS_DIRECTORY` itself, but a bare `GemsForgeAPI serve` needs it set to the bundle's `Console` folder. A `/app/` 503 with `/health` 200 means the assets weren't found, not that the release or a migration failed.
+- After a release merges into `master`, the running app is unchanged until it is rebuilt from a `master` checkout and relaunched: follow "After a release" in `GemLifeHost/README.md`.
 - Database changes follow `docs/Database-Promotion-Workflow.md`: DEV → FIT → PROD, each with a verified backup first.
 - Rollback: rebuild and relaunch the previous `master` commit, and restore the pre-migration backup as described in "Rollback and restore" in `docs/Database-Promotion-Workflow.md`. Migrations are not undone in place.
 - Keep the API private: `docs/Deployment-Security.md` is the gate before any non-local deployment.

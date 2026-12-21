@@ -182,7 +182,7 @@ cannot run.
 Commit subjects and pull-request titles use:
 
 ~~~text
-type(scope): #issue short imperative description
+type(scope): GLIFE-issue short imperative description
 ~~~
 
 The type and scope are lowercase, the issue number is positive, and the

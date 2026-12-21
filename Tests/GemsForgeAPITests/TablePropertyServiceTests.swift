@@ -65,6 +65,7 @@ final class TablePropertyServiceTests: XCTestCase {
             app.migrations.add(AddTableViewWorkspaceState())
             app.migrations.add(CreateTablePropertyDefinitions())
             app.migrations.add(CreateTablePropertyFixtures())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
             guard let sql = app.db as? SQLDatabase else { return XCTFail("Expected SQLite SQL database.") }
             try await sql.raw("INSERT INTO AppleAccounts (AccountID, AppleSubject) VALUES ('account-a', 'subject-a'), ('account-b', 'subject-b')").run()
@@ -157,6 +158,7 @@ final class TablePropertyServiceTests: XCTestCase {
             app.migrations.add(AddTableViewWorkspaceState())
             app.migrations.add(CreateTablePropertyDefinitions())
             app.migrations.add(CreateTablePropertyFixtures())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
             guard let sql = app.db as? SQLDatabase else { return XCTFail("Expected SQLite SQL database.") }
             try await sql.raw("INSERT INTO AppleAccounts (AccountID, AppleSubject) VALUES ('account-a', 'subject-a')").run()
@@ -247,6 +249,7 @@ final class TablePropertyServiceTests: XCTestCase {
             app.migrations.add(AddTableViewWorkspaceState())
             app.migrations.add(CreateTablePropertyDefinitions())
             app.migrations.add(CreateTablePropertyFixtures())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
             guard let sql = app.db as? SQLDatabase else { return XCTFail("Expected SQLite SQL database.") }
             try await sql.raw("INSERT INTO AppleAccounts (AccountID, AppleSubject) VALUES ('account-a', 'subject-a')").run()

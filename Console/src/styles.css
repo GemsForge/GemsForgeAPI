@@ -47,6 +47,14 @@
   /* Field outlines must reach 3:1 (WCAG 1.4.11); border-strong stays a decorative line. */
   --gem-wireframe-field-border: #857f6b;
   --gem-wireframe-gold-light: #f3ead6;
+  /* Life area hues (#699): a life area's HueToken names one of these. The sidebar dot, domain bar
+     and breadcrumb dot use them, always beside the area's name, never as the only sign. */
+  --gem-area-garnet: #a33b4a;
+  --gem-area-amethyst: #7650a8;
+  --gem-area-sapphire: #2f5fa8;
+  --gem-area-peridot: #5c8a26;
+  --gem-area-topaz: #a9771c;
+  --gem-area-aquamarine: #237f8e;
   /* Gem Life Console rooms (design/DESIGN-BRIEF.md, section 5). Keep panels at 90% or more: gold
      text on a thinner panel drops below 4.5:1 over a light picture. */
   --gem-room-forest: #173526;
@@ -1826,6 +1834,10 @@ dialog::backdrop {
 }
 @media (hover: none) {
   .create-form-control.gem-field-control--compact {
+    min-height: 2.75rem !important;
+  }
+  .gem-button--compact {
+    height: auto !important;
     min-height: 2.75rem !important;
   }
 }
@@ -8060,4 +8072,76 @@ html:has(.gem-studio) {
 }
 .gem-form label.gem-choice {
   display: inline-flex;
+}
+
+/* A property's own control beside its value, such as the account number's Reveal button (#686). */
+.wireframe-table-value-action,
+.wireframe-inspector-value-action {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wireframe-inspector-value-action {
+  margin-top: 0.25rem;
+}
+
+/* The account number's Reveal button and the full number it shows (#686). */
+.account-number-reveal {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  vertical-align: middle;
+}
+
+.account-number-reveal__value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The live region stays in place for announcements but takes no room until it shows a number. */
+.account-number-reveal__value:empty {
+  margin-right: -0.5rem;
+}
+
+.account-number-reveal__error {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: 0.85em;
+}
+
+/* Table cells have one line: the full number replaces the masked one, and an error shows as Retry with
+   the message announced to screen readers (#686). The record inspector shows the message itself. */
+.wireframe-table-value-action {
+  flex-wrap: nowrap;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+
+.wireframe-table-value-action .account-number-reveal {
+  gap: 0.375rem;
+}
+
+.wireframe-table-value-action .account-number-reveal__value:empty {
+  margin-right: -0.375rem;
+}
+
+.wireframe-table-value-action .account-number-reveal {
+  position: relative;
+  flex-wrap: nowrap;
+}
+
+.wireframe-table-value-action:has(.account-number-reveal[data-revealed]) .wireframe-table-value-text {
+  display: none;
+}
+
+.wireframe-table-value-action .account-number-reveal__error {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

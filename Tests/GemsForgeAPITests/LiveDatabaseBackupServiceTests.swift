@@ -15,6 +15,7 @@ final class LiveDatabaseBackupServiceTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.file(sourceURL.path)), as: .sqlite)
             app.migrations.add(CreateDomains())
+            app.migrations.add(AddHubOwnershipToReferenceTables())
             try await app.autoMigrate()
         }) { app in
             let service = LiveDatabaseBackupService(configuration: .init(

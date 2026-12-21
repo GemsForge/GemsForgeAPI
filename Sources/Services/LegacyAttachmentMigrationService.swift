@@ -36,18 +36,21 @@ struct LegacyAttachmentMigrationService: Sendable {
         let images = try await GemHueImage.query(on: database).all()
         var migrated = 0
         var filesWritten = 0
+        let reader = LegacyImageBlobReader(database: database)
         for image in images where image.fileMetadataID == nil {
-            guard let imageID = image.id else { continue }
+            guard let imageID = image.id,
+                  let bytes = try await reader.blob(.gemHueImages, id: imageID)
+            else { continue }
             let metadataID = "gem-hue-image-\(imageID)"
-            let relativePath = try write(data: image.image, folder: "gem-hues", id: metadataID, mimeType: image.mimeType)
+            let relativePath = try write(data: bytes, folder: "gem-hues", id: metadataID, mimeType: image.mimeType)
             let metadata = FileMetadata(
                 id: metadataID,
                 relativePath: relativePath,
                 fileName: image.fileName,
                 fileKind: "image",
                 mimeType: image.mimeType,
-                byteSize: image.fileSizeBytes ?? image.image.count,
-                checksum: checksum(image.image),
+                byteSize: image.fileSizeBytes ?? bytes.count,
+                checksum: checksum(bytes),
                 ownerType: "GemHueImage",
                 ownerID: String(imageID)
             )
@@ -70,18 +73,21 @@ struct LegacyAttachmentMigrationService: Sendable {
         let logos = try await ServiceLogoAsset.query(on: database).all()
         var migrated = 0
         var filesWritten = 0
+        let reader = LegacyImageBlobReader(database: database)
         for logo in logos where logo.fileMetadataID == nil {
-            guard let logoID = logo.id else { continue }
+            guard let logoID = logo.id,
+                  let bytes = try await reader.blob(.serviceLogoAssets, id: logoID)
+            else { continue }
             let metadataID = "service-logo-\(logoID)"
-            let relativePath = try write(data: logo.logo, folder: "service-icons", id: metadataID, mimeType: logo.mimeType)
+            let relativePath = try write(data: bytes, folder: "service-icons", id: metadataID, mimeType: logo.mimeType)
             let metadata = FileMetadata(
                 id: metadataID,
                 relativePath: relativePath,
                 fileName: logo.fileName,
                 fileKind: "service-icon",
                 mimeType: logo.mimeType,
-                byteSize: logo.fileSizeBytes ?? logo.logo.count,
-                checksum: checksum(logo.logo),
+                byteSize: logo.fileSizeBytes ?? bytes.count,
+                checksum: checksum(bytes),
                 ownerType: "ServiceLogoAsset",
                 ownerID: String(logoID)
             )

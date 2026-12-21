@@ -57,7 +57,16 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "CreateNotionImportReferences",
             "NormalizeLegacyTextTimestamps",
             "CreateGemLifeProfileTables",
-            "RepairAddressForeignKeys"
+            "RepairAddressForeignKeys",
+            "CreateClientTokens",
+            "CreateNotebooks",
+            "AddHubOwnershipToReferenceTables",
+            "MakeLegacyImageBlobsOptional",
+            "CreateWorkspaceSchema",
+            "AddViewRevisionTwoFields",
+            "AddWorkspaceTableReferences",
+            "RegisterBuiltInWorkspaceTables",
+            "CreateLifeAreas"
         ]
     }
 
@@ -115,6 +124,17 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(CreateGemLifeProfileTables())
             // Needs Education and Employment, so it runs after them (#646).
             app.migrations.add(RepairAddressForeignKeys())
+            // Hub-owned and additive (#656).
+            app.migrations.add(CreateClientTokens())
+            app.migrations.add(CreateNotebooks())
+            // Schema review fixes (#676): additive, and safe to run more than once.
+            app.migrations.add(AddHubOwnershipToReferenceTables())
+            app.migrations.add(MakeLegacyImageBlobsOptional())
+            // Workspace schema revision 2 (#665): additive tables first, then the columns that
+            // reference them, then the table registry.
+            app.migrations.add(WorkspaceSchemaMigrations.all)
+            // Life areas (#699): additive, after the Tables registry it links to.
+            app.migrations.add(CreateLifeAreas())
         }
     }
 }

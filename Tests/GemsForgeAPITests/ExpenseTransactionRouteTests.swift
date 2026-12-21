@@ -8,13 +8,14 @@ final class ExpenseTransactionRouteTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateBudgetCategories())
+            app.migrations.add(CreateLifeAreas())
             app.migrations.add(CreateBudgetSubcategories())
             app.migrations.add(CreateExpenseTransactions())
             app.migrations.add(AddTransactionImage())
             app.migrations.add(CreateFileMetadata())
             try await app.autoMigrate()
             let sql = try XCTUnwrap(app.db(.sqlite) as? SQLDatabase)
-            try await sql.raw(SQLQueryString(stringLiteral: "CREATE TABLE Merchants (Code TEXT PRIMARY KEY, Merchant TEXT NOT NULL)")).run()
+            try await sql.raw(SQLQueryString(stringLiteral: "CREATE TABLE Merchants (Code TEXT PRIMARY KEY, Merchant TEXT NOT NULL, HubID TEXT)")).run()
             try await sql.raw(SQLQueryString(stringLiteral: "INSERT INTO Merchants (Code, Merchant) VALUES ('TEST', 'Test Merchant')")).run()
             try await ExpenseCategory(id: 10, name: "Food").create(on: app.db)
             try await ExpenseCategory(id: 11, name: "Travel").create(on: app.db)
@@ -172,6 +173,7 @@ final class ExpenseTransactionRouteTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateBudgetCategories())
+            app.migrations.add(CreateLifeAreas())
             app.migrations.add(CreateBudgetSubcategories())
             app.migrations.add(CreateExpenseTransactions())
             app.migrations.add(AddTransactionImage())
@@ -248,6 +250,7 @@ final class ExpenseTransactionRouteTests: XCTestCase {
         try await withApp(configure: { app in
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateBudgetCategories())
+            app.migrations.add(CreateLifeAreas())
             app.migrations.add(CreateExpenseTransactions())
             app.migrations.add(AddTransactionImage())
             app.migrations.add(CreateFileMetadata())

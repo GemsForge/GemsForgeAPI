@@ -105,6 +105,8 @@ GemsForgeAPI/
 │   └── Services/
 ├── Tests/
 │   └── GemsForgeAPITests/
+├── Tools/
+│   └── notebook-mcp/
 └── docs/
     ├── Architecture.md
     ├── Database-Migrations.md
@@ -121,6 +123,7 @@ GemsForgeAPI/
     ├── Emoji-Labels.md
     ├── File-Metadata.md
     ├── Local-Database-Creation.md
+    ├── Notebooks.md
     ├── Service-Logos.md
     ├── Service-Accounts.md
     └── Testing-Console.md

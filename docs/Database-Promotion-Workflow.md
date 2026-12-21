@@ -87,12 +87,96 @@ No PROD approval is valid without a successful FIT rehearsal.
 - Execute only the reviewed migration set.
 - Record migration identity, source backup, environment, operator, and result.
 
+- **Data moves (#665):** `GemsForgeAPI workspace-move` is a dry run by
+  default. Review its row counts, then run it with `--apply`,
+  `--confirm-database-filename` and `--owner-approved <env>` in DEV, then FIT,
+  then PROD. It backs up first and prints the backup's SHA-256; PROD also needs
+  `GEMLIFE_PROD_MIGRATION_ENABLED=true`. It also copies into the `Tables`
+  registry the title and icon saved on a table's views when they are newer than
+  its registry row, or when the row is untouched (#697, #710), and lists each
+  change with the old and new values in the dry run. Run it with the #710
+  Console release, so a title saved in between isn't lost. See
+  [`Workspace.md`](Workspace.md).
+- **Table registry (#665):** outside that gate, the `RegisterBuiltInWorkspaceTables`
+  migration, an owner's `GET /tables` and `POST /views` add missing `Tables`
+  rows (and a "Workspace" space) and fill the new `TableID` columns. They only
+  write the new workspace tables and columns, so the bootstrap's backup covers them.
+
 ### 6. Verify
 
 - Reopen the schema view and verify tables, columns, indexes, and foreign keys.
 - Run the affected API routes and attachment or relationship checks.
 - Confirm the migration audit records a successful result.
 - Keep the pre-change backup until all checks pass.
+
+## Data steps for the schema review fixes (#676)
+
+**Decided:** these steps change real rows, so each runs in DEV first and needs the
+owner's approval before FIT and again before PROD.
+
+1. **Migrations:** apply the repository migrations (backup first, as above).
+   `AddHubOwnershipToReferenceTables` adds an empty `HubID` to Affiliations,
+   DigitalEcosystem, Domains and Merchants; `MakeLegacyImageBlobsOptional` makes the
+   stored-image columns optional without removing any bytes.
+2. **Hub ownership:** `GET /operator/hub-ownership/preview` shows the unowned rows per
+   table. `POST /operator/hub-ownership/assign` with the confirmation phrase and those
+   counts assigns them to the operator's hub. Run it right after the migrations in
+   each environment: until then `/domains` and `/merchants` return no rows for anyone.
+3. **Images to files:** `POST /file-metadata/migrate-legacy` with `confirm=true` writes
+   any image still stored in the database to a file and links its `FileMetadata` row.
+4. **Verify and retire:** `GET /file-metadata/legacy-images/preview` checks every file
+   against the stored bytes and its checksum. Only when it reports `ready`,
+   `POST /file-metadata/legacy-images/retire` with the confirmation phrase and the
+   preview's `verifiedCount` per table backs up the database and removes the
+   stored-image columns. Keep that backup until the images are checked in the app.
+
+**Example:** a FIT preview lists `GemHueImages` with 23 rows, `verifiedCount` 23 and no
+missing or mismatched IDs; the retire request sends
+`{"confirmation": "retire-verified-legacy-image-columns", "expectedVerifiedCounts": {"GemHueImages": 23, "ServiceLogoAssets": 42}}`.
+
+## Life areas (#699)
+
+**What changes:** `CreateLifeAreas` adds the `LifeAreas` table and an empty, optional
+`AreaID` to `Tables` and `BudgetCategories`. No existing row changes and no area is
+seeded; the owner adds areas in the app.
+
+**Order:** only a build that includes #699 knows `CreateLifeAreas`, so the migration
+runs from that build. Start it on the environment's database, then right away open
+**Repository migrations** and run **Confirm backup and migrate**.
+
+**Applying the life areas migration**
+
+```mermaid
+%% title: Applying the life areas migration
+%% caption: Run the migration from the life areas build right after it starts; the gap ends when it finishes.
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Comfortaa, Verdana, sans-serif","fontSize":"15px","background":"#ffffff","textColor":"#1f2a22","primaryColor":"#f4f4f2","primaryTextColor":"#1f2a22","primaryBorderColor":"#365e3c","secondaryColor":"#ffffff","secondaryTextColor":"#1f2a22","secondaryBorderColor":"#5f6b66","tertiaryColor":"#ffffff","tertiaryTextColor":"#1f2a22","tertiaryBorderColor":"#5f6b66","lineColor":"#365e3c","clusterBkg":"#ffffff","clusterBorder":"#5f6b66","titleColor":"#1f2a22","edgeLabelBackground":"#ffffff","nodeTextColor":"#1f2a22","cScale0":"#365e3c","cScaleLabel0":"#ffffff","cScale1":"#e3ede4","cScaleLabel1":"#1f2a22","cScale2":"#f4f4f2","cScaleLabel2":"#1f2a22","cScale3":"#e3ede4","cScaleLabel3":"#1f2a22","cScale4":"#f4f4f2","cScaleLabel4":"#1f2a22","cScale5":"#e3ede4","cScaleLabel5":"#1f2a22","cScale6":"#f4f4f2","cScaleLabel6":"#1f2a22","cScale7":"#e3ede4","cScaleLabel7":"#1f2a22","cScale8":"#f4f4f2","cScaleLabel8":"#1f2a22","cScale9":"#e3ede4","cScaleLabel9":"#1f2a22","cScale10":"#f4f4f2","cScaleLabel10":"#1f2a22","cScale11":"#e3ede4","cScaleLabel11":"#1f2a22","cScalePeer0":"#365e3c","cScalePeer1":"#365e3c","cScalePeer2":"#365e3c","cScalePeer3":"#365e3c","cScalePeer4":"#365e3c","cScalePeer5":"#365e3c","cScalePeer6":"#365e3c","cScalePeer7":"#365e3c","cScalePeer8":"#365e3c","cScalePeer9":"#365e3c","cScalePeer10":"#365e3c","cScalePeer11":"#365e3c","cScaleInv0":"#365e3c","cScaleInv1":"#365e3c","cScaleInv2":"#365e3c","cScaleInv3":"#365e3c","cScaleInv4":"#365e3c","cScaleInv5":"#365e3c","cScaleInv6":"#365e3c","cScaleInv7":"#365e3c","cScaleInv8":"#365e3c","cScaleInv9":"#365e3c","cScaleInv10":"#365e3c","cScaleInv11":"#365e3c"},"flowchart":{"curve":"linear","padding":14,"nodeSpacing":36,"rankSpacing":44,"htmlLabels":true,"wrappingWidth":300,"useMaxWidth":false},"themeCSS":".cluster-label, .cluster-label span, .titleText, .section text, b, strong { font-family: Georgia, 'Times New Roman', serif; } .cluster-label span { font-weight: 700; } .edgeLabel { color: #5f6b66; } .eventWrapper { filter: none; }","timeline":{"useMaxWidth":false,"padding":8}}}%%
+flowchart TB
+  A["<b>Build the release</b><br/>with life areas"]:::key --> B["<b>Start it</b><br/>on that environment's database"]
+  B --> C["<b>Confirm backup and migrate</b><br/>Repository migrations"]
+  C --> D["<b>Check the tables</b><br/>Collections and categories load"]
+  classDef key fill:#365e3c,stroke:#365e3c,color:#ffffff,font-weight:bold
+```
+
+**Caption:** run the migration from the life areas build right after it starts; the gap ends when it finishes.
+
+**Short gap:** between starting the build and confirming the migration, `/tables` and `/expense-categories` answer 500,
+because the build reads an `AreaID` column the database doesn't have yet. The sidebar's
+Collections and the budget categories stay empty until the migration finishes. Nothing is
+written in that gap; it ends as soon as the migration is applied.
+
+**Before you start:** an area needs a Domain in the same hub. Run the #676
+hub-ownership step first, or `/domains` is empty and the Life areas page says so.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "LifeAreas";                        -- 0 right after the migration
+SELECT COUNT(*) FROM "Tables" WHERE "AreaID" IS NOT NULL; -- 0 right after the migration
+PRAGMA foreign_key_check;                                 -- no rows
+```
+
+**Decided:** FIT and PROD each need a verified backup and the owner's approval, as for
+every migration. Rollback is the pre-migration backup; the migration is not undone in place.
 
 ## Rollback and restore
 

@@ -5,6 +5,19 @@ enum TableColumnPropertyType: String, Codable, Content, CaseIterable, Sendable {
     case select = "Select"
     case multiSelect = "MultiSelect"
     case status = "Status"
+    /// A column with a display format and no options (#665).
+    case plain = "Plain"
+
+    var usesOptions: Bool { self != .plain }
+}
+
+/// How a column's stored value is shown. Stored values don't change (#665).
+enum ColumnDisplayFormat: String, Codable, Content, CaseIterable, Sendable {
+    case currency = "Currency"
+    case percent = "Percent"
+    case url = "URL"
+    case email = "Email"
+    case phone = "Phone"
 }
 
 enum RecordColorToken: String, Codable, Content, CaseIterable, Sendable {
@@ -26,6 +39,7 @@ final class TableColumnDefinition: Model, @unchecked Sendable {
     @Field(key: "ColumnName") var columnName: String
     @Field(key: "PropertyType") var propertyType: String
     @Field(key: "OptionsJSON") var optionsJSON: String
+    @OptionalField(key: "DisplayFormat") var displayFormat: String?
     @Timestamp(key: "CreatedAt", on: .create) var createdAt: Date?
     @Timestamp(key: "UpdatedAt", on: .update) var updatedAt: Date?
 
@@ -52,6 +66,7 @@ struct TableColumnDefinitionResponse: Content, Sendable {
     let columnName: String
     let propertyType: TableColumnPropertyType
     let options: [TableColumnOption]
+    var displayFormat: ColumnDisplayFormat? = nil
 
     init(model: TableColumnDefinition) throws {
         guard let id = model.id,
@@ -63,6 +78,10 @@ struct TableColumnDefinitionResponse: Content, Sendable {
         self.columnName = model.columnName
         self.propertyType = propertyType
         self.options = try model.options()
+        if let stored = model.displayFormat {
+            guard let format = ColumnDisplayFormat(rawValue: stored) else { throw TableColumnDefinitionError.invalidStoredDefinition }
+            self.displayFormat = format
+        }
     }
 }
 
@@ -70,6 +89,7 @@ struct TableColumnDefinitionRequest: Content, Sendable {
     let propertyType: TableColumnPropertyType
     var options: [TableColumnOption]
     var renames: [TableColumnOptionRename]?
+    var displayFormat: ColumnDisplayFormat?
 }
 
 struct TableColumnOptionRename: Content, Sendable {

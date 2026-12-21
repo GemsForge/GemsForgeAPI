@@ -35,6 +35,8 @@ export type WireframeInspectorField = {
   options?: readonly (string | { value: string; label: string })[];
   display?: ReactNode;
   displayValue?: ReactNode;
+  /** A control rendered beside the value, never inside the edit trigger (#686). */
+  action?: ReactNode;
   relatedHref?: string;
   renderEditor?: (props: {
     value: string;
@@ -133,6 +135,7 @@ export function WireframeRecordInspector({
               ) : (
                 <GemCaption>{(field.display ?? field.value) || "—"}</GemCaption>
               )}
+              {field.action ? <span className="wireframe-inspector-value-action">{field.action}</span> : null}
             </dd>
           </div>
         ))}

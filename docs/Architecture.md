@@ -140,6 +140,12 @@ GemsForgeAPI/
 │       ├── ServiceAccountService.swift
 │       ├── ForgeKeeperService.swift
 │       └── GemHueService.swift
+├── Tools/
+│   └── notebook-mcp/
+│       ├── server.mjs
+│       ├── lib/
+│       ├── test/
+│       └── README.md
 ├── Tests/
 │   └── GemsForgeAPITests/
 │       ├── HealthTests.swift
@@ -239,13 +245,13 @@ The four root domain identifiers are `POS`, `FOUNDATION`, `LIFE`, and
 renamed because other records can refer to them. See
 [`ForgeKeeper.md`](ForgeKeeper.md) for the complete endpoint and schema map.
 
-Education is currently classified conceptually as Life-area data, but its table
-does not contain a `DomainID` relationship. The API preserves that schema and
-does not force Education records into the Domains hierarchy.
+Education's table does not contain a `DomainID` relationship. Its records belong
+to a Domain through the life area (#699) set on its `Tables` registry row, so the
+API does not add a Domain column to Education rows.
 
-Employment is also classified conceptually as Life-area data, but its table
-does not contain a `DomainID` relationship. The API preserves that schema and
-does not force Employment records into the Domains hierarchy. Its employer
+Employment works the same way: its records take the area of its `Tables` row,
+and through that area a Domain. The API does not add a Domain column to
+Employment rows. Its employer
 contact fields are sensitive and should remain behind local or authenticated
 access.
 
@@ -330,6 +336,57 @@ Emoji Label feature files are organized with the other table-backed features:
 See [`Emoji-Labels.md`](Emoji-Labels.md) for the field map and presentation
 boundary.
 
+Project notebooks keep a project's slots and lists (tools, suggestions, audit,
+inventory, refresh) as hub-owned rows that any tool can read and update in place.
+Scripts and agents use named client tokens (`gfc_…`) whose scopes reach only
+`/notebooks/*`; owner sessions are unchanged.
+
+- `Sources/Models/Notebook/Notebook.swift` maps notebooks, slots and items.
+- `Sources/Models/Authentication/ClientToken.swift` maps client tokens.
+- `Sources/Services/NotebookService.swift` holds keys, status words and dates.
+- `Sources/Services/NotebookImporter.swift` previews and applies bulk imports.
+- `Sources/Services/ClientTokenService.swift` issues and checks client tokens.
+- `Sources/Routes/NotebookRoutes.swift` and `ClientTokenRoutes.swift` expose the
+  HTTP contract.
+- `Tests/GemsForgeAPITests/NotebookRouteTests.swift` and
+  `ClientTokenRouteTests.swift` verify upserts, scopes and hub isolation.
+
+- `Tools/notebook-mcp/` is the local stdio MCP server (`gemsforge-notebooks`) that
+  gives Claude Code, Codex and notebook pages in the Claude desktop app the notebook
+  routes as tools, with a client token from Keychain (#660).
+
+See [`Notebooks.md`](Notebooks.md) for endpoints, sign-in and the import, and
+[`Tools/notebook-mcp/README.md`](../Tools/notebook-mcp/README.md) for the bridge's setup.
+
+The workspace schema (#665) adds spaces, pages, blocks, view sources and
+sidebar pins, registers every data table in `Tables`, and serves them to owner
+sessions and to client tokens with the `workspace:read` scope.
+
+- `Sources/Models/Workspace/WorkspaceModels.swift` maps the workspace tables.
+- `Sources/Migrations/CreateWorkspaceSchema.swift`, `AddViewRevisionTwoFields.swift`
+  and `AddWorkspaceTableReferences.swift` add them without changing existing rows.
+- `Sources/Services/WorkspaceTableRegistry.swift` registers tables; `SortKey.swift`
+  orders blocks; `WorkspaceMoveService.swift` copies old data across.
+- `Sources/Routes/WorkspaceRoutes.swift`, `PageRoutes.swift`, `BlockRoutes.swift`
+  and `ViewRoutes.swift` expose the HTTP contract.
+- `Tests/GemsForgeAPITests/WorkspaceSchemaTests.swift` and
+  `WorkspaceRouteTests.swift` verify the schema, the move and hub isolation.
+
+See [`Workspace.md`](Workspace.md) for tables, routes and the `workspace-move`
+command.
+
+Life areas (#699) sit between Domains and records: Domain → Area → Record. Each
+area belongs to one Domain, each registered table has an optional default area,
+and each budget category can point to one.
+
+- `Sources/Models/Workspace/LifeArea.swift` maps `LifeAreas`.
+- `Sources/Migrations/CreateLifeAreas.swift` creates it and adds `AreaID` to
+  `Tables` and `BudgetCategories`, without changing existing rows.
+- `Sources/Routes/LifeAreaRoutes.swift` exposes `/life-areas` and the
+  transaction area lookup; `LifeAreaResolver` works out a record's area.
+- `Tests/GemsForgeAPITests/LifeAreaRouteTests.swift` verifies the database rules,
+  hub isolation, archive and restore, and the category fallback.
+
 FileMetadata is the local-file bridge for future image, document, and other
 asset workflows. It stores portable file descriptions in SQLite rather than
 large binary file contents. The current feature deliberately stops at metadata:
@@ -370,6 +427,29 @@ features. Education, Employment, and Addresses are classified as Life-area
 data, but their existing tables do not contain a `DomainID`; the API preserves
 that schema instead of inventing a relationship. Address references are
 expanded into response DTOs when they resolve.
+
+### Schema rules from the schema review (#676)
+
+- **Hub ownership:** every user table has a `HubID`. `AddHubOwnershipToReferenceTables`
+  adds it to Affiliations, DigitalEcosystem, Domains and Merchants (a table the database
+  doesn't have is skipped). Existing rows stay unowned until the operator runs the
+  hub-ownership preview and assign routes (`/operator/hub-ownership/preview`, then
+  `/operator/hub-ownership/assign`). `/domains` and `/merchants` read and write only the
+  signed-in hub's rows; another hub gets `404`.
+- **Stored images:** Gem Hue images and service logos are files referenced through
+  `FileMetadata`. `MakeLegacyImageBlobsOptional` makes the old `GemHueImages.Image` and
+  `ServiceLogoAssets.Logo` columns optional, and the models no longer map them. The operator
+  retires them with `GET /file-metadata/legacy-images/preview` and
+  `POST /file-metadata/legacy-images/retire`: every file is checked against the stored bytes
+  and its `FileMetadata` checksum, and the database is backed up before the columns go.
+- **Timestamps:** new tables use `CreatedAt` and `UpdatedAt`, Fluent `.datetime` columns
+  set by `@Timestamp`. Older tables keep `DateCreated` and `DateUpdated` text columns, read
+  with the `.legacyCompatible` format; they are mapped to `createdAt` and `updatedAt` in the
+  API and not renamed in place. A rebuilt older table keeps its own columns.
+- **Masking:** `Services.AccountNumber` is shown as `••••` plus its last four characters in
+  `/service-accounts` responses and in the record views. Only
+  `GET /service-accounts/:id?reveal=accountNumber` returns it in full. A masked value sent
+  back in a write keeps the stored number (`SensitiveFieldMask`).
 
 ## Testing boundary
 

@@ -105,7 +105,10 @@ const fieldControlStyles = {
   variants: {
     fieldDensity: {
       standard: {},
+      // 32 px on a pointer device. Touch screens keep the 44 px target through the
+      // `gem-field-control--compact` rule in the Console's CSS compatibility layer.
       compact: {
+        minHeight: "$gemCompactControl",
         paddingVertical: "$1",
         paddingHorizontal: "$2",
       },

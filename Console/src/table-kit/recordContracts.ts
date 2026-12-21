@@ -53,6 +53,11 @@ export interface RecordPropertyValue {
   href?: string;
   checked?: boolean;
   colorToken?: RecordColorToken;
+  /**
+   * A control shown beside the value, outside any edit trigger, such as the account number's
+   * Reveal button (#686). The table cell and the record inspector render it.
+   */
+  action?: ReactNode;
 }
 
 /** Domain-neutral property metadata consumed by every Table Kit view. */

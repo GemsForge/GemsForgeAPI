@@ -21,17 +21,22 @@ struct TableViewService: Sendable {
                   stored.tableName == view.tableName else {
                 throw TableViewPersistenceError.viewNotFound
             }
+            // Read before any save below moves the stored row's UpdatedAt (#716).
+            let storedState = stored.workspaceState
+            let storedAt = stored.updatedAt ?? stored.createdAt
 
             if isDefault {
                 try await clearDefault(excluding: id, hubID: view.hubID, tableName: view.tableName, on: database)
             } else if stored.isDefault {
                 // Release the unique-index slot before promoting the replacement.
                 stored.isDefault = false
+                stored.keepPresentationSaveTimes()
                 try await stored.update(on: database)
                 try await promoteLowestSortOrder(excluding: id, hubID: view.hubID, tableName: view.tableName, on: database)
             }
 
             view.isDefault = isDefault
+            view.keepPresentationSaveTimes(of: storedState, savedAt: storedAt)
             try await view.update(on: database)
         }
     }
@@ -70,6 +75,7 @@ struct TableViewService: Sendable {
             .all()
         for current in defaults where current.id != id {
             current.isDefault = false
+            current.keepPresentationSaveTimes()
             try await current.update(on: database)
         }
     }
@@ -82,6 +88,7 @@ struct TableViewService: Sendable {
             .sort(\.$sortOrder, .ascending)
             .first() else { return }
         replacement.isDefault = true
+        replacement.keepPresentationSaveTimes()
         try await replacement.update(on: database)
     }
 }

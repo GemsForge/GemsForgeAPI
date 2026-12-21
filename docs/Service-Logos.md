@@ -11,7 +11,10 @@ rows may still hold the old `LogoKey` to `FileMetadataID` association, so the
 `BackfillServiceAccountLogoFileMetadata` migration copies matching IDs to the
 corresponding `Services` rows without replacing an already assigned logo.
 Legacy BLOB migration code remains available for databases that have not yet
-moved those image bytes into `FileMetadata`.
+moved those image bytes into `FileMetadata`. Since #676 the `Logo` bytes column is
+optional and unmapped, and the operator retires it after every file is verified
+(see "Data steps for the schema review fixes" in
+[`Database-Promotion-Workflow.md`](Database-Promotion-Workflow.md)).
 
 The table and `Services.LogoKey` column remain in the database for now. Removing
 them requires a separate reviewed schema migration after the backfill has been

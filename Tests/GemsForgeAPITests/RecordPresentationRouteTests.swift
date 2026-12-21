@@ -24,6 +24,7 @@ final class RecordPresentationRouteTests: XCTestCase {
             app.migrations.add(AddTableViewWorkspaceState())
             app.migrations.add(CreateRecordPresentations())
             app.migrations.add(CreateRecordBodies())
+            app.migrations.add(WorkspaceTestSupport.migrations)
             try await app.autoMigrate()
             app.middleware.use(SessionAuthenticationMiddleware(operatorAccountID: "account-a"))
             registerRecordPresentationRoutes(app)

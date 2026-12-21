@@ -1,6 +1,6 @@
 # Education integration
 
-Education stores Life-area education history in the existing `Education` table.
+Education stores education history in the existing `Education` table. Its records belong to the life area set on its `Tables` row (#699).
 The API maps the table as it exists in `GemLife_DB_rebuild.sqlite`; it does not
 assign records to a Gem Life domain because the table has no `DomainID` column.
 
@@ -40,7 +40,7 @@ columns. Education therefore does not use Fluent timestamp property wrappers.
 
 | Method | Endpoint | Behavior |
 | --- | --- | --- |
-| `GET` | `/education` | Returns the Life-area education records. |
+| `GET` | `/education` | Returns the education records. |
 | `GET` | `/education/:id` | Returns one education record by ID. |
 | `POST` | `/education` | Creates a record with a supplied stable ID. |
 | `PUT` | `/education/:id` | Replaces the editable fields of an existing record. |

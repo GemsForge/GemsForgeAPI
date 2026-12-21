@@ -9,6 +9,10 @@ private struct AuthenticatedHubIDKey: StorageKey {
     typealias Value = String
 }
 
+private struct AuthenticatedClientTokenScopesKey: StorageKey {
+    typealias Value = Set<ClientTokenScope>
+}
+
 extension Request {
     var authenticatedAccountID: String? {
         storage[AuthenticatedAccountIDKey.self]
@@ -16,6 +20,11 @@ extension Request {
 
     var authenticatedHubID: String? {
         storage[AuthenticatedHubIDKey.self]
+    }
+
+    /// The scopes of the client token that signed this request, or nil for an owner session.
+    var authenticatedClientTokenScopes: Set<ClientTokenScope>? {
+        storage[AuthenticatedClientTokenScopesKey.self]
     }
 
     func requireAuthenticatedAccountID() throws -> String {
@@ -60,6 +69,11 @@ struct SessionAuthenticationMiddleware: AsyncMiddleware {
             throw Abort(.unauthorized, reason: "A bearer session token is required.")
         }
 
+        if ClientTokenService.isClientToken(authorization.token),
+           let clientToken = try await ClientTokenService.validToken(authorization.token, on: request.db) {
+            return try await respondToClientToken(clientToken, request: request, next: next)
+        }
+
         guard let accountID = try await AuthenticationSessionService.validAccountID(
             forSessionToken: authorization.token, on: request.db
         ) else {
@@ -85,6 +99,24 @@ struct SessionAuthenticationMiddleware: AsyncMiddleware {
         return try await next.respond(to: request)
     }
 
+    /// Client tokens (`gfc_…`) reach only the routes their scopes allow, and never
+    /// operator routes. An unknown or revoked one falls through to the session check
+    /// and is refused there as an invalid bearer token. Owner sessions are unchanged.
+    private func respondToClientToken(_ record: ClientToken, request: Request, next: AsyncResponder) async throws -> Response {
+        guard let required = ClientTokenService.requiredScope(method: request.method, path: request.url.path) else {
+            throw Abort(.forbidden, reason: "Client tokens can reach only notebook routes and, with workspace:read, workspace reads.")
+        }
+        let scopes = record.scopeSet
+        guard scopes.contains(required) else {
+            throw Abort(.forbidden, reason: "This client token lacks the \(required.rawValue) scope.")
+        }
+
+        request.storage[AuthenticatedAccountIDKey.self] = record.accountID
+        request.storage[AuthenticatedHubIDKey.self] = record.hubID
+        request.storage[AuthenticatedClientTokenScopesKey.self] = scopes
+        return try await next.respond(to: request)
+    }
+
     /// Reads of the built Console under `/app`. `registerGemLifeAssetRoutes` owns that prefix
     /// and serves only the packaged build folder, which holds no Hub data.
     static func isPackagedConsoleRead(method: HTTPMethod, path: String) -> Bool {
@@ -100,8 +132,14 @@ struct SessionAuthenticationMiddleware: AsyncMiddleware {
             "/operator",
             "/notion-import",
             "/file-metadata/migrate-legacy",
+            "/file-metadata/legacy-images",
         ]
         if operatorPrefixes.contains(where: { normalizedPath == $0 || normalizedPath.hasPrefix($0 + "/") }) {
+            return true
+        }
+        // Importing a notebook replaces rows in bulk, so it's operator-only (#656).
+        let segments = normalizedPath.split(separator: "/")
+        if segments.count == 3, segments[0] == "notebooks", segments[2] == "import" {
             return true
         }
         return normalizedPath == "/domains" || normalizedPath.hasPrefix("/domains/")

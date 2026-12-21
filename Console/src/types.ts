@@ -206,7 +206,31 @@ export interface ExpenseTransaction {
 export interface ExpenseCategory {
   id: number;
   name: string;
+  /** The life area this category's spending counts toward (#699). */
+  areaID?: string | null;
 }
+
+/** One part of the owner's life inside a Domain (#699): Domain → Area → Record. */
+export interface LifeArea {
+  areaID: string;
+  domainID: string;
+  name: string;
+  icon: string | null;
+  hueToken: string | null;
+  sortOrder: number;
+  archivedAt: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+/** `domainID` and `name` are required to create. Send `""` to clear `icon` or `hueToken`. */
+export interface LifeAreaWrite {
+  domainID?: string;
+  name?: string;
+  icon?: string;
+  hueToken?: string;
+}
+
 export interface Merchant {
   id: string;
   name: string;

@@ -1,6 +1,8 @@
 {
   "types": ["feat", "fix", "refactor", "test", "docs", "chore"],
-  "format": "type(scope): #issue short imperative description",
-  "example": "chore(ci): #173 enforce commit message policy",
+  "format": "type(scope): GLIFE-issue short imperative description",
+  "example": "chore(ci): GLIFE-173 enforce commit message policy",
+  "key": "GLIFE",
+  "hashFormUntil": "2027-01-01",
   "legacyBase": "6d0566cb754e5c87561e617c22e9dbb418b994e8"
 }

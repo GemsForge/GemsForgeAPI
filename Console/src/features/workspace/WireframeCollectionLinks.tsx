@@ -4,12 +4,12 @@ import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { GemButton } from "@gemsforge/ui-tamagui";
-import { useTableNavigationPreferences } from "../../data/presentationQueries";
+import { findRegistryTable, useTablesQuery } from "../../data/tableRegistryQueries";
 import { useSchemaPageTablesQuery } from "../../data/workflowQueries";
 import { getPropertyIconByName } from "./propertyIcons";
-import { collectionDomains, customCollectionDomain, type BuiltInCollection } from "./collectionDomains";
+import { groupByArea, useLifeAreaCatalog, type AreaSection } from "./lifeAreaGroups";
 
-const builtInCollections: ReadonlyArray<{ label: BuiltInCollection; tableName: string; to: string }> = [
+const builtInCollections: ReadonlyArray<{ label: string; tableName: string; to: string }> = [
   { label: "Gem Hues", tableName: "GemHues", to: "/gemhues" },
   { label: "Education", tableName: "Education", to: "/education" },
   { label: "Employment", tableName: "Employment", to: "/employment" },
@@ -17,8 +17,9 @@ const builtInCollections: ReadonlyArray<{ label: BuiltInCollection; tableName: s
   { label: "Expense Tracker", tableName: "ExpenseTransaction", to: "/transactions" },
   { label: "Services", tableName: "Services", to: "/service-accounts" },
 ];
-const collections = builtInCollections.map((item) => ({ ...item, ...collectionDomains[item.label] }));
+const collections = builtInCollections;
 
+// Holds area IDs (#699); older saved domain names match no section and are ignored.
 const collapsedDomainsKey = "gemsforge:sidebar-collapsed-domains";
 
 function readCollapsedDomains(): string[] {
@@ -30,7 +31,7 @@ function readCollapsedDomains(): string[] {
   }
 }
 
-/** Domain sections stay collapsed across visits; storage failures fall back to all expanded. */
+/** Area sections stay collapsed across visits; storage failures fall back to all expanded. */
 function useCollapsedDomains() {
   const [collapsed, setCollapsed] = useState<string[]>(readCollapsedDomains);
   useEffect(() => {
@@ -76,22 +77,19 @@ export function WireframeCollectionLinks({
       label: table.name,
       tableName: table.name,
       to: `/schema/${encodeURIComponent(table.name)}`,
-      domain: customCollectionDomain,
-      hue: undefined,
     }));
   const visibleItems = [...collections, ...schemaCollections];
   const normalizedSearch = search.trim().toLowerCase();
-  const navigationPreferences = useTableNavigationPreferences(visibleItems.map((item) => item.tableName));
+  // Titles and icons come from the table registry (#710), found through the Console alias.
+  const registryTables = useTablesQuery().data;
   const searchTerms = normalizedSearch.split(/\s+/).filter(Boolean);
   const matchesSearch = (item: (typeof visibleItems)[number]) => {
     if (searchTerms.length === 0) return true;
-    const savedTitle = navigationPreferences[item.tableName]?.title;
+    const savedTitle = findRegistryTable(registryTables, item.tableName)?.title;
     const navigationLabel =
       item.label === activeCollection && activeCollectionTitle?.trim()
         ? activeCollectionTitle.trim()
-        : typeof savedTitle === "string" && savedTitle.trim()
-          ? savedTitle.trim()
-          : item.label;
+        : savedTitle?.trim() || item.label;
     if (
       searchTerms.every((term) => navigationLabel.toLowerCase().includes(term)) ||
       searchTerms.every((term) => item.label.toLowerCase().includes(term))
@@ -111,14 +109,83 @@ export function WireframeCollectionLinks({
   };
   const visibleCollections = visibleItems.filter(matchesSearch);
   const { collapsed, toggle } = useCollapsedDomains();
-  const domainSections = visibleCollections.reduce<
-    Array<{ domain: string; hue?: string; items: typeof visibleCollections }>
-  >((sections, item) => {
-    const section = sections.find((candidate) => candidate.domain === item.domain);
-    if (section) section.items.push(item);
-    else sections.push({ domain: item.domain, hue: item.hue, items: [item] });
-    return sections;
+  // Groups come from Domains and life areas (#699): Domain → Area → table.
+  const areaSections = groupByArea(visibleCollections, useLifeAreaCatalog());
+  const domainGroups = areaSections.reduce<
+    Array<{ domainTitle?: string; sections: AreaSection<(typeof visibleCollections)[number]>[] }>
+  >((groups, section) => {
+    const last = groups[groups.length - 1];
+    if (last && last.domainTitle === section.domainTitle) last.sections.push(section);
+    else groups.push({ domainTitle: section.domainTitle, sections: [section] });
+    return groups;
   }, []);
+
+  const renderSection = (section: AreaSection<(typeof visibleCollections)[number]>) => {
+    const sectionID = `wireframe-domain-${section.key}`;
+    // Searching shows every match, so collapsed sections open while a search is active.
+    const expanded = searchTerms.length > 0 || !collapsed.includes(section.key);
+    const containsActive = section.items.some((item) => item.label === activeCollection);
+    return (
+      <section key={section.key} className="wireframe-domain-section">
+        <button
+          type="button"
+          className={`wireframe-domain-section-toggle${containsActive ? " contains-active" : ""}`}
+          aria-expanded={expanded}
+          aria-controls={sectionID}
+          onClick={() => toggle(section.key)}
+          style={section.hue ? ({ "--gem-domain-hue": section.hue } as React.CSSProperties) : undefined}
+        >
+          <span className="wireframe-domain-section-dot" aria-hidden="true" />
+          <span className="wireframe-domain-section-label">{section.label}</span>
+          <ChevronDown className="wireframe-domain-section-chevron" size={14} aria-hidden="true" />
+        </button>
+        {expanded ? (
+          <div id={sectionID} className="wireframe-domain-section-items">
+            {section.items.map((item) => {
+              const registryTable = findRegistryTable(registryTables, item.tableName);
+              const displayLabel =
+                item.label === activeCollection && activeCollectionTitle?.trim()
+                  ? activeCollectionTitle.trim()
+                  : registryTable?.title.trim() || item.label;
+              const Icon = getPropertyIconByName(registryTable?.icon || "Folder").icon;
+              const hue = section.hue;
+              return (
+                <GemButton
+                  asChild
+                  variant="quiet"
+                  tone="secondary"
+                  className={`wireframe-collection-link${item.label === activeCollection ? " active" : ""}`}
+                  key={item.label}
+                >
+                  <Link
+                    to={item.to}
+                    title={displayLabel}
+                    aria-label={displayLabel}
+                    aria-current={item.label === activeCollection ? "page" : undefined}
+                    style={hue ? ({ "--gem-domain-hue": hue } as React.CSSProperties) : undefined}
+                  >
+                    <span className="wireframe-collection-link-name">
+                      <span className="wireframe-collection-link-icon" aria-hidden="true">
+                        {item.label === activeCollection && activeCollectionIcon ? (
+                          activeCollectionIcon
+                        ) : (
+                          <Icon size={16} />
+                        )}
+                      </span>
+                      <span className="wireframe-navigation-label">{displayLabel}</span>
+                    </span>
+                    <Text asChild>
+                      <small>{item.label === activeCollection ? recordCount : (counts[item.label] ?? "—")}</small>
+                    </Text>
+                  </Link>
+                </GemButton>
+              );
+            })}
+          </div>
+        ) : null}
+      </section>
+    );
+  };
 
   return (
     <>
@@ -138,80 +205,17 @@ export function WireframeCollectionLinks({
             </span>
           </Link>
         </GemButton>
-        {domainSections.map((section) => {
-          const sectionID = `wireframe-domain-${section.domain.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-          // Searching shows every match, so collapsed sections open while a search is active.
-          const expanded = searchTerms.length > 0 || !collapsed.includes(section.domain);
-          const containsActive = section.items.some((item) => item.label === activeCollection);
+        {domainGroups.map((group) => {
+          const sections = group.sections.map((section) => renderSection(section));
+          if (!group.domainTitle) return sections;
+          const groupID = `wireframe-domain-group-${group.sections[0].key}`;
           return (
-            <section key={section.domain} className="wireframe-domain-section">
-              <button
-                type="button"
-                className={`wireframe-domain-section-toggle${containsActive ? " contains-active" : ""}`}
-                aria-expanded={expanded}
-                aria-controls={sectionID}
-                onClick={() => toggle(section.domain)}
-                style={section.hue ? ({ "--gem-domain-hue": section.hue } as React.CSSProperties) : undefined}
-              >
-                <span className="wireframe-domain-section-dot" aria-hidden="true" />
-                <span className="wireframe-domain-section-label">{section.domain}</span>
-                <ChevronDown className="wireframe-domain-section-chevron" size={14} aria-hidden="true" />
-              </button>
-              {expanded ? (
-                <div id={sectionID} className="wireframe-domain-section-items">
-                  {section.items.map((item) => {
-                    const savedTitle = navigationPreferences[item.tableName]?.title;
-                    const displayLabel =
-                      item.label === activeCollection && activeCollectionTitle?.trim()
-                        ? activeCollectionTitle.trim()
-                        : typeof savedTitle === "string" && savedTitle.trim()
-                          ? savedTitle.trim()
-                          : item.label;
-                    const saved =
-                      typeof navigationPreferences[item.tableName]?.icon === "string"
-                        ? (navigationPreferences[item.tableName]?.icon as string)
-                        : typeof window !== "undefined"
-                          ? window.localStorage.getItem(`gemsforge:table-icon:${item.tableName}`)
-                          : null;
-                    const Icon = getPropertyIconByName(saved || "Folder").icon;
-                    const hue = item.hue;
-                    return (
-                      <GemButton
-                        asChild
-                        variant="quiet"
-                        tone="secondary"
-                        className={`wireframe-collection-link${item.label === activeCollection ? " active" : ""}`}
-                        key={item.label}
-                      >
-                        <Link
-                          to={item.to}
-                          title={displayLabel}
-                          aria-label={displayLabel}
-                          aria-current={item.label === activeCollection ? "page" : undefined}
-                          style={hue ? ({ "--gem-domain-hue": hue } as React.CSSProperties) : undefined}
-                        >
-                          <span className="wireframe-collection-link-name">
-                            <span className="wireframe-collection-link-icon" aria-hidden="true">
-                              {hue ? (
-                                <span className="wireframe-gem-hue-dot" style={{ background: hue }} />
-                              ) : item.label === activeCollection && activeCollectionIcon ? (
-                                activeCollectionIcon
-                              ) : (
-                                <Icon size={16} />
-                              )}
-                            </span>
-                            <span className="wireframe-navigation-label">{displayLabel}</span>
-                          </span>
-                          <Text asChild>
-                            <small>{item.label === activeCollection ? recordCount : (counts[item.label] ?? "—")}</small>
-                          </Text>
-                        </Link>
-                      </GemButton>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </section>
+            <div key={groupID} className="wireframe-domain-group" role="group" aria-labelledby={groupID}>
+              <span id={groupID} className="wireframe-domain-group-label">
+                {group.domainTitle}
+              </span>
+              {sections}
+            </div>
           );
         })}
         {visibleCollections.length === 0 ? (
