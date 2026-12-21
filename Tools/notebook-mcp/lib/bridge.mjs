@@ -9,7 +9,7 @@ export const SERVER_VERSION = "1.0.0";
 const INSTRUCTIONS = [
   "Project notebooks from the owner's GemsForge API on this Mac.",
   "A slot is one row per part of a project: change it in place with put_slot and reuse its key; never create a second slot for the same part.",
-  "Slot status: Decided, Proposed or Open (Open is waiting on the owner). Lists: tools and suggestions use Done or Proposed, audit uses Good, Weak or Empty.",
+  "Slot status: Decided, Blocked, Open or Proposed (Open is waiting on the owner; Blocked is decided but waits on something else). Lists: tools and suggestions use Done or Proposed, audit uses Good, Weak or Empty.",
   "Read a row first and pass its version as ifMatch when you change it. The server sets the date.",
 ].join(" ");
 
