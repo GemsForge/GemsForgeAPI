@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import {
   matchesCollectionFilter,
+  newestLegacyTablePresentation,
   resolveColumnPropertyMetadata,
   WireframeCollectionView,
   type WireframeCollectionConfig,
@@ -198,6 +199,32 @@ describe("WireframeCollectionView table title and icon", () => {
     );
     fireEvent.click(screen.getByRole("tab", { name: "List view" }));
     await waitFor(() => expect(mocks.saveWorkspaceState).toHaveBeenCalled());
+    // The old keys pass through unchanged, with when they were saved, for workspace-move (#710).
+    for (const [{ workspaceState }] of mocks.saveWorkspaceState.mock.calls as [[{ workspaceState: string }]]) {
+      const state = JSON.parse(workspaceState) as Record<string, unknown>;
+      expect(state).toMatchObject({
+        title: "Old name",
+        titleSavedAt: "2026-12-01T00:00:00.000Z",
+        tableIcon: "Box",
+        tableIconSavedAt: "2026-12-01T00:00:00.000Z",
+      });
+    }
+  });
+
+  it("writes no title or icon into a view that never had one", async () => {
+    mocks.registryTables.splice(0, mocks.registryTables.length, {
+      tableID: "t-transactions",
+      physicalName: "Transactions",
+      title: "Spending",
+      icon: null,
+      spaceID: null,
+      isBuiltIn: true,
+    });
+    mocks.savedViews.Table = null;
+    mocks.saveWorkspaceState.mockClear();
+    renderView();
+    fireEvent.click(screen.getByRole("tab", { name: "List view" }));
+    await waitFor(() => expect(mocks.saveWorkspaceState).toHaveBeenCalled());
     for (const [{ workspaceState }] of mocks.saveWorkspaceState.mock.calls as [[{ workspaceState: string }]]) {
       const state = JSON.parse(workspaceState) as Record<string, unknown>;
       expect(state).not.toHaveProperty("title");
@@ -211,5 +238,25 @@ describe("WireframeCollectionView table title and icon", () => {
     renderView();
     expect(screen.getByRole("heading", { name: "Expense Tracker" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Page title")).not.toBeInTheDocument();
+  });
+});
+
+describe("newestLegacyTablePresentation", () => {
+  it("keeps the newest title and icon field by field with when each was first saved", () => {
+    expect(
+      newestLegacyTablePresentation([
+        { updatedAt: Date.parse("2026-12-03T00:00:00Z"), state: { title: "Newest" } },
+        {
+          updatedAt: Date.parse("2026-12-02T00:00:00Z"),
+          state: { title: "Older", tableIcon: "Box", tableIconSavedAt: "2026-11-01T00:00:00.000Z" },
+        },
+      ]),
+    ).toEqual({
+      title: "Newest",
+      titleSavedAt: "2026-12-03T00:00:00.000Z",
+      tableIcon: "Box",
+      tableIconSavedAt: "2026-11-01T00:00:00.000Z",
+    });
+    expect(newestLegacyTablePresentation([{ updatedAt: 1, state: {} }])).toEqual({});
   });
 });
