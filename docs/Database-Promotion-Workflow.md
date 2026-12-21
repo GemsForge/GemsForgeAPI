@@ -131,6 +131,30 @@ owner's approval before FIT and again before PROD.
 missing or mismatched IDs; the retire request sends
 `{"confirmation": "retire-verified-legacy-image-columns", "expectedVerifiedCounts": {"GemHueImages": 23, "ServiceLogoAssets": 42}}`.
 
+## Life areas (#699)
+
+**What changes:** `CreateLifeAreas` adds the `LifeAreas` table and an empty, optional
+`AreaID` to `Tables` and `BudgetCategories`. No existing row changes and no area is
+seeded; the owner adds areas in the app.
+
+**Order:** apply it with the other repository migrations (backup first, as above),
+then rebuild and relaunch the app. A build with #699 reads `AreaID`, so it needs the
+migration in that database before it serves `/tables` or `/expense-categories`.
+
+**Before you start:** an area needs a Domain in the same hub. Run the #676
+hub-ownership step first, or `/domains` is empty and the Life areas page says so.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "LifeAreas";                        -- 0 right after the migration
+SELECT COUNT(*) FROM "Tables" WHERE "AreaID" IS NOT NULL; -- 0 right after the migration
+PRAGMA foreign_key_check;                                 -- no rows
+```
+
+**Decided:** FIT and PROD each need a verified backup and the owner's approval, as for
+every migration. Rollback is the pre-migration backup; the migration is not undone in place.
+
 ## Rollback and restore
 
 If preview, execution, or verification fails:

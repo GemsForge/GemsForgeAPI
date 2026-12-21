@@ -7,7 +7,7 @@
 | Table | Holds |
 |---|---|
 | `Spaces` | Sidebar groups: name, icon, hue token, parent space, optional `DomainID`, sort order. |
-| `Tables` | One row per data table: physical name, title, icon, space, `IsBuiltIn`. |
+| `Tables` | One row per data table: physical name, title, icon, space, default life area (`AreaID`), `IsBuiltIn`. |
 | `Pages` | `Document` or `Dashboard` pages; a record page sets `RecordTableID` + `RecordID`; `ShareMode` is `Private` or `Link` with a hashed share token. |
 | `Blocks` | 13 block kinds, `Content` and `Props` JSON, fractional `SortKey`, `Version`, optional `ViewID` or `NotebookID`. |
 | `BlockLinks` | Page mentions and page links, rebuilt on each block write; they answer backlinks. |
@@ -29,7 +29,7 @@
 | Route | Does |
 |---|---|
 | `/spaces` | List, read, create, update (no parent loops), delete. |
-| `/tables` | List (`?spaceID`), read, rename, re-icon, move to a space. |
+| `/tables` | List (`?spaceID`), read, rename, re-icon, move to a space, set its life area (`areaID`). |
 | `/pages` | List (by space, parent, record), CRUD with `If-Match`, `/:id/backlinks`, `PUT /:id/share`. |
 | `/pages/:pageID/blocks`, `/blocks/:blockID` | Block CRUD with `If-Match` and `afterID`/`beforeID` placement. |
 | `/views` | Views by ID: create, read, save, delete, `PUT /:id/default`, `GET`/`PUT /:id/sources`. |
@@ -38,6 +38,41 @@
 **Client tokens:** the `workspace:read` scope allows `GET` on these routes only, for read-only apps such as the avatar app.
 
 **Sharing:** `PUT /pages/:id/share` with `Link` returns a `gfs_` token once and stores only its SHA-256. The public read route waits for hosting (#581).
+
+## Life areas (#699)
+
+**What it is:** a life area is one part of the owner's life inside a Domain. The order is **Domain → Area → Record**: each area belongs to exactly one Domain, a table's records belong to the table's area, and a transaction belongs to its budget category's area.
+
+**Spaces and areas:** `Spaces` stay navigation (pages and favourites); `LifeAreas` hold meaning and group the tables in the sidebar (owner decision, 20 Dec 2026, chat, recorded in #699).
+
+| Table or column | Holds |
+|---|---|
+| `LifeAreas` | `AreaID`, `HubID`, `DomainID` (required), `Name`, `Icon`, `HueToken`, `SortOrder`, `ArchivedAt`, timestamps. |
+| `Tables.AreaID` | The table's default area, so its records belong to it without setting it row by row. Optional. |
+| `BudgetCategories.AreaID` | The area a category's spending counts toward. Optional. |
+
+**Database rules:**
+- **Domain:** `DomainID` is required and references `Domains`; a Domain that has areas can't be deleted.
+- **Names:** an active area's name is unique in its hub, ignoring case. An archived area frees its name.
+- **Links:** both `AreaID` columns become empty if an area row is ever deleted. The app only archives.
+
+**Routes:**
+
+| Route | Does |
+|---|---|
+| `GET /life-areas` | Active areas in order; `?includeArchived=true` adds archived ones. |
+| `GET`, `PATCH /life-areas/:areaID` | Read, rename, move to another Domain, change icon, hue or order. |
+| `POST /life-areas` | Create; `domainID` and `name` are required. |
+| `PUT /life-areas/order` | `{"areaIDs": [...]}` naming every active area once. |
+| `POST /life-areas/:areaID/archive`, `/restore` | Archive keeps every link; restore puts the area last. There is no delete route. |
+| `PATCH /tables/:tableID`, `PUT /expense-categories/:id` | `areaID`: leave it out to keep, `""` to clear, or an active area's ID. |
+| `GET /transactions/:id/area` | `{"areaID", "source"}`: the category's area, else the Transactions table's, else none. |
+
+**Rules:** every route is scoped to the signed-in hub; another hub's area answers 404, and an area can't use another hub's Domain. Client tokens can't reach `/life-areas`. `HueToken` is a lowercase name such as `garnet`; the Console maps it to a `--gem-area-*` colour.
+
+**Example:** create "Career" in a Domain, then `PATCH /tables/<Employment's TableID>` with `{"areaID": "<Career's AreaID>"}`. Employment moves under Career in the sidebar; archiving Career moves it to "No area yet" and keeps its link.
+
+**Migration:** `CreateLifeAreas` runs after `RegisterBuiltInWorkspaceTables`. It is additive and safe to run twice. No area is seeded; the owner adds areas in the app.
 
 ## Moving existing data
 

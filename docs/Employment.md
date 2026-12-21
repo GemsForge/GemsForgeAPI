@@ -1,9 +1,9 @@
 # Employment integration
 
-Employment stores Life-area employment history in the existing `Employment`
-table. The API maps the table as it exists in `GemLife_DB_rebuild.sqlite`; it
-does not assign records to a Gem Life domain because the table has no
-`DomainID` column.
+Employment stores employment history in the existing `Employment` table. The
+API maps the table as it exists in `GemLife_DB_rebuild.sqlite`. The table has no
+`DomainID` column: its records belong to the life area set on its `Tables` row,
+and through that area to a Domain (#699).
 
 ## Table mapping
 
@@ -47,7 +47,7 @@ without an authorization policy.
 
 | Method | Endpoint | Behavior |
 | --- | --- | --- |
-| `GET` | `/employment` | Returns Life-area employment records. |
+| `GET` | `/employment` | Returns employment records. |
 | `GET` | `/employment/:id` | Returns one employment record by ID. |
 | `POST` | `/employment` | Creates a record with a supplied stable ID. |
 | `PUT` | `/employment/:id` | Replaces the editable fields of an existing record. |
