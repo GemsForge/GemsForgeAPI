@@ -20,6 +20,13 @@ Vite is not required. This is a local release workflow, not signing/notarization
 or an App Store distribution pipeline. The API and its configured database
 remain required; no API account authentication is implied.
 
+**Stopping it:** press Ctrl-C in the terminal, `kill` the `GemLife` process, or
+close the terminal tab. The launcher passes the signal on to
+`Scripts/run-gem-life.sh`, which stops the host, the Console (dev only) and the
+API, frees port 8180 and exits with 130 after Ctrl-C. Closing the host window
+stops the API and Console too. `node --test Scripts/run-gem-life.test.mjs`
+checks this with stub processes (#724).
+
 The API serves the packaged UI at `/app`, keeping API URLs at their existing
 root paths. BrowserRouter uses the build's `/app/` base. Hashed `assets/` files
 are immutable for one year; HTML and the `gem-life/` avatar and room files are
