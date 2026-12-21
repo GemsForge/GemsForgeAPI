@@ -16,6 +16,8 @@ import {
 import { QueryFeedback } from "../../components/QueryFeedback";
 import { useLocalDatabasesQuery, usePagesQuery } from "../../data/workflowQueries";
 import { useDomainsQuery } from "../../data/domainQueries";
+import { findRegistryTable, useTablesQuery } from "../../data/tableRegistryQueries";
+import { getPropertyIconByName } from "./propertyIcons";
 import {
   usePermanentlyDeleteTrashEntryMutation,
   useRestoreTrashEntryMutation,
@@ -65,13 +67,14 @@ export function WireframeSystemPage({
   );
 }
 
+// Each card shows its table's registry title and icon (#710); `label` and `icon` are the fallback.
 const collectionCards = [
-  { label: "Education", href: "/education", icon: GraduationCap },
-  { label: "Employment", href: "/employment", icon: BriefcaseBusiness },
-  { label: "Addresses", href: "/addresses", icon: MapPin },
-  { label: "Expense Tracker", href: "/transactions", icon: ReceiptText },
-  { label: "Gem Hues", href: "/gemhues", icon: Gem },
-  { label: "Services", href: "/service-accounts", icon: Wrench },
+  { label: "Education", tableName: "Education", href: "/education", icon: GraduationCap },
+  { label: "Employment", tableName: "Employment", href: "/employment", icon: BriefcaseBusiness },
+  { label: "Addresses", tableName: "Addresses", href: "/addresses", icon: MapPin },
+  { label: "Expense Tracker", tableName: "ExpenseTransaction", href: "/transactions", icon: ReceiptText },
+  { label: "Gem Hues", tableName: "GemHues", href: "/gemhues", icon: Gem },
+  { label: "Services", tableName: "Services", href: "/service-accounts", icon: Wrench },
 ] as const;
 
 export function WireframeHomePage() {
@@ -83,6 +86,7 @@ export function WireframeHomePage() {
   const transactions = useTransactionsQuery(true);
   const hues = useGemHuesQuery(true);
   const services = useServiceAccountsQuery(true);
+  const registryTables = useTablesQuery().data;
   const recordCounts = {
     Education: education.data?.length ?? 0,
     Employment: employment.data?.length ?? 0,
@@ -97,14 +101,15 @@ export function WireframeHomePage() {
     <WireframeSystemPage title="Home" description="Your Gem Life workspace at a glance." count={total}>
       <section className="wireframe-system-card-grid" aria-label="Collections">
         {collectionCards.map((item) => {
-          const Icon = item.icon;
+          const registryTable = findRegistryTable(registryTables, item.tableName);
+          const Icon = registryTable?.icon ? getPropertyIconByName(registryTable.icon).icon : item.icon;
           return (
             <Link className="wireframe-system-card" to={item.href} key={item.label}>
               <span className="wireframe-system-card-icon">
                 <Icon size={20} aria-hidden="true" />
               </span>
               <span className="wireframe-system-card-copy">
-                <strong>{item.label}</strong>
+                <strong>{registryTable?.title.trim() || item.label}</strong>
                 <small>{recordCounts[item.label] ?? "—"} records</small>
               </span>
               <span className="wireframe-system-card-arrow" aria-hidden="true">
