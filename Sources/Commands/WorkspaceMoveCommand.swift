@@ -6,7 +6,9 @@ import Vapor
 /// Without `--apply` it is a dry run: it prints what the move would add and writes nothing.
 /// With `--apply` it needs the configured database filename and the environment the owner
 /// approved, takes a verified backup, then copies Domains, ForgeKeeper and TableViews onto the
-/// workspace schema and records the run in `SchemaMigrationAudits`. PROD also needs
+/// workspace schema, copies newer or untouched table titles and icons from their saved views
+/// into the `Tables` registry (#697, #710),
+/// and records the run in `SchemaMigrationAudits`. PROD also needs
 /// `GEMLIFE_PROD_MIGRATION_ENABLED=true`. See `docs/Database-Promotion-Workflow.md`.
 struct WorkspaceMoveCommand: AsyncCommand {
     struct Signature: CommandSignature {
@@ -88,6 +90,9 @@ struct WorkspaceMoveCommand: AsyncCommand {
         console.print("Environment: \(environment.rawValue)")
         for hub in report.hubs {
             console.print("Hub \(hub.hubID): register \(hub.tablesToRegister) tables, create \(hub.spacesToCreate) spaces, \(hub.pagesToCreate) pages, \(hub.blocksToCreate) blocks, \(hub.viewSourcesToCreate) view sources")
+            for change in hub.tablesToRetitle {
+                console.print("  \(change.physicalName): title \"\(change.oldTitle)\" → \"\(change.newTitle)\", icon \(change.oldIcon ?? "none") → \(change.newIcon ?? "none")")
+            }
             if !hub.viewsWithoutTable.isEmpty {
                 console.warning("  Views left without a source (their table is missing): \(hub.viewsWithoutTable.joined(separator: ", "))")
             }

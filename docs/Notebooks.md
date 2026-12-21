@@ -39,10 +39,15 @@ flowchart TB
 
 | List | Allowed status |
 |---|---|
-| **slots** | Decided, Proposed, Open (required) |
+| **slots** | Decided, Blocked, Open, Proposed (required) |
 | **tools, suggestions** | Done, Proposed (optional) |
 | **audit** | Good, Weak, Empty (optional) |
 | **inventory, refresh** | none |
+
+- **Slot words:** Decided is settled. Blocked is decided but waits on something else. Open needs the owner. Proposed waits for the owner's yes. The rules are in the `project-notebook` skill; the API stores the words it allows (#713).
+- **Counts:** a notebook's `counts` give `slots` (all of them) and one number for each word: `blocked`, `open`, `proposed` and `decided`.
+
+**Example:** a notebook with 5 slots, one waiting on a vendor and one waiting on you, reads `"counts":{"slots":5,"blocked":1,"open":1,"proposed":0,"decided":3}`.
 
 ## Endpoints
 

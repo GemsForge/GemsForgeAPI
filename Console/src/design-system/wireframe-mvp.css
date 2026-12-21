@@ -1770,9 +1770,21 @@
   color: #c0392b;
 }
 
-/* Sidebar domain sections: gem-hue dot + sentence-case label, collapsible (state in localStorage). */
-.wireframe-domain-section + .wireframe-domain-section {
+/* Sidebar life area sections (#699): one group per Domain, then one collapsible section per area
+   with its gem-hue dot and name (collapsed state in localStorage). */
+.wireframe-domain-section + .wireframe-domain-section,
+.wireframe-domain-group + .wireframe-domain-section,
+.wireframe-domain-group + .wireframe-domain-group {
   margin-top: 0.25rem;
+}
+.wireframe-domain-group-label {
+  display: block;
+  padding: 0.5rem 0.5rem 0.15rem;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .wireframe-domain-section-toggle {
   display: flex;
@@ -1847,4 +1859,78 @@
 .wireframe-record-page > .wireframe-domain-pill {
   align-self: flex-start;
   margin-top: 1.25rem;
+}
+
+/* Life areas page (#699). */
+.life-areas-status {
+  margin: 0.5rem 0 0;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.85rem;
+}
+.life-areas-status:empty {
+  margin: 0;
+}
+.life-areas-status.is-error {
+  color: var(--danger);
+}
+.life-areas-add,
+.life-areas-rename {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.life-areas-rename {
+  margin-top: 0;
+}
+.life-areas-domain {
+  margin-top: 1.5rem;
+}
+.life-areas-heading {
+  margin: 0 0 0.5rem;
+  color: var(--gem-wireframe-heading);
+  font-size: 1rem;
+  font-weight: 650;
+}
+.life-areas-hint {
+  margin: 0 0 0.5rem;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.85rem;
+}
+.life-areas-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.life-areas-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--gem-wireframe-border);
+  border-radius: 0.5rem;
+  background: var(--gem-wireframe-surface);
+}
+.life-areas-dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border: 1px solid var(--gem-wireframe-field-border);
+  border-radius: 50%;
+}
+.life-areas-name {
+  flex: 1 1 8rem;
+  min-width: 0;
+  color: var(--gem-wireframe-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.life-areas-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }

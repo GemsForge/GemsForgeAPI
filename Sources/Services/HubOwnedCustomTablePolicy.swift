@@ -12,6 +12,24 @@ enum HubOwnedCustomTablePolicy {
     /// Keep these available to CSV import while preventing duplicate generic pages.
     static let tablesWithDedicatedCollections: Set<String> = ["Transactions"]
 
+    /// Columns that only their own workflow writes, because it checks rules the generic record tools
+    /// don't (#699): a budget category's life area must be an active area in the same Hub.
+    static let workflowOwnedColumns: [String: Set<String>] = ["BudgetCategories": ["AreaID"]]
+
+    /// Whether the generic record page and CSV import must leave this column alone.
+    static func isWorkflowOwned(column: String, in table: String) -> Bool {
+        workflowOwnedColumns[table]?.contains(column) ?? false
+    }
+
+    /// Saved table names the Console uses in place of a physical table's name (#693). Views,
+    /// presentations and definitions may be saved under the alias; the data lives in the table.
+    static let savedTableNameAliases: [String: String] = ["ExpenseTransaction": "Transactions"]
+
+    /// The physical SQLite table a saved table name refers to: the alias's table, or the name itself.
+    static func physicalTableName(for savedName: String) -> String {
+        savedTableNameAliases[savedName] ?? savedName
+    }
+
     static let protectedTables: Set<String> = [
         "Hubs", "Accounts", "AccountIdentities", "AuthenticationSessions", "AppleAccounts",
         "AppleAuthChallenges", "TableViews", "ViewColumnConfigurations", "ViewQueryConfigurations",
@@ -23,6 +41,8 @@ enum HubOwnedCustomTablePolicy {
         "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
         // The workspace schema has its own routes (#665).
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
+        // Life areas have their own routes (#699).
+        "LifeAreas",
     ]
 
     /// Tables created by repository migrations are never user-owned tables,
@@ -38,6 +58,7 @@ enum HubOwnedCustomTablePolicy {
         "GemLifeProfiles", "GemLifeLooks", "GemLifeCompanions",
         "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
+        "LifeAreas",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {

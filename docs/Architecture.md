@@ -245,13 +245,13 @@ The four root domain identifiers are `POS`, `FOUNDATION`, `LIFE`, and
 renamed because other records can refer to them. See
 [`ForgeKeeper.md`](ForgeKeeper.md) for the complete endpoint and schema map.
 
-Education is currently classified conceptually as Life-area data, but its table
-does not contain a `DomainID` relationship. The API preserves that schema and
-does not force Education records into the Domains hierarchy.
+Education's table does not contain a `DomainID` relationship. Its records belong
+to a Domain through the life area (#699) set on its `Tables` registry row, so the
+API does not add a Domain column to Education rows.
 
-Employment is also classified conceptually as Life-area data, but its table
-does not contain a `DomainID` relationship. The API preserves that schema and
-does not force Employment records into the Domains hierarchy. Its employer
+Employment works the same way: its records take the area of its `Tables` row,
+and through that area a Domain. The API does not add a Domain column to
+Employment rows. Its employer
 contact fields are sensitive and should remain behind local or authenticated
 access.
 
@@ -374,6 +374,18 @@ sessions and to client tokens with the `workspace:read` scope.
 
 See [`Workspace.md`](Workspace.md) for tables, routes and the `workspace-move`
 command.
+
+Life areas (#699) sit between Domains and records: Domain → Area → Record. Each
+area belongs to one Domain, each registered table has an optional default area,
+and each budget category can point to one.
+
+- `Sources/Models/Workspace/LifeArea.swift` maps `LifeAreas`.
+- `Sources/Migrations/CreateLifeAreas.swift` creates it and adds `AreaID` to
+  `Tables` and `BudgetCategories`, without changing existing rows.
+- `Sources/Routes/LifeAreaRoutes.swift` exposes `/life-areas` and the
+  transaction area lookup; `LifeAreaResolver` works out a record's area.
+- `Tests/GemsForgeAPITests/LifeAreaRouteTests.swift` verifies the database rules,
+  hub isolation, archive and restore, and the category fallback.
 
 FileMetadata is the local-file bridge for future image, document, and other
 asset workflows. It stores portable file descriptions in SQLite rather than

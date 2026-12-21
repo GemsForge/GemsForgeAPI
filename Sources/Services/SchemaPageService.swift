@@ -214,6 +214,11 @@ struct SchemaPageService: Sendable {
               let primaryKey = table.columns.first(where: \.primaryKey)
         else { throw SchemaPageError.tableUnavailable }
 
+        if let owned = values.keys.sorted().first(where: {
+            HubOwnedCustomTablePolicy.isWorkflowOwned(column: $0, in: table.name)
+        }) {
+            throw SchemaPageError.invalidRecord("\(owned) is set on the Life areas page.")
+        }
         let protected = Set(["HubID"])
         let generatedPrimaryKey = !primaryKey.dataType.uppercased().contains("INT")
         let acceptedColumns = table.columns.filter { !protected.contains($0.name) }
@@ -322,6 +327,11 @@ struct SchemaPageService: Sendable {
         }
         if let protected = Set(values.keys).intersection(protectedColumns).sorted().first {
             throw SchemaPageError.invalidRecord("\(protected) cannot be changed.")
+        }
+        if let owned = values.keys.sorted().first(where: {
+            HubOwnedCustomTablePolicy.isWorkflowOwned(column: $0, in: table.name)
+        }) {
+            throw SchemaPageError.invalidRecord("\(owned) is set on the Life areas page.")
         }
 
         let updateValue = try await database.transaction { transaction in

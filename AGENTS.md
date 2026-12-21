@@ -147,7 +147,7 @@ Local facts for GemsForge/GemsForgeAPI. Where they differ from the shared block 
 - Console (`cd Console`): `npm ci`, `npm run format:check`, `npm run lint`, `npm test`, `npm run build`.
 - Database environments: `Scripts/validate-database-environment.sh <dev|fit|prod>`.
 - Packaged app: `node Scripts/build-gem-life.mjs`, then `GEM_LIFE_PRODUCTION=1 swift run GemLife` (see `GemLifeHost/README.md`).
-- Stories: `node Scripts/create-github-story.mjs` with this repository's milestone (see `docs/story-and-delivery-workflows.md`). Commit subjects: `Scripts/commit-policy.mjs` (see `docs/Commit-Policy.md`); this repository's types are `feat`, `fix`, `refactor`, `test`, `docs`, `chore` (CI work uses `chore(ci)`).
+- Stories: `node Scripts/create-github-story.mjs` with this repository's milestone (see `docs/story-and-delivery-workflows.md`). Commit subjects and PR titles use `type(scope): GLIFE-<issue> description`, checked by `Scripts/commit-policy.mjs` (see `docs/Commit-Policy.md`; `#<issue>` passes until 2027-01-01); this repository's types are `feat`, `fix`, `refactor`, `test`, `docs`, `chore` (CI work uses `chore(ci)`).
 - CI: `Console checks` and `Database validation` run on PRs and on pushes to `staging` and `master`.
 
 ### Environments
