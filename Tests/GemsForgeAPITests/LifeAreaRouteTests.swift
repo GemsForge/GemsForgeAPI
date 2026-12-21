@@ -295,6 +295,49 @@ final class LifeAreaRouteTests: XCTestCase {
         }
     }
 
+    func testGenericRecordToolsCantSetACategorysArea() async throws {
+        try await L.withAreas { app, _, a, _ in
+            let home = try await L.area(app, a, "Home")
+            let category = try await L.send(app, .POST, "expense-categories", token: a,
+                                            body: ExpenseCategoryCreateRequest(id: nil, name: "Test rent"),
+                                            expect: .ok, as: ExpenseCategory.self)!
+            let schemaPage = SchemaPageService(database: app.db, hubID: "hub-a")
+            do {
+                try await schemaPage.updateRecord(tableName: "BudgetCategories", recordID: String(category.id!),
+                                                  values: ["AreaID": .string(home.areaID)])
+                XCTFail("The record page set a category's area")
+            } catch SchemaPageError.invalidRecord(let message) {
+                XCTAssertTrue(message.contains("AreaID"), message)
+            }
+            do {
+                _ = try await schemaPage.createRecord(tableName: "BudgetCategories",
+                                                      values: ["Name": .string("Test food"), "AreaID": .string(home.areaID)])
+                XCTFail("The record page created a category with an area")
+            } catch SchemaPageError.invalidRecord(let message) {
+                XCTAssertTrue(message.contains("AreaID"), message)
+            }
+            do {
+                _ = try await TableCSVImportApprovals().preview(
+                    TableCSVImportPreviewRequest(table: "BudgetCategories", csv: "Name,Area\nTest food,\(home.areaID)\n",
+                                                 mapping: ["Name": "Name", "Area": "AreaID"]),
+                    database: app.db, hubID: "hub-a")
+                XCTFail("CSV import mapped a column to a category's area")
+            } catch TableCSVImportError.invalidMapping {}
+            let saved = try await ExpenseCategory.find(category.id, on: app.db)
+            XCTAssertNil(saved?.areaID)
+        }
+    }
+
+    func testDeletingADomainWithAreasExplainsWhy() async throws {
+        try await L.withAreas { app, _, a, _ in
+            registerDomainRoutes(app)
+            let area = try await L.area(app, a, "Home")
+            _ = try await L.send(app, .POST, "life-areas/\(area.areaID)/archive", token: a, expect: .ok, as: LifeAreaResponse.self)
+            _ = try await L.send(app, .DELETE, "domains/DOMAIN-A", token: a, expect: .conflict)
+            _ = try await L.send(app, .DELETE, "domains/DOMAIN-A2", token: a, expect: .noContent)
+        }
+    }
+
     func testGenericTableToolsCantReachLifeAreas() {
         XCTAssertTrue(HubOwnedCustomTablePolicy.protectedTables.contains("LifeAreas"))
         XCTAssertTrue(HubOwnedCustomTablePolicy.migrationOwnedTables.contains("LifeAreas"))

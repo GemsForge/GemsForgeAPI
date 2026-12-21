@@ -1,3 +1,4 @@
+import Fluent
 import Vapor
 
 /// The fields accepted when creating or updating a domain.
@@ -145,6 +146,11 @@ func registerDomainRoutes(_ app: Application) {
               try await DomainService(database: request.db, hubID: request.authenticatedHubID).find(id: id) != nil
         else {
             throw Abort(.notFound)
+        }
+        // The database keeps a Domain that still has life areas, archived ones included (#699).
+        let areaCount = try await LifeArea.query(on: request.db).filter(\.$domainID == id).count()
+        if areaCount > 0 {
+            throw Abort(.conflict, reason: "This domain still has life areas. Move them to another domain first.")
         }
 
         try await DomainService(database: request.db, hubID: request.authenticatedHubID).delete(id: id)

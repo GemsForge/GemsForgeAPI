@@ -12,6 +12,15 @@ enum HubOwnedCustomTablePolicy {
     /// Keep these available to CSV import while preventing duplicate generic pages.
     static let tablesWithDedicatedCollections: Set<String> = ["Transactions"]
 
+    /// Columns that only their own workflow writes, because it checks rules the generic record tools
+    /// don't (#699): a budget category's life area must be an active area in the same Hub.
+    static let workflowOwnedColumns: [String: Set<String>] = ["BudgetCategories": ["AreaID"]]
+
+    /// Whether the generic record page and CSV import must leave this column alone.
+    static func isWorkflowOwned(column: String, in table: String) -> Bool {
+        workflowOwnedColumns[table]?.contains(column) ?? false
+    }
+
     /// Saved table names the Console uses in place of a physical table's name (#693). Views,
     /// presentations and definitions may be saved under the alias; the data lives in the table.
     static let savedTableNameAliases: [String: String] = ["ExpenseTransaction": "Transactions"]
