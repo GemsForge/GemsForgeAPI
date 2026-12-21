@@ -231,16 +231,6 @@ export interface LifeAreaWrite {
   hueToken?: string;
 }
 
-/** A row of the `Tables` registry: one logical table the hub uses (#665, #699). */
-export interface WorkspaceTable {
-  tableID: string;
-  physicalName: string;
-  title: string;
-  icon: string | null;
-  spaceID: string | null;
-  areaID: string | null;
-  isBuiltIn: boolean;
-}
 export interface Merchant {
   id: string;
   name: string;

@@ -2,12 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import type { LifeAreaWrite } from "../types";
 import { lifeQueryKeys } from "./lifeQueries";
+import { tableRegistryQueryKeys } from "./tableRegistryQueries";
 
-/** Life areas (#699) and the `Tables` registry rows that point at them. */
+/** Life areas (#699). The `Tables` registry rows that point at them come from `useTablesQuery`. */
 export const lifeAreaQueryKeys = {
   all: ["life-areas"] as const,
   list: (includeArchived: boolean) => ["life-areas", { includeArchived }] as const,
-  tables: ["workspace-tables"] as const,
 };
 
 /** The hub's areas in their saved order; archived ones only when asked for. */
@@ -15,14 +15,6 @@ export function useLifeAreasQuery(includeArchived = false) {
   return useQuery({
     queryKey: lifeAreaQueryKeys.list(includeArchived),
     queryFn: ({ signal }) => api.listLifeAreas(includeArchived, signal),
-  });
-}
-
-/** The table registry; listing it also registers any table the hub uses but hasn't registered. */
-export function useWorkspaceTablesQuery() {
-  return useQuery({
-    queryKey: lifeAreaQueryKeys.tables,
-    queryFn: ({ signal }) => api.listWorkspaceTables(signal),
   });
 }
 
@@ -62,9 +54,8 @@ export function useArchiveLifeAreaMutation() {
 export function useSetTableAreaMutation() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ tableID, areaID }: { tableID: string; areaID: string }) =>
-      api.setWorkspaceTableArea(tableID, areaID),
-    onSuccess: () => client.invalidateQueries({ queryKey: lifeAreaQueryKeys.tables, exact: true }),
+    mutationFn: ({ tableID, areaID }: { tableID: string; areaID: string }) => api.patchTable(tableID, { areaID }),
+    onSuccess: () => client.invalidateQueries({ queryKey: tableRegistryQueryKeys.tables, exact: true }),
   });
 }
 

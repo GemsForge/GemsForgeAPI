@@ -53,7 +53,6 @@ import type {
   UserTablePreview,
   TableDropPreview,
   TableDropResult,
-  WorkspaceTable,
 } from "./types";
 import { getBearerToken, notifySessionExpired } from "./auth/session";
 
@@ -86,6 +85,18 @@ export interface SavedTableViewInput {
   }>;
   queries: unknown[];
   workspaceState: string;
+}
+
+/** One row of the hub's table registry (`GET /tables`): the only home of a table's title and icon (#710). */
+export interface WorkspaceTable {
+  tableID: string;
+  physicalName: string;
+  title: string;
+  icon: string | null;
+  spaceID: string | null;
+  /** The table's default life area (#699), or null for none. */
+  areaID: string | null;
+  isBuiltIn: boolean;
 }
 
 export interface RecordBody {
@@ -226,6 +237,10 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(payload),
     }),
+  listTables: (signal?: AbortSignal) => request<WorkspaceTable[]>("/tables", { signal }),
+  /** `areaID: ""` clears the table's default life area (#699). */
+  patchTable: (tableID: string, patch: Partial<Pick<WorkspaceTable, "title" | "icon" | "areaID">>) =>
+    request<WorkspaceTable>(`/tables/${encodeURIComponent(tableID)}`, { method: "PATCH", body: JSON.stringify(patch) }),
   saveTableViewWorkspaceState: (tableName: string, viewType: SavedTableViewInput["viewType"], workspaceState: string) =>
     request<SavedTableView["view"]>(
       `/table-views/${encodeURIComponent(tableName)}/${encodeURIComponent(viewType)}/workspace-state`,
@@ -339,13 +354,6 @@ export const api = {
     request<LifeArea>(`/life-areas/${encodeURIComponent(areaID)}/archive`, { method: "POST" }),
   restoreLifeArea: (areaID: string) =>
     request<LifeArea>(`/life-areas/${encodeURIComponent(areaID)}/restore`, { method: "POST" }),
-  listWorkspaceTables: (signal?: AbortSignal) => request<WorkspaceTable[]>("/tables", { signal }),
-  /** `areaID: ""` clears the table's default area. */
-  setWorkspaceTableArea: (tableID: string, areaID: string) =>
-    request<WorkspaceTable>(`/tables/${encodeURIComponent(tableID)}`, {
-      method: "PATCH",
-      body: JSON.stringify({ areaID }),
-    }),
   listExpenseSubcategories: (categoryID: number | null, signal?: AbortSignal) =>
     request<ExpenseSubcategory[]>(`/expense-subcategories${categoryID === null ? "" : `?categoryID=${categoryID}`}`, {
       signal,

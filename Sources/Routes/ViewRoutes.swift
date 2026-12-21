@@ -178,9 +178,12 @@ func registerViewRoutes(_ app: Application) {
                 .filter(\.$isDefault == true)
                 .all() {
                 other.isDefault = false
+                other.keepPresentationSaveTimes()
                 try await other.save(on: database)
             }
             view.isDefault = true
+            // A save moves UpdatedAt: record when an old title or icon was saved first (#716).
+            view.keepPresentationSaveTimes()
             try await view.save(on: database)
             return try TableViewResponse(model: view)
         }

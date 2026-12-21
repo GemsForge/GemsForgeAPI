@@ -162,7 +162,7 @@ func registerTableViewRoutes(_ app: Application) {
 
         let savedView: TableView
         if let view {
-            view.workspaceState = input.workspaceState
+            view.keepPresentationSaveTimes(replacingWorkspaceStateWith: input.workspaceState)
             savedView = view
         } else {
             let hasDefaultView = try await tableHasDefaultView(hubID: hubID, tableName: tableName, on: request.db)
@@ -265,10 +265,9 @@ func saveTableViewConfiguration(
         }
     }
     view.name = name
-    // Older clients omit this field. Preserve state they do not know about.
-    if let workspaceState {
-        view.workspaceState = workspaceState
-    }
+    // Older clients omit this field. Preserve state they do not know about, and the save time
+    // of an old title or icon either way (#716).
+    view.keepPresentationSaveTimes(replacingWorkspaceStateWith: workspaceState)
     try await view.save(on: database)
     try await ViewColumnConfiguration.query(on: database).filter(\.$viewID == viewID).delete()
     try await ViewQueryConfiguration.query(on: database).filter(\.$viewID == viewID).delete()

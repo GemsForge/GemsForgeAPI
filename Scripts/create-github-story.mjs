@@ -1,9 +1,12 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const usage = `Usage: node Scripts/create-github-story.mjs --title "type(scope): description" [options]
 
 The title omits the story number: GitHub assigns it on creation, and the helper
-then renames the issue to "type(scope): #number description".
+then renames the issue to "type(scope): GLIFE-number description".
 
 Options:
   --body TEXT              Markdown issue body
@@ -97,12 +100,16 @@ const runGh = (args, { json = true } = {}) => {
   return json ? JSON.parse(output) : output.trim();
 };
 
-const storyNumberPrefix = /^([^:]+):\s+(?:#[1-9]\d*\s+)?/;
+const storyNumberPrefix = /^([^:]+):\s+(?:(?:#|[A-Z]{4,5}-)[1-9]\d*\s+)?/;
+
+// This repository's project key, shared with the commit policy (#718).
+const projectKey = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "commit-policy.json"), "utf8")).key;
 
 // The issue number does not exist until GitHub creates the issue, so titles
-// are written without it. Any number supplied anyway is replaced with the real one.
-export function numberedStoryTitle(title, issueNumber) {
-  return title.replace(storyNumberPrefix, `$1: #${issueNumber} `);
+// are written without it. Any number supplied anyway is replaced with the real
+// one, prefixed with the project key: "feat(api): GLIFE-42 add pages".
+export function numberedStoryTitle(title, issueNumber, key = projectKey) {
+  return title.replace(storyNumberPrefix, `$1: ${key}-${issueNumber} `);
 }
 
 export function createStory(options, run = runGh) {

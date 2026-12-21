@@ -6,7 +6,7 @@ import { validateArguments } from "./schema.mjs";
 // hyphens, starting with a letter or digit. Checked before any path is built.
 export const KEY_PATTERN = "^[a-z0-9][a-z0-9-]{0,79}$";
 export const LIST_KINDS = ["tools", "suggestions", "audit", "inventory", "refresh"];
-export const SLOT_STATUSES = ["Decided", "Proposed", "Open"];
+export const SLOT_STATUSES = ["Decided", "Blocked", "Open", "Proposed"];
 export const ROW_STATUSES = ["Done", "Proposed", "Good", "Weak", "Empty"];
 const MAX_TEXT = 10_000;
 
@@ -35,7 +35,7 @@ const TOOLS = [
   {
     name: "list_notebooks",
     title: "List notebooks",
-    description: "List every project notebook in the owner's GemsForge hub, with slot counts (open, proposed, decided).",
+    description: "List every project notebook in the owner's GemsForge hub, with slot counts (blocked, open, proposed, decided).",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: READ_ONLY,
     async run(api) {
@@ -46,7 +46,7 @@ const TOOLS = [
   {
     name: "list_slots",
     title: "List slots",
-    description: "List a notebook's slots in order. A slot is one part of the project that needs a choice: Open means it's waiting on the owner, Proposed waits for the owner's yes, Decided is settled. Filter with status, for example Open for \"waiting on you\".",
+    description: "List a notebook's slots in order. A slot is one part of the project that needs a choice: Open means it's waiting on the owner, Proposed waits for the owner's yes, Blocked is decided but waits on something else, Decided is settled. Filter with status, for example Open for \"waiting on you\".",
     inputSchema: {
       type: "object",
       properties: {
@@ -90,7 +90,7 @@ const TOOLS = [
         slot: text("Display name, such as Work computer."),
         branch: text("The group the slot belongs to, such as Setup."),
         choice: text("The current choice for this part of the project."),
-        status: { type: "string", enum: SLOT_STATUSES, description: "Decided, Proposed or Open." },
+        status: { type: "string", enum: SLOT_STATUSES, description: "Decided, Blocked, Open or Proposed." },
         why: text("Why this choice; for a decision, who decided and when."),
         order,
         ifMatch,

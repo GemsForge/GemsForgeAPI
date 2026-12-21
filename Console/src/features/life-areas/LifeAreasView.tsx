@@ -14,8 +14,8 @@ import {
   usePatchLifeAreaMutation,
   useSetCategoryAreaMutation,
   useSetTableAreaMutation,
-  useWorkspaceTablesQuery,
 } from "../../data/lifeAreaQueries";
+import { useTablesQuery } from "../../data/tableRegistryQueries";
 import type { Domain, LifeArea } from "../../types";
 import { WireframeSystemPage } from "../workspace/WireframeSystemPages";
 import { lifeAreaHue, lifeAreaHues } from "../workspace/lifeAreaGroups";
@@ -58,7 +58,7 @@ export function moveArea(ordered: readonly LifeArea[], areaID: string, direction
 export function LifeAreasView() {
   const domains = useDomainsQuery();
   const areas = useLifeAreasQuery(true);
-  const tables = useWorkspaceTablesQuery();
+  const tables = useTablesQuery();
   const categories = useExpenseCategoriesQuery(true);
   const create = useCreateLifeAreaMutation();
   const patch = usePatchLifeAreaMutation();

@@ -76,6 +76,11 @@ final class WorkspaceRouteTests: XCTestCase {
             XCTAssertEqual(moved.title, "Places")
             XCTAssertEqual(moved.spaceID, space.spaceID)
             XCTAssertEqual(moved.physicalName, "Addresses")
+            let listed = try await R.send(app, .GET, "tables", token: a, expect: .ok, as: [WorkspaceTableResponse].self)!
+            let renamed = try XCTUnwrap(listed.first { $0.tableID == addresses.tableID })
+            XCTAssertEqual(renamed.title, "Places")
+            XCTAssertEqual(renamed.icon, "Map")
+            XCTAssertEqual(listed.first { $0.physicalName == "Transactions" }?.title, "Expense Tracker")
             _ = try await R.send(app, .GET, "tables/\(addresses.tableID)", token: b, expect: .notFound)
             _ = try await R.send(app, .PATCH, "tables/\(addresses.tableID)", token: b, body: WorkspaceTableUpdateRequest(title: "Mine"), expect: .notFound)
         }
@@ -212,6 +217,100 @@ final class WorkspaceRouteTests: XCTestCase {
             let saved = try await R.send(app, .PUT, "table-views/Addresses/Board", token: a, body: save, expect: .ok, as: SavedTableViewResponse.self)!
             XCTAssertEqual(saved.view.viewID, second.view.viewID)
         }
+    }
+
+    /// #716: a view re-saved through `/views` or `/table-views` keeps the save time of an old
+    /// title or icon, so `workspace-move` never brings back a name older than a registry rename.
+    func testViewSavesKeepTheSaveTimeOfAnOldTitleSoTheMoveKeepsALaterRename() async throws {
+        try await R.withWorkspace { app, a, _ in
+            let sql = try XCTUnwrap(app.db as? any SQLDatabase)
+            let tables = try await R.send(app, .GET, "tables", token: a, expect: .ok, as: [WorkspaceTableResponse].self)!
+            let addresses = try XCTUnwrap(tables.first { $0.physicalName == "Addresses" })
+            let board = try await R.send(app, .POST, "views", token: a, body: ViewCreateRequest(tableName: "Addresses", viewType: .board, name: "By status"),
+                                         expect: .created, as: WorkspaceViewResponse.self)!
+            let second = try await R.send(app, .POST, "views", token: a, body: ViewCreateRequest(tableName: "Addresses", viewType: .board, name: "By city"),
+                                          expect: .created, as: WorkspaceViewResponse.self)!
+            // Saved before #710, with no carried save time: an icon on the default, a title on the other.
+            let early = Date(timeIntervalSince1970: 1_760_000_000)
+            let earlyText = "2025-10-09T08:53:20.000Z"
+            func oldState(_ viewID: String, _ state: String) async throws {
+                try await sql.raw(#"UPDATE "TableViews" SET "WorkspaceState" = \#(bind: state), "UpdatedAt" = \#(bind: early) WHERE "ViewID" = \#(bind: viewID)"#).run()
+            }
+            try await oldState(board.view.viewID, #"{"tableIcon":"House"}"#)
+            try await oldState(second.view.viewID, #"{"title":"Homes","query":"x"}"#)
+            func state(_ viewID: String) async throws -> [String: String] {
+                let view = try await R.send(app, .GET, "views/\(viewID)", token: a, expect: .ok, as: WorkspaceViewResponse.self)!
+                let data = Data(try XCTUnwrap(view.view.workspaceState).utf8)
+                return try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: String])
+            }
+            func expectState(_ viewID: String, _ expected: [String: String], line: UInt = #line) async throws {
+                let stored = try await state(viewID)
+                XCTAssertEqual(stored, expected, line: line)
+            }
+
+            // Renamed in the registry, then the view with the old title becomes the default.
+            _ = try await R.send(app, .PATCH, "tables/\(addresses.tableID)", token: a, body: WorkspaceTableUpdateRequest(title: "Where I live"),
+                                 expect: .ok, as: WorkspaceTableResponse.self)
+            _ = try await R.send(app, .PUT, "views/\(second.view.viewID)/default", token: a, expect: .ok, as: TableViewResponse.self)
+
+            let preview = try await WorkspaceTableRegistry(hubID: "hub-a").copyPresentation(on: app.db, write: false)
+            XCTAssertEqual(preview.filter { $0.physicalName == "Addresses" }, [])
+            try await expectState(second.view.viewID, ["title": "Homes", "titleSavedAt": earlyText, "query": "x"])
+            try await expectState(board.view.viewID, ["tableIcon": "House", "tableIconSavedAt": earlyText])
+
+            // A rename and layout change with a state that leaves the old title out keeps it and its time.
+            let update = ViewUpdateRequest(name: "Cities", viewType: .table, columns: [], queries: [], workspaceState: #"{"query":"y"}"#)
+            _ = try await R.send(app, .PUT, "views/\(second.view.viewID)", token: a, body: update, expect: .ok, as: WorkspaceViewResponse.self)
+            try await expectState(second.view.viewID, ["title": "Homes", "titleSavedAt": earlyText, "query": "y"])
+            // So does a save with no state at all, and the old workspace-state route.
+            let rename = ViewUpdateRequest(name: "Places I lived", columns: [], queries: [])
+            _ = try await R.send(app, .PUT, "views/\(second.view.viewID)", token: a, body: rename, expect: .ok, as: WorkspaceViewResponse.self)
+            _ = try await R.send(app, .PUT, "table-views/Addresses/Board/workspace-state", token: a,
+                                 body: TableViewWorkspaceStateRequest(workspaceState: #"{"query":"z"}"#), expect: .ok, as: TableViewResponse.self)
+            try await expectState(board.view.viewID, ["tableIcon": "House", "tableIconSavedAt": earlyText, "query": "z"])
+            let again = try await WorkspaceTableRegistry(hubID: "hub-a").copyPresentation(on: app.db, write: false)
+            XCTAssertEqual(again.filter { $0.physicalName == "Addresses" }, [])
+
+            // Each route records the time itself, not only after /default did.
+            try await oldState(second.view.viewID, #"{"title":"Homes"}"#)
+            _ = try await R.send(app, .PUT, "views/\(second.view.viewID)", token: a, body: rename, expect: .ok, as: WorkspaceViewResponse.self)
+            try await expectState(second.view.viewID, ["title": "Homes", "titleSavedAt": earlyText])
+            try await oldState(board.view.viewID, #"{"tableIcon":"House"}"#)
+            _ = try await R.send(app, .PUT, "table-views/Addresses/Board/workspace-state", token: a,
+                                 body: TableViewWorkspaceStateRequest(workspaceState: #"{"query":"z"}"#), expect: .ok, as: TableViewResponse.self)
+            try await expectState(board.view.viewID, ["tableIcon": "House", "tableIconSavedAt": earlyText, "query": "z"])
+
+            // TableViewService keeps them too, for the view it saves and the default it demotes.
+            try await oldState(board.view.viewID, #"{"tableIcon":"House"}"#)
+            try await oldState(second.view.viewID, #"{"title":"Homes"}"#)
+            let service = TableViewService(database: app.db)
+            let found = try await TableView.find(board.view.viewID, on: app.db)
+            let promoted = try XCTUnwrap(found)
+            promoted.name = "Status"
+            try await service.update(promoted, isDefault: true)
+            try await expectState(board.view.viewID, ["tableIcon": "House", "tableIconSavedAt": earlyText])
+            try await expectState(second.view.viewID, ["title": "Homes", "titleSavedAt": earlyText])
+
+            // A different title is a new save: it is stored as sent, with no old time.
+            _ = try await R.send(app, .PUT, "views/\(second.view.viewID)", token: a,
+                                 body: ViewUpdateRequest(name: "Cities", columns: [], queries: [], workspaceState: #"{"title":"Mine"}"#), expect: .ok, as: WorkspaceViewResponse.self)
+            try await expectState(second.view.viewID, ["title": "Mine"])
+        }
+    }
+
+    func testAStateWithNothingToCarryIsStoredExactlyAsSent() {
+        let at = Date(timeIntervalSince1970: 1_800_000_000)
+        let sent = #"{ "query": "x",  "b": 1 }"#
+        XCTAssertEqual(TableView.workspaceState(keepingPresentationOf: #"{"query":"old"}"#, savedAt: at, in: sent), sent)
+        XCTAssertEqual(TableView.workspaceState(keepingPresentationOf: nil, savedAt: at, in: sent), sent)
+        XCTAssertNil(TableView.workspaceState(keepingPresentationOf: nil, savedAt: at, in: nil))
+        // A carried time is kept; an explicit null is a deliberate clear.
+        let carried = #"{"title":"Homes","titleSavedAt":"2026-12-01T00:00:00Z"}"#
+        XCTAssertEqual(TableView.workspaceState(keepingPresentationOf: carried, savedAt: at, in: nil),
+                       #"{"title":"Homes","titleSavedAt":"2026-12-01T00:00:00Z"}"#)
+        XCTAssertEqual(TableView.workspaceState(keepingPresentationOf: carried, savedAt: at, in: #"{"title":null}"#), #"{"title":null}"#)
+        // An unknown save time is left unrecorded rather than invented.
+        XCTAssertEqual(TableView.workspaceState(keepingPresentationOf: #"{"title":"Homes"}"#, savedAt: nil, in: #"{"q":1}"#), #"{"q":1}"#)
     }
 
     func testViewSourcesReadSeveralTablesThroughAFieldMap() async throws {

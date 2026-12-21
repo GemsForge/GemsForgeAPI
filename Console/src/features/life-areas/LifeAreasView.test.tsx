@@ -39,7 +39,7 @@ function setup(areas: LifeArea[], domainList = domains) {
   vi.spyOn(api, "getHealth").mockResolvedValue(true);
   vi.spyOn(api, "listDomains").mockResolvedValue(domainList);
   vi.spyOn(api, "listLifeAreas").mockResolvedValue(areas);
-  vi.spyOn(api, "listWorkspaceTables").mockResolvedValue([
+  vi.spyOn(api, "listTables").mockResolvedValue([
     {
       tableID: "T1",
       physicalName: "Employment",

@@ -68,6 +68,7 @@ export default defineConfig(({ mode }) => {
           "/record-presentations",
           "/record-bodies",
           "/trash",
+          "/tables",
           "/table-views",
           "/table-column-definitions",
           "/live-schema",

@@ -1,6 +1,8 @@
-import type { Domain, LifeArea, WorkspaceTable } from "../../types";
+import type { WorkspaceTable } from "../../api";
+import type { Domain, LifeArea } from "../../types";
 import { useDomainsQuery } from "../../data/domainQueries";
-import { useLifeAreasQuery, useWorkspaceTablesQuery } from "../../data/lifeAreaQueries";
+import { useLifeAreasQuery } from "../../data/lifeAreaQueries";
+import { findRegistryTable, useTablesQuery } from "../../data/tableRegistryQueries";
 
 /**
  * Life area groups (#699). The sidebar and the collection pages read their group and hue from
@@ -27,13 +29,6 @@ export function lifeAreaHue(token: string | null | undefined): string | undefine
 
 export const noAreaLabel = "No area yet";
 
-/** Saved table names the Console uses in place of a physical table's name (#693). */
-const physicalTableNames: Record<string, string> = { ExpenseTransaction: "Transactions" };
-
-export function physicalTableName(tableName: string) {
-  return physicalTableNames[tableName] ?? tableName;
-}
-
 export type AreaSection<Item> = {
   /** Stable key: the area's ID, or `none`. */
   key: string;
@@ -52,8 +47,7 @@ export type LifeAreaCatalog = {
 
 /** The active area a table belongs to, if any. */
 export function areaForTable(tableName: string, catalog: LifeAreaCatalog): LifeArea | undefined {
-  const physicalName = physicalTableName(tableName);
-  const areaID = catalog.tables.find((table) => table.physicalName === physicalName)?.areaID;
+  const areaID = findRegistryTable(catalog.tables, tableName)?.areaID;
   return areaID ? catalog.areas.find((area) => area.areaID === areaID && !area.archivedAt) : undefined;
 }
 
@@ -96,7 +90,7 @@ export function groupByArea<Item extends { tableName: string }>(
 export function useLifeAreaCatalog(): LifeAreaCatalog {
   const domains = useDomainsQuery();
   const areas = useLifeAreasQuery();
-  const tables = useWorkspaceTablesQuery();
+  const tables = useTablesQuery();
   return { domains: domains.data ?? [], areas: areas.data ?? [], tables: tables.data ?? [] };
 }
 

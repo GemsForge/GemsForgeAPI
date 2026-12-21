@@ -1,11 +1,26 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { TamaguiProvider } from "tamagui";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
+import type { WorkspaceTable } from "../../api";
 import { WireframeCollectionLinks } from "./WireframeCollectionLinks";
 
-vi.mock("../../data/presentationQueries", () => ({ useTableNavigationPreferences: () => ({}) }));
+const { registryTables } = vi.hoisted(() => ({ registryTables: [] as WorkspaceTable[] }));
+const employmentRow: WorkspaceTable = {
+  tableID: "T1",
+  physicalName: "Employment",
+  title: "Employment",
+  icon: null,
+  spaceID: null,
+  areaID: "A1",
+  isBuiltIn: true,
+};
+
+vi.mock("../../data/tableRegistryQueries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../data/tableRegistryQueries")>()),
+  useTablesQuery: () => ({ data: registryTables }),
+}));
 vi.mock("../../data/workflowQueries", () => ({
   useSchemaPageTablesQuery: () => ({ data: { tables: [{ name: "Garden plants", columns: [] }] } }),
 }));
@@ -29,53 +44,36 @@ vi.mock("../../data/lifeAreaQueries", () => ({
       },
     ],
   }),
-  useWorkspaceTablesQuery: () => ({
-    data: [
-      {
-        tableID: "T1",
-        physicalName: "Employment",
-        title: "Employment",
-        icon: null,
-        spaceID: null,
-        areaID: "A1",
-        isBuiltIn: true,
-      },
-    ],
-  }),
 }));
 
+function renderLinks() {
+  render(
+    <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
+      <MemoryRouter>
+        <WireframeCollectionLinks
+          activeCollection="Education"
+          recordCount={0}
+          counts={{}}
+          search=""
+          recordsByCollection={{}}
+        />
+      </MemoryRouter>
+    </TamaguiProvider>,
+  );
+}
+
 describe("Wireframe collection navigation", () => {
+  // Collapsed sections are remembered in local storage; each test starts with all of them open.
+  beforeEach(() => window.localStorage.clear());
+
   it("links the sidebar New table entry to the new-table page", () => {
-    render(
-      <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
-        <MemoryRouter>
-          <WireframeCollectionLinks
-            activeCollection="Education"
-            recordCount={0}
-            counts={{}}
-            search=""
-            recordsByCollection={{}}
-          />
-        </MemoryRouter>
-      </TamaguiProvider>,
-    );
+    renderLinks();
     expect(screen.getByRole("link", { name: "Create a new table" })).toHaveAttribute("href", "/new-table");
   });
 
   it("groups tables by domain and life area, and keeps the rest under No area yet", () => {
-    render(
-      <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
-        <MemoryRouter>
-          <WireframeCollectionLinks
-            activeCollection="Education"
-            recordCount={0}
-            counts={{}}
-            search=""
-            recordsByCollection={{}}
-          />
-        </MemoryRouter>
-      </TamaguiProvider>,
-    );
+    registryTables.splice(0, registryTables.length, employmentRow);
+    renderLinks();
     const domain = screen.getByRole("group", { name: "Test domain" });
     expect(within(domain).getByRole("button", { name: "Test area" })).toHaveAttribute("aria-expanded", "true");
     expect(within(domain).getByRole("link", { name: "Employment" })).toHaveAttribute("href", "/employment");
@@ -90,5 +88,22 @@ describe("Wireframe collection navigation", () => {
     fireEvent.click(noArea);
     expect(noArea).toHaveAttribute("aria-expanded", "false");
     expect(within(section).queryByRole("link", { name: "Education" })).not.toBeInTheDocument();
+  });
+
+  it("names each table with its registry title, including the Expense Tracker through its alias", () => {
+    registryTables.splice(0, registryTables.length, {
+      tableID: "t-transactions",
+      physicalName: "Transactions",
+      title: "Spending",
+      icon: "Wallet",
+      spaceID: null,
+      areaID: null,
+      isBuiltIn: true,
+    });
+    renderLinks();
+    expect(screen.getByRole("link", { name: "Spending" })).toHaveAttribute("href", "/transactions");
+    expect(screen.queryByRole("link", { name: "Expense Tracker" })).not.toBeInTheDocument();
+    // Tables without a registry row keep their Console label.
+    expect(screen.getByRole("link", { name: "Addresses" })).toBeInTheDocument();
   });
 });

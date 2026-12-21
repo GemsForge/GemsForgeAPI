@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { LifeArea, WorkspaceTable } from "../../types";
+import type { WorkspaceTable } from "../../api";
+import type { LifeArea } from "../../types";
 import { areaForTable, groupByArea, lifeAreaHue, noAreaLabel } from "./lifeAreaGroups";
 
 // Made-up domains, areas and tables (#699).

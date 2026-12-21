@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { GemButton } from "@gemsforge/ui-tamagui";
-import { useTableNavigationPreferences } from "../../data/presentationQueries";
+import { findRegistryTable, useTablesQuery } from "../../data/tableRegistryQueries";
 import { useSchemaPageTablesQuery } from "../../data/workflowQueries";
 import { getPropertyIconByName } from "./propertyIcons";
 import { groupByArea, useLifeAreaCatalog, type AreaSection } from "./lifeAreaGroups";
@@ -80,17 +80,16 @@ export function WireframeCollectionLinks({
     }));
   const visibleItems = [...collections, ...schemaCollections];
   const normalizedSearch = search.trim().toLowerCase();
-  const navigationPreferences = useTableNavigationPreferences(visibleItems.map((item) => item.tableName));
+  // Titles and icons come from the table registry (#710), found through the Console alias.
+  const registryTables = useTablesQuery().data;
   const searchTerms = normalizedSearch.split(/\s+/).filter(Boolean);
   const matchesSearch = (item: (typeof visibleItems)[number]) => {
     if (searchTerms.length === 0) return true;
-    const savedTitle = navigationPreferences[item.tableName]?.title;
+    const savedTitle = findRegistryTable(registryTables, item.tableName)?.title;
     const navigationLabel =
       item.label === activeCollection && activeCollectionTitle?.trim()
         ? activeCollectionTitle.trim()
-        : typeof savedTitle === "string" && savedTitle.trim()
-          ? savedTitle.trim()
-          : item.label;
+        : savedTitle?.trim() || item.label;
     if (
       searchTerms.every((term) => navigationLabel.toLowerCase().includes(term)) ||
       searchTerms.every((term) => item.label.toLowerCase().includes(term))
@@ -143,20 +142,12 @@ export function WireframeCollectionLinks({
         {expanded ? (
           <div id={sectionID} className="wireframe-domain-section-items">
             {section.items.map((item) => {
-              const savedTitle = navigationPreferences[item.tableName]?.title;
+              const registryTable = findRegistryTable(registryTables, item.tableName);
               const displayLabel =
                 item.label === activeCollection && activeCollectionTitle?.trim()
                   ? activeCollectionTitle.trim()
-                  : typeof savedTitle === "string" && savedTitle.trim()
-                    ? savedTitle.trim()
-                    : item.label;
-              const saved =
-                typeof navigationPreferences[item.tableName]?.icon === "string"
-                  ? (navigationPreferences[item.tableName]?.icon as string)
-                  : typeof window !== "undefined"
-                    ? window.localStorage.getItem(`gemsforge:table-icon:${item.tableName}`)
-                    : null;
-              const Icon = getPropertyIconByName(saved || "Folder").icon;
+                  : registryTable?.title.trim() || item.label;
+              const Icon = getPropertyIconByName(registryTable?.icon || "Folder").icon;
               const hue = section.hue;
               return (
                 <GemButton

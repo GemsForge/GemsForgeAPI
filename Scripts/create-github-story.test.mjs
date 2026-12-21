@@ -38,8 +38,10 @@ const storyOptions = (title) => ({ repo: "o/r", title, labels: [], assignees: []
 const fieldValue = (args, name) => args.find((arg) => arg.startsWith(`${name}=`));
 
 test("numbers a story title after GitHub assigns the issue number", () => {
-  assert.equal(numberedStoryTitle("feat(api): add pages", 42), "feat(api): #42 add pages");
-  assert.equal(numberedStoryTitle("feat(api): #7 add pages", 42), "feat(api): #42 add pages");
+  assert.equal(numberedStoryTitle("feat(api): add pages", 42), "feat(api): GLIFE-42 add pages");
+  assert.equal(numberedStoryTitle("feat(api): #7 add pages", 42), "feat(api): GLIFE-42 add pages");
+  assert.equal(numberedStoryTitle("feat(api): GLIFE-7 add pages", 42), "feat(api): GLIFE-42 add pages");
+  assert.equal(numberedStoryTitle("feat(api): add pages", 42, "PORT"), "feat(api): PORT-42 add pages");
 });
 
 test("creates a numberless story title, then renames it with the assigned number", () => {
@@ -47,8 +49,8 @@ test("creates a numberless story title, then renames it with the assigned number
   const result = createStory(storyOptions("feat(api): add pages"), gh.run);
 
   assert.equal(fieldValue(gh.calls[0].args, "title"), "title=feat(api): add pages");
-  assert.equal(fieldValue(gh.calls[1].args, "title"), "title=feat(api): #42 add pages");
-  assert.equal(result.title, "feat(api): #42 add pages");
+  assert.equal(fieldValue(gh.calls[1].args, "title"), "title=feat(api): GLIFE-42 add pages");
+  assert.equal(result.title, "feat(api): GLIFE-42 add pages");
   assert.equal(result.workflowDispatch, "dispatched");
 });
 
@@ -57,7 +59,7 @@ test("replaces a guessed story number with the assigned one", () => {
   const result = createStory(storyOptions("feat(api): #7 add pages"), gh.run);
 
   assert.equal(fieldValue(gh.calls[0].args, "title"), "title=feat(api): add pages");
-  assert.equal(result.title, "feat(api): #42 add pages");
+  assert.equal(result.title, "feat(api): GLIFE-42 add pages");
 });
 
 test("reads the workflow dispatch as text and keeps the created issue when it fails", () => {
