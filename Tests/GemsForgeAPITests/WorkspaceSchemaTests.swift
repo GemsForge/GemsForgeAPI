@@ -467,6 +467,35 @@ final class WorkspaceSchemaTests: XCTestCase {
         }
     }
 
+    /// From #710 the Console carries an old title forward when it saves a view for other
+    /// settings. The carried save time, not the view's, decides whether it is newer (#710).
+    func testCopyUsesTheCarriedSaveTimeOfATitleTheConsoleKeptUnchanged() async throws {
+        try await W.withProfileDatabase { app, sql in
+            try await AuthenticationAccount(id: "account-a").save(on: app.db)
+            try await Hub(id: "hub-a", accountID: "account-a").save(on: app.db)
+            try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: app.db)
+            let early = Date(timeIntervalSince1970: 1_800_000_000)
+            let renamed = early.addingTimeInterval(3_600)
+            let resaved = renamed.addingTimeInterval(3_600)
+            try await sql.raw(#"UPDATE "Tables" SET "Title" = 'Learning', "UpdatedAt" = \#(bind: renamed) WHERE "HubID" = 'hub-a' AND "PhysicalName" = 'Education'"#).run()
+            try await sql.raw(#"UPDATE "Tables" SET "Title" = 'Places', "UpdatedAt" = \#(bind: early) WHERE "HubID" = 'hub-a' AND "PhysicalName" = 'Addresses'"#).run()
+            func view(_ tableName: String, _ state: String) async throws {
+                let view = TableView(hubID: "hub-a", tableName: tableName, name: "Table", viewType: .table, isDefault: true, workspaceState: state)
+                try await view.save(on: app.db)
+                try await sql.raw(#"UPDATE "TableViews" SET "UpdatedAt" = \#(bind: resaved) WHERE "ViewID" = \#(bind: try view.requireID())"#).run()
+            }
+            // Saved before the registry rename, carried into a view re-saved after it: kept out.
+            try await view("Education", #"{"title":"School","titleSavedAt":"2027-01-15T08:00:00Z","query":"x"}"#)
+            // Saved after the registry row last changed: copied.
+            try await view("Addresses", #"{"title":"Homes","titleSavedAt":"2027-01-15T08:30:00.000Z"}"#)
+
+            let changes = try await WorkspaceTableRegistry(hubID: "hub-a").copyPresentation(on: app.db, write: false)
+
+            XCTAssertEqual(changes.map(\.physicalName), ["Addresses"])
+            XCTAssertEqual(changes.first?.newTitle, "Homes")
+        }
+    }
+
     func testDefaultTitlesMatchTheConsoleNamesForBuiltInTables() {
         XCTAssertEqual(WorkspaceTableRegistry.defaultTitle(for: "Transactions"), "Expense Tracker")
         XCTAssertEqual(WorkspaceTableRegistry.defaultTitle(for: "Services"), "Service Catalog")
