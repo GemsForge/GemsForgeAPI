@@ -162,6 +162,18 @@ fresh for 30 seconds and retry once except HTTP 4xx failures. Binary file previe
 URLs remain viewer-owned and are revoked on change/unmount.
 These patterns follow [TanStack mutation invalidation guidance](https://tanstack.com/query/latest/docs/framework/react/guides/invalidations-from-mutations).
 
+**Table titles and icons (#710):** a table's title and icon live only in the
+table registry. `src/data/tableRegistryQueries.ts` reads them from `GET /tables`
+and saves them with `PATCH /tables/:id`, finding a table's row through its
+Console alias (`ExpenseTransaction` → `Transactions`). A view's `WorkspaceState`
+keeps view settings only; the `title` and `tableIcon` keys in views saved
+before #710 are ignored and no longer written. A table with no registry row
+shows its Console title and can't be renamed.
+
+**Example:** renaming the Expense Tracker to "Spending" sends
+`PATCH /tables/<Transactions TableID>` with `{"title":"Spending"}`; the page
+header and the sidebar both read "Spending" from the `["tables"]` query.
+
 - SwiftUI state: native navigation, permissions, file pickers, lifecycle, and native session concerns.
 - React local state: temporary form values, selected records, open dialogs, filters, and view-only state.
 - Custom hooks: related state and workflows such as schema building, database creation, and file upload.
