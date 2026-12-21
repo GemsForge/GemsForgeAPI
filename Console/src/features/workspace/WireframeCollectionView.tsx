@@ -62,9 +62,17 @@ import { useRecordBodyExcerptsQuery } from "../../data/recordBodyQueries";
 import { buildSchemaPageQuery } from "../schema/serverQuery";
 
 export type WireframeRecord = { id: string };
-// A view's saved state. A table's title and icon live in the table registry (#710); views saved
-// before then also hold `title` and `tableIcon`, which are ignored and no longer written.
-type WireframeWorkspaceState = {
+// A view's saved state. A table's title and icon live in the table registry (#710). Views saved
+// before then also hold `title` and `tableIcon`: the Console no longer reads or changes them, but
+// carries them forward unchanged with when they were saved, so `workspace-move` can still copy
+// the owner's latest choice into the registry and a rollback still has them.
+type LegacyTablePresentation = {
+  title?: string;
+  titleSavedAt?: string;
+  tableIcon?: string;
+  tableIconSavedAt?: string;
+};
+type WireframeWorkspaceState = LegacyTablePresentation & {
   description?: string;
   activeViewId?: "table" | "list" | "gallery";
   selectedRecordId?: string | null;
@@ -138,6 +146,36 @@ export function resolveColumnPropertyMetadata(
       ),
     },
   };
+}
+
+/**
+ * The newest `title` and `tableIcon` saved on a table's views before #710, field by field, with
+ * when each was first saved. They are carried forward unchanged; nothing reads them for display.
+ */
+export function newestLegacyTablePresentation(
+  candidates: readonly { updatedAt: number; state: LegacyTablePresentation }[],
+): LegacyTablePresentation {
+  const newestFirst = [...candidates].sort((left, right) => right.updatedAt - left.updatedAt);
+  const savedAt = (entry: { updatedAt: number }, carried: unknown) =>
+    typeof carried === "string"
+      ? carried
+      : Number.isFinite(entry.updatedAt)
+        ? new Date(entry.updatedAt).toISOString()
+        : undefined;
+  const result: LegacyTablePresentation = {};
+  const withTitle = newestFirst.find((entry) => typeof entry.state.title === "string" && entry.state.title.trim());
+  if (withTitle) {
+    result.title = withTitle.state.title;
+    const at = savedAt(withTitle, withTitle.state.titleSavedAt);
+    if (at) result.titleSavedAt = at;
+  }
+  const withIcon = newestFirst.find((entry) => typeof entry.state.tableIcon === "string" && entry.state.tableIcon);
+  if (withIcon) {
+    result.tableIcon = withIcon.state.tableIcon;
+    const at = savedAt(withIcon, withIcon.state.tableIconSavedAt);
+    if (at) result.tableIconSavedAt = at;
+  }
+  return result;
 }
 
 export function matchesCollectionFilter<T extends WireframeRecord>(
@@ -308,6 +346,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
   const pendingSelectedID = useRef<string | null>(null);
   const skipWorkspaceSaveOnce = useRef(false);
   const lastSavedWorkspaceState = useRef("");
+  const [legacyPresentation, setLegacyPresentation] = useState<LegacyTablePresentation>({});
   const workspaceSaveTimer = useRef<number | null>(null);
   useEffect(() => {
     if (!savedViewsQuery.isSuccess || workspaceHydrated.current) return;
@@ -332,6 +371,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
       })
       .filter((entry): entry is { updatedAt: number; state: WireframeWorkspaceState } => entry !== null)
       .sort((left, right) => right.updatedAt - left.updatedAt);
+    setLegacyPresentation(newestLegacyTablePresentation(candidates));
     const state = candidates[0]?.state;
     if (!state) {
       setWorkspaceReady(true);
@@ -440,6 +480,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     dateConfigurations,
     propertyConfigurations,
     ...(inspectorPropertyOrder ? { inspectorPropertyOrder } : {}),
+    ...legacyPresentation,
   };
   // Serialize once so the save effect depends on the snapshot's content rather
   // than on an object identity that changes every render.
