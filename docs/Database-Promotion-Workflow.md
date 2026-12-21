@@ -137,9 +137,29 @@ missing or mismatched IDs; the retire request sends
 `AreaID` to `Tables` and `BudgetCategories`. No existing row changes and no area is
 seeded; the owner adds areas in the app.
 
-**Order:** apply it with the other repository migrations (backup first, as above),
-then rebuild and relaunch the app. A build with #699 reads `AreaID`, so it needs the
-migration in that database before it serves `/tables` or `/expense-categories`.
+**Order:** only a build that includes #699 knows `CreateLifeAreas`, so the migration
+runs from that build. Start it on the environment's database, then right away open
+**Repository migrations** and run **Confirm backup and migrate**.
+
+**Applying the life areas migration**
+
+```mermaid
+%% title: Applying the life areas migration
+%% caption: Run the migration from the life areas build right after it starts; the gap ends when it finishes.
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Comfortaa, Verdana, sans-serif","fontSize":"15px","background":"#ffffff","textColor":"#1f2a22","primaryColor":"#f4f4f2","primaryTextColor":"#1f2a22","primaryBorderColor":"#365e3c","secondaryColor":"#ffffff","secondaryTextColor":"#1f2a22","secondaryBorderColor":"#5f6b66","tertiaryColor":"#ffffff","tertiaryTextColor":"#1f2a22","tertiaryBorderColor":"#5f6b66","lineColor":"#365e3c","clusterBkg":"#ffffff","clusterBorder":"#5f6b66","titleColor":"#1f2a22","edgeLabelBackground":"#ffffff","nodeTextColor":"#1f2a22","cScale0":"#365e3c","cScaleLabel0":"#ffffff","cScale1":"#e3ede4","cScaleLabel1":"#1f2a22","cScale2":"#f4f4f2","cScaleLabel2":"#1f2a22","cScale3":"#e3ede4","cScaleLabel3":"#1f2a22","cScale4":"#f4f4f2","cScaleLabel4":"#1f2a22","cScale5":"#e3ede4","cScaleLabel5":"#1f2a22","cScale6":"#f4f4f2","cScaleLabel6":"#1f2a22","cScale7":"#e3ede4","cScaleLabel7":"#1f2a22","cScale8":"#f4f4f2","cScaleLabel8":"#1f2a22","cScale9":"#e3ede4","cScaleLabel9":"#1f2a22","cScale10":"#f4f4f2","cScaleLabel10":"#1f2a22","cScale11":"#e3ede4","cScaleLabel11":"#1f2a22","cScalePeer0":"#365e3c","cScalePeer1":"#365e3c","cScalePeer2":"#365e3c","cScalePeer3":"#365e3c","cScalePeer4":"#365e3c","cScalePeer5":"#365e3c","cScalePeer6":"#365e3c","cScalePeer7":"#365e3c","cScalePeer8":"#365e3c","cScalePeer9":"#365e3c","cScalePeer10":"#365e3c","cScalePeer11":"#365e3c","cScaleInv0":"#365e3c","cScaleInv1":"#365e3c","cScaleInv2":"#365e3c","cScaleInv3":"#365e3c","cScaleInv4":"#365e3c","cScaleInv5":"#365e3c","cScaleInv6":"#365e3c","cScaleInv7":"#365e3c","cScaleInv8":"#365e3c","cScaleInv9":"#365e3c","cScaleInv10":"#365e3c","cScaleInv11":"#365e3c"},"flowchart":{"curve":"linear","padding":14,"nodeSpacing":36,"rankSpacing":44,"htmlLabels":true,"wrappingWidth":300,"useMaxWidth":false},"themeCSS":".cluster-label, .cluster-label span, .titleText, .section text, b, strong { font-family: Georgia, 'Times New Roman', serif; } .cluster-label span { font-weight: 700; } .edgeLabel { color: #5f6b66; } .eventWrapper { filter: none; }","timeline":{"useMaxWidth":false,"padding":8}}}%%
+flowchart TB
+  A["<b>Build the release</b><br/>with life areas"]:::key --> B["<b>Start it</b><br/>on that environment's database"]
+  B --> C["<b>Confirm backup and migrate</b><br/>Repository migrations"]
+  C --> D["<b>Check the tables</b><br/>Collections and categories load"]
+  classDef key fill:#365e3c,stroke:#365e3c,color:#ffffff,font-weight:bold
+```
+
+**Caption:** run the migration from the life areas build right after it starts; the gap ends when it finishes.
+
+**Short gap:** between starting the build and confirming the migration, `/tables` and `/expense-categories` answer 500,
+because the build reads an `AreaID` column the database doesn't have yet. The sidebar's
+Collections and the budget categories stay empty until the migration finishes. Nothing is
+written in that gap; it ends as soon as the migration is applied.
 
 **Before you start:** an area needs a Domain in the same hub. Run the #676
 hub-ownership step first, or `/domains` is empty and the Life areas page says so.
