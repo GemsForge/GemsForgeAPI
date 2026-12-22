@@ -476,7 +476,7 @@
    "properties": {
     "schedule": {
      "title": "When do you like to plan, work and rest?",
-     "description": " Privacy: private.",
+     "description": "Privacy: private.",
      "type": "array",
      "items": {
       "type": "string"
@@ -485,7 +485,7 @@
     },
     "food": {
      "title": "What foods do you enjoy or choose to avoid?",
-     "description": " Privacy: private.",
+     "description": "Privacy: private.",
      "type": "array",
      "items": {
       "type": "string"
@@ -494,7 +494,7 @@
     },
     "activities": {
      "title": "How do you like to move, learn and relax?",
-     "description": " Privacy: private.",
+     "description": "Privacy: private.",
      "type": "array",
      "items": {
       "type": "string"
@@ -503,7 +503,7 @@
     },
     "support": {
      "title": "How do you like to be helped?",
-     "description": " Privacy: private.",
+     "description": "Privacy: private.",
      "type": "array",
      "items": {
       "type": "string"
@@ -512,7 +512,7 @@
     },
     "other": {
      "title": "Any other preferences?",
-     "description": " Privacy: private.",
+     "description": "Privacy: private.",
      "type": "array",
      "items": {
       "type": "string"
@@ -529,7 +529,7 @@
    "properties": {
     "time": {
      "title": "What time limits must a plan respect?",
-     "description": " Privacy: private.",
+     "description": "Privacy: private.",
      "type": "array",
      "items": {
       "type": "string"
@@ -538,7 +538,7 @@
     },
     "money": {
      "title": "What spending limits must a plan respect?",
-     "description": " Privacy: private.",
+     "description": "Privacy: private.",
      "type": "array",
      "items": {
       "type": "string"
@@ -547,7 +547,7 @@
     },
     "food": {
      "title": "What foods must a plan exclude?",
-     "description": " Privacy: private.",
+     "description": "Privacy: private.",
      "type": "array",
      "items": {
       "type": "string"
@@ -556,7 +556,7 @@
     },
     "health": {
      "title": "What health limits must a plan respect?",
-     "description": " Privacy: private.",
+     "description": "Privacy: private.",
      "type": "array",
      "items": {
       "type": "string"
@@ -565,7 +565,7 @@
     },
     "other": {
      "title": "Any other limits?",
-     "description": " Privacy: private.",
+     "description": "Privacy: private.",
      "type": "array",
      "items": {
       "type": "string"

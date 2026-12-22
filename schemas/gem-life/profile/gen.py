@@ -69,13 +69,13 @@ q("money","constraints","multi","What spending limits must a plan respect?","One
 q("food","constraints","multi","What foods must a plan exclude?","One limit per line.",other=True)
 q("health","constraints","multi","What health limits must a plan respect?","One limit per line.",other=True)
 q("other","constraints","multi","Any other limits?","One limit per line.",other=True)
-cat={"version":VERSION,"updated":"2026-12-17","other_separators":OTHER_SEPARATORS,"sections":[{"id":a,"title":b,"intro":c} for a,b,c in S],"questions":Q}
+cat={"version":VERSION,"updated":"2026-12-22","other_separators":OTHER_SEPARATORS,"sections":[{"id":a,"title":b,"intro":c} for a,b,c in S],"questions":Q}
 json.dump(cat,open("questions.json","w"),indent=1,ensure_ascii=False)
 props={}
 for a,b,c in S:
     props[a]={"type":"object","title":b,"description":c,"additionalProperties":False,"properties":{}}
 for x in Q:
-    p={"title":x["prompt"],"description":x["why"]+f" Privacy: {x['privacy']}."}
+    p={"title":x["prompt"],"description":(x["why"]+f" Privacy: {x['privacy']}.").strip()}
     vals=[v["value"] for v in x.get("options",[])]
     if x["type"]=="single":
         p.update({"type":"string"}); 
