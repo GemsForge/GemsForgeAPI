@@ -71,6 +71,7 @@ final class SchemaPageServiceTests: XCTestCase {
             let initialTables = try await service.listTables()
             XCTAssertEqual(initialTables.tables.map(\.name), ["Education"])
             XCTAssertEqual(initialTables.availableTables.map(\.name), ["IntegerSchemaPageFixture", "SchemaPageFixture"])
+            XCTAssertTrue((initialTables.tables + initialTables.availableTables).allSatisfy(\.supportsTrash))
             XCTAssertFalse(initialTables.tables.contains(where: { $0.name == "Transactions" }))
             XCTAssertFalse(initialTables.availableTables.contains(where: { $0.name == "Transactions" }))
             do {
