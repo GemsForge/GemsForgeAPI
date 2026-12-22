@@ -5,7 +5,7 @@ Three Hub-owned tables store what Create My Gem saves (#631). They follow
 
 | Table | Holds | Rows |
 |---|---|---|
-| `GemLifeProfiles` | Facts: you, culture, home, life, health and privacy, one JSON column per section | One per Hub |
+| `GemLifeProfiles` | Facts: you, culture, home, life, health, privacy, preferences and constraints, one JSON column per section | One per Hub |
 | `GemLifeLooks` | The avatar's look only | One per Hub |
 | `GemLifeCompanions` | Name, kind and details | One per companion |
 
@@ -43,6 +43,10 @@ they differ, so change both in the same pull request.
 `home.companions` is the survey's free-text answer. The companion rows are the
 list the Console shows and edits.
 
+**Planning answers** are private lists of text in `preferences` and `constraints` (schema 1.2.0).
+For example, `preferences.support` can be `["One suggestion at a time"]` and
+`constraints.time` can be `["No meetings before 9:00"]`. Older schema versions remain accepted.
+
 ## Privacy
 
 The tables are protected from the generic table pages, CSV import and table
@@ -51,7 +55,7 @@ the SQLite file, so protect backups as you do the database.
 
 ## Migration
 
-`CreateGemLifeProfileTables` only adds tables. Merging it changes no database.
+`AddGemLifeProfilePreferencesAndConstraints` adds two columns with empty JSON defaults. Profile routes return 503 until both exist. `CreateGemLifeProfileTables` only adds tables. Merging it changes no database.
 It runs through the [reviewed live migration](Live-Migration-Preview.md), in the
 order of the [promotion workflow](Database-Promotion-Workflow.md), and the owner
 approves the FIT and PROD runs separately.

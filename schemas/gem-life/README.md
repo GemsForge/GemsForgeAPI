@@ -110,7 +110,7 @@ schemas/gem-life/
 
 ### profile
 
-- **Top level:** **`schema_version`**, `updated_at`, then seven sections; every field inside them is optional.
+- **Top level:** **`schema_version`**, `updated_at`, then nine sections; every field inside them is optional.
 - **`you`:** `preferred_name`, `pronouns`, `birthday`, `hometown`.
 - **`look`:** `skin_depth`, `undertone`, `hair_texture`, `hair_styles`, `hair_accessories`, `night_hair`, `body_shape`, `style_vibe`, `jewellery`.
 - **`culture`:** `roots`, `places`, `celebrations`, `community`, `faith`, `artists`, `authors`, `music`, `patterns`, `foods`.
@@ -118,6 +118,8 @@ schemas/gem-life/
 - **`life`:** `priorities`, `aspirations`, `focus`.
 - **`health`:** `track`, `wash_day`, `skin_care`, `sources`.
 - **`privacy`:** `on_screen`, `ai_access`.
+- **`preferences`:** `schedule`, `food`, `activities`, `support`, `other`.
+- **`constraints`:** `time`, `money`, `food`, `health`, `other`.
 - **Example:** `look.skin_depth` is one of `light` to `deepest`; the avatar's `built_for_look` reuses it.
 
 **Kept current:** `npm test -- src/contracts` fails when a schema field is missing from this section.
@@ -159,6 +161,7 @@ flowchart LR
 
 **To change a question:** edit `profile/gen.py`, raise `VERSION`, then run `python3 gen.py` in `profile/`. Never edit the two JSON files by hand.
 
+- **Version 1.2.0:** adds private preference and constraint lists. Answers saved as 1.0.0 and 1.1.0 stay valid.
 - **Version 1.1.0:** adds microlocs, loc bob, curly locs, low bun and bang sweep to the hair styles. Answers saved as 1.0.0 stay valid.
 - **"Other" answers:** `other_separators` in `questions.json` says where typed answers split: a semicolon or a new line, never a comma. **Example:** `Half-up, half-down; Ponytail` is two answers.
 

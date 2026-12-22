@@ -14,6 +14,8 @@ final class GemLifeProfile: Model, @unchecked Sendable {
     @Field(key: "Life") var life: String
     @Field(key: "Health") var health: String
     @Field(key: "Privacy") var privacy: String
+    @Field(key: "Preferences") var preferences: String
+    @Field(key: "Constraints") var constraints: String
     @Field(key: "Revision") var revision: Int
     @Timestamp(key: "CreatedAt", on: .create) var createdAt: Date?
     @Timestamp(key: "UpdatedAt", on: .update) var updatedAt: Date?
@@ -25,6 +27,7 @@ final class GemLifeProfile: Model, @unchecked Sendable {
         self.hubID = hubID
         schemaVersion = GemLifeProfileContract.currentVersion
         (you, culture, home, life, health, privacy) = ("{}", "{}", "{}", "{}", "{}", "{}")
+        (preferences, constraints) = ("{}", "{}")
         revision = 0
     }
 }

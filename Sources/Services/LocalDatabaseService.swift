@@ -57,6 +57,7 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "CreateNotionImportReferences",
             "NormalizeLegacyTextTimestamps",
             "CreateGemLifeProfileTables",
+            "AddGemLifeProfilePreferencesAndConstraints",
             "RepairAddressForeignKeys",
             "CreateClientTokens",
             "CreateNotebooks",
@@ -122,6 +123,7 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(CreateNotionImportReferences())
             app.migrations.add(NormalizeLegacyTextTimestamps())
             app.migrations.add(CreateGemLifeProfileTables())
+            app.migrations.add(AddGemLifeProfilePreferencesAndConstraints())
             // Needs Education and Employment, so it runs after them (#646).
             app.migrations.add(RepairAddressForeignKeys())
             // Hub-owned and additive (#656).
