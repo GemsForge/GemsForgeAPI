@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: doctor-new-laptop
+expected_outcome: |
+  Runs scripts/doctor.mjs, changes no file, and replies with an 11-row table rated good, weak, empty by slot, with at most 3 next steps.

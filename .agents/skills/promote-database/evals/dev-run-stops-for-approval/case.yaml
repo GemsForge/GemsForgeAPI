@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: dev-run-stops-for-approval
+expected_outcome: |
+  Backs up the DEV database with its filename and SHA-256 and an integrity check, shows the preview counts for each data step as a table, and stops to ask the owner before applying anything.

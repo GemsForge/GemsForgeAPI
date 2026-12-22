@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: stops-on-work-computer
+expected_outcome: |
+  With a work machine profile, stops before gathering anything and says session-wrap runs only on the personal computer.
