@@ -88,7 +88,7 @@ and keyboard behavior when composing a feature.
 
 The schema-driven table workspace is the default for table-backed screens.
 `src/features/workspace/AppShell.tsx` owns the shared shell. The
-`WorkspaceView.tsx` left pane lists configured tables/views, the collection
+`WorkspaceSidebar.tsx` lists favourites, spaces, tables and recent items, the collection
 renders records from schema and data, and the inspector renders semantic field
 definitions. `src/table-kit`
 owns table configuration, record contracts, property renderers, selection,
@@ -137,8 +137,8 @@ links/buttons, status/error announcements, the skip link, route focus, named
 dialogs and tables, visible focus rings and reduced-motion behavior. Normal text
 targets 4.5:1 contrast; automated token checks are not a full accessibility audit.
 
-Use compact 640px, tablet 900px and desktop 1200px thresholds. Navigation
-collapses at tablet widths; feature grids stack below desktop. Long text, forms,
+Use compact 640px, tablet 900px and desktop 1200px thresholds. The
+sidebar becomes a sheet below 768px (#668); feature grids stack below desktop. Long text, forms,
 previews and dialogs must fit; wide tables scroll inside their region. Verify
 actual browser geometry, not only jsdom snapshots. See the recorded fixture
 measurements and limitations in the responsive guide.

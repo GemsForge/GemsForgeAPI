@@ -48,6 +48,8 @@ describe("SchemaTablePage", () => {
       tableName: "FamilyGoals",
       name: "List",
       viewType: "List",
+      isDefault: true,
+      sortOrder: 0,
       workspaceState: null,
       updatedAt: "2026-11-04T10:01:00Z",
     });
