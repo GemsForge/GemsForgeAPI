@@ -24,6 +24,41 @@ struct TableColumnDefinitionService: Sendable {
 
     func save(tableName: String, columnName: String, input: TableColumnDefinitionRequest) async throws -> TableColumnDefinitionWriteResponse {
         guard database is SQLDatabase else { throw TableColumnDefinitionError.unavailableDatabase }
+        let requested = input.propertyType.resolvingPlain(input.displayFormat)
+        if input.propertyType == .plain {
+            guard input.options.isEmpty, (input.renames ?? []).isEmpty else {
+                throw TableColumnDefinitionError.invalidOption("A Plain column has a display format and no options.")
+            }
+            guard input.displayFormat != nil else {
+                throw TableColumnDefinitionError.invalidOption("A Plain column needs a display format.")
+            }
+        }
+        guard requested.type.usesOptions || (input.options.isEmpty && (input.renames ?? []).isEmpty) else {
+            throw TableColumnDefinitionError.invalidOption("A \(requested.type.rawValue) property has no options.")
+        }
+        // Older clients could send a format with an option type; it has never had an effect there.
+        if let format = requested.format, !requested.type.usesOptions,
+           requested.type != .number || (format != .currency && format != .percent) {
+            throw TableColumnDefinitionError.invalidOption("Only a Number property has a display format, and it is Currency or Percent.")
+        }
+        let displayName = try Self.validateLabel(input.displayName, named: "A property name", limit: 100)
+        let icon = try Self.validateLabel(input.icon, named: "An icon name", limit: 64)
+
+        let link = try await PropertyDefinitionLinks(hubID: hubID).definition(tableName: tableName, columnName: columnName, on: database)
+        if let link, link.kind == TablePropertyKind.lookup.rawValue {
+            guard requested.type == .rollup else {
+                throw TableColumnDefinitionError.invalidColumn("\"\(link.name)\" is a lookup, so its type can't change.")
+            }
+            let model = try await definition(tableName: tableName, columnName: columnName)
+                ?? TableColumnDefinition(hubID: hubID, tableName: tableName, columnName: columnName, propertyType: .rollup, options: [])
+            model.propertyType = TableColumnPropertyType.rollup.rawValue
+            model.propertyDefinitionID = link.id
+            if let displayName { model.displayName = displayName.isEmpty ? nil : displayName }
+            if let icon { model.icon = icon.isEmpty ? nil : icon }
+            try await model.save(on: database)
+            return TableColumnDefinitionWriteResponse(definition: try TableColumnDefinitionResponse(model: model), rowsChanged: 0)
+        }
+
         let schema = try await LiveSchemaService(database: database).inspect()
         let referenceValidator = SQLiteSchemaReferenceValidator(schema: schema)
         let column: LiveSchemaColumnResponse
@@ -34,16 +69,7 @@ struct TableColumnDefinitionService: Sendable {
         } catch let error as SQLiteSchemaReferenceValidationError {
             throw TableColumnDefinitionError.invalidColumn(error.description)
         }
-        if input.propertyType == .plain {
-            guard input.options.isEmpty, (input.renames ?? []).isEmpty else {
-                throw TableColumnDefinitionError.invalidOption("A Plain column has a display format and no options.")
-            }
-            guard input.displayFormat != nil else {
-                throw TableColumnDefinitionError.invalidOption("A Plain column needs a display format.")
-            }
-        } else if !column.hasTextAffinity {
-            throw TableColumnDefinitionError.invalidColumn("Column \"\(columnName)\" in table \"\(tableName)\" must have TEXT affinity.")
-        }
+        try await validateType(requested.type, column: column, tableName: tableName, relation: link)
         let normalizedOptions = try Self.validateOptions(input.options)
         let renames = try Self.validateRenames(input.renames ?? [], existing: try await definition(tableName: tableName, columnName: columnName)?.options() ?? [], updated: normalizedOptions)
 
@@ -55,18 +81,27 @@ struct TableColumnDefinitionService: Sendable {
             let model: TableColumnDefinition
             if let existing {
                 model = existing
-                model.propertyType = input.propertyType.rawValue
+                model.propertyType = requested.type.rawValue
                 model.optionsJSON = try Self.encodeOptions(normalizedOptions)
-                model.displayFormat = input.displayFormat?.rawValue
             } else {
                 model = try TableColumnDefinition(
                     hubID: self.hubID,
                     tableName: tableName,
                     columnName: columnName,
-                    propertyType: input.propertyType,
+                    propertyType: requested.type,
                     options: normalizedOptions
                 )
-                model.displayFormat = input.displayFormat?.rawValue
+            }
+            model.displayFormat = requested.format?.rawValue
+            model.propertyDefinitionID = requested.type == .relation ? link?.id : nil
+            if let displayName { model.displayName = displayName.isEmpty ? nil : displayName }
+            if let icon { model.icon = icon.isEmpty ? nil : icon }
+            if [.date, .createdTime, .lastEditedTime].contains(requested.type) {
+                if let dateFormat = input.dateFormat { model.dateFormat = dateFormat.rawValue }
+                if let includesTime = input.includesTime { model.includesTime = includesTime }
+            } else {
+                model.dateFormat = nil
+                model.includesTime = nil
             }
             if existing == nil { try await model.create(on: transaction) }
             else { try await model.update(on: transaction) }
@@ -107,6 +142,52 @@ struct TableColumnDefinitionService: Sendable {
             throw TableColumnDefinitionError.invalidStoredDefinition
         }
         return TableColumnDefinitionWriteResponse(definition: try TableColumnDefinitionResponse(model: saved), rowsChanged: rowsChanged)
+    }
+
+    /// Refuses a type the column's storage can't hold, a relation that isn't defined, and a second Title.
+    /// The type a column already has, or is shown as without a definition, always passes, so a rename never fails.
+    private func validateType(
+        _ type: TableColumnPropertyType,
+        column: LiveSchemaColumnResponse,
+        tableName: String,
+        relation: TablePropertyDefinition?
+    ) async throws {
+        if relation != nil || type == .relation || type == .rollup {
+            guard relation != nil else {
+                throw TableColumnDefinitionError.invalidColumn("\"\(column.name)\" has no saved relation or lookup, so it can't be a \(type.rawValue) property.")
+            }
+            guard type == .relation else {
+                throw TableColumnDefinitionError.invalidColumn("\"\(column.name)\" is a relation. Remove the relation before changing its type.")
+            }
+            return
+        }
+        let current = try await definition(tableName: tableName, columnName: column.name)
+        if type == .title, current?.propertyType != type.rawValue {
+            let title = try await TableColumnDefinition.query(on: database)
+                .filter(\.$hubID == hubID).filter(\.$tableName == tableName)
+                .filter(\.$propertyType == type.rawValue).first()
+            if let title {
+                throw TableColumnDefinitionError.invalidColumn("\"\(title.columnName)\" is already this table's title.")
+            }
+        }
+        if current?.propertyType == type.rawValue { return }
+        if type.usesOptions, !column.hasTextAffinity {
+            throw TableColumnDefinitionError.invalidColumn("Column \"\(column.name)\" in table \"\(tableName)\" must have TEXT affinity.")
+        }
+        guard ColumnTypeInference.canStore(type, in: column)
+            || ColumnTypeInference.storedType(for: column, in: tableName).type == type
+        else {
+            throw TableColumnDefinitionError.invalidColumn("\"\(column.name)\" stores \(column.dataType) values, so it can't be a \(type.rawValue) property.")
+        }
+    }
+
+    /// Nil when the field was left out, and an empty string when it should be cleared.
+    private static func validateLabel(_ value: String?, named name: String, limit: Int) throws -> String? {
+        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        guard trimmed.count <= limit, !trimmed.contains(where: \.isNewline) else {
+            throw TableColumnDefinitionError.invalidOption("\(name) is one line of at most \(limit) characters.")
+        }
+        return trimmed
     }
 
     func delete(tableName: String, columnName: String) async throws {

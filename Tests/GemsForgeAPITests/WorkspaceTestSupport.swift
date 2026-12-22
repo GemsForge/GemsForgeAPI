@@ -7,7 +7,7 @@ import SQLKit
 /// cascade reaches a child, so minimal stand-ins are created where a setup has none.
 enum WorkspaceTestSupport {
     static var migrations: [any Migration] {
-        [EnsureWorkspaceParentTables()] + WorkspaceSchemaMigrations.all + [CreateLifeAreas()]
+        [EnsureWorkspaceParentTables()] + WorkspaceSchemaMigrations.all + [CreateLifeAreas(), AddPropertyTypesToColumnDefinitions()]
     }
 }
 

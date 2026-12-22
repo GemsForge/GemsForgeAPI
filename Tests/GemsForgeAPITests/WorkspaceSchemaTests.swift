@@ -178,8 +178,9 @@ final class WorkspaceSchemaTests: XCTestCase {
             let saved = try await service.save(tableName: "HomeInventory", columnName: "Notes", input: TableColumnDefinitionRequest(
                 propertyType: .plain, options: [], renames: nil, displayFormat: .url
             ))
-            XCTAssertEqual(saved.definition.propertyType, .plain)
-            XCTAssertEqual(saved.definition.displayFormat, .url)
+            // A Plain column is stored as the type its format names (#564).
+            XCTAssertEqual(saved.definition.propertyType, .url)
+            XCTAssertNil(saved.definition.displayFormat)
             do {
                 _ = try await service.save(tableName: "HomeInventory", columnName: "Notes", input: TableColumnDefinitionRequest(
                     propertyType: .plain, options: [TableColumnOption(value: "A")], renames: nil, displayFormat: .url

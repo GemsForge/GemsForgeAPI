@@ -11,6 +11,9 @@ struct TableBuilderContractService: Sendable {
     private static let serverManagedColumnCount = 3
     static let maximumIdentifierLength = 128
 
+    /// Columns a table may have. The Notion import allows more, because a date there takes two columns.
+    var columnLimit = Self.maximumColumns
+
     enum ValidationError: Error, CustomStringConvertible, Equatable {
         case emptyTableName
         case invalidIdentifier(String)
@@ -38,7 +41,7 @@ struct TableBuilderContractService: Sendable {
     func validate(_ request: TableBuilderRequest) throws -> ValidatedTableDefinition {
         let tableName = try normalizedTableName(request.tableName)
         guard request.columns.count >= Self.minimumUserColumns else { throw ValidationError.noColumns }
-        guard request.columns.count <= Self.maximumColumns - Self.serverManagedColumnCount else { throw ValidationError.tooManyColumns }
+        guard request.columns.count <= columnLimit - Self.serverManagedColumnCount else { throw ValidationError.tooManyColumns }
 
         var seenNames: Set<String> = []
         var validatedColumns: [ValidatedTableColumn] = [
