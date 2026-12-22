@@ -1130,7 +1130,8 @@
    "prompt": "When do you like to plan, work and rest?",
    "help": "One preference per line.",
    "why": "",
-   "privacy": "private"
+   "privacy": "private",
+   "other": true
   },
   {
    "id": "food",
@@ -1140,7 +1141,8 @@
    "prompt": "What foods do you enjoy or choose to avoid?",
    "help": "One preference per line.",
    "why": "",
-   "privacy": "private"
+   "privacy": "private",
+   "other": true
   },
   {
    "id": "activities",
@@ -1150,7 +1152,8 @@
    "prompt": "How do you like to move, learn and relax?",
    "help": "One preference per line.",
    "why": "",
-   "privacy": "private"
+   "privacy": "private",
+   "other": true
   },
   {
    "id": "support",
@@ -1160,7 +1163,8 @@
    "prompt": "How do you like to be helped?",
    "help": "One preference per line.",
    "why": "",
-   "privacy": "private"
+   "privacy": "private",
+   "other": true
   },
   {
    "id": "other",
@@ -1170,7 +1174,8 @@
    "prompt": "Any other preferences?",
    "help": "One preference per line.",
    "why": "",
-   "privacy": "private"
+   "privacy": "private",
+   "other": true
   },
   {
    "id": "time",
@@ -1180,7 +1185,8 @@
    "prompt": "What time limits must a plan respect?",
    "help": "One limit per line.",
    "why": "",
-   "privacy": "private"
+   "privacy": "private",
+   "other": true
   },
   {
    "id": "money",
@@ -1190,7 +1196,8 @@
    "prompt": "What spending limits must a plan respect?",
    "help": "One limit per line.",
    "why": "",
-   "privacy": "private"
+   "privacy": "private",
+   "other": true
   },
   {
    "id": "food",
@@ -1200,7 +1207,8 @@
    "prompt": "What foods must a plan exclude?",
    "help": "One limit per line.",
    "why": "",
-   "privacy": "private"
+   "privacy": "private",
+   "other": true
   },
   {
    "id": "health",
@@ -1210,7 +1218,8 @@
    "prompt": "What health limits must a plan respect?",
    "help": "One limit per line.",
    "why": "",
-   "privacy": "private"
+   "privacy": "private",
+   "other": true
   },
   {
    "id": "other",
@@ -1220,7 +1229,8 @@
    "prompt": "Any other limits?",
    "help": "One limit per line.",
    "why": "",
-   "privacy": "private"
+   "privacy": "private",
+   "other": true
   }
  ]
 }

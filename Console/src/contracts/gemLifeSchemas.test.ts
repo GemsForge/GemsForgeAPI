@@ -89,6 +89,14 @@ describe("Gem Life schemas", () => {
     }
   });
 
+  it("give every choice question options or a typed answer", () => {
+    const { questions } = readJson("profile/questions.json") as Json;
+    const unanswerable = questions
+      .filter((item: Json) => ["single", "multi"].includes(item.type) && !item.options?.length && !item.other)
+      .map((item: Json) => item.field);
+    expect(unanswerable).toEqual([]);
+  });
+
   it("accept a profile saved with supported survey versions", () => {
     const profile = (version: string) => ({
       schema_version: version,
