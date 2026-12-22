@@ -36,6 +36,7 @@ port_lock_dir="${temp_root%/}/gemlife-api-port-allocation.lock"
 port_lock_owned=0
 api_pid=""
 console_pid=""
+host_pid=""
 
 acquire_port_lock() {
   local attempt
@@ -99,17 +100,31 @@ stop_port_listener() {
   done
 }
 
+# Prints a status line. Once the terminal or pipe is gone (a closed tab, or a reader stopped by the same Ctrl-C), the
+# write fails; the rest of the output then goes to /dev/null so cleanup still runs to the end (#724).
+say() { printf "%s\n" "$*" 2>/dev/null || exec >/dev/null 2>&1; }
+
+# Stops everything this script started. Takes the exit status to use, or keeps the last command's.
 cleanup() {
   local exit_code=$?
-  trap - EXIT INT TERM
+  if [[ "$#" -gt 0 ]]; then exit_code="$1"; fi
+  # A failed step must not end the cleanup early, and further stop signals (or a closed pipe) can't cut it short.
+  set +e
+  trap '' INT TERM HUP PIPE
+  trap - EXIT
+
+  if [[ -n "$host_pid" ]]; then
+    say "Stopping GemLifeHost (pid $host_pid)…"
+    stop_process_tree "$host_pid"
+  fi
 
   if [[ -n "$console_pid" ]]; then
-    echo "Stopping Gem Life Console (pid $console_pid)…"
+    say "Stopping Gem Life Console (pid $console_pid)…"
     stop_process_tree "$console_pid"
   fi
 
   if [[ -n "$api_pid" ]]; then
-    echo "Stopping GemsForgeAPI (pid $api_pid)…"
+    say "Stopping GemsForgeAPI (pid $api_pid)…"
     stop_process_tree "$api_pid"
   fi
 
@@ -125,7 +140,11 @@ cleanup() {
   exit "$exit_code"
 }
 
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+# Exit as a shell would after each signal: 128 plus its number.
+trap 'cleanup 130' INT
+trap 'cleanup 143' TERM
+trap 'cleanup 129' HUP
 
 acquire_port_lock
 api_port="$(node "$repository_root/Scripts/select-api-port.mjs" "$api_host" "$requested_api_port")"
@@ -200,10 +219,18 @@ if [[ "${GEM_LIFE_PRODUCTION:-0}" != "1" ]]; then
 fi
 
 echo "Starting GemLifeHost…"
+# The host runs in the background and the script waits on it: bash runs a trap only once a foreground command ends,
+# but a wait returns as soon as a trapped signal arrives, so Ctrl-C stops everything at once (#724).
 if [[ "${GEM_LIFE_PRODUCTION:-0}" == "1" ]]; then
   echo "Stop the API and host with Ctrl-C."
-  "${binary_directory}/GemLifeHost"
+  "${binary_directory}/GemLifeHost" &
 else
   echo "Stop the API, Console and host with Ctrl-C."
-  swift run GemLifeHost
+  swift run GemLifeHost &
 fi
+host_pid=$!
+
+host_status=0
+wait "$host_pid" || host_status=$?
+host_pid=""
+exit "$host_status"

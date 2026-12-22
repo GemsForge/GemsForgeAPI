@@ -11,6 +11,7 @@ final class DomainRouteTests: XCTestCase {
             app.migrations.add(CreateDomains())
             app.migrations.add(AddHubOwnershipToReferenceTables())
             app.migrations.add(CreateForgeKeeper())
+            app.migrations.add(CreateLifeAreas())
             try await app.autoMigrate()
             registerDomainRoutes(app)
         }) { app in
@@ -86,6 +87,7 @@ final class DomainRouteTests: XCTestCase {
             app.migrations.add(CreateDomains())
             app.migrations.add(AddHubOwnershipToReferenceTables())
             app.migrations.add(CreateForgeKeeper())
+            app.migrations.add(CreateLifeAreas())
             try await app.autoMigrate()
             registerDomainRoutes(app)
         }) { app in
@@ -140,6 +142,7 @@ final class DomainRouteTests: XCTestCase {
             app.migrations.add(CreateDomains())
             app.migrations.add(AddHubOwnershipToReferenceTables())
             app.migrations.add(CreateForgeKeeper())
+            app.migrations.add(CreateLifeAreas())
             try await app.autoMigrate()
             registerDomainRoutes(app)
         }) { app in

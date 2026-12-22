@@ -20,6 +20,30 @@ Vite is not required. This is a local release workflow, not signing/notarization
 or an App Store distribution pipeline. The API and its configured database
 remain required; no API account authentication is implied.
 
+**Production database:** `GEM_LIFE_PRODUCTION=1` only picks the packaged build.
+The database comes from `GEMLIFE_ENVIRONMENT`, and a local `.env` that sets
+`dev` opens the dev database even with `GEM_LIFE_PRODUCTION=1`. To run on the
+production database, set the environment and both production paths:
+
+```text
+GEM_LIFE_PRODUCTION=1 GEMLIFE_ENVIRONMENT=prod \
+  DATABASE_PATH_PROD=/path/to/GemLife_DB_prod.sqlite \
+  LIVE_DATABASE_BACKUP_DIRECTORY_PROD=/path/to/database-backups/prod \
+  swift run GemLife
+```
+
+Check the API's first log lines: "Configured Gem Life database environment:
+prod" and the production database path. If it says `dev`, stop and relaunch
+with the variables above. A notebook or MCP token issued on one database
+answers 401 on another.
+
+**Stopping it:** press Ctrl-C in the terminal, `kill` the `GemLife` process, or
+close the terminal tab. The launcher passes the signal on to
+`Scripts/run-gem-life.sh`, which stops the host, the Console (dev only) and the
+API, frees port 8180 and exits with 130 after Ctrl-C. Closing the host window
+stops the API and Console too. `node --test Scripts/run-gem-life.test.mjs`
+checks this with stub processes (#724).
+
 The API serves the packaged UI at `/app`, keeping API URLs at their existing
 root paths. BrowserRouter uses the build's `/app/` base. Hashed `assets/` files
 are immutable for one year; HTML and the `gem-life/` avatar and room files are
@@ -42,12 +66,12 @@ nothing until you rebuild from `master` and relaunch.
 
 **Steps, in order:**
 
-1. **Quit the app.** Close the running Gem Life host so its API stops.
+1. **Quit the app.** Close the Gem Life window (or press Cmd-Q): the host quits and its API stops.
 2. **Check out `master`.** From the repository root: `git switch master` and
    `git pull --ff-only`. Never build production from `staging` or a story branch.
 3. **Build.** `node Scripts/build-gem-life.mjs`.
-4. **Relaunch.** `GEM_LIFE_PRODUCTION=1 swift run GemLife` with your production
-   environment settings.
+4. **Relaunch** with the production database command in
+   [Production packaging](#production-packaging).
 5. **Check it.** Confirm `GET /health` answers and `/app/` loads, and that
    `GemLifeHost/Resources/Console/build-version.json` names the `master` commit
    (`git rev-parse HEAD`); `"dirty": true` means uncommitted changes went into

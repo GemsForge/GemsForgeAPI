@@ -83,6 +83,8 @@ final class WorkspaceTable: Model, @unchecked Sendable {
     @Field(key: "Title") var title: String
     @OptionalField(key: "Icon") var icon: String?
     @OptionalField(key: "SpaceID") var spaceID: String?
+    /// The life area this table's records belong to by default (#699).
+    @OptionalField(key: "AreaID") var areaID: String?
     @Field(key: "IsBuiltIn") var isBuiltIn: Bool
     @Timestamp(key: "CreatedAt", on: .create) var createdAt: Date?
     @Timestamp(key: "UpdatedAt", on: .update) var updatedAt: Date?

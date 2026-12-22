@@ -6,6 +6,9 @@ import SQLKit
 struct WorkspaceMoveHubReport: Codable, Sendable, Equatable {
     let hubID: String
     var tablesToRegister = 0
+    /// Registered tables whose title or icon would take the newer value saved on their views,
+    /// with the old and new values (#697, #710).
+    var tablesToRetitle: [WorkspaceTableRegistry.PresentationChange] = []
     var spacesToCreate = 0
     var pagesToCreate = 0
     var blocksToCreate = 0
@@ -29,9 +32,12 @@ struct WorkspaceMoveReport: Codable, Sendable, Equatable {
 /// - every Domain becomes a Space in each hub (`Spaces.DomainID` keeps the link);
 /// - every ForgeKeeper page becomes a Page (`Pages.ForgeKeeperID`), in its Domain's Space, under
 ///   its parent's Page, with its description as one Text block;
-/// - every TableView gains one ViewSource for its table.
+/// - every TableView gains one ViewSource for its table, including views saved under a table's
+///   Console alias (`HubOwnedCustomTablePolicy.savedTableNameAliases`);
+/// - a registered table takes the title and icon saved on its views when they are newer than
+///   its registry row, or when the row is untouched (#697, #710).
 ///
-/// It only adds rows and never changes or deletes the old ones, which stay read-only until the
+/// It never changes or deletes the old tables, which stay read-only until the
 /// move is accepted. A row already moved is skipped, so it can run again. A dry run writes
 /// nothing.
 struct WorkspaceMoveService: Sendable {
@@ -74,6 +80,7 @@ struct WorkspaceMoveService: Sendable {
                 .union(schema.tables.filter { HubOwnedCustomTablePolicy.isDropEligible($0) }.map(\.name))
             report.tablesToRegister = candidates.subtracting(registered).count
         }
+        report.tablesToRetitle = try await WorkspaceTableRegistry(hubID: hubID).copyPresentation(on: database, write: write)
 
         // Domains → Spaces.
         let domainRows = try await WorkspaceSchemaSQL.columnExists("HubID", in: "Domains", on: sql)
@@ -148,9 +155,12 @@ struct WorkspaceMoveService: Sendable {
         for view in try await TableView.query(on: database).filter(\.$hubID == hubID).sort(\.$tableName).all() {
             let viewID = try view.requireID()
             guard !withSources.contains(viewID) else { continue }
-            guard let table = tableByName[view.tableName] else {
+            // A view saved under the Console's alias (`ExpenseTransaction`) belongs to its physical table;
+            // the ViewSource keeps the saved name as its alias.
+            let physicalName = HubOwnedCustomTablePolicy.physicalTableName(for: view.tableName)
+            guard let table = tableByName[physicalName] else {
                 // In a dry run the registry hasn't been filled yet; count what it would add.
-                if !write && !registered.contains(view.tableName) && HubOwnedCustomTablePolicy.liveRecordTables.contains(view.tableName) {
+                if !write && !registered.contains(physicalName) && HubOwnedCustomTablePolicy.liveRecordTables.contains(physicalName) {
                     report.viewSourcesToCreate += 1
                 } else {
                     report.viewsWithoutTable.append("\(view.tableName)/\(view.name)")

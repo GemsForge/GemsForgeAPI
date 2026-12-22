@@ -3,21 +3,27 @@
 Every new commit subject follows the repository policy:
 
 ```text
-type(scope): #issue short imperative description
+type(scope): GLIFE-issue short imperative description
 ```
 
 Approved types are **feat, fix, refactor, test, docs, chore**. Types and scopes
-are lowercase. The issue number is positive; the description is nonblank and
+are lowercase. The issue reference is this repository's project key, `GLIFE`,
+and a positive issue number; another repository's key fails (#718). The older
+`#issue` form passes until 2027-01-01 (`hashFormUntil`), the same date the
+shared CI check stops accepting it. The description is nonblank and
 starts with a lowercase word. Write an imperative description such as `add`,
 `fix`, `document`, or `optimize`. The checker validates syntax, not English
 grammar or whether the issue exists. It does not add a scope registry or
 approve `perf`.
 
-Example: `chore(ci): #173 enforce commit message policy`.
+Example: `chore(ci): GLIFE-173 enforce commit message policy`.
 
-`Scripts/commit-policy.json` stores the approved types, example, and historical
-baseline. `Scripts/commit-policy.mjs` is the shared validator used locally and
-by `.github/workflows/commit-policy.yml`.
+`Scripts/commit-policy.json` stores the approved types, project key, `#issue`
+cut-off date, example, and historical baseline. `Scripts/commit-policy.mjs` is
+the local validator behind the pre-push hook and the `subject` check. CI runs
+the shared validator from GemsForge/.github through
+`.github/workflows/commit-policy.yml`, which reads only `legacyBase` from this
+file; keep the two rules in step.
 
 ## Install push blocking
 
@@ -78,8 +84,8 @@ Verify the rule before relying on CI as a mandatory merge gate.
 No blanket exemptions apply to Git-generated messages. `Merge pull request ...`,
 `Revert "..."`, and `fixup! ...` fail. Prefer a squash merge retaining the valid
 PR title. If necessary, explicitly name a merge/revert commit, for example
-`chore(ci): #173 merge reviewed policy changes` or
-`fix(ui): #132 revert attachment presentation`. The PR check cannot stop a
+`chore(ci): GLIFE-173 merge reviewed policy changes` or
+`fix(ui): GLIFE-132 revert attachment presentation`. The PR check cannot stop a
 maintainer overriding the final squash message; preserve the checked title.
 The push workflow checks the resulting commit too.
 
@@ -91,14 +97,14 @@ rewrites, or force-pushes history.
 
 The older synced Project File `Git_Commit_Message_Standards.md` uses
 `scope(Type):`. The current repository policy in `docs/Local-Development.md`
-uses `type(scope): #issue description` and is the enforced reference. Synced
+uses `type(scope): GLIFE-issue description` and is the enforced reference. Synced
 Project Files remain read-only; reconcile the older file in its source system.
 
 ## Verification and troubleshooting
 
 ```sh
 node --test Scripts/commit-policy.test.mjs
-printf '%s\n' 'chore(ci): #173 enforce commit policy' | node Scripts/commit-policy.mjs subject
+printf '%s\n' 'chore(ci): GLIFE-173 enforce commit policy' | node Scripts/commit-policy.mjs subject
 ```
 
 Tests use isolated temporary repositories and bare remotes to verify real push

@@ -134,6 +134,42 @@ final class WorkspaceSchemaTests: XCTestCase {
         }
     }
 
+    func testRegistryTakesTitleAndIconFromViewsSavedUnderTheConsoleAlias() async throws {
+        try await W.withProfileDatabase { app, _ in
+            try await AuthenticationAccount(id: "account-a").save(on: app.db)
+            try await Hub(id: "hub-a", accountID: "account-a").save(on: app.db)
+            try await TableView(hubID: "hub-a", tableName: "ExpenseTransaction", name: "Table", viewType: .table, isDefault: true,
+                                workspaceState: #"{"title":"Expense Tracker"}"#).save(on: app.db)
+            try await TableView(hubID: "hub-a", tableName: "ExpenseTransaction", name: "List", viewType: .list, isDefault: false,
+                                workspaceState: #"{"tableIcon":"Wallet"}"#).save(on: app.db)
+
+            try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: app.db)
+
+            let table = try await WorkspaceTable.query(on: app.db).filter(\.$hubID == "hub-a").filter(\.$physicalName == "Transactions").first()
+            let transactions = try XCTUnwrap(table)
+            XCTAssertEqual(transactions.title, "Expense Tracker")
+            XCTAssertEqual(transactions.icon, "Wallet")
+        }
+    }
+
+    func testRegistryKeepsTheTitleOfATableThatIsAlreadyRegistered() async throws {
+        try await W.withProfileDatabase { app, _ in
+            try await AuthenticationAccount(id: "account-a").save(on: app.db)
+            try await Hub(id: "hub-a", accountID: "account-a").save(on: app.db)
+            try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: app.db)
+            try await TableView(hubID: "hub-a", tableName: "ExpenseTransaction", name: "Table", viewType: .table, isDefault: true,
+                                workspaceState: #"{"title":"Expense Tracker","tableIcon":"Wallet"}"#).save(on: app.db)
+
+            let again = try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: app.db)
+
+            XCTAssertEqual(again.registered, [])
+            let table = try await WorkspaceTable.query(on: app.db).filter(\.$hubID == "hub-a").filter(\.$physicalName == "Transactions").first()
+            let transactions = try XCTUnwrap(table)
+            XCTAssertEqual(transactions.title, "Expense Tracker")
+            XCTAssertNil(transactions.icon)
+        }
+    }
+
     func testDisplayFormatNeedsAPlainColumnWithoutOptions() async throws {
         try await W.withProfileDatabase { app, _ in
             try await AuthenticationAccount(id: "account-a").save(on: app.db)
@@ -236,6 +272,243 @@ final class WorkspaceSchemaTests: XCTestCase {
             XCTAssertEqual(again.before, again.after)
             XCTAssertEqual(again.hubs.first?.pagesToCreate, 0)
         }
+    }
+
+    func testMoveLinksViewsSavedUnderTheExpenseTrackerAliasToTransactions() async throws {
+        try await W.withProfileDatabase { app, sql in
+            try await AuthenticationAccount(id: "account-a").save(on: app.db)
+            try await Hub(id: "hub-a", accountID: "account-a").save(on: app.db)
+            for (name, type) in [("Table", TableViewType.table), ("List", .list), ("Gallery", .gallery)] {
+                try await TableView(hubID: "hub-a", tableName: "ExpenseTransaction", name: name, viewType: type, isDefault: type == .table).save(on: app.db)
+            }
+            try await TableColumnDefinition(hubID: "hub-a", tableName: "ExpenseTransaction", columnName: "Amount", propertyType: .plain, options: []).save(on: app.db)
+            // A second hub's alias rows link to its own Transactions table.
+            try await AuthenticationAccount(id: "account-b").save(on: app.db)
+            try await Hub(id: "hub-b", accountID: "account-b").save(on: app.db)
+            try await TableColumnDefinition(hubID: "hub-b", tableName: "ExpenseTransaction", columnName: "Amount", propertyType: .plain, options: []).save(on: app.db)
+
+            let previewReport = try await WorkspaceMoveService().run(on: app.db, dryRun: true)
+            let preview = try XCTUnwrap(previewReport.hubs.first)
+            XCTAssertEqual(preview.viewSourcesToCreate, 3)
+            XCTAssertEqual(preview.viewsWithoutTable, [])
+
+            let appliedReport = try await WorkspaceMoveService().run(on: app.db, dryRun: false)
+            let applied = try XCTUnwrap(appliedReport.hubs.first)
+            XCTAssertEqual(applied.viewSourcesToCreate, 3)
+            XCTAssertEqual(applied.viewsWithoutTable, [])
+            let registered = try await WorkspaceTable.query(on: app.db).filter(\.$hubID == "hub-a").filter(\.$physicalName == "Transactions").first()
+            let transactions = try XCTUnwrap(registered)
+            let sources = try await ViewSource.query(on: app.db).all()
+            XCTAssertEqual(sources.count, 3)
+            XCTAssertTrue(sources.allSatisfy { $0.tableID == transactions.id && $0.alias == "ExpenseTransaction" })
+            for hubID in ["hub-a", "hub-b"] {
+                let table = try await WorkspaceTable.query(on: app.db).filter(\.$hubID == hubID).filter(\.$physicalName == "Transactions").first()
+                let expected = try XCTUnwrap(table?.id)
+                let linked = try await sql.raw(#"SELECT "TableID" FROM "TableColumnDefinitions" WHERE "TableName" = 'ExpenseTransaction' AND "HubID" = \#(bind: hubID)"#)
+                    .first()?.decode(column: "TableID", as: String?.self)
+                XCTAssertEqual(linked, expected, hubID)
+            }
+
+            let againReport = try await WorkspaceMoveService().run(on: app.db, dryRun: true)
+            let again = try XCTUnwrap(againReport.hubs.first)
+            XCTAssertEqual(again.viewSourcesToCreate, 0)
+            XCTAssertEqual(again.viewsWithoutTable, [])
+        }
+    }
+
+    func testCopyGivesUntouchedTablesTheirSavedTitleAndIconAndKeepsNewerRegistryValues() async throws {
+        try await W.withProfileDatabase { app, _ in
+            try await AuthenticationAccount(id: "account-a").save(on: app.db)
+            try await Hub(id: "hub-a", accountID: "account-a").save(on: app.db)
+            try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: app.db)
+            func table(_ name: String) async throws -> WorkspaceTable {
+                let row = try await WorkspaceTable.query(on: app.db).filter(\.$hubID == "hub-a").filter(\.$physicalName == name).first()
+                return try XCTUnwrap(row, name)
+            }
+            func view(_ tableName: String, _ name: String, _ state: String) async throws {
+                try await TableView(hubID: "hub-a", tableName: tableName, name: name, viewType: .table, isDefault: name == "Table",
+                                    workspaceState: state).save(on: app.db)
+            }
+            // Registered first, then saved: the registry's sync never renames them.
+            try await view("ExpenseTransaction", "Table", #"{"title":"Expense Tracker"}"#)
+            try await view("ExpenseTransaction", "List", #"{"tableIcon":"Currency"}"#)
+            try await view("HomeInventory", "Table", #"{"tableIcon":"Box"}"#)
+            // Already changed by the owner: left alone.
+            try await view("Addresses", "Table", #"{"title":"Places","tableIcon":"Pin"}"#)
+            let addresses = try await table("Addresses")
+            addresses.title = "My places"
+            try await addresses.save(on: app.db)
+            try await view("Education", "Table", #"{"title":"School"}"#)
+            let education = try await table("Education")
+            education.icon = "Book"
+            try await education.save(on: app.db)
+            // Saved presentation that matches the defaults: nothing to fill.
+            try await view("Employment", "Table", #"{"title":"Employment"}"#)
+            let registry = WorkspaceTableRegistry(hubID: "hub-a")
+
+            let preview = try await registry.copyPresentation(on: app.db, write: false)
+            XCTAssertEqual(preview.map(\.physicalName), ["HomeInventory", "Transactions"])
+            let untouched = try await table("Transactions")
+            XCTAssertEqual(untouched.title, "Expense Tracker")
+            XCTAssertNil(untouched.icon)
+
+            let filled = try await registry.copyPresentation(on: app.db, write: true)
+            XCTAssertEqual(filled, preview)
+            let transactions = try await table("Transactions")
+            XCTAssertEqual(transactions.title, "Expense Tracker")
+            XCTAssertEqual(transactions.icon, "Currency")
+            let inventory = try await table("HomeInventory")
+            XCTAssertEqual(inventory.title, "Home Inventory")
+            XCTAssertEqual(inventory.icon, "Box")
+            let keptAddresses = try await table("Addresses")
+            XCTAssertEqual(keptAddresses.title, "My places")
+            XCTAssertNil(keptAddresses.icon)
+            let keptEducation = try await table("Education")
+            XCTAssertEqual(keptEducation.title, "Education")
+            XCTAssertEqual(keptEducation.icon, "Book")
+
+            let again = try await registry.copyPresentation(on: app.db, write: true)
+            XCTAssertEqual(again, [])
+        }
+    }
+
+    func testMoveBackfillsTheTransactionsTitleRegisteredBeforeItsViews() async throws {
+        try await W.withProfileDatabase { app, _ in
+            try await AuthenticationAccount(id: "account-a").save(on: app.db)
+            try await Hub(id: "hub-a", accountID: "account-a").save(on: app.db)
+            try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: app.db)
+            try await TableView(hubID: "hub-a", tableName: "ExpenseTransaction", name: "Table", viewType: .table, isDefault: true,
+                                workspaceState: #"{"title":"Expense Tracker","tableIcon":"Currency"}"#).save(on: app.db)
+            func transactions() async throws -> WorkspaceTable {
+                let row = try await WorkspaceTable.query(on: app.db).filter(\.$hubID == "hub-a").filter(\.$physicalName == "Transactions").first()
+                return try XCTUnwrap(row)
+            }
+
+            let preview = try await WorkspaceMoveService().run(on: app.db, dryRun: true)
+            XCTAssertEqual(preview.hubs.first?.tablesToRetitle.map(\.physicalName), ["Transactions"])
+            let before = try await transactions()
+            XCTAssertNil(before.icon)
+
+            let applied = try await WorkspaceMoveService().run(on: app.db, dryRun: false)
+            XCTAssertEqual(applied.hubs.first?.tablesToRetitle.map(\.physicalName), ["Transactions"])
+            let after = try await transactions()
+            XCTAssertEqual(after.title, "Expense Tracker")
+            XCTAssertEqual(after.icon, "Currency")
+
+            let again = try await WorkspaceMoveService().run(on: app.db, dryRun: true)
+            XCTAssertEqual(again.hubs.first?.tablesToRetitle, [])
+        }
+    }
+
+    /// The views hold the owner's latest choice until #710, so a title or icon saved on a view
+    /// after the registry row last changed replaces the registry's, and a registry value set
+    /// after the view was saved stays (#710).
+    func testCopyTakesTitlesSavedAfterTheRegistryRowAndKeepsLaterRegistryChanges() async throws {
+        try await W.withProfileDatabase { app, sql in
+            try await AuthenticationAccount(id: "account-a").save(on: app.db)
+            try await Hub(id: "hub-a", accountID: "account-a").save(on: app.db)
+            try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: app.db)
+            func table(_ name: String) async throws -> WorkspaceTable {
+                let row = try await WorkspaceTable.query(on: app.db).filter(\.$hubID == "hub-a").filter(\.$physicalName == name).first()
+                return try XCTUnwrap(row, name)
+            }
+            func rename(_ name: String, _ title: String, at date: Date) async throws {
+                try await sql.raw(#"UPDATE "Tables" SET "Title" = \#(bind: title), "UpdatedAt" = \#(bind: date) WHERE "HubID" = 'hub-a' AND "PhysicalName" = \#(bind: name)"#).run()
+            }
+            func view(_ tableName: String, _ name: String, _ state: String, at date: Date) async throws {
+                let view = TableView(hubID: "hub-a", tableName: tableName, name: name, viewType: .table, isDefault: name == "Table", workspaceState: state)
+                try await view.save(on: app.db)
+                try await sql.raw(#"UPDATE "TableViews" SET "UpdatedAt" = \#(bind: date) WHERE "ViewID" = \#(bind: try view.requireID())"#).run()
+            }
+            let early = Date(timeIntervalSince1970: 1_800_000_000)
+            let middle = early.addingTimeInterval(3_600)
+            let late = middle.addingTimeInterval(3_600)
+            // Registered under one name, then renamed later in the Console (on the view).
+            try await rename("Addresses", "Places", at: early)
+            try await view("Addresses", "Table", #"{"title":"Homes","tableIcon":"House"}"#, at: middle)
+            // Renamed with PATCH /tables after its view was saved: the registry wins.
+            try await view("Education", "Table", #"{"title":"School","tableIcon":"Book"}"#, at: early)
+            try await rename("Education", "Learning", at: middle)
+            // The Expense Tracker, renamed on views saved under its Console alias.
+            try await rename("Transactions", "Money", at: early)
+            try await view("ExpenseTransaction", "Table", #"{"title":"Spending"}"#, at: late)
+            // No saved title: the registry title stays.
+            try await rename("Employment", "Jobs", at: early)
+            try await view("Employment", "Table", #"{"query":"acme"}"#, at: late)
+            let registry = WorkspaceTableRegistry(hubID: "hub-a")
+
+            let preview = try await registry.copyPresentation(on: app.db, write: false)
+            XCTAssertEqual(preview, [
+                .init(physicalName: "Addresses", oldTitle: "Places", newTitle: "Homes", oldIcon: nil, newIcon: "House"),
+                .init(physicalName: "Transactions", oldTitle: "Money", newTitle: "Spending", oldIcon: nil, newIcon: nil),
+            ])
+            let unchanged = try await table("Addresses")
+            XCTAssertEqual(unchanged.title, "Places")
+
+            let applied = try await registry.copyPresentation(on: app.db, write: true)
+            XCTAssertEqual(applied, preview)
+            let addresses = try await table("Addresses")
+            XCTAssertEqual(addresses.title, "Homes")
+            XCTAssertEqual(addresses.icon, "House")
+            let transactions = try await table("Transactions")
+            XCTAssertEqual(transactions.title, "Spending")
+            let education = try await table("Education")
+            XCTAssertEqual(education.title, "Learning")
+            XCTAssertNil(education.icon)
+            let employment = try await table("Employment")
+            XCTAssertEqual(employment.title, "Jobs")
+
+            // A later rename in the registry survives a second run over the same old views.
+            try await rename("Addresses", "Where I live", at: late.addingTimeInterval(3_600))
+            let again = try await registry.copyPresentation(on: app.db, write: true)
+            XCTAssertEqual(again, [])
+            let kept = try await table("Addresses")
+            XCTAssertEqual(kept.title, "Where I live")
+        }
+    }
+
+    /// From #710 the Console carries an old title forward when it saves a view for other
+    /// settings. The carried save time, not the view's, decides whether it is newer (#710).
+    func testCopyUsesTheCarriedSaveTimeOfATitleTheConsoleKeptUnchanged() async throws {
+        try await W.withProfileDatabase { app, sql in
+            try await AuthenticationAccount(id: "account-a").save(on: app.db)
+            try await Hub(id: "hub-a", accountID: "account-a").save(on: app.db)
+            try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: app.db)
+            let early = Date(timeIntervalSince1970: 1_800_000_000)
+            let renamed = early.addingTimeInterval(3_600)
+            let resaved = renamed.addingTimeInterval(3_600)
+            try await sql.raw(#"UPDATE "Tables" SET "Title" = 'Learning', "UpdatedAt" = \#(bind: renamed) WHERE "HubID" = 'hub-a' AND "PhysicalName" = 'Education'"#).run()
+            try await sql.raw(#"UPDATE "Tables" SET "Title" = 'Places', "UpdatedAt" = \#(bind: early) WHERE "HubID" = 'hub-a' AND "PhysicalName" = 'Addresses'"#).run()
+            func view(_ tableName: String, _ state: String) async throws {
+                let view = TableView(hubID: "hub-a", tableName: tableName, name: "Table", viewType: .table, isDefault: true, workspaceState: state)
+                try await view.save(on: app.db)
+                try await sql.raw(#"UPDATE "TableViews" SET "UpdatedAt" = \#(bind: resaved) WHERE "ViewID" = \#(bind: try view.requireID())"#).run()
+            }
+            // Saved before the registry rename, carried into a view re-saved after it: kept out.
+            try await view("Education", #"{"title":"School","titleSavedAt":"2027-01-15T08:00:00Z","query":"x"}"#)
+            // Saved after the registry row last changed: copied.
+            try await view("Addresses", #"{"title":"Homes","titleSavedAt":"2027-01-15T08:30:00.000Z"}"#)
+
+            let changes = try await WorkspaceTableRegistry(hubID: "hub-a").copyPresentation(on: app.db, write: false)
+
+            XCTAssertEqual(changes.map(\.physicalName), ["Addresses"])
+            XCTAssertEqual(changes.first?.newTitle, "Homes")
+        }
+    }
+
+    func testDefaultTitlesMatchTheConsoleNamesForBuiltInTables() {
+        XCTAssertEqual(WorkspaceTableRegistry.defaultTitle(for: "Transactions"), "Expense Tracker")
+        XCTAssertEqual(WorkspaceTableRegistry.defaultTitle(for: "Services"), "Service Catalog")
+        XCTAssertEqual(WorkspaceTableRegistry.defaultTitle(for: "HomeInventory"), "Home Inventory")
+        XCTAssertTrue(WorkspaceTableRegistry.isDefaultTitle("Transactions", for: "Transactions"))
+        XCTAssertTrue(WorkspaceTableRegistry.isDefaultTitle("Expense Tracker", for: "Transactions"))
+        XCTAssertFalse(WorkspaceTableRegistry.isDefaultTitle("Money", for: "Transactions"))
+    }
+
+    func testPhysicalTableNameMapsOnlyTheConsoleAlias() {
+        XCTAssertEqual(HubOwnedCustomTablePolicy.physicalTableName(for: "ExpenseTransaction"), "Transactions")
+        XCTAssertEqual(HubOwnedCustomTablePolicy.physicalTableName(for: "Transactions"), "Transactions")
+        XCTAssertEqual(HubOwnedCustomTablePolicy.physicalTableName(for: "HomeInventory"), "HomeInventory")
     }
 
     func testMoveApplyNeedsTheOwnersApprovalForTheEnvironment() throws {

@@ -34,8 +34,8 @@ flowchart LR
 
 | Tool | API call | Notes |
 |---|---|---|
-| **`list_notebooks`** | `GET /notebooks` | Every notebook with its slot counts |
-| **`list_slots`** | `GET /notebooks/{project}/slots[?status=]` | `status`: Decided, Proposed or Open |
+| **`list_notebooks`** | `GET /notebooks` | Every notebook with its slot counts (blocked, open, proposed, decided) |
+| **`list_slots`** | `GET /notebooks/{project}/slots[?status=]` | `status`: Decided, Blocked, Open or Proposed |
 | **`get_slot`** | `GET /notebooks/{project}/slots/{key}` | Gives the `version` for `ifMatch` |
 | **`put_slot`** | `PUT /notebooks/{project}/slots/{key}` | Send only what changes; `ifMatch` becomes `If-Match` |
 | **`list_rows`** | `GET /notebooks/{project}/{kind}[?status=&slot=]` | `kind`: tools, suggestions, audit, inventory, refresh |

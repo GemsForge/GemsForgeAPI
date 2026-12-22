@@ -44,6 +44,8 @@ struct WorkspaceTableResponse: Content, Sendable, Equatable {
     let title: String
     let icon: String?
     let spaceID: String?
+    /// The life area the table's records belong to by default (#699).
+    let areaID: String?
     let isBuiltIn: Bool
 
     init(_ row: WorkspaceTable) throws {
@@ -52,15 +54,18 @@ struct WorkspaceTableResponse: Content, Sendable, Equatable {
         title = row.title
         icon = row.icon
         spaceID = row.spaceID
+        areaID = row.areaID
         isBuiltIn = row.isBuiltIn
     }
 }
 
-/// Renames or moves a registered table. The physical SQLite table never changes here.
+/// Renames or moves a registered table, or sets its default life area. The physical SQLite
+/// table never changes here. Send `""` to clear `icon`, `spaceID` or `areaID`.
 struct WorkspaceTableUpdateRequest: Content, Sendable {
     var title: String?
     var icon: String?
     var spaceID: String?
+    var areaID: String?
 }
 
 struct SidebarPinResponse: Content, Sendable, Equatable {
@@ -207,6 +212,9 @@ private func registerWorkspaceTableRoutes(_ app: Application) {
         if case .some(let spaceID) = try WorkspaceRules.optionalText(input.spaceID, label: "Space", maxLength: 64) {
             if let spaceID { _ = try await WorkspaceRules.space(spaceID, hubID: hubID, on: request.db) }
             table.spaceID = spaceID
+        }
+        if case .some(let areaID) = try await LifeAreaRules.assignment(input.areaID, current: table.areaID, hubID: hubID, on: request.db) {
+            table.areaID = areaID
         }
         try await table.save(on: request.db)
         return try WorkspaceTableResponse(table)

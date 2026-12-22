@@ -156,6 +156,7 @@ actor TableCSVImportApprovals {
             targets.allSatisfy({ target in
                 table.columns.contains(where: {
                     $0.name == target && !Self.isServerManaged($0, primaryKeyCount: primaryKeyCount)
+                        && !HubOwnedCustomTablePolicy.isWorkflowOwned(column: target, in: table.name)
                 })
             })
         else {

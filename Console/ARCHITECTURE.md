@@ -28,6 +28,16 @@ existing tables are added from Live Schema.
 Hub-scoped `TableViews` metadata controls which pages appear in the shared
 sidebar.
 
+**Life areas (#699):** the sidebar groups tables by Domain and then by life area,
+read from `/domains`, `/life-areas` and the `/tables` registry
+(`features/workspace/lifeAreaGroups.ts`); no group list lives in the code. A
+table with no area, or an archived one, shows under "No area yet". Collection
+pages take their domain bar and hue from the same area through
+`useCollectionArea`. `/life-areas` (`features/life-areas/LifeAreasView.tsx`) adds,
+renames, reorders (Move up and Move down buttons), archives and restores areas,
+and sets each table's and budget category's area. An area's `HueToken` names a
+`--gem-area-*` colour in `styles.css`.
+
 **Create My Gem (`/my-gem`, #621):** a bespoke screen, an exception to the table
 workspace, because a live 3D avatar is not a table. `features/my-gem/AvatarViewer`
 wraps `<model-viewer>` (`@google/model-viewer`, loaded only on this screen). Its
@@ -161,6 +171,20 @@ live-schema inspection. Mutations are never automatically retried. Reads are
 fresh for 30 seconds and retry once except HTTP 4xx failures. Binary file preview
 URLs remain viewer-owned and are revoked on change/unmount.
 These patterns follow [TanStack mutation invalidation guidance](https://tanstack.com/query/latest/docs/framework/react/guides/invalidations-from-mutations).
+
+**Table titles and icons (#710):** a table's title and icon live only in the
+table registry. `src/data/tableRegistryQueries.ts` reads them from `GET /tables`
+and saves them with `PATCH /tables/:id`, finding a table's row through its
+Console alias (`ExpenseTransaction` → `Transactions`). A view's `WorkspaceState`
+keeps view settings only. The `title` and `tableIcon` keys in views saved
+before #710 are never read for display or changed: the collection view carries
+them forward with `titleSavedAt` and `tableIconSavedAt`, so `workspace-move` can
+still copy the owner's latest choice into the registry. A table with no
+registry row shows its Console title and can't be renamed.
+
+**Example:** renaming the Expense Tracker to "Spending" sends
+`PATCH /tables/<Transactions TableID>` with `{"title":"Spending"}`; the page
+header, the sidebar and the Home card all read "Spending" from the `["tables"]` query.
 
 - SwiftUI state: native navigation, permissions, file pickers, lifecycle, and native session concerns.
 - React local state: temporary form values, selected records, open dialogs, filters, and view-only state.

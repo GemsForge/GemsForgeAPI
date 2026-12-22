@@ -23,7 +23,8 @@ An explicit issue supplied with a PR must agree with its working issue.
 PR creation and merging remain separate, authorized steps.
 
 Commits and proposed squash-merge PR titles must follow
-`type(scope): #issue short imperative description`. The **Commit policy**
+`type(scope): GLIFE-issue short imperative description` (`#issue` passes
+until 2027-01-01). The **Commit policy**
 Action and installed local pre-push hook check the same rules. See
 [Commit policy enforcement](../docs/Commit-Policy.md). An Action cannot stop
 a transfer that has already reached GitHub.
@@ -111,7 +112,7 @@ workflow run notices before treating the story as fully configured.
 | --- | --- | --- |
 | Numbered development branch created, no open related PR | In progress | — |
 | Related PR opened/reopened, including a draft | In review | In review |
-| Closing PR merged into the default branch | Done; issue closed | Done |
+| Closing PR merged into `staging` | Done; issue closed | Done |
 | PR closed without merging, another related PR remains open | In review | Done for the closed PR |
 | PR closed without merging, no other related PR remains open | In progress | Done for the closed PR |
 | Issue closed directly | Done | Updated on that PR's next synchronization |
@@ -131,8 +132,13 @@ the issue; this workflow does not create a native Development-sidebar branch lin
 Use `Closes #170` in the PR description. `Fixes #170` and `Resolves #170`
 also work; capitalization and an optional colon are accepted.
 A plain `#170` mention or `#close` is not a closing instruction.
-The issue closes **on merge into the repository's default branch**, not when
-the keyword is first written. Merges into other branches do not close it.
+**A story closes when its PR merges into `staging`** (owner decision,
+21 Dec 2026, #728). It is done at that merge; it never waits for a release to
+`master`. The keyword takes effect on the merge, not when it is first written.
+`staging` is this repository's default branch, so GitHub closes the issue
+natively, and the shared sync workflow also closes it on a merge into
+`staging` whatever the default branch is (GemsForge/.github#37). Merges into
+other branches do not close it.
 GitHub handles native closing references; the workflow also reconciles the
 working issue's closure on a merged closing PR or a manual PR repair run.
 Multiple closing references can close multiple issues natively; each issue's
@@ -183,7 +189,7 @@ The existing repository rules remain authoritative. The issue is the source of t
 
 ### Story and delivery format
 
-Stories include Story, Outcome, Acceptance criteria, Verification, Delivery checks, and Relationships sections. Branches use <type>/<issue-number>-<short-description>. Commit and PR titles use type(scope): #issue-number short imperative description.
+Stories include Story, Outcome, Acceptance criteria, Verification, Delivery checks, and Relationships sections. Branches use <type>/<issue-number>-<short-description>. Commit and PR titles use type(scope): GLIFE-issue-number short imperative description.
 
 Approved commit types: feat, fix, refactor, test, docs, chore. Approved chore scopes: ci, deps, build. `docs` is a type, not a scope. Existing labels only are used; automation creates no labels.
 
@@ -193,7 +199,7 @@ GemsForge Projects use Backlog, Ready, In progress, In review, and Done. Automat
 
 ### Lifecycle and closing rules
 
-Numbered branch and PR events reconcile metadata. Closes, Fixes, and Resolves references close an issue only when the PR merges into the default branch. Preserve merged, closed-without-merge, fork, default-branch, and source-branch behavior. Preserve manual repair and live verification.
+Numbered branch and PR events reconcile metadata. Closes, Fixes, and Resolves references close an issue when the PR merges into `staging`; the story is Done then, not after the release to `master`. Merges into other branches do not close it. Preserve merged, closed-without-merge, fork, default-branch, and source-branch behavior. Preserve manual repair and live verification.
 
 ### Credentials and security
 

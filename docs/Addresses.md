@@ -1,8 +1,9 @@
 # Addresses integration
 
-Addresses stores Life-area address records in the existing `Addresses` table.
-The API preserves the table's stable identifiers and does not assign addresses
-to a Gem Life domain because the table has no `DomainID` column.
+Addresses stores address records in the existing `Addresses` table. The API
+preserves the table's stable identifiers. The table has no `DomainID` column:
+its records belong to the life area set on its `Tables` row, and through that
+area to a Domain (#699).
 
 The address-create form uses Geoapify Address Autocomplete to prefill available
 address fields. See [Address search providers](Address-Search-Providers.md) for
