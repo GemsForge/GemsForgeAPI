@@ -7,8 +7,8 @@ import Vapor
 /// With `--apply` it needs the configured database filename and the environment the owner
 /// approved, takes a verified backup, then copies Domains, ForgeKeeper and TableViews onto the
 /// workspace schema, copies newer or untouched table titles and icons from their saved views
-/// into the `Tables` registry (#697, #710),
-/// and records the run in `SchemaMigrationAudits`. PROD also needs
+/// into the `Tables` registry (#697, #710), gives never-edited built-in tables their Console
+/// names (#720, #738), and records the run in `SchemaMigrationAudits`. PROD also needs
 /// `GEMLIFE_PROD_MIGRATION_ENABLED=true`. See `docs/Database-Promotion-Workflow.md`.
 struct WorkspaceMoveCommand: AsyncCommand {
     struct Signature: CommandSignature {

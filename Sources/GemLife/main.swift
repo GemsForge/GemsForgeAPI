@@ -15,8 +15,17 @@ process.executableURL = URL(fileURLWithPath: "/bin/bash")
 process.arguments = [launcher.path]
 process.environment = ProcessInfo.processInfo.environment
 
-/// The stop signals passed on to the launcher script: Ctrl-C, `kill` and a closed terminal.
-let forwardedSignals: [Int32] = [SIGINT, SIGTERM, SIGHUP]
+/// Whether this process was started with the signal ignored, as `nohup` does with SIGHUP.
+func isIgnored(_ signalNumber: Int32) -> Bool {
+    var action = sigaction()
+    guard sigaction(signalNumber, nil, &action) == 0 else { return false }
+    // SIG_IGN is the address 1; Swift can't compare C function pointers directly.
+    return unsafeBitCast(action.__sigaction_u.__sa_handler, to: Int.self) == 1
+}
+
+/// The stop signals passed on to the launcher script: Ctrl-C, `kill` and a closed terminal. A closed terminal is left
+/// out when SIGHUP was already ignored, so a launcher started with `nohup` keeps running (#737).
+let forwardedSignals: [Int32] = isIgnored(SIGHUP) ? [SIGINT, SIGTERM] : [SIGINT, SIGTERM, SIGHUP]
 
 /// The script's pid once it has started, and a stop signal that arrived before then.
 struct ForwardingState {

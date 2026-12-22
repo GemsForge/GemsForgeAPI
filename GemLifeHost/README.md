@@ -23,7 +23,8 @@ remain required; no API account authentication is implied.
 **Production database:** `GEM_LIFE_PRODUCTION=1` only picks the packaged build.
 The database comes from `GEMLIFE_ENVIRONMENT`, and a local `.env` that sets
 `dev` opens the dev database even with `GEM_LIFE_PRODUCTION=1`. To run on the
-production database, set the environment and both production paths:
+production database, set the environment and both production paths. The
+launcher needs no `DATABASE_PATH` when `GEMLIFE_ENVIRONMENT` is `prod`:
 
 ```text
 GEM_LIFE_PRODUCTION=1 GEMLIFE_ENVIRONMENT=prod \
@@ -41,8 +42,14 @@ answers 401 on another.
 close the terminal tab. The launcher passes the signal on to
 `Scripts/run-gem-life.sh`, which stops the host, the Console (dev only) and the
 API, frees port 8180 and exits with 130 after Ctrl-C. Closing the host window
-stops the API and Console too. `node --test Scripts/run-gem-life.test.mjs`
-checks this with stub processes (#724).
+stops the API and Console too. A process that hasn't stopped after 10 seconds
+is forced to (#737). `node --test Scripts/run-gem-life.test.mjs` checks this
+with stub processes (#724).
+
+**Keeping it running without a terminal:** build once with
+`swift build --product GemLife`, then start `nohup .build/debug/GemLife &` with
+the same variables. `nohup swift run GemLife` doesn't work for this, because
+`swift run` turns the closed-terminal signal back on (#737).
 
 The API serves the packaged UI at `/app`, keeping API URLs at their existing
 root paths. BrowserRouter uses the build's `/app/` base. Hashed `assets/` files

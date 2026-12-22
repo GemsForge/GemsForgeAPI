@@ -39,8 +39,8 @@ typealias ProfileSection = [String: ProfileAnswer]
 /// The fields and values of `schemas/gem-life/profile/profile.schema.json`, as the API enforces them.
 /// `GemLifeProfileContractTests` fails when this and the schema file differ.
 enum GemLifeProfileContract {
-    static let currentVersion = "1.1.0"
-    static let supportedVersions: Set<String> = ["1.0.0", "1.1.0"]
+    static let currentVersion = "1.2.0"
+    static let supportedVersions: Set<String> = ["1.0.0", "1.1.0", "1.2.0"]
     /// Cosmetic, and stored apart from the facts.
     static let lookSection = "look"
 
@@ -103,6 +103,12 @@ enum GemLifeProfileContract {
             "wash_day": .choice(["weekly", "every-two-weeks", "monthly", "with-each-style", "not-for-me"]),
             "skin_care": .list(["even-tone", "dryness", "sun-protection", "breakouts", "nothing-specific"]),
             "sources": .list(["i-log-them-myself", "apple-health-export", "strava", "hevy", "myfitnesspal"]),
+        ],
+        "preferences": [
+            "schedule": .list(), "food": .list(), "activities": .list(), "support": .list(), "other": .list(),
+        ],
+        "constraints": [
+            "time": .list(), "money": .list(), "food": .list(), "health": .list(), "other": .list(),
         ],
         "privacy": [
             "on_screen": .list([
