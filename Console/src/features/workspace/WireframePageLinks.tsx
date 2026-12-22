@@ -1,18 +1,14 @@
-import { Text } from "tamagui";
-import { NavLink } from "react-router-dom";
 import { FileText, Network } from "lucide-react";
-import { GemButton } from "@gemsforge/ui-tamagui";
 import { useDomainsQuery } from "../../data/domainQueries";
 import { usePagesQuery } from "../../data/workflowQueries";
+import { SidebarRow } from "./SidebarRow";
 
 type PageLink = { key: string; label: string; to: string; kind: "domain" | "page" };
 
-/** Lists domains and root ForgeKeeper pages in the persistent navigation pane. */
-export function WireframePageLinks({ search }: { search: string }) {
+/** Domains and root ForgeKeeper pages, for the sidebar and ⌘K. */
+export function useForgeKeeperLinks() {
   const domains = useDomainsQuery();
   const rootPages = usePagesQuery({ kind: "roots" });
-  const loading = domains.isPending || rootPages.isPending;
-  const failed = domains.isError || rootPages.isError;
   const links: PageLink[] = [
     ...(domains.data ?? []).map((domain) => ({
       key: `domain-${domain.id}`,
@@ -27,57 +23,35 @@ export function WireframePageLinks({ search }: { search: string }) {
       kind: "page" as const,
     })),
   ];
-  const searchTerms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const visibleLinks = links.filter((link) => searchTerms.every((term) => link.label.toLowerCase().includes(term)));
+  return { domains, rootPages, links };
+}
 
-  return (
-    <>
-      <Text asChild>
-        <p className="demo-sidebar-label" id="wireframe-pages-heading">
-          Pages
-        </p>
-      </Text>
-      <nav aria-labelledby="wireframe-pages-heading" className="demo-collections wireframe-page-links">
-        {loading ? (
-          <Text className="demo-navigation-empty" role="status">
-            Loading pages…
-          </Text>
-        ) : failed ? (
-          <div className="wireframe-page-links-error" role="alert">
-            <Text className="demo-navigation-empty">Pages could not be loaded.</Text>
-            <button
-              type="button"
-              className="wireframe-page-links-retry"
-              onClick={() => {
-                if (domains.isError) void domains.refetch();
-                if (rootPages.isError) void rootPages.refetch();
-              }}
-            >
-              Retry
-            </button>
-          </div>
-        ) : links.length === 0 ? (
-          <Text className="demo-navigation-empty">No pages yet</Text>
-        ) : visibleLinks.length === 0 ? (
-          <Text className="demo-navigation-empty">No matching pages</Text>
-        ) : (
-          visibleLinks.map((link) => {
-            const Icon = link.kind === "domain" ? Network : FileText;
-            return (
-              <GemButton asChild variant="quiet" tone="secondary" className="wireframe-collection-link" key={link.key}>
-                <NavLink to={link.to} title={link.label} aria-label={link.label}>
-                  <span className="wireframe-collection-link-name">
-                    <span className="wireframe-collection-link-icon" aria-hidden="true">
-                      <Icon size={16} />
-                    </span>
-                    <span className="wireframe-navigation-label">{link.label}</span>
-                  </span>
-                </NavLink>
-              </GemButton>
-            );
-          })
-        )}
-      </nav>
-    </>
-  );
+/** Lists domains and root ForgeKeeper pages in the sidebar until Spaces hold them. */
+export function WireframePageLinks() {
+  const { domains, rootPages, links } = useForgeKeeperLinks();
+  if (domains.isPending || rootPages.isPending)
+    return (
+      <p className="sidebar-empty" role="status">
+        Loading pages…
+      </p>
+    );
+  if (domains.isError || rootPages.isError)
+    return (
+      <div className="sidebar-error" role="alert">
+        <p className="sidebar-empty">Pages could not be loaded.</p>
+        <button
+          type="button"
+          onClick={() => {
+            if (domains.isError) void domains.refetch();
+            if (rootPages.isError) void rootPages.refetch();
+          }}
+        >
+          Retry
+        </button>
+      </div>
+    );
+  if (links.length === 0) return <p className="sidebar-empty">No pages yet</p>;
+  return links.map((link) => (
+    <SidebarRow key={link.key} to={link.to} label={link.label} icon={link.kind === "domain" ? Network : FileText} />
+  ));
 }

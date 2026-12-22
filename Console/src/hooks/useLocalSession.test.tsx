@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 import { useLocalSession } from "./useLocalSession";
-import { LocalSession } from "../components/LocalSession";
+import { LocalSession, LocalSessionProblem, LocalSessionStatus } from "../components/LocalSession";
 
 beforeEach(() => {
   vi.spyOn(api, "getHealth").mockResolvedValue(true);
@@ -87,6 +87,8 @@ describe("device-local session lifecycle", () => {
     const { wrapper } = setup();
     render(
       <LocalSession>
+        <LocalSessionProblem />
+        <LocalSessionStatus />
         <label>
           Draft
           <input defaultValue="" />
@@ -95,8 +97,10 @@ describe("device-local session lifecycle", () => {
       { wrapper },
     );
     expect(await screen.findByText("Local API unavailable")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Changes can't be saved");
+    expect(screen.getByRole("button", { name: "Retry connection" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Draft"), { target: { value: "Unsaved" } });
-    fireEvent.click(screen.getByRole("button", { name: "End local session" }));
+    fireEvent.click(screen.getByRole("button", { name: "End session" }));
     await screen.findByRole("heading", { name: "Local workspace ended" });
     expect(screen.queryByLabelText("Draft")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open local workspace" }));

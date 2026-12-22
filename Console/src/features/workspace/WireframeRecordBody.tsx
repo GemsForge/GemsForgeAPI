@@ -194,7 +194,7 @@ export function WireframeRecordBody({ tableName, recordID }: { tableName: string
           </GemButton>
         </div>
       ) : null}
-      <div className="wireframe-record-body-preview" aria-label="Markdown preview">
+      <div className="wireframe-record-body-preview" role="group" aria-label="Markdown preview">
         <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml urlTransform={safeMarkdownURL}>
           {markdown}
         </ReactMarkdown>

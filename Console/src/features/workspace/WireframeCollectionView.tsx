@@ -1,4 +1,13 @@
-import React, { cloneElement, isValidElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import React, {
+  cloneElement,
+  isValidElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ChevronDown,
   ChevronLeft,
@@ -14,6 +23,7 @@ import { AgGridReact } from "ag-grid-react";
 import { themeQuartz, type ColDef, type ColDefField, type ICellRendererParams } from "ag-grid-community";
 import { useLiveSchemaQuery, useSchemaPageQuery } from "../../data/workflowQueries";
 import { useAppShell } from "./AppShell";
+import { useViewAddress } from "./viewAddress";
 import { WireframePageView } from "./WireframePageView";
 import { WireframeRecordPageView } from "./WireframeRecordPageView";
 import { WireframeRecordBody } from "./WireframeRecordBody";
@@ -202,6 +212,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
   const navigate = useNavigate();
   const recordPageID = location.pathname.match(/\/record\/([^/]+)$/)?.[1];
   const [view, setView] = useState<"table" | "list" | "gallery">("gallery");
+  const [newRecordOpen, setNewRecordOpen] = useState(false);
   const [tableDescription, setTableDescription] = useState(config.description);
   const [mobileViewMenuOpen, setMobileViewMenuOpen] = useState(false);
   const [galleryCardSize, setGalleryCardSize] = useState<GalleryCardSize>("small");
@@ -340,11 +351,14 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     [archivedRecordIDs, clientFallbackAllowed, config.records, serverRows, usingServerQuery],
   );
   const savedViewsQuery = useTableViewsQuery(presentationTableName);
+  // At /v/:viewId the address picks the layout, and choosing another layout changes the address (#668).
+  const addressedLayout = useViewAddress(presentationTableName, view, setView);
   const { mutateAsync: saveWorkspaceStateAsync } = useSaveTableViewWorkspaceStateMutation(presentationTableName);
   const workspaceHydrated = useRef(false);
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const pendingSelectedID = useRef<string | null>(null);
   const skipWorkspaceSaveOnce = useRef(false);
+  const layoutChosen = useRef(false);
   const lastSavedWorkspaceState = useRef("");
   const [legacyPresentation, setLegacyPresentation] = useState<LegacyTablePresentation>({});
   const workspaceSaveTimer = useRef<number | null>(null);
@@ -378,10 +392,11 @@ export function WireframeCollectionView<T extends WireframeRecord>({
       return;
     }
     // Applying persisted values causes several state updates. Do not let the
-    // save effect write the component defaults while those updates settle.
-    skipWorkspaceSaveOnce.current = true;
+    // save effect write the component defaults while those updates settle. A layout
+    // chosen while the views were loading still saves, with the persisted values.
+    skipWorkspaceSaveOnce.current = !layoutChosen.current;
     if (typeof state.description === "string") setTableDescription(state.description);
-    if (state.activeViewId) setView(state.activeViewId);
+    if (state.activeViewId && !addressedLayout) setView(state.activeViewId);
     if (state.selectedRecordId) pendingSelectedID.current = state.selectedRecordId;
     if (state.galleryCardSize) setGalleryCardSize(state.galleryCardSize);
     if (typeof state.galleryFillMedia === "boolean") setGalleryFillMedia(state.galleryFillMedia);
@@ -443,7 +458,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
       ]);
     }
     setWorkspaceReady(true);
-  }, [savedViewsQuery.data, savedViewsQuery.isSuccess, presentationTableName]);
+  }, [addressedLayout, savedViewsQuery.data, savedViewsQuery.isSuccess, presentationTableName]);
   useEffect(() => {
     const pendingID = pendingSelectedID.current;
     if (!pendingID) return;
@@ -508,6 +523,12 @@ export function WireframeCollectionView<T extends WireframeRecord>({
       if (workspaceSaveTimer.current === timer) workspaceSaveTimer.current = null;
     };
   }, [serializedWorkspaceState, view, workspaceSelectionRevision, presentationTableName, saveWorkspaceStateAsync]);
+  /** A chosen layout always saves, even as the first change after loading, so its view gets an address. */
+  const chooseLayout = (layout: typeof view) => {
+    layoutChosen.current = true;
+    skipWorkspaceSaveOnce.current = false;
+    setView(layout);
+  };
   const presentationsQuery = useRecordPresentationsQuery(presentationTableName);
   const bodyExcerptsQuery = useRecordBodyExcerptsQuery(presentationTableName);
   const savePresentation = useSaveRecordPresentationMutation(presentationTableName);
@@ -880,8 +901,25 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     setDropTargetID: setInspectorDropTargetID,
     announcement: inspectorSortAnnouncement,
   };
+  // The toolbar's and ⌘K's New record opens the same dialog as the view bar's button.
+  const createRecordRef = useRef(config.onCreateRecord);
+  useEffect(() => {
+    createRecordRef.current = config.onCreateRecord;
+  });
+  const hasRecordUtility = Boolean(config.newRecordUtility);
+  const canCreateRecord = hasRecordUtility || Boolean(config.onCreateRecord);
+  const openNewRecord = useCallback(() => {
+    if (hasRecordUtility) setNewRecordOpen(true);
+    else createRecordRef.current?.();
+  }, [hasRecordUtility]);
   useAppShell(
     {
+      title: tableTitle,
+      areaLabel: config.domainLabel,
+      areaHue: config.domainHue,
+      recordTitle: inspectorExpanded && selected ? config.cardTitle(selected) : undefined,
+      // The full record page has no New record dialog to open.
+      onNewRecord: canCreateRecord && !(inspectorExpanded && selected) ? openNewRecord : undefined,
       recordCount: activeRecords.length,
       activeCollection: config.activeCollection,
       activeCollectionTitle: tableTitle,
@@ -897,9 +935,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     <>
       {inspectorExpanded && selected ? (
         <WireframeRecordPageView
-          collectionTitle={tableTitle}
           recordTitle={config.cardTitle(selected)}
-          domainLabel={config.domainLabel}
           domainHue={config.domainHue}
           onBack={() => navigate(location.pathname.replace(/\/record\/[^/]+$/, ""))}
           onClose={closeInspector}
@@ -951,10 +987,9 @@ export function WireframeCollectionView<T extends WireframeRecord>({
           title={tableTitle}
           description={tableDescription}
           banner={config.headerBanner}
-          domainLabel={config.domainLabel}
           domainHue={config.domainHue}
           recordCount={sortedRecords.length}
-          tableIcon={<TableIcon size={20} aria-hidden="true" />}
+          tableIcon={<TableIcon size={16} aria-hidden="true" />}
           onTitleChange={saveTablePresentation ? (title) => saveTablePresentation({ title }) : undefined}
           onDescriptionChange={workspaceReady ? setTableDescription : undefined}
         >
@@ -973,7 +1008,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
                   aria-selected={view === mode}
                   aria-label={`${mode[0].toUpperCase() + mode.slice(1)} view`}
                   title={`${mode[0].toUpperCase() + mode.slice(1)} view`}
-                  onClick={() => setView(mode)}
+                  onClick={() => chooseLayout(mode)}
                   key={mode}
                 >
                   {mode === "table" ? (
@@ -1021,7 +1056,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
                   <DropdownMenu.RadioGroup
                     value={view}
                     onValueChange={(value) => {
-                      setView(value as typeof view);
+                      chooseLayout(value as typeof view);
                       setMobileViewMenuOpen(false);
                     }}
                   >
@@ -1114,7 +1149,8 @@ export function WireframeCollectionView<T extends WireframeRecord>({
                   config.newRecordUtility
                     ? {
                         ...config.newRecordUtility,
-                        options: config.newRecordUtility.options,
+                        open: newRecordOpen,
+                        onOpenChange: setNewRecordOpen,
                       }
                     : config.newRecordUtility
                 }
