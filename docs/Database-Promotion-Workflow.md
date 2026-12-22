@@ -93,8 +93,10 @@ No PROD approval is valid without a successful FIT rehearsal.
   then PROD. It backs up first and prints the backup's SHA-256; PROD also needs
   `GEMLIFE_PROD_MIGRATION_ENABLED=true`. It also copies into the `Tables`
   registry the title and icon saved on a table's views when they are newer than
-  its registry row, or when the row is untouched (#697, #710), and lists each
-  change with the old and new values in the dry run. Run it with the #710
+  its registry row, or when the row is untouched (#697, #710). A built-in table
+  that was never edited and has no saved title takes its Console name, such as
+  "Expense Tracker" for `Transactions` (#720, #738). The dry run lists each
+  change with the old and new values. Run it with the #710
   Console release, so a title saved in between isn't lost. See
   [`Workspace.md`](Workspace.md).
 - **Table registry (#665):** outside that gate, the `RegisterBuiltInWorkspaceTables`

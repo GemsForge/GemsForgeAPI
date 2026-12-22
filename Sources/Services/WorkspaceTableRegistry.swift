@@ -11,7 +11,7 @@ import SQLKit
 /// views saved under its Console alias, #695), or its default title. Running it again only adds
 /// what is missing; it never renames, moves or deletes a registered table. Only the approved
 /// `workspace-move` changes rows that already exist: it copies saved titles and icons into them
-/// (#697, #710) and gives untouched built-in tables their Console names (#720).
+/// (#697, #710) and gives never-edited built-in tables their Console names (#720, #738).
 struct WorkspaceTableRegistry: Sendable {
     /// The Space new tables land in when a hub has none yet.
     static let defaultSpaceName = "Workspace"
@@ -74,8 +74,10 @@ struct WorkspaceTableRegistry: Sendable {
     /// registry row last changed, or when the row is untouched (default title, no icon: #697).
     /// A title or icon set in the registry after the view was saved (`PATCH /tables/:id`, which
     /// the Console uses from #710) is never overwritten by an older view, so running it again is
-    /// safe. An untouched built-in table with no saved title gets its Console name from
+    /// safe. A never-edited built-in table with no saved title gets its Console name from
     /// `builtInTitles`, because a row registered before #710 still has the generated one (#720).
+    /// A row saved since it was created keeps its title, since the owner may have chosen the
+    /// generated one (#738).
     /// Any other table with no saved title keeps its registry title. Returns the changes, sorted
     /// by physical name; with `write: false` it only reports them. `sync` never calls it: it runs
     /// as part of the approved `workspace-move`.
@@ -89,6 +91,7 @@ struct WorkspaceTableRegistry: Sendable {
         for table in tables {
             let saved = presentation[table.physicalName] ?? SavedPresentation()
             let untouched = table.icon == nil && Self.isDefaultTitle(table.title, for: table.physicalName)
+                && (Self.builtInTitles[table.physicalName] == nil || !Self.isEdited(table))
             let copies = { (savedAt: Date?) -> Bool in
                 guard !untouched, let changedAt = table.updatedAt, let savedAt else { return true }
                 return savedAt > changedAt
@@ -97,7 +100,7 @@ struct WorkspaceTableRegistry: Sendable {
             var icon = table.icon
             if let savedTitle = saved.title {
                 if copies(saved.titleSavedAt) { title = savedTitle }
-            } else if untouched, let builtInTitle = Self.builtInTitles[table.physicalName] {
+            } else if untouched, !Self.isEdited(table), let builtInTitle = Self.builtInTitles[table.physicalName] {
                 title = builtInTitle
             }
             if let savedIcon = saved.icon, copies(saved.iconSavedAt) { icon = savedIcon }
@@ -211,7 +214,7 @@ struct WorkspaceTableRegistry: Sendable {
 
     /// Built-in tables the Console names differently from their physical name. A new registry
     /// row starts with this title, so the registry shows what the Console always showed (#710);
-    /// `copyPresentation` gives it to untouched rows registered before that (#720).
+    /// `copyPresentation` gives it to never-edited rows registered before that (#720).
     static let builtInTitles: [String: String] = ["Transactions": "Expense Tracker", "Services": "Service Catalog"]
 
     /// The title a new registry row starts with: the built-in title, or the generated one.
@@ -222,6 +225,14 @@ struct WorkspaceTableRegistry: Sendable {
     /// Whether `title` is a title the registry gave the table itself, not one the owner chose.
     static func isDefaultTitle(_ title: String, for physicalName: String) -> Bool {
         title == defaultTitle(for: physicalName) || title == generatedTitle(for: physicalName)
+    }
+
+    /// Whether the row was saved again after it was created. The registry doesn't record which
+    /// field changed, so a change of Space or area counts too. Fluent sets both times to the
+    /// same instant on creation. A row with a time missing counts as unedited.
+    static func isEdited(_ table: WorkspaceTable) -> Bool {
+        guard let createdAt = table.createdAt, let updatedAt = table.updatedAt else { return false }
+        return updatedAt > createdAt
     }
 
     /// `HomeInventory` → "Home Inventory", `GemHueImages` → "Gem Hue Images".
