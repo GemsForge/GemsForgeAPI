@@ -151,6 +151,7 @@ final class TrashRouteTests: XCTestCase {
 
     func testRecordsInUserCreatedTablesCanBeArchivedRestoredAndDeleted() async throws {
         try await withUserTablesApp { app, sql in
+            try await self.expectArchive(app, table: "Seeds", recordID: "01", status: .notFound)
             for (table, recordID, otherHubRecordID) in [("Plants", "fern", "cactus"), ("Seeds", "1", "2")] {
                 try await RecordBody(
                     hubID: "hub-a", tableName: table, recordID: recordID, markdown: "Water weekly", revision: 1

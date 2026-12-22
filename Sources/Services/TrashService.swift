@@ -58,7 +58,7 @@ struct TrashService: Sendable {
     }
 
     func archive(_ input: TrashEntryRequest) async throws -> TrashEntryResponse {
-        guard try await trashableTable(input.tableName, on: database) != nil else { throw TrashServiceError.invalidTable }
+        guard let table = try await trashableTable(input.tableName, on: database) else { throw TrashServiceError.invalidTable }
         let title = input.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.recordID.isEmpty,
               !title.isEmpty,
@@ -69,6 +69,11 @@ struct TrashService: Sendable {
               let snapshotID = snapshotRecordID(snapshot["id"]),
               snapshotID == input.recordID
         else { throw TrashServiceError.invalidRequest }
+        // "01" finds integer record 1, but the entry must hold the ID exactly as stored to delete it later.
+        if table.columns.contains(where: { $0.primaryKey && $0.dataType.uppercased().contains("INT") }),
+           Int64(input.recordID).map(String.init) != input.recordID {
+            throw Abort(.notFound, reason: "The record is unavailable in this Hub.")
+        }
 
         try await validatePresentationRecord(
             tableName: input.tableName,
