@@ -7853,6 +7853,12 @@ html:has(.gem-studio) {
 }
 
 /* A property's own control beside its value, such as the account number's Reveal button (#686). */
+.wireframe-column-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
 .wireframe-table-value-action,
 .wireframe-inspector-value-action {
   display: inline-flex;

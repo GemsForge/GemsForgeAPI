@@ -4,7 +4,7 @@ import { WireframeEditableValue } from "./WireframeEditableValue";
 import { WireframePropertyEditor } from "./WireframePropertyEditor";
 import type { ReactNode } from "react";
 import type { RecordNumberFormat } from "../../table-kit/recordContracts";
-import type { RecordPropertyKind } from "../../table-kit/recordContracts";
+import type { RecordPropertyKind, RecordStorageType } from "../../table-kit/recordContracts";
 import type { GemDateFormat } from "@gemsforge/ui-tamagui";
 
 export type WireframeInspectorField = {
@@ -19,6 +19,7 @@ export type WireframeInspectorField = {
     | "date"
     | "url"
     | "email"
+    | "phone"
     | "checkbox"
     | "relation"
     | "lookup"
@@ -26,6 +27,9 @@ export type WireframeInspectorField = {
     | "textarea";
   propertyKind?: RecordPropertyKind;
   propertyType?: string;
+  storageType?: RecordStorageType;
+  /** The options in the property's stored definition. */
+  savedOptions?: readonly string[];
   iconName?: string;
   numberFormat?: RecordNumberFormat;
   dateFormat?: GemDateFormat;
@@ -110,6 +114,8 @@ export function WireframeRecordInspector({
                 propertyType={field.propertyType}
                 iconName={field.iconName}
                 propertyID={field.id}
+                storageType={field.storageType}
+                selectOptions={field.savedOptions}
               />
             </dt>
             <dd>

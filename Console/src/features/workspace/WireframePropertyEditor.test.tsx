@@ -63,7 +63,7 @@ describe("WireframePropertyEditor metadata", () => {
     expect(screen.getByRole("option", { name: "Relation" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Lookup" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save property settings" }));
-    expect(onSave).toHaveBeenCalledWith("category", expect.any(String), "Relation", []);
+    expect(onSave).toHaveBeenCalledWith("category", { type: "Relation", typeChanged: false, selectOptions: [] });
   });
 
   it("offers Lookup only for a lookup-configured property", () => {
@@ -111,7 +111,11 @@ describe("WireframePropertyEditor metadata", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Save property settings" }));
 
-    expect(onSave).toHaveBeenCalledWith("tags", expect.any(String), "Multi-select", ["home", "work", "travel"]);
+    expect(onSave).toHaveBeenCalledWith("tags", {
+      type: "Multi-select",
+      typeChanged: false,
+      selectOptions: ["home", "work", "travel"],
+    });
   });
 
   it("saves choices for a property changed to Select", () => {
@@ -136,6 +140,10 @@ describe("WireframePropertyEditor metadata", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Save property settings" }));
 
-    expect(onSave).toHaveBeenCalledWith("amount", expect.any(String), "Select", ["10", "20", "30"]);
+    expect(onSave).toHaveBeenCalledWith("amount", {
+      type: "Select",
+      typeChanged: true,
+      selectOptions: ["10", "20", "30"],
+    });
   });
 });

@@ -269,7 +269,7 @@ function PropertyValue({
       </GemStatusPill>
     );
   }
-  if ((property.kind === "url" || property.kind === "email" || property.kind === "relation") && value.href) {
+  if (["url", "email", "phone", "relation"].includes(property.kind ?? "") && value.href) {
     return (
       <a
         className="primitive-value-link"

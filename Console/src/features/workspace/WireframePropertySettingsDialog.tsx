@@ -3,7 +3,14 @@ import { createPortal } from "react-dom";
 import { GSelectField, GemButton, GemCaption, GemTextField } from "@gemsforge/ui-tamagui";
 import { SizableText, Theme } from "tamagui";
 import { PropertyIcon, PropertyIconPicker } from "./PropertyIconPicker";
-import { canSavePropertyType, isSelectType, keepDialogTabFocus, parseSelectOptions } from "./WireframePropertyEditor";
+import {
+  canSavePropertyType,
+  isIdentityProperty,
+  isSelectType,
+  keepDialogTabFocus,
+  parseSelectOptions,
+} from "./WireframePropertyEditor";
+import type { RecordStorageType } from "../../table-kit/recordContracts";
 import { isWireframePropertyTypeAvailable, WIREFRAME_PROPERTY_TYPES } from "./propertyMetadata";
 
 export type WireframePropertyDetails = {
@@ -11,7 +18,10 @@ export type WireframePropertyDetails = {
   label: string;
   value: string;
   type: string;
+  /** The type saved before this edit. */
+  savedType?: string;
   kind?: string;
+  storageType?: RecordStorageType;
   selectOptions?: string[];
   icon: string;
   statusText: string;
@@ -24,6 +34,7 @@ export function WireframePropertySettingsDialog({
   onChange,
   onClose,
   onSave,
+  saveError,
   children,
 }: {
   property: WireframePropertyDetails;
@@ -31,6 +42,7 @@ export function WireframePropertySettingsDialog({
   onChange: (property: WireframePropertyDetails) => void;
   onClose: () => void;
   onSave: () => void;
+  saveError?: string;
   children?: ReactNode;
 }) {
   return createPortal(
@@ -96,7 +108,12 @@ export function WireframePropertySettingsDialog({
             options={[
               ...new Set([
                 ...WIREFRAME_PROPERTY_TYPES.filter((type) =>
-                  isWireframePropertyTypeAvailable(type, property.kind, property.type),
+                  isWireframePropertyTypeAvailable(
+                    type,
+                    property.kind,
+                    property.savedType ?? property.type,
+                    property.storageType,
+                  ),
                 ),
                 property.type,
               ]),
@@ -113,7 +130,8 @@ export function WireframePropertySettingsDialog({
                   onChange({ ...property, selectOptions: parseSelectOptions(event.currentTarget.value) })
                 }
               />
-              {!property.selectOptions?.length ? (
+              {!property.selectOptions?.length && property.type === property.savedType ? null : !property.selectOptions
+                  ?.length ? (
                 <GemCaption>Add at least one option before saving this type.</GemCaption>
               ) : (property.selectOptions ?? []).some((option) => option.includes(";")) ? (
                 <GemCaption>Option names cannot contain semicolons because semicolons separate stored tags.</GemCaption>
@@ -146,8 +164,13 @@ export function WireframePropertySettingsDialog({
           {children}
           {children ? (
             <p className="wireframe-property-details-save-note">
-              Save relation and lookup definitions with the button in that section. This button saves the display type,
-              options, and icon.
+              Save relation and lookup definitions with the button in that section. This button saves the name, display
+              type, options, and icon.
+            </p>
+          ) : null}
+          {saveError ? (
+            <p className="wireframe-value-save-error" role="alert">
+              {saveError}
             </p>
           ) : null}
           <div className="wireframe-property-details-actions">
@@ -157,7 +180,14 @@ export function WireframePropertySettingsDialog({
             <GemButton
               type="button"
               aria-label="Save property settings"
-              disabled={!canSavePropertyType(property.type, property.kind, (property.selectOptions ?? []).join(","))}
+              disabled={
+                !canSavePropertyType(
+                  property.type,
+                  property.kind,
+                  (property.selectOptions ?? []).join(","),
+                  property.savedType,
+                )
+              }
               onClick={onSave}
             >
               Save
@@ -168,8 +198,4 @@ export function WireframePropertySettingsDialog({
     </Theme>,
     document.body,
   );
-}
-
-function isIdentityProperty(label: string): boolean {
-  return /^(id|item id|record id|primary key)$/i.test(label.trim());
 }

@@ -12,6 +12,7 @@ export type RecordPropertyKind =
   | "text"
   | "url"
   | "email"
+  | "phone"
   | "number"
   | "date"
   | "select"
@@ -20,6 +21,7 @@ export type RecordPropertyKind =
   | "checkbox"
   | "image"
   | "media"
+  | "files"
   | "relation"
   | "lookup"
   | "formula";
@@ -69,6 +71,9 @@ export interface RecordPropertyDefinition<Record> {
   kind?: RecordPropertyKind;
   numberFormat?: RecordNumberFormat;
   dateFormat?: RecordDateFormat;
+  includesTime?: boolean;
+  /** The physical column whose stored definition was applied to this property (#564). */
+  columnName?: string;
   /** Explicit inspector type override when the inferred type is not suitable. */
   propertyType?: string;
   selectOptions?: ReadonlyArray<{ value: string; color?: GemColorToken | null }>;

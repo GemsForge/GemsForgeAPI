@@ -164,6 +164,8 @@ export function useSaveTablePropertyDefinitionsMutation(tableName: string) {
       client.setQueryData(workflowQueryKeys.tablePropertyDefinitions(tableName), definitions);
       await client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageRecords(tableName) });
       await client.invalidateQueries({ queryKey: workflowQueryKeys.tablePropertyValuesForTable(tableName) });
+      // The API gives a new relation or lookup its property type, and takes it back when one is removed (#564).
+      await client.invalidateQueries({ queryKey: workflowQueryKeys.tableColumnDefinitions(tableName) });
     },
   });
 }
