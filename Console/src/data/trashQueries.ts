@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import type { TrashEntryInput } from "../types";
 import { lifeQueryKeys } from "./lifeQueries";
 import { presentationQueryKeys } from "./presentationQueries";
+import { workflowQueryKeys } from "./workflowQueries";
 
 export const trashQueryKeys = {
   entries: ["trash"] as const,
@@ -15,11 +16,25 @@ export function useTrashEntriesQuery() {
   });
 }
 
+/** Refreshes Trash and the table's server-run record lists, which leave out archived records. */
+async function refreshAfterTrashChange(client: QueryClient, tableName: string | undefined) {
+  await Promise.all([
+    client.invalidateQueries({ queryKey: trashQueryKeys.entries }),
+    ...(tableName ? [client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageQueries(tableName) })] : []),
+  ]);
+}
+
+function cachedTrashEntry(client: QueryClient, entryID: string) {
+  return client
+    .getQueryData<Awaited<ReturnType<typeof api.listTrash>>>(trashQueryKeys.entries)
+    ?.find((entry) => entry.entryID === entryID);
+}
+
 export function useArchiveRecordMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: TrashEntryInput) => api.archiveRecord(input),
-    onSuccess: () => client.invalidateQueries({ queryKey: trashQueryKeys.entries }),
+    onSuccess: (_entry, input) => refreshAfterTrashChange(client, input.tableName),
   });
 }
 
@@ -27,7 +42,7 @@ export function useRestoreTrashEntryMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (entryID: string) => api.restoreTrashEntry(entryID),
-    onSuccess: () => client.invalidateQueries({ queryKey: trashQueryKeys.entries }),
+    onSuccess: (_result, entryID) => refreshAfterTrashChange(client, cachedTrashEntry(client, entryID)?.tableName),
   });
 }
 
@@ -46,12 +61,12 @@ export function usePermanentlyDeleteTrashEntryMutation() {
   return useMutation({
     mutationFn: (entryID: string) => api.permanentlyDeleteTrashEntry(entryID),
     onSuccess: async (_result, entryID) => {
-      const entries = client.getQueryData<Awaited<ReturnType<typeof api.listTrash>>>(trashQueryKeys.entries) ?? [];
-      const removed = entries.find((entry) => entry.entryID === entryID);
-      await client.invalidateQueries({ queryKey: trashQueryKeys.entries });
+      const removed = cachedTrashEntry(client, entryID);
+      await refreshAfterTrashChange(client, removed?.tableName);
       if (removed) {
         const listQueryKey = recordListQueryByTable[removed.tableName];
         if (listQueryKey) await client.invalidateQueries({ queryKey: listQueryKey });
+        await client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageRecords(removed.tableName) });
         await client.invalidateQueries({
           queryKey: presentationQueryKeys.recordPresentations(removed.tableName),
         });

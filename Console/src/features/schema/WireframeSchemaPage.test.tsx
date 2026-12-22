@@ -3,8 +3,9 @@ import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { MemoryRouter, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { api } from "../../api";
+import type { SchemaPageTable } from "../../types";
 import { WireframeSchemaPage } from "./WireframeSchemaPage";
 
 afterEach(() => {
@@ -232,5 +233,60 @@ describe("WireframeSchemaPage relation properties", () => {
     mount("/schema/Ingredients");
     expect(await screen.findByText("Tomato Soup")).toBeInTheDocument();
     expect(screen.queryByText("recipe-1")).not.toBeInTheDocument();
+  });
+});
+
+function setupTable(flags: Partial<SchemaPageTable>) {
+  setup([], []);
+  vi.spyOn(api, "getSchemaPageRecords").mockResolvedValue({
+    table: { ...table, ...flags },
+    rows: [{ ID: "ingredient-1", HubID: "hub-1", Title: "Onion", RecipeID: null, LegacyID: null }],
+    totalCount: 1,
+    limit: 100,
+    offset: 0,
+  });
+}
+
+/** Opens the inspector from the list. Retries because the cards remount while queries settle. */
+async function openInspector() {
+  await waitFor(() => {
+    fireEvent.click(screen.getByText("Onion"));
+    expect(screen.getByRole("button", { name: "Close inspector" })).toBeInTheDocument();
+  });
+}
+
+describe("WireframeSchemaPage Trash", () => {
+  it("removes an archived record from a server-run list", async () => {
+    setupTable({ supportsServerQuery: true, supportsTrash: true });
+    // The list must not depend on the slower live-schema request to identify its records.
+    vi.spyOn(api, "getLiveSchema").mockReturnValue(new Promise(() => {}));
+    let archived = false;
+    vi.spyOn(api, "querySchemaPageRecords").mockImplementation(async () => ({
+      records: archived ? [] : [{ row: { ID: "ingredient-1", Title: "Onion" }, groupKey: null }],
+      total: archived ? 0 : 1,
+      limit: 9,
+      offset: 0,
+    }));
+    const archive = vi.spyOn(api, "archiveRecord").mockImplementation(async () => {
+      archived = true;
+      return {} as never;
+    });
+    mount("/schema/Ingredients");
+
+    await openInspector();
+    fireEvent.click(await screen.findByRole("button", { name: "Move record to Trash" }));
+
+    await waitFor(() => expect(screen.queryByText("Onion")).not.toBeInTheDocument());
+    expect(archive).toHaveBeenCalledWith(
+      expect.objectContaining({ tableName: "Ingredients", recordID: "ingredient-1" }),
+    );
+  });
+
+  it("hides Trash on a table that refuses it", async () => {
+    setupTable({ supportsTrash: false });
+    mount("/schema/Ingredients");
+
+    await openInspector();
+    expect(screen.queryByRole("button", { name: "Move record to Trash" })).not.toBeInTheDocument();
   });
 });
