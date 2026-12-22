@@ -108,7 +108,13 @@ export type OpenTarget = { targetKind: "View" | "Page"; targetID: string };
 
 export function targetFromPath(pathname: string): OpenTarget | undefined {
   const match = pathname.match(/^\/(v|p)\/([^/]+)/);
-  return match ? { targetKind: match[1] === "v" ? "View" : "Page", targetID: decodeURIComponent(match[2]) } : undefined;
+  if (!match) return undefined;
+  try {
+    return { targetKind: match[1] === "v" ? "View" : "Page", targetID: decodeURIComponent(match[2]) };
+  } catch {
+    // A mistyped address such as `/v/%E0` isn't valid encoding: it points at nothing.
+    return undefined;
+  }
 }
 
 /** `key` is the same for every view of one table. */

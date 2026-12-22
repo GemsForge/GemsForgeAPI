@@ -215,11 +215,14 @@ describe("Addresses", () => {
     expect(address()).toBe("/education");
   });
 
-  it.each(["/v/missing", "/v/V-list/typo", "/education/typo", "/p/missing"])("shows not found for %s", async (path) => {
-    open(path);
-    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
-    expect(api.saveTableViewWorkspaceState).not.toHaveBeenCalled();
-  });
+  it.each(["/v/missing", "/v/%E0", "/v/V-list/typo", "/education/typo", "/p/missing"])(
+    "shows not found for %s",
+    async (path) => {
+      open(path);
+      expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument();
+      expect(api.saveTableViewWorkspaceState).not.toHaveBeenCalled();
+    },
+  );
 
   it("opens a page with its text, says what it can't show, and renames it with its version", async () => {
     const rename = vi.spyOn(api, "renameWorkspacePage").mockResolvedValue({ ...plan, title: "Bean plan", version: 5 });
