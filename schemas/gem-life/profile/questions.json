@@ -1,5 +1,5 @@
 {
- "version": "1.1.0",
+ "version": "1.2.0",
  "updated": "2026-12-17",
  "other_separators": [
   ";",
@@ -40,6 +40,16 @@
    "id": "privacy",
    "title": "Privacy & display",
    "intro": "Who sees what, and what AI may read."
+  },
+  {
+   "id": "preferences",
+   "title": "Preferences",
+   "intro": "How you like to plan, eat, spend time and receive help."
+  },
+  {
+   "id": "constraints",
+   "title": "Constraints",
+   "intro": "Limits a plan must respect."
   }
  ],
  "questions": [
@@ -1111,6 +1121,106 @@
      "label": "No"
     }
    ]
+  },
+  {
+   "id": "schedule",
+   "section": "preferences",
+   "field": "preferences.schedule",
+   "type": "multi",
+   "prompt": "When do you like to plan, work and rest?",
+   "help": "One preference per line.",
+   "why": "",
+   "privacy": "private"
+  },
+  {
+   "id": "food",
+   "section": "preferences",
+   "field": "preferences.food",
+   "type": "multi",
+   "prompt": "What foods do you enjoy or choose to avoid?",
+   "help": "One preference per line.",
+   "why": "",
+   "privacy": "private"
+  },
+  {
+   "id": "activities",
+   "section": "preferences",
+   "field": "preferences.activities",
+   "type": "multi",
+   "prompt": "How do you like to move, learn and relax?",
+   "help": "One preference per line.",
+   "why": "",
+   "privacy": "private"
+  },
+  {
+   "id": "support",
+   "section": "preferences",
+   "field": "preferences.support",
+   "type": "multi",
+   "prompt": "How do you like to be helped?",
+   "help": "One preference per line.",
+   "why": "",
+   "privacy": "private"
+  },
+  {
+   "id": "other",
+   "section": "preferences",
+   "field": "preferences.other",
+   "type": "multi",
+   "prompt": "Any other preferences?",
+   "help": "One preference per line.",
+   "why": "",
+   "privacy": "private"
+  },
+  {
+   "id": "time",
+   "section": "constraints",
+   "field": "constraints.time",
+   "type": "multi",
+   "prompt": "What time limits must a plan respect?",
+   "help": "One limit per line.",
+   "why": "",
+   "privacy": "private"
+  },
+  {
+   "id": "money",
+   "section": "constraints",
+   "field": "constraints.money",
+   "type": "multi",
+   "prompt": "What spending limits must a plan respect?",
+   "help": "One limit per line.",
+   "why": "",
+   "privacy": "private"
+  },
+  {
+   "id": "food",
+   "section": "constraints",
+   "field": "constraints.food",
+   "type": "multi",
+   "prompt": "What foods must a plan exclude?",
+   "help": "One limit per line.",
+   "why": "",
+   "privacy": "private"
+  },
+  {
+   "id": "health",
+   "section": "constraints",
+   "field": "constraints.health",
+   "type": "multi",
+   "prompt": "What health limits must a plan respect?",
+   "help": "One limit per line.",
+   "why": "",
+   "privacy": "private"
+  },
+  {
+   "id": "other",
+   "section": "constraints",
+   "field": "constraints.other",
+   "type": "multi",
+   "prompt": "Any other limits?",
+   "help": "One limit per line.",
+   "why": "",
+   "privacy": "private"
   }
  ]
 }

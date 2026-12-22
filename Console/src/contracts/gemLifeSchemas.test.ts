@@ -89,13 +89,21 @@ describe("Gem Life schemas", () => {
     }
   });
 
-  it("accept a profile saved with either survey version, and no other", () => {
+  it("accept a profile saved with supported survey versions", () => {
     const profile = (version: string) => ({
       schema_version: version,
       look: { hair_styles: ["locs", "Half-up, half-down"] },
     });
     expect(isValid(ids.profile, profile("1.0.0")).ok).toBe(true);
     expect(isValid(ids.profile, profile("1.1.0")).ok).toBe(true);
+    expect(
+      isValid(ids.profile, {
+        ...profile("1.2.0"),
+        preferences: { support: ["One suggestion"] },
+        constraints: { time: ["After nine"] },
+      }).ok,
+    ).toBe(true);
+    expect(isValid(ids.profile, { ...profile("1.2.0"), constraints: { time: ["x", "x"] } }).ok).toBe(false);
     expect(isValid(ids.profile, profile("2.0.0")).ok).toBe(false);
   });
 

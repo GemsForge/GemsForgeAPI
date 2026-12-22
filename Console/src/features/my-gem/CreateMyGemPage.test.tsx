@@ -6,13 +6,18 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, APIError, type GemCompanion, type GemLook, type GemProfile } from "../../api";
 import { CreateMyGemPage } from "./CreateMyGemPage";
-import { profileSections, splitOtherAnswers } from "./profileQuestions";
+import { profileSections, profileVersion, splitOtherAnswers } from "./profileQuestions";
 
 vi.mock("@google/model-viewer", () => ({}));
 
 const profile: GemProfile = {
   schemaVersion: "1.0.0",
-  sections: { you: { preferred_name: "Sample" }, health: { track: ["sleep"] } },
+  sections: {
+    you: { preferred_name: "Sample" },
+    health: { track: ["sleep"] },
+    preferences: { support: ["One suggestion"] },
+    constraints: { time: ["After nine"] },
+  },
   revision: 3,
   updatedAt: null,
 };
@@ -59,7 +64,11 @@ describe("Create My Gem", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Deepest" }));
     fireEvent.click(button("Save"));
     await waitFor(() => expect(screen.getByText("Saved.")).toBeInTheDocument());
-    expect(saveLook).toHaveBeenCalledWith({ schemaVersion: "1.1.0", look: { skin_depth: "deepest" }, baseRevision: 2 });
+    expect(saveLook).toHaveBeenCalledWith({
+      schemaVersion: profileVersion,
+      look: { skin_depth: "deepest" },
+      baseRevision: 2,
+    });
     expect(saveProfile).not.toHaveBeenCalled();
 
     fireEvent.click(button("Next"));
@@ -68,8 +77,13 @@ describe("Create My Gem", () => {
     fireEvent.click(button("Next"));
     await waitFor(() =>
       expect(saveProfile).toHaveBeenCalledWith({
-        schemaVersion: "1.1.0",
-        sections: { you: { preferred_name: "Example" }, health: { track: ["sleep"] } },
+        schemaVersion: profileVersion,
+        sections: {
+          you: { preferred_name: "Example" },
+          health: { track: ["sleep"] },
+          preferences: { support: ["One suggestion"] },
+          constraints: { time: ["After nine"] },
+        },
         baseRevision: 3,
       }),
     );
@@ -99,7 +113,7 @@ describe("Create My Gem", () => {
     fireEvent.click(button("Save"));
     await waitFor(() =>
       expect(saveLook).toHaveBeenLastCalledWith({
-        schemaVersion: "1.1.0",
+        schemaVersion: profileVersion,
         look: { skin_depth: "medium", undertone: "cool" },
         baseRevision: 7,
       }),

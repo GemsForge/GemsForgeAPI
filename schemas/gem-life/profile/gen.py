@@ -1,7 +1,7 @@
 import json
 # Raise VERSION with every change to the questions. Keep the older versions listed while their answers still fit.
-VERSION="1.1.0"
-SUPPORTED=["1.0.0","1.1.0"]
+VERSION="1.2.0"
+SUPPORTED=["1.0.0","1.1.0","1.2.0"]
 # Splits typed "other" answers to a multi question. No comma, because an answer may contain one.
 OTHER_SEPARATORS=[";","\n"]
 S=[("you","You","The basics people call you by."),
@@ -10,7 +10,9 @@ S=[("you","You","The basics people call you by."),
 ("home","Home & companions","The places, things and companions in your world."),
 ("life","Priorities & aspirations","What matters most right now."),
 ("health","Health & care","What you want to track, on your terms. No scores."),
-("privacy","Privacy & display","Who sees what, and what AI may read.")]
+("privacy","Privacy & display","Who sees what, and what AI may read."),
+("preferences","Preferences","How you like to plan, eat, spend time and receive help."),
+("constraints","Constraints","Limits a plan must respect.")]
 def o(*a): return [{"value":x.lower().replace(" ","-").replace("/","-").replace("'","").replace("&","and").replace(",","").replace("(","").replace(")",""),"label":x} for x in a]
 Q=[]
 def q(id,sec,typ,prompt,help="",opts=None,why="",privacy="private",maxn=None,other=False,swatches=None):
@@ -57,6 +59,16 @@ q("skin_care","health","multi","Any skincare focus?",opts=["Even tone","Dryness"
 q("sources","health","multi","Where should health numbers come from?",opts=["I log them myself","Apple Health export","Strava","Hevy","MyFitnessPal"],why="Every number shows its source.")
 q("on_screen","privacy","multi","Which sections may appear on screen?","Anything not picked stays in your profile only.",opts=["You","Your look","Culture & heritage","Home & companions","Priorities & aspirations","Health & care"],why="Controls what the Console displays.")
 q("ai_access","privacy","single","May AI features read your profile?","The app works fully without AI either way.",opts=["Yes, all of it","Only what is on screen","No"],why="AI can assist but is never required.")
+q("schedule","preferences","multi","When do you like to plan, work and rest?","One preference per line.")
+q("food","preferences","multi","What foods do you enjoy or choose to avoid?","One preference per line.")
+q("activities","preferences","multi","How do you like to move, learn and relax?","One preference per line.")
+q("support","preferences","multi","How do you like to be helped?","One preference per line.")
+q("other","preferences","multi","Any other preferences?","One preference per line.")
+q("time","constraints","multi","What time limits must a plan respect?","One limit per line.")
+q("money","constraints","multi","What spending limits must a plan respect?","One limit per line.")
+q("food","constraints","multi","What foods must a plan exclude?","One limit per line.")
+q("health","constraints","multi","What health limits must a plan respect?","One limit per line.")
+q("other","constraints","multi","Any other limits?","One limit per line.")
 cat={"version":VERSION,"updated":"2026-12-17","other_separators":OTHER_SEPARATORS,"sections":[{"id":a,"title":b,"intro":c} for a,b,c in S],"questions":Q}
 json.dump(cat,open("questions.json","w"),indent=1,ensure_ascii=False)
 props={}
@@ -71,7 +83,7 @@ for x in Q:
         else: p["examples"]=vals
     elif x["type"]=="multi":
         it={"type":"string"}
-        if not x.get("other"): it["enum"]=vals
+        if vals and not x.get("other"): it["enum"]=vals
         p.update({"type":"array","items":it,"uniqueItems":True})
         if x.get("max"): p["maxItems"]=x["max"]
     elif x["type"]=="date": p.update({"type":"string","format":"date"})
