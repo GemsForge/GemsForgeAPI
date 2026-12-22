@@ -219,6 +219,7 @@ export function WireframeSchemaPage({ tableName }: { tableName: string }) {
       config={{
         tableName,
         supportsServerQuery: table.supportsServerQuery === true,
+        supportsTrash: table.supportsTrash === true,
         title: tableName,
         description: "Records from this collection in your live database.",
         ...(isLegacyServiceLogoAssets

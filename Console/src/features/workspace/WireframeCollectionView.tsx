@@ -124,6 +124,8 @@ type WireframeWorkspaceState = LegacyTablePresentation & {
 export type WireframeCollectionConfig<T extends WireframeRecord> = {
   tableName?: string;
   supportsServerQuery?: boolean;
+  /** False hides "Move record to Trash". Defaults to true. */
+  supportsTrash?: boolean;
   title: string;
   description: string;
   headerBanner?: ReactNode;
@@ -343,9 +345,13 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     [presentationTableName, trashEntriesQuery.data],
   );
   const serverRows = useMemo(() => {
-    const primaryKey = schemaQuery.data?.tables
-      .find((table) => table.name === presentationTableName)
-      ?.columns.find((column) => column.primaryKey)?.name;
+    // The page's own columns name the key. Waiting for the live schema gave every record the same empty
+    // ID at first, which left duplicate cards that couldn't be opened.
+    const primaryKey =
+      config.properties?.find((property) => property.primary)?.id ??
+      schemaQuery.data?.tables
+        .find((table) => table.name === presentationTableName)
+        ?.columns.find((column) => column.primaryKey)?.name;
     return (
       serverQuery.data?.records.map(
         (record) =>
@@ -355,7 +361,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
           }) as T,
       ) ?? []
     );
-  }, [presentationTableName, schemaQuery.data, serverQuery.data]);
+  }, [config.properties, presentationTableName, schemaQuery.data, serverQuery.data]);
   const usingServerQuery = config.supportsServerQuery === true && serverQuery.isSuccess;
   const activeRecords = useMemo(
     () =>
@@ -1484,15 +1490,17 @@ export function WireframeCollectionView<T extends WireframeRecord>({
                       <Expand size={15} aria-hidden="true" />
                     </button>
                   )}
-                  <button
-                    type="button"
-                    aria-label="Move record to Trash"
-                    title="Move record to Trash"
-                    disabled={archiveRecord.isPending}
-                    onClick={() => void moveSelectedToTrash()}
-                  >
-                    <Archive size={15} aria-hidden="true" />
-                  </button>
+                  {config.supportsTrash !== false ? (
+                    <button
+                      type="button"
+                      aria-label="Move record to Trash"
+                      title="Move record to Trash"
+                      disabled={archiveRecord.isPending}
+                      onClick={() => void moveSelectedToTrash()}
+                    >
+                      <Archive size={15} aria-hidden="true" />
+                    </button>
+                  ) : null}
                   <button type="button" aria-label="Close inspector" title="Close inspector" onClick={closeInspector}>
                     <X size={15} aria-hidden="true" />
                   </button>
