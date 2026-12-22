@@ -57,6 +57,10 @@ enum LiveDatabaseBackupError: Error, CustomStringConvertible {
     case sqliteDatabaseRequired
     case backupFailed(String)
     case verificationFailed
+    case rowCountMismatch
+    case exportFailed
+    case offsiteDirectoryUnusable
+    case invalidKeepCount
 
     var description: String {
         switch self {
@@ -72,6 +76,14 @@ enum LiveDatabaseBackupError: Error, CustomStringConvertible {
             return "The SQLite backup failed: \(reason)"
         case .verificationFailed:
             return "The backup file was not created as a readable, non-empty file."
+        case .rowCountMismatch:
+            return "The snapshot's row counts did not match the live database. Try again when nothing else is writing to it."
+        case .exportFailed:
+            return "The CSV files could not be written completely."
+        case .offsiteDirectoryUnusable:
+            return "The off-Mac folder must be an existing folder, given as a full path, outside the local backup directory."
+        case .invalidKeepCount:
+            return "\(BackupExportOptions.keepCountKey) must be a whole number of 1 or more."
         }
     }
 }
@@ -117,7 +129,7 @@ struct LiveDatabaseBackupService: Sendable {
         )
     }
 
-    private func validateConfiguration() throws {
+    func validateConfiguration() throws {
         let fileManager = FileManager.default
         var sourceIsDirectory = ObjCBool(false)
         var destinationIsDirectory = ObjCBool(false)

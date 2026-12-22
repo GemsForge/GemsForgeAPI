@@ -31,12 +31,14 @@ enum EntryPoint {
         }
         app.asyncCommands.use(BootstrapLegacyDatabaseCommand(), as: "bootstrap-legacy-database")
         app.asyncCommands.use(WorkspaceMoveCommand(), as: "workspace-move")
+        app.asyncCommands.use(BackupCommand(), as: "backup")
         app.middleware.use(SessionAuthenticationMiddleware())
         registerLocalAuthenticationRoutes(app)
         registerLocalDatabaseRoutes(app, configuration: .fromEnvironment())
         registerLiveSchemaRoutes(app)
         registerTableCSVImportRoutes(app)
         registerLiveMigrationRoutes(app, backupConfiguration: .fromEnvironment())
+        registerLiveDatabaseBackupRoutes(app)
         registerNotionImportRoutes(app)
         registerSchemaBuilderGuidanceRoutes(app)
         registerSchemaPageRoutes(app)
@@ -79,7 +81,14 @@ enum EntryPoint {
         registerLifeAreaRoutes(app)
         registerGemLifeAssetRoutes(app)
 
-        try await app.execute()
+        do {
+            try await app.execute()
+        } catch {
+            // Vapor has already logged the error. Stop cleanly, so a failed command ends with
+            // exit code 1 instead of a crash report from Vapor's shutdown assertion (#579).
+            try? await app.asyncShutdown()
+            exit(EXIT_FAILURE)
+        }
         try await app.asyncShutdown()
     }
 }
