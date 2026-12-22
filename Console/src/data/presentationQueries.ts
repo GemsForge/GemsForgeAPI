@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { APIError, api } from "../api";
+import { cacheSavedView } from "./workspaceQueries";
 
 export const presentationQueryKeys = {
   recordPresentations: (tableName: string) => ["record-presentations", tableName] as const,
@@ -82,6 +83,8 @@ export function useSaveTableViewWorkspaceStateMutation(tableName: string) {
   return useMutation({
     mutationFn: ({ viewType, workspaceState }: { viewType: "List" | "Gallery" | "Table"; workspaceState: string }) =>
       api.saveTableViewWorkspaceState(tableName, viewType, workspaceState),
+    // The first save of a layout creates its view, which gives it an address at /v/:viewId (#668).
+    onSuccess: (view) => cacheSavedView(client, view),
     onSettled: () => client.invalidateQueries({ queryKey: presentationQueryKeys.tableViews(tableName) }),
   });
 }

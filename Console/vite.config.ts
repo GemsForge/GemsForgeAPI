@@ -89,6 +89,11 @@ export default defineConfig(({ mode }) => {
           // Life areas and the table registry (#699).
           "/life-areas",
           "/tables",
+          // Spaces, pages, views and sidebar pins behind the compact shell (#668).
+          "/spaces",
+          "/sidebar-pins",
+          "/pages",
+          "/views",
         ].map((path) => [
           path,
           {

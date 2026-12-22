@@ -1,4 +1,14 @@
-import { lazy, Suspense, Component, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  Component,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useOutletContext, useParams } from "react-router-dom";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Theme } from "tamagui";
@@ -15,8 +25,11 @@ import { Notice } from "../components/Notice";
 import { LocalSession } from "../components/LocalSession";
 import { RequireAuth } from "../auth/RequireAuth";
 import { SignInPage } from "../auth/SignInPage";
-import { WireframeAppHeader, WireframeNavigationProvider } from "../features/workspace/WireframeAppHeader";
 import { AppShell, useAppShell } from "../features/workspace/AppShell";
+import { OpenViewContext, type ScreenState } from "../features/workspace/viewAddress";
+import { builtInCollection, builtInCollections, openingView, viewPath } from "../features/workspace/workspaceTargets";
+import { useSchemaPageTablesQuery } from "../data/workflowQueries";
+import { useCreateFirstViewMutation, useViewsQuery, useWorkspacePagesQuery } from "../data/workspaceQueries";
 const EducationWireframeView = lazy(() =>
   import("../features/education/EducationWireframeView").then((module) => ({ default: module.EducationWireframeView })),
 );
@@ -46,6 +59,9 @@ const WireframeSchemaPage = lazy(() =>
 );
 const WorkspaceView = lazy(() =>
   import("../features/workspace/WorkspaceView").then((module) => ({ default: module.WorkspaceView })),
+);
+const WorkspacePageView = lazy(() =>
+  import("../features/workspace/WorkspacePageView").then((module) => ({ default: module.WorkspacePageView })),
 );
 const CreateMyGemPage = lazy(() =>
   import("../features/my-gem/CreateMyGemPage").then((module) => ({ default: module.CreateMyGemPage })),
@@ -155,47 +171,48 @@ function WireframeCanvas() {
     timer.current = setTimeout(() => setNotice(null), 3500);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
+  // Changing a table's layout changes its address without opening another screen (see viewAddress.ts).
+  const navigationState = location.state as ScreenState;
+  const screenKey = navigationState?.screenKey ?? location.pathname;
+  const shownScreen = useRef<string | null>(null);
   useEffect(() => {
-    const navigationState = location.state as { successMessage?: unknown } | null;
+    if (navigationState?.screenKey && shownScreen.current === screenKey) return;
+    shownScreen.current = screenKey;
     setNotice(
       typeof navigationState?.successMessage === "string"
         ? { message: navigationState.successMessage, kind: "success" }
         : null,
     );
-    document.title = "Gem Life · " + (location.pathname.split("/")[1] || "Home");
     const main = document.getElementById("main-content");
     // focus() alone keeps the previous route's scroll when main is partly visible,
     // which can leave a short page scrolled out of view.
     main?.focus({ preventScroll: true });
     main?.scrollIntoView?.({ block: "start" });
-  }, [location.pathname, location.state]);
+  }, [navigationState, screenKey]);
 
   // The signed-in canvas is a light surface; Tamagui components inside it must
   // resolve the light theme rather than the app's dark default.
   return (
     <Theme name="light">
       <div className="wireframe-canvas">
-        <WireframeNavigationProvider>
-          <WireframeAppHeader />
-          <main className="wireframe-canvas-content" id="main-content" tabIndex={-1} aria-label="Gem Life screen">
-            <AppShell>
-              <ScreenBoundary key={location.pathname}>
-                <Suspense fallback={<p role="status">Loading screen…</p>}>
-                  <Outlet context={{ onError, onSuccess, notice } satisfies ShellNotifications} />
-                </Suspense>
-              </ScreenBoundary>
-            </AppShell>
-          </main>
-        </WireframeNavigationProvider>
+        <main className="wireframe-canvas-content" id="main-content" tabIndex={-1} aria-label="Gem Life screen">
+          <AppShell>
+            <ScreenBoundary key={screenKey}>
+              <Suspense fallback={<p role="status">Loading screen…</p>}>
+                <Outlet context={{ onError, onSuccess, notice } satisfies ShellNotifications} />
+              </Suspense>
+            </ScreenBoundary>
+          </AppShell>
+        </main>
       </div>
     </Theme>
   );
 }
 
 /** Content column for screens that do not render their own MVP2 page view. */
-function ShellPage({ children }: { children: ReactNode }) {
+function ShellPage({ children, title }: { children: ReactNode; title?: string }) {
   const { notice } = useOutletContext<ShellNotifications>();
-  useAppShell({ recordCount: 0 });
+  useAppShell({ title, recordCount: 0 });
   return (
     <section className="wireframe-demo-main wireframe-shell-page">
       <Notice message={notice?.message ?? null} kind={notice?.kind} />
@@ -244,19 +261,6 @@ function QueryScreen<T>({ query, children }: { query: UseQueryResult<T, Error>; 
   );
 }
 
-/** Collection routes accept the collection root and `record/:id`; anything else is not found. */
-function CollectionRoute({ children }: { children: ReactNode }) {
-  const { "*": rest = "" } = useParams();
-  if (rest && !/^record\/[^/]+$/.test(rest)) {
-    return (
-      <ShellPage>
-        <NotFound />
-      </ShellPage>
-    );
-  }
-  return children;
-}
-
 function EducationWireframe() {
   const query = useEducationQuery(true);
   return <QueryScreen query={query}>{(records) => <EducationWireframeView records={records} />}</QueryScreen>;
@@ -281,6 +285,111 @@ function ServiceCatalogWireframe() {
   const query = useServiceAccountsQuery(true);
   return <QueryScreen query={query}>{(records) => <ServiceCatalogWireframeView records={records} />}</QueryScreen>;
 }
+const builtInScreens: Record<(typeof builtInCollections)[number]["tableName"], ComponentType> = {
+  Education: EducationWireframe,
+  Employment: EmploymentWireframe,
+  Addresses: AddressesWireframe,
+  ExpenseTransaction: TransactionsWireframe,
+  GemHues: GemHuesWireframe,
+  Services: ServiceCatalogWireframe,
+};
+
+/** A table's screen: its own Console screen, or the one for custom tables. */
+function TableScreen({ tableName }: { tableName: string }) {
+  const builtIn = builtInCollection(tableName);
+  if (!builtIn) return <WireframeSchemaPage tableName={tableName} />;
+  const Screen = builtInScreens[builtIn.tableName];
+  return <Screen />;
+}
+
+/** Table addresses accept the table itself and `record/:id`; anything else is not found. */
+const isTableAddress = (rest: string) => !rest || /^record\/[^/]+$/.test(rest);
+
+/** `/v/:viewId`: one saved view of a table (#668). */
+function ViewRoute() {
+  const { viewId = "", "*": rest = "" } = useParams();
+  const views = useViewsQuery();
+  const view = views.data?.find((item) => item.viewID === viewId);
+  if (!isTableAddress(rest)) return <NotFoundPage />;
+  if (!view && (views.isPending || views.isFetching)) return <p role="status">Loading view…</p>;
+  if (!view && views.isError)
+    return (
+      <ShellPage>
+        <QueryFeedback query={views} />
+      </ShellPage>
+    );
+  if (!view) return <NotFoundPage />;
+  return (
+    <OpenViewContext value={view}>
+      <TableScreen tableName={view.tableName} />
+    </OpenViewContext>
+  );
+}
+
+/** `/p/:pageId`: one workspace page (#668). */
+function PageRoute() {
+  const { pageId = "" } = useParams();
+  const pages = useWorkspacePagesQuery();
+  const page = pages.data?.find((item) => item.pageID === pageId);
+  if (!page && (pages.isPending || pages.isFetching)) return <p role="status">Loading page…</p>;
+  if (!page && pages.isError)
+    return (
+      <ShellPage>
+        <QueryFeedback query={pages} />
+      </ShellPage>
+    );
+  return page ? <WorkspacePageView page={page} /> : <NotFoundPage />;
+}
+
+/**
+ * A table's address from before `/v/:viewId`, such as `/education` or `/schema/:tableName`. It moves to
+ * the view the table opens with, keeping the record, search and hash, and gives a table without a view
+ * its first one. When views can't be read or saved, the table still opens here.
+ */
+function TableRedirect({ tableName }: { tableName: string }) {
+  const { "*": rest = "" } = useParams();
+  const location = useLocation();
+  const views = useViewsQuery();
+  const schemaTables = useSchemaPageTablesQuery();
+  const { mutate: createFirstView, isError: createFailed } = useCreateFirstViewMutation();
+  const requested = useRef(false);
+  const known =
+    builtInCollection(tableName) !== undefined ||
+    schemaTables.data?.tables.some((table) => table.name === tableName) === true;
+  const view = openingView(views.data, tableName);
+  const needsView = views.isSuccess && !view && known && isTableAddress(rest);
+  useEffect(() => {
+    if (!needsView || requested.current) return;
+    requested.current = true;
+    createFirstView(tableName);
+  }, [createFirstView, needsView, tableName]);
+
+  if (!isTableAddress(rest)) return <NotFoundPage />;
+  if (view)
+    return (
+      <Navigate
+        replace
+        to={{
+          pathname: `${viewPath(view.viewID)}${rest ? `/${rest}` : ""}`,
+          search: location.search,
+          hash: location.hash,
+        }}
+        state={location.state}
+      />
+    );
+  // Opening the table asks for its views again after a failure; it must not close while that runs.
+  const waiting =
+    (views.isPending && views.errorUpdateCount === 0) ||
+    (needsView && !createFailed) ||
+    (!known && schemaTables.isPending);
+  return waiting ? <p role="status">Loading records…</p> : <TableScreen tableName={tableName} />;
+}
+
+function SchemaTableRedirect() {
+  const { tableName = "" } = useParams();
+  return <TableRedirect key={tableName} tableName={tableName} />;
+}
+
 function Workspace() {
   return (
     <ShellPage>
@@ -298,6 +407,14 @@ function NotFound() {
       <p>This Gem Life route or record does not exist.</p>
       <Link to="/">Return home</Link>
     </section>
+  );
+}
+
+function NotFoundPage() {
+  return (
+    <ShellPage title="Page not found">
+      <NotFound />
+    </ShellPage>
   );
 }
 
@@ -359,60 +476,21 @@ export function AppRoutes() {
           <Route path="forgekeeper" element={<WireframeForgeKeeperPage kind="roots" />} />
           <Route path="forgekeeper/domain/:domainID" element={<WireframeForgeKeeperPage kind="domain" />} />
           <Route path="forgekeeper/:pageID/children" element={<WireframeForgeKeeperPage kind="children" />} />
-          <Route
-            path="education/*"
-            element={
-              <CollectionRoute>
-                <EducationWireframe />
-              </CollectionRoute>
-            }
-          />
-          <Route
-            path="employment/*"
-            element={
-              <CollectionRoute>
-                <EmploymentWireframe />
-              </CollectionRoute>
-            }
-          />
-          <Route
-            path="addresses/*"
-            element={
-              <CollectionRoute>
-                <AddressesWireframe />
-              </CollectionRoute>
-            }
-          />
-          <Route
-            path="transactions/*"
-            element={
-              <CollectionRoute>
-                <TransactionsWireframe />
-              </CollectionRoute>
-            }
-          />
+          <Route path="v/:viewId/*" element={<ViewRoute />} />
+          <Route path="p/:pageId" element={<PageRoute />} />
+          {builtInCollections.map(({ path, tableName }) => (
+            <Route
+              path={`${path.slice(1)}/*`}
+              element={<TableRedirect key={tableName} tableName={tableName} />}
+              key={path}
+            />
+          ))}
           <Route path="expenses" element={<Navigate to="/transactions" replace />} />
-          <Route
-            path="gemhues/*"
-            element={
-              <CollectionRoute>
-                <GemHuesWireframe />
-              </CollectionRoute>
-            }
-          />
-          <Route
-            path="service-accounts/*"
-            element={
-              <CollectionRoute>
-                <ServiceCatalogWireframe />
-              </CollectionRoute>
-            }
-          />
           <Route path="local-databases" element={<WireframeDatabasesPage />} />
           <Route path="local-databases/new" element={<WireframeLocalDatabaseCreationPage />} />
           <Route path="new-table" element={<WireframeNewTablePage />} />
           <Route path="schema-builder" element={<WireframeSchemaBuilderPage />} />
-          <Route path="schema/:tableName/*" element={<WireframeSchemaPage />} />
+          <Route path="schema/:tableName/*" element={<SchemaTableRedirect />} />
           <Route path="live-database" element={<WireframeLiveDatabasePage />} />
           <Route path="trash" element={<WireframeTrashPage />} />
           <Route path="application-settings" element={<WireframeSettingsPage />} />
@@ -420,14 +498,7 @@ export function AppRoutes() {
           {retiredWireframeRoutes.map(([from, to]) => (
             <Route path={`${from}/*`} element={<RetiredWireframeRedirect from={from} to={to} />} key={from} />
           ))}
-          <Route
-            path="*"
-            element={
-              <ShellPage>
-                <NotFound />
-              </ShellPage>
-            }
-          />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>
     </Routes>

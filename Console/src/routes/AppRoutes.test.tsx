@@ -13,6 +13,7 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   clearSession();
+  window.localStorage.clear();
 });
 function HistoryControls() {
   const navigate = useNavigate();
@@ -126,8 +127,7 @@ describe("Gem Life navigation", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByRole("heading", { name: "Education" }, lazyScreen)).toBeInTheDocument();
-    // The sidebar and the page breadcrumb both link Home; both must honour the /app base.
-    for (const home of screen.getAllByRole("link", { name: "Home" })) expect(home).toHaveAttribute("href", "/app");
+    expect(screen.getByRole("link", { name: "Gem Life home" })).toHaveAttribute("href", "/app");
   });
   it("renders wireframe routes on their dedicated canvas", async () => {
     vi.spyOn(api, "listEducation").mockResolvedValue([]);
@@ -135,7 +135,7 @@ describe("Gem Life navigation", () => {
     setup("/education");
     expect(await screen.findByRole("heading", { name: "Education" }, lazyScreen)).toBeInTheDocument();
     expect(screen.getByRole("main", { name: "Gem Life screen" })).toHaveClass("wireframe-canvas-content");
-    expect(screen.getByRole("navigation", { name: "Workspace navigation" })).toHaveClass("wireframe-demo-sidebar");
+    expect(screen.getByRole("navigation", { name: "Workspace navigation" })).toHaveClass("workspace-sidebar");
     expect(screen.getByRole("link", { name: /Gem Hues/ })).toHaveAttribute("href", "/gemhues");
     expect(screen.getByRole("link", { name: /Employment/ })).toHaveAttribute("href", "/employment");
     expect(screen.getByRole("link", { name: /Expense Tracker/ })).toHaveAttribute("href", "/transactions");
@@ -183,7 +183,7 @@ describe("Gem Life navigation", () => {
     }));
     setup("/education");
 
-    await screen.findByRole("navigation", { name: "Collections" });
+    await screen.findByRole("region", { name: "Tables" });
     const budgetCategoriesLink = await screen.findByRole("link", { name: "BudgetCategories" });
     expect(budgetCategoriesLink).toHaveAttribute("href", "/schema/BudgetCategories");
     expect(screen.getAllByRole("link", { name: "Education" })).toHaveLength(1);
@@ -269,18 +269,14 @@ describe("Gem Life navigation", () => {
 
     expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
     const navigation = screen.getByRole("navigation", { name: "Workspace navigation" });
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search workspace navigation" }), {
-      target: { value: "Edu" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Collapse navigation" }));
+    fireEvent.click(screen.getByRole("button", { name: "No area yet" }));
     const educationLink = navigation.querySelector<HTMLAnchorElement>('a[href="/education"]');
     expect(educationLink).not.toBeNull();
     fireEvent.click(educationLink!);
 
     expect(await screen.findByRole("heading", { name: "Education" }, lazyScreen)).toBeInTheDocument();
     expect(screen.getAllByRole("navigation", { name: "Workspace navigation" })).toEqual([navigation]);
-    expect(navigation).toHaveClass("is-collapsed");
-    expect(screen.getByRole("searchbox", { name: "Search workspace navigation" })).toHaveValue("Edu");
+    expect(screen.getByRole("button", { name: "No area yet" })).toHaveAttribute("aria-expanded", "false");
   });
   it("renders the wireframe domain catalog with ForgeKeeper destinations", async () => {
     setup("/domains");
@@ -408,49 +404,12 @@ describe("Gem Life navigation", () => {
     expect(screen.getByRole("main", { name: "Gem Life screen" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Apply the repository schema" })).toBeInTheDocument();
   });
-  it("closes mobile workspace navigation from the pane footer using header state", async () => {
-    vi.spyOn(api, "listEducation").mockResolvedValue([]);
-    setup("/education");
-
-    await screen.findByRole("heading", { name: "Education" }, lazyScreen);
-    const headerToggle = await screen.findByRole("button", { name: "Open navigation" });
-    fireEvent.click(headerToggle);
-    expect(headerToggle).toHaveAttribute("aria-expanded", "true");
-
-    const mobileClose = document.querySelector<HTMLButtonElement>(".demo-sidebar-toggle-mobile");
-    expect(mobileClose).not.toBeNull();
-    expect(mobileClose).toHaveAccessibleName("Close navigation");
-    fireEvent.click(mobileClose!);
-
-    expect(headerToggle).toHaveAttribute("aria-expanded", "false");
-  });
-  it("closes the mobile drawer and restores desktop pane focus when the viewport widens", async () => {
-    const originalWidth = window.innerWidth;
-    Object.defineProperty(window, "innerWidth", { configurable: true, value: 900 });
-    try {
-      vi.spyOn(api, "listEducation").mockResolvedValue([]);
-      setup("/education");
-
-      await screen.findByRole("heading", { name: "Education" }, lazyScreen);
-      const headerToggle = await screen.findByRole("button", { name: "Open navigation" });
-      fireEvent.click(headerToggle);
-      expect(headerToggle).toHaveAttribute("aria-expanded", "true");
-
-      Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
-      act(() => window.dispatchEvent(new Event("resize")));
-
-      await waitFor(() => expect(headerToggle).toHaveAttribute("aria-expanded", "false"));
-      const desktopToggle = document.querySelector<HTMLButtonElement>(".demo-sidebar-toggle-desktop");
-      await waitFor(() => expect(desktopToggle).toHaveFocus());
-    } finally {
-      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
-    }
-  });
   it("renders the MVP2 home at the root route", async () => {
     vi.spyOn(api, "listRootPages").mockResolvedValue([]);
     vi.spyOn(api, "listEducation").mockResolvedValue([]);
     setup();
     expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("main", { name: "Gem Life screen" })).toContainElement(
       screen.getByRole("navigation", { name: "Workspace navigation" }),
@@ -502,13 +461,26 @@ describe("Gem Life navigation", () => {
         }),
       )
       .mockResolvedValue([]);
-    setup("/education");
-    expect(screen.getByText("Loading records…")).toBeInTheDocument();
+    vi.spyOn(api, "listViews").mockResolvedValue([
+      {
+        viewID: "V1",
+        tableName: "Education",
+        name: "Gallery",
+        viewType: "Gallery",
+        isDefault: true,
+        sortOrder: 0,
+        workspaceState: null,
+        updatedAt: null,
+      },
+    ]);
+    setup("/v/V1");
+    expect(await screen.findByText("Loading records…")).toBeInTheDocument();
     await act(async () => reject(new Error("API unavailable")));
     expect(await screen.findByText(/something went wrong|api unavailable/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("No education records found")).toBeInTheDocument();
+    // The collection view is a lazy chunk, first asked for once there are records to show.
+    expect(await screen.findByText("No education records found", undefined, { timeout: 4000 })).toBeInTheDocument();
     await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
   });
   it("resolves expense aliases without keeping duplicate routes in history", async () => {

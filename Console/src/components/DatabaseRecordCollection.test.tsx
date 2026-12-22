@@ -258,6 +258,8 @@ describe("DatabaseRecordCollection", () => {
       tableName: "Examples",
       name: "Gallery",
       viewType: "Gallery",
+      isDefault: true,
+      sortOrder: 0,
       workspaceState: null,
       updatedAt: null,
     });

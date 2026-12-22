@@ -1,14 +1,11 @@
 import type { CSSProperties, ReactNode } from "react";
 import { ChevronLeft, X } from "lucide-react";
-import { Link } from "react-router-dom";
 import { GemPageTitle } from "@gemsforge/ui-tamagui";
 
 type WireframeRecordPageViewProps = {
-  collectionTitle: string;
   recordTitle: string;
   cover?: ReactNode;
   emoji?: string | null;
-  domainLabel?: string;
   domainHue?: string;
   children: ReactNode;
   onBack: () => void;
@@ -17,11 +14,9 @@ type WireframeRecordPageViewProps = {
 
 /** Dedicated full-page record view used by collection record routes. */
 export function WireframeRecordPageView({
-  collectionTitle,
   recordTitle,
   cover,
   emoji,
-  domainLabel,
   domainHue,
   children,
   onBack,
@@ -63,21 +58,6 @@ export function WireframeRecordPageView({
           ) : null}
         </div>
       ) : null}
-      {domainLabel ? (
-        <span className="wireframe-domain-pill">
-          <span className="wireframe-domain-pill-dot" aria-hidden="true" />
-          {domainLabel}
-        </span>
-      ) : null}
-      <nav className="demo-expanded-breadcrumb wireframe-record-page-breadcrumb" aria-label="Record location">
-        <Link to="/">Home</Link>
-        <span aria-hidden="true">›</span>
-        <button type="button" onClick={onBack}>
-          {collectionTitle}
-        </button>
-        <span aria-hidden="true">›</span>
-        <span>{recordTitle}</span>
-      </nav>
       <div className="wireframe-record-page-heading">
         <p>Record page</p>
         <GemPageTitle id="wireframe-record-page-title" className="wireframe-page-title-serif" color="$wireframeHeading">

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { api } from "../../api";
@@ -26,6 +26,10 @@ function PageHost() {
   return <Outlet context={{ onSuccess: vi.fn() }} />;
 }
 
+function SchemaScreen() {
+  return <WireframeSchemaPage tableName={useParams().tableName ?? ""} />;
+}
+
 function mount(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
@@ -34,7 +38,7 @@ function mount(path: string) {
         <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route element={<PageHost />}>
-              <Route path="/schema/:tableName/*" element={<WireframeSchemaPage />} />
+              <Route path="/schema/:tableName/*" element={<SchemaScreen />} />
             </Route>
           </Routes>
         </MemoryRouter>
