@@ -10,7 +10,8 @@ import SQLKit
 /// A new row starts with the title and icon saved on the table's views before #710 (including
 /// views saved under its Console alias, #695), or its default title. Running it again only adds
 /// what is missing; it never renames, moves or deletes a registered table. Only the approved
-/// `workspace-move` copies saved titles and icons into rows that already exist (#697, #710).
+/// `workspace-move` changes rows that already exist: it copies saved titles and icons into them
+/// (#697, #710) and gives untouched built-in tables their Console names (#720).
 struct WorkspaceTableRegistry: Sendable {
     /// The Space new tables land in when a hub has none yet.
     static let defaultSpaceName = "Workspace"
@@ -73,9 +74,11 @@ struct WorkspaceTableRegistry: Sendable {
     /// registry row last changed, or when the row is untouched (default title, no icon: #697).
     /// A title or icon set in the registry after the view was saved (`PATCH /tables/:id`, which
     /// the Console uses from #710) is never overwritten by an older view, so running it again is
-    /// safe. A table with no saved title keeps its registry title. Returns the changes, sorted by
-    /// physical name; with `write: false` it only reports them. `sync` never calls it: it runs as
-    /// part of the approved `workspace-move`.
+    /// safe. An untouched built-in table with no saved title gets its Console name from
+    /// `builtInTitles`, because a row registered before #710 still has the generated one (#720).
+    /// Any other table with no saved title keeps its registry title. Returns the changes, sorted
+    /// by physical name; with `write: false` it only reports them. `sync` never calls it: it runs
+    /// as part of the approved `workspace-move`.
     @discardableResult
     func copyPresentation(on database: any Database, write: Bool) async throws -> [PresentationChange] {
         let tables = try await WorkspaceTable.query(on: database).filter(\.$hubID == hubID).all()
@@ -84,7 +87,7 @@ struct WorkspaceTableRegistry: Sendable {
         let presentation = try await savedPresentation(on: database)
         var changes: [PresentationChange] = []
         for table in tables {
-            guard let saved = presentation[table.physicalName] else { continue }
+            let saved = presentation[table.physicalName] ?? SavedPresentation()
             let untouched = table.icon == nil && Self.isDefaultTitle(table.title, for: table.physicalName)
             let copies = { (savedAt: Date?) -> Bool in
                 guard !untouched, let changedAt = table.updatedAt, let savedAt else { return true }
@@ -92,7 +95,11 @@ struct WorkspaceTableRegistry: Sendable {
             }
             var title = table.title
             var icon = table.icon
-            if let savedTitle = saved.title, copies(saved.titleSavedAt) { title = savedTitle }
+            if let savedTitle = saved.title {
+                if copies(saved.titleSavedAt) { title = savedTitle }
+            } else if untouched, let builtInTitle = Self.builtInTitles[table.physicalName] {
+                title = builtInTitle
+            }
             if let savedIcon = saved.icon, copies(saved.iconSavedAt) { icon = savedIcon }
             guard title != table.title || icon != table.icon else { continue }
             changes.append(PresentationChange(physicalName: table.physicalName, oldTitle: table.title, newTitle: title, oldIcon: table.icon, newIcon: icon))
@@ -203,7 +210,8 @@ struct WorkspaceTableRegistry: Sendable {
     }
 
     /// Built-in tables the Console names differently from their physical name. A new registry
-    /// row starts with this title, so the registry shows what the Console always showed (#710).
+    /// row starts with this title, so the registry shows what the Console always showed (#710);
+    /// `copyPresentation` gives it to untouched rows registered before that (#720).
     static let builtInTitles: [String: String] = ["Transactions": "Expense Tracker", "Services": "Service Catalog"]
 
     /// The title a new registry row starts with: the built-in title, or the generated one.
