@@ -21,8 +21,19 @@ if [[ -f "$repository_root/.env" ]]; then
   done < "$repository_root/.env"
 fi
 
-if [[ -z "${DATABASE_PATH:-}" ]]; then
-  echo "DATABASE_PATH is required. Export it before starting Gem Life." >&2
+# The API reads the path of the selected environment, so that is the one required here (#737).
+database_environment="$(printf '%s' "${GEMLIFE_ENVIRONMENT:-dev}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+case "$database_environment" in
+  dev) database_path_key="DATABASE_PATH" ;;
+  fit) database_path_key="DATABASE_PATH_FIT" ;;
+  prod) database_path_key="DATABASE_PATH_PROD" ;;
+  *)
+    echo "GEMLIFE_ENVIRONMENT must be dev, fit or prod; received '${GEMLIFE_ENVIRONMENT:-}'." >&2
+    exit 1
+    ;;
+esac
+if [[ -z "${!database_path_key:-}" ]]; then
+  echo "${database_path_key} is required for the ${database_environment} database. Export it before starting Gem Life." >&2
   exit 1
 fi
 
@@ -70,6 +81,28 @@ release_port_lock() {
   fi
 }
 
+# Asks a process to stop, and forces it after 10 seconds so a stuck one can't hang the shutdown (#737).
+# The tests shorten the limit with GEM_LIFE_STOP_TIMEOUT_SECONDS.
+stop_timeout_seconds="${GEM_LIFE_STOP_TIMEOUT_SECONDS:-10}"
+[[ "$stop_timeout_seconds" =~ ^[1-9][0-9]*$ ]] || stop_timeout_seconds=10
+
+stop_process() {
+  local pid="$1"
+  local checks=$((stop_timeout_seconds * 10))
+
+  kill "$pid" 2>/dev/null || return 0
+  while kill -0 "$pid" 2>/dev/null; do
+    if [[ "$checks" -le 0 ]]; then
+      say "Process $pid did not stop within ${stop_timeout_seconds}s; forcing it."
+      kill -KILL "$pid" 2>/dev/null || true
+      break
+    fi
+    checks=$((checks - 1))
+    sleep 0.1
+  done
+  wait "$pid" 2>/dev/null || true
+}
+
 stop_process_tree() {
   local pid="$1"
   local child
@@ -81,10 +114,7 @@ stop_process_tree() {
     stop_process_tree "$child"
   done
 
-  if kill -0 "$pid" 2>/dev/null; then
-    kill "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
-  fi
+  stop_process "$pid"
 }
 
 stop_port_listener() {
@@ -94,8 +124,8 @@ stop_port_listener() {
   listener_pid="$(lsof -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null || true)"
   for listener_pid in $listener_pid; do
     if [[ "$listener_pid" =~ ^[1-9][0-9]*$ ]]; then
+      # A listener found by port may belong to another process. Never force it to stop.
       kill "$listener_pid" 2>/dev/null || true
-      wait "$listener_pid" 2>/dev/null || true
     fi
   done
 }
@@ -127,6 +157,13 @@ cleanup() {
     say "Stopping GemsForgeAPI (pid $api_pid)…"
     stop_process_tree "$api_pid"
   fi
+
+  # A signal can arrive after a process starts and before its pid is saved: stop any that is still running (#737).
+  local leftover_pid
+  for leftover_pid in $(jobs -rp); do
+    say "Stopping leftover process (pid $leftover_pid)…"
+    stop_process_tree "$leftover_pid"
+  done
 
   if [[ -n "$api_port" ]]; then
     stop_port_listener "$api_port"
