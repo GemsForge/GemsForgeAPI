@@ -19,7 +19,8 @@ Scripts/gemlife backup --environment prod
 - **Settings:** the command reads the database settings from the repository's `.env`; a value you export wins.
 - **Binary:** it uses the release build when there is one, else `swift run`. Rebuild after a release (`node Scripts/build-gem-life.mjs`), because an older build has no `backup` command.
 - **Exit code:** 0 only when every step worked. If the off-Mac copy or the clean-up fails, the local backup is kept, the reason is printed and the exit code is 1.
-- **Console:** the button runs the same code through `POST /live-database/backups`, for the signed-in operator only. A second request during a backup gets a 409.
+- **One at a time:** a lock on the backup folder stops the command, the button and the nightly job from overlapping. The second one stops with "A backup is already running."
+- **Console:** the button runs the same code through `POST /live-database/backups`, for the signed-in operator only. It answers 409 while a backup runs.
 
 **How a full backup runs**
 
@@ -53,7 +54,7 @@ gemlife-backup-prod-20261222T080000Z-1a2b3c4d/
 **CSV format:**
 
 - **Opens in:** Excel and Google Sheets (UTF-8, comma-separated, quoted where needed).
-- **Dates:** times stored as numbers become `2026-12-22 08:00:00`, in UTC.
+- **Dates:** times stored as numbers become `2026-12-22 08:00:00`, in UTC. Numbers for dates between November 1966 and March 1973 stay as numbers, because they can't be told apart from a year or a count.
 - **Empty cells:** a cell is blank for both an empty value and no value.
 - **Images:** a stored picture shows only its size, such as `[2048 bytes]`. The snapshot holds the picture.
 - **Formulas:** text that a spreadsheet would run as a formula starts with an apostrophe.
@@ -65,7 +66,9 @@ gemlife-backup-prod-20261222T080000Z-1a2b3c4d/
 | **CSVs: tokens, token hashes, passwords, secrets, API keys, PINs** | Replaced with `[withheld]` |
 | **CSVs: account, card and routing numbers, SSN, IBAN** | Only the last digits show, such as `••••2222` |
 | **CSVs: JSON values, such as trashed records** | The same rules, applied inside the JSON |
-| **Logs, terminal output and the API response** | Table names, counts and folder names only |
+| **Saved view filters** | A filter on a hidden column gets that column's rule |
+| **Logs and terminal output** | Counts, file names and folder paths; no stored values |
+| **The API response** | Counts and names; no paths and no stored values |
 | **The SQLite snapshot** | **Everything the database holds, unmasked and not encrypted** |
 
 - **Limit:** the rules work from column and field names. A password typed into a notes field is exported as written.
@@ -83,8 +86,8 @@ gemlife-backup-prod-20261222T080000Z-1a2b3c4d/
 
 `LIVE_DATABASE_BACKUP_KEEP` sets how many full backups to keep for each environment, in each place (default 14, at least 1).
 
-- **Only its own folders:** clean-up removes a folder only when its name, manifest and exact files match a finished full backup for the same environment. Migration backups and anything you add or change are left alone.
-- **Never the newest:** the backup just made is always kept, and nothing is removed when a backup fails.
+- **Only its own folders:** clean-up removes a folder only when its name, manifest and exact file contents match a finished full backup for the same environment. Migration backups and anything you add or change are left alone.
+- **Never the newest:** the backup just made, and any newer one, is always kept, and nothing is removed when a backup fails.
 - **Left over:** a crash can leave a folder ending in `.partial`. It is never counted or removed automatically; delete it yourself.
 
 ## Nightly job
