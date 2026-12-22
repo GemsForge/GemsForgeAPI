@@ -8,6 +8,7 @@ import { usePageMutation, usePagesQuery, type PageScope } from "../../data/workf
 import { ForgeKeeperView } from "../forgekeeper/ForgeKeeperView";
 import { LocalDatabaseView } from "../databases/LocalDatabaseView";
 import { SchemaBuilderView } from "../schema/SchemaBuilderView";
+import { DatabaseBackupPanel } from "../schema/DatabaseBackupPanel";
 import { LiveDatabaseMigrationView } from "../schema/LiveDatabaseMigrationView";
 import { WireframeSystemPage } from "./WireframeSystemPages";
 
@@ -245,11 +246,12 @@ export function WireframeLiveDatabasePage() {
   return (
     <WireframeSystemPage
       title="Live Database"
-      description="Preview repository migrations and review the configured database schema."
+      description="Back up your data, preview repository migrations and review the configured database schema."
       count={0}
       showCount={false}
     >
       {feedback.messages}
+      <DatabaseBackupPanel />
       <LiveDatabaseMigrationView onError={feedback.onError} onSuccess={feedback.onSuccess} showHeader={false} />
     </WireframeSystemPage>
   );
