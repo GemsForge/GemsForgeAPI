@@ -8,6 +8,7 @@ import { queryClient } from "./data/queryClient";
 import "./styles.css";
 import "./design-system/global-density.css";
 import "./design-system/wireframe-mvp.css";
+import "./features/workspace/workspace-shell.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

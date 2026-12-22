@@ -12,9 +12,9 @@ table renderers while those surfaces migrate.
   wireframe palette; the knowledge workspace keeps its own semantic surface
   roles within that same frame. These are page surfaces, not separate shells
   or user-selectable theme modes.
-- **Preserve the current composition.** The design system standardizes values,
-  layout contracts, and component behavior; it does not redesign existing page
-  hierarchies.
+- **Records first (#668).** The workspace shell spends as little height as it can
+  above the first record: one 44px toolbar, one 40px page head and one 36px view
+  bar. Page hierarchies change only through a story, not through token work.
 - **Use shared values before adding CSS.** Use Tamagui tokens and shared
   components for new or migrated UI. Keep CSS for layout algorithms, browser
   compatibility, third-party integrations, and unmigrated legacy features.
@@ -144,12 +144,24 @@ unless that value defines a reusable layout or component contract.
 
 ### AppShell
 
-- `AppShell` is the only signed-in application shell. It owns the persistent
-  navigation, collection pane, and optional record inspector layout.
+- `AppShell` is the only signed-in application shell. It owns the toolbar, the
+  sidebar, the collection pane, and the optional record inspector layout.
+- **Toolbar:** one 44px row (`WorkspaceToolbar`) holds the sidebar toggle, the
+  breadcrumb, search (⌘K or Ctrl K), New and the page actions. Don't add a brand
+  header, a cover or a second title block above it.
+- **Page head:** the title, its area and its record count share one row. Screens
+  pass `title`, `areaLabel` and `areaHue` to `useAppShell`; the toolbar draws the
+  breadcrumb, so a screen never draws its own.
+- **Sidebar:** 232px wide with 32px rows (`SidebarRow`): Favourites, Spaces,
+  Tables by life area, and Recent. It collapses, and the choice is kept on the
+  device. Favourites are sidebar pins stored by the API.
+- **Below 768px:** the sidebar is a sheet over the page, rows are 44px, and the
+  toolbar keeps the breadcrumb, search and New.
+- **Example:** at 1440×900 the Education table's first record starts at or above
+  y=200.
 - The shell and workspace canvas use the shared light wireframe palette. Page
   surface roles such as the knowledge palette remain scoped to their page.
-- At tablet widths, navigation uses the compact rail or drawer; at 640px and
-  below, multi-column form and feature grids become one column.
+- At 640px and below, multi-column form and feature grids become one column.
 
 ### Table workspace
 
@@ -164,15 +176,15 @@ flowchart LR
 ```
 
 - Preserve the three-region composition: navigation, collection, and
-  inspector. The wireframe MVP uses a 15rem navigation pane and a 22.5rem
-  inspector; the inspector remains resizable on desktop.
+  inspector. Navigation is 232px wide; the inspector remains resizable on
+  desktop.
 - Keep collection content and inspector independently shrinkable with
   `minWidth: 0`; wide tables scroll inside the collection rather than widening
   the page.
 - Keep record cards at their defined aspect ratio and size. Grid columns adapt
   to available space; card content scrolls or truncates within its region.
-- At 1100px and below, navigation opens in a drawer and the inspector overlays
-  the collection. At 640px and below, the inspector becomes a bottom sheet,
+- At 1100px and below, the inspector overlays the collection. Below 768px,
+  navigation opens as a sheet. At 640px and below, the inspector becomes a bottom sheet,
   list properties stack below each title, view modes move into a touch-sized
   dropdown, and the remaining collection actions keep room in the toolbar.
 - The selected record uses the same quiet mint surface in list, table, and
@@ -253,12 +265,12 @@ design values rather than attempting to consume React components.
 | Name    |            Width | Use                                                                     |
 | ------- | ---------------: | ----------------------------------------------------------------------- |
 | Compact |  640px and below | Single-column forms; narrow controls wrap or scroll within their region |
-| Tablet  |  900px and below | Collapsed application navigation and reduced pane density               |
+| Tablet  |  900px and below | Reduced pane density                                                    |
 | Desktop | 1200px and above | Full application layout and multi-column feature grids                  |
 
 The Tamagui media keys are `compact`, `tablet`, and `desktop`. Existing CSS
 rules at 760px and 1100px are documented compatibility breakpoints for older
-feature layouts; new shared components must use the named keys. Layer values
+feature layouts, and the shell's sidebar becomes a sheet at 767px and below (#668); new shared components must use the named keys. Layer values
 are `gemContent < gemSticky < gemFloating < gemDialog < gemNotification`.
 Motion roles are 120ms quick, 180ms standard, and 240ms emphasized. Respect
 `prefers-reduced-motion`; do not animate layout or essential information.

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { decodeMultiSelectValue, GemButton, GStructuralField } from "@gemsforge/ui-tamagui";
 import type { TamaguiElement } from "tamagui";
-import { useLocation, useOutletContext, useParams } from "react-router-dom";
+import { useLocation, useOutletContext } from "react-router-dom";
 import {
   useSchemaPageRecordQuery,
   useSchemaPageRecordsQuery,
@@ -75,9 +75,9 @@ function schemaRecords(data: SchemaPageRecords | undefined): SchemaRecord[] {
   }));
 }
 
-export function WireframeSchemaPage() {
+/** The screen for a table without its own Console screen, at `/v/:viewId` or its old `/schema/:tableName`. */
+export function WireframeSchemaPage({ tableName }: { tableName: string }) {
   const { onSuccess } = useOutletContext<{ onSuccess: (message: string) => void }>();
-  const { tableName = "" } = useParams();
   const [deletePreviewOpen, setDeletePreviewOpen] = useState(false);
   const deleteTableButtonRef = useRef<TamaguiElement>(null);
   const location = useLocation();

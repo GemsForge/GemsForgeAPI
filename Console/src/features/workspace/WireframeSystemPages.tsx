@@ -52,7 +52,7 @@ export function WireframeSystemPage({
   showCount?: boolean;
   activeCollection?: string;
 }) {
-  useAppShell({ recordCount: 0, activeCollection });
+  useAppShell({ title, recordCount: 0, activeCollection });
 
   return (
     <WireframePageView
