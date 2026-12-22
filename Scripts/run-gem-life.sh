@@ -124,7 +124,8 @@ stop_port_listener() {
   listener_pid="$(lsof -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null || true)"
   for listener_pid in $listener_pid; do
     if [[ "$listener_pid" =~ ^[1-9][0-9]*$ ]]; then
-      stop_process "$listener_pid"
+      # A listener found by port may belong to another process. Never force it to stop.
+      kill "$listener_pid" 2>/dev/null || true
     fi
   done
 }
