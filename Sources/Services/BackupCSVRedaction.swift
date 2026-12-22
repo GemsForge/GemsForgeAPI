@@ -24,17 +24,30 @@ enum BackupCSVRedaction {
         "securitycode", "noncehash", "password", "passphrase",
     ]
     private static let maskedPhrases = ["accountnumber", "cardnumber", "routingnumber", "socialsecurity"]
+    private static let numberedWords: Set<String> = ["account", "acct", "card", "routing"]
+    private static let numberWords: Set<String> = ["number", "num", "no", "nr"]
+    /// The last word of a field that names what the value beside it is, as in `ColumnName` or `key`.
+    private static let describingWords: Set<String> = ["name", "key", "id", "label", "column", "field"]
     private static let maskedWords: Set<String> = ["iban", "ssn"]
 
     static func rule(for name: String) -> Rule {
-        let words = Self.words(in: name)
+        let words = Self.words(in: name.replacingOccurrences(of: "#", with: " number "))
         let joined = words.joined()
         if harmlessNames.contains(joined) { return .keep }
-        if joined == "pin" || !secretWords.isDisjoint(with: words) || secretPhrases.contains(where: joined.contains) {
+        if words.last == "pin" || joined.hasSuffix("pincode") || joined.hasSuffix("pinnumber") || !secretWords.isDisjoint(with: words) || secretPhrases.contains(where: joined.contains) {
             return .withhold
         }
         if !maskedWords.isDisjoint(with: words) || maskedPhrases.contains(where: joined.contains) { return .mask }
+        // `AcctNumber`, `Account No` and `Card #`, but not `AccountNotes`.
+        if zip(words, words.dropFirst()).contains(where: { numberedWords.contains($0) && numberWords.contains($1) }) { return .mask }
         return .keep
+    }
+
+    /// The rule for a value stored beside the name of what it is, such as a saved filter's
+    /// `ColumnName` and `Value`, or `{"name": "accountNumber", "value": "…"}` in JSON.
+    static func ruleForValue(describedBy fields: [(name: String, text: String)]) -> Rule {
+        fields.filter { words(in: $0.name).last.map(describingWords.contains) == true }
+            .map { rule(for: $0.text) }.first { $0 != .keep } ?? .keep
     }
 
     static func apply(_ rule: Rule, to value: String) -> String {
@@ -63,12 +76,13 @@ enum BackupCSVRedaction {
         if let array = json as? [Any] {
             return array.map { redact($0, changed: &changed) }
         }
+        if let text = json as? String {
+            let redacted = redactingJSON(text)
+            if redacted != text { changed = true }
+            return redacted
+        }
         guard let object = json as? [String: Any] else { return json }
-        // A property list stores the name beside the value: {"name": "accountNumber", "value": "…"}.
-        let describedRule = ["name", "key", "id", "label", "column", "field"]
-            .compactMap { object[$0] as? String }
-            .map(rule(for:))
-            .first { $0 != .keep } ?? .keep
+        let describedRule = ruleForValue(describedBy: object.compactMap { key, value in (value as? String).map { (key, $0) } })
         var result: [String: Any] = [:]
         for (key, value) in object {
             let ownRule = rule(for: key)

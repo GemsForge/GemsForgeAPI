@@ -35,14 +35,22 @@ struct BackupCSVExporter: Sendable {
 
     private func export(table: String, to url: URL) async throws -> Int {
         let quoted = Self.quoteIdentifier(table)
-        let columns = try await connection.query("PRAGMA table_info(\(quoted))", []).map { row in
-            Column(name: row.column("name")?.string ?? "", declaredType: row.column("type")?.string ?? "")
-        }
+        // table_xinfo also lists generated columns, which table_info leaves out; 1 marks a virtual table's hidden ones.
+        let columns = try await connection.query("PRAGMA table_xinfo(\(quoted))", [])
+            .filter { $0.column("hidden")?.integer != 1 }
+            .map { Column(name: $0.column("name")?.string ?? "", declaredType: $0.column("type")?.string ?? "") }
+        let selection = columns.map { Self.quoteIdentifier($0.name) }.joined(separator: ", ")
+        let valueIndex = columns.firstIndex { $0.name.lowercased() == "value" }
         let writer = try CSVFileWriter(url: url)
-        writer.write(columns.map { Self.field($0.name) })
-        try await connection.query("SELECT * FROM \(quoted)", []) { row in
-            // SELECT * returns columns in table_info order, so position is enough.
-            writer.write(zip(columns, row.columns).map { column, cell in Self.field(column.text(for: cell.data)) })
+        writer.write(columns.map { Self.field(Self.withoutFormula($0.name)) })
+        try await connection.query("SELECT \(selection) FROM \(quoted)", []) { row in
+            let cells = row.columns.map(\.data)
+            var values = zip(columns, cells).map { $0.text(for: $1) }
+            if let valueIndex, columns[valueIndex].rule == .keep {
+                let described = zip(columns, cells).compactMap { column, cell in cell.string.map { (name: column.name, text: $0) } }
+                values[valueIndex] = BackupCSVRedaction.apply(BackupCSVRedaction.ruleForValue(describedBy: described), to: values[valueIndex])
+            }
+            writer.write(values.map(Self.field))
         }.get()
         try writer.close()
         return writer.lineCount - 1
@@ -77,8 +85,8 @@ struct BackupCSVExporter: Sendable {
     }
 
     static func timestamp(_ seconds: Double) -> String {
-        // 1973 to 9999. Smaller numbers, such as a year or a day count, aren't Unix seconds.
-        guard (100_000_000..<253_402_300_800).contains(seconds) else { return String(seconds) }
+        // Numbers near zero, such as a year or a day count, aren't Unix seconds, so they stay as they are.
+        guard (100_000_000..<253_402_300_800).contains(abs(seconds)) else { return String(seconds) }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(secondsFromGMT: 0)

@@ -68,11 +68,19 @@ extension LiveDatabaseBackupService {
     func createExport(
         using database: any Database, options: BackupExportOptions, logger: Logger, now: Date = Date()
     ) async throws -> DatabaseBackupExportResult {
+        try validateConfiguration()
+        return try await BackupFolderStore(directory: configuration.destinationDirectory, environment: options.environment).withLock {
+            try await createLockedExport(using: database, options: options, logger: logger, now: now)
+        }
+    }
+
+    private func createLockedExport(
+        using database: any Database, options: BackupExportOptions, logger: Logger, now: Date
+    ) async throws -> DatabaseBackupExportResult {
         guard let live = database as? any SQLiteDatabase else { throw LiveDatabaseBackupError.sqliteDatabaseRequired }
         let store = BackupFolderStore(directory: configuration.destinationDirectory, environment: options.environment)
         let folderName = BackupFolderStore.newFolderName(environment: options.environment, at: now)
 
-        try validateConfiguration()
         try await store.create(folderName: folderName) { partial in
             let snapshot = try await verifiedSnapshot(of: live, database: database, in: partial)
             let csvDirectory = partial.appendingPathComponent("csv")

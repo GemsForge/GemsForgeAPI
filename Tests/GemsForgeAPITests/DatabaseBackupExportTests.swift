@@ -116,14 +116,22 @@ final class DatabaseBackupExportTests: XCTestCase {
                 hubID: "hub-a", tableName: "Services", recordID: "9", title: "Bank",
                 snapshot: #"{"accountNumber":"999988887777","id":"9","fields":[{"name":"accountNumber","value":"555566667777"}]}"#
             ).save(on: app.db)
+            // A saved view filter keeps the column's name and the value in separate columns.
+            try await run(#"CREATE TABLE "Filters" ("ID" TEXT PRIMARY KEY, "ColumnName" TEXT, "Value" TEXT)"#, on: app)
+            try await run(#"INSERT INTO "Filters" VALUES ('1', 'AccountNumber', '444455556666'), ('2', 'Title', 'Rose')"#, on: app)
+            // A generated column must not shift the rules onto the wrong column.
+            try await run(#"CREATE TABLE "Derived" ("ID" TEXT, "Copy" TEXT GENERATED ALWAYS AS ("ID") VIRTUAL, "WifiPassword" TEXT, "Note" TEXT, "=1+1" TEXT)"#, on: app)
+            try await run(#"INSERT INTO "Derived" ("ID", "WifiPassword", "Note") VALUES ('1', 'synthetic-derived', '{"inner":"{\"password\":\"synthetic-nested\"}"}')"#, on: app)
             let result = try await export(app)
+            XCTAssertEqual(try csv("Filters", in: result), "ID,ColumnName,Value\r\n1,AccountNumber,••••6666\r\n2,Title,Rose\r\n")
+            XCTAssertTrue(try csv("Derived", in: result).hasPrefix("ID,Copy,WifiPassword,Note,'=1+1\r\n1,1,[withheld],"))
 
             var everything = ""
             for file in try FileManager.default.contentsOfDirectory(atPath: folder(result).appendingPathComponent("csv").path) {
                 everything += try String(contentsOf: folder(result).appendingPathComponent("csv/\(file)"), encoding: .utf8)
             }
             let hashes = [AuthenticationSessionService.sha256Hex(token), AuthenticationSessionService.sha256Hex("notebook-session-account-a")]
-            for secret in hashes + [token, "synthetic-pass", "synthetic-key", "000011112222", "999988887777", "555566667777"] {
+            for secret in hashes + ["444455556666", "synthetic-nested", "synthetic-derived"] + [token, "synthetic-pass", "synthetic-key", "000011112222", "999988887777", "555566667777"] {
                 XCTAssertFalse(everything.contains(secret), secret)
             }
             XCTAssertTrue(try csv("ClientTokens", in: result).contains(BackupCSVRedaction.withheld))
@@ -133,15 +141,18 @@ final class DatabaseBackupExportTests: XCTestCase {
     }
 
     func testRulesHideTheBuiltInSecretColumnsAndKeepOrdinaryOnes() {
-        for name in ["TokenHash", "NonceHash", "ShareTokenHash", "api_key", "APIKey", "Client Secret", "PIN", "password", "wifipassword"] {
+        for name in ["TokenHash", "NonceHash", "ShareTokenHash", "api_key", "APIKey", "Client Secret", "PIN", "CardPIN", "PIN Code", "password", "wifipassword"] {
             XCTAssertEqual(BackupCSVRedaction.rule(for: name), .withhold, name)
         }
-        for name in ["AccountNumber", "account number", "CardNumber", "IBAN"] {
+        for name in ["AccountNumber", "account number", "CardNumber", "IBAN", "AcctNumber", "AccountNo", "Account #", "Card No."] {
             XCTAssertEqual(BackupCSVRedaction.rule(for: name), .mask, name)
         }
-        for name in ["HueToken", "Credential", "CredentialID", "PinID", "Key", "ServiceKey", "Shipping", "Title", "AccountID", "SortKey"] {
+        for name in ["HueToken", "Credential", "CredentialID", "PinID", "Key", "ServiceKey", "Shipping", "Title", "AccountID", "SortKey", "AccountNotes", "Pinned", "HouseNumber"] {
             XCTAssertEqual(BackupCSVRedaction.rule(for: name), .keep, name)
         }
+        XCTAssertFalse(BackupCSVRedaction.redactingJSON(#"{"columnName":"AccountNumber","value":"000011112222"}"#).contains("00001111"))
+        XCTAssertEqual(BackupCSVExporter.timestamp(-315_619_200), "1960-01-01 00:00:00")
+        XCTAssertEqual(BackupCSVExporter.timestamp(1998), "1998.0")
         let plain = #"{ "b" : 1, "a" : "x" }"#
         XCTAssertEqual(BackupCSVRedaction.redactingJSON(plain), plain)
         XCTAssertEqual(BackupCSVRedaction.redactingJSON("[not json"), "[not json")
@@ -174,10 +185,20 @@ final class DatabaseBackupExportTests: XCTestCase {
                  migrationBackup, other.lastPathComponent, link.lastPathComponent]
             )
 
-            // Even keeping one, and even when the clock ran backwards, the new backup stays.
+            // If the clock ran backwards, the new backup stays and so do the newer ones.
             let early = try await export(app, keep: 1, now: start.addingTimeInterval(-86_400))
             XCTAssertTrue(files.fileExists(atPath: folder(early).path))
-            XCTAssertEqual(early.prunedCount, 2)
+            XCTAssertEqual(early.prunedCount, 0)
+
+            // An edit that keeps the file's size still counts as the owner's change.
+            let edited = folder(made[3]).appendingPathComponent("csv/Accounts.csv")
+            var bytes = try Data(contentsOf: edited)
+            bytes[bytes.count - 1] ^= 1
+            try bytes.write(to: edited)
+            let final = try await export(app, keep: 1, now: start.addingTimeInterval(5 * 86_400))
+            XCTAssertEqual(final.prunedCount, 2)
+            XCTAssertTrue(files.fileExists(atPath: folder(made[3]).path))
+            XCTAssertFalse(files.fileExists(atPath: folder(last).path))
         }
     }
 
@@ -215,6 +236,20 @@ final class DatabaseBackupExportTests: XCTestCase {
             XCTFail("Expected the error")
         } catch is Stop {}
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: backups.path), [])
+    }
+
+    func testASecondBackupIsRefusedWhileOneRuns() async throws {
+        try await withDatabase { [self] app in
+            let store = BackupFolderStore(directory: backups, environment: .dev)
+            try await store.withLock {
+                do {
+                    _ = try await export(app)
+                    XCTFail("Expected the lock to refuse a second backup")
+                } catch LiveDatabaseBackupError.alreadyRunning {}
+            }
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: backups.path), [])
+            _ = try await export(app)
+        }
     }
 
     func testOptionsComeFromTheSelectedEnvironment() throws {

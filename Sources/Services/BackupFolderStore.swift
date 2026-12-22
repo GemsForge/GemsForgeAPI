@@ -75,17 +75,35 @@ struct BackupFolderStore: Sendable {
         }
     }
 
-    /// Removes verified backups past the newest `keep`, and never `current`, the one just made.
-    /// Anything this feature didn't write exactly as it stands now is left alone.
+    /// Runs `body` while holding this directory's lock, so the command, the button and the nightly
+    /// job can't back up or prune at the same time. The system frees the lock if the process dies.
+    func withLock<T: Sendable>(_ body: () async throws -> T) async throws -> T {
+        let descriptor = open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard descriptor >= 0 else { throw LiveDatabaseBackupError.destinationDirectoryMissing }
+        defer { close(descriptor) }
+        guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else { throw LiveDatabaseBackupError.alreadyRunning }
+        return try await body()
+    }
+
+    /// Removes verified backups past the newest `keep`, and never `current`, the one just made, or a
+    /// newer one. Anything this feature didn't write exactly as it stands now is left alone.
     func prune(keeping keep: Int, current: String) throws -> [String] {
         let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
-        let older = names.filter { $0 != current && isVerifiedBackup(named: $0) }.sorted(by: >)
+        let older = names.filter { $0 < current && isVerifiedBackup(named: $0) }.sorted(by: >)
         var removed: [String] = []
-        for name in older.dropFirst(max(keep, 1) - 1) {
+        for name in older.dropFirst(max(keep, 1) - 1) where hasOriginalContents(name) {
             try FileManager.default.removeItem(at: directory.appendingPathComponent(name))
             removed.append(name)
         }
         return removed
+    }
+
+    /// Compares every file's SHA-256, so a backup edited without changing its size isn't removed.
+    private func hasOriginalContents(_ name: String) -> Bool {
+        let folder = directory.appendingPathComponent(name)
+        return BackupManifest.read(from: folder)?.files.allSatisfy {
+            BootstrapLegacyDatabaseCommand.sha256(of: folder.appendingPathComponent($0.path)) == $0.sha256
+        } ?? false
     }
 
     /// True only for a real folder whose name, manifest and exact file list match what a backup wrote.

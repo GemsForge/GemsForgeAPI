@@ -57,6 +57,7 @@ enum LiveDatabaseBackupError: Error, CustomStringConvertible {
     case sqliteDatabaseRequired
     case backupFailed(String)
     case verificationFailed
+    case alreadyRunning
     case rowCountMismatch
     case exportFailed
     case offsiteDirectoryUnusable
@@ -76,6 +77,8 @@ enum LiveDatabaseBackupError: Error, CustomStringConvertible {
             return "The SQLite backup failed: \(reason)"
         case .verificationFailed:
             return "The backup file was not created as a readable, non-empty file."
+        case .alreadyRunning:
+            return "A backup is already running."
         case .rowCountMismatch:
             return "The snapshot's row counts did not match the live database. Try again when nothing else is writing to it."
         case .exportFailed:
