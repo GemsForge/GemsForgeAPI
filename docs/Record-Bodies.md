@@ -36,6 +36,12 @@ or **Keep mine**. Pasted images upload through the file service and are
 inserted as Markdown references. File metadata referenced by a saved image
 cannot be deleted until the body reference is removed.
 
+Trash accepts records from Addresses, Education, Employment, Transactions,
+Services, Gem Hues, Home Inventory and any table the owner created. Schema pages
+report this as `supportsTrash`, and the Console hides **Move record to Trash**
+where it is false. Permanently deleting a record that others still reference
+returns 409 and removes nothing.
+
 Trash snapshots include body Markdown and revision. Restore reinstates that
 content and advances the revision; permanent deletion removes the body in the
 same transaction. Table-sidecar cleanup is exposed by

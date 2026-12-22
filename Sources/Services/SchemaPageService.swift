@@ -6,6 +6,15 @@ struct SchemaPageTableResponse: Content, Sendable {
     let name: String
     let columns: [LiveSchemaColumnResponse]
     let supportsServerQuery: Bool
+    /// Whether this table's records can be moved to Trash.
+    let supportsTrash: Bool
+
+    init(_ table: LiveSchemaTableResponse) {
+        name = table.name
+        columns = table.columns
+        supportsServerQuery = !HubOwnedCustomTablePolicy.liveRecordTables.contains(table.name)
+        supportsTrash = HubOwnedCustomTablePolicy.supportsTrash(table)
+    }
 }
 
 struct SchemaPageTablesResponse: Content, Sendable {
@@ -69,9 +78,9 @@ struct SchemaPageService: Sendable {
             .filter(\.$hubID == hubID).all().map(\.tableName))
         return SchemaPageTablesResponse(
             tables: eligibleTables.filter { registeredTables.contains($0.name) }
-                .map { SchemaPageTableResponse(name: $0.name, columns: $0.columns, supportsServerQuery: !HubOwnedCustomTablePolicy.liveRecordTables.contains($0.name)) },
+                .map(SchemaPageTableResponse.init),
             availableTables: eligibleTables.filter { !registeredTables.contains($0.name) }
-                .map { SchemaPageTableResponse(name: $0.name, columns: $0.columns, supportsServerQuery: !HubOwnedCustomTablePolicy.liveRecordTables.contains($0.name)) }
+                .map(SchemaPageTableResponse.init)
         )
     }
 
@@ -82,7 +91,7 @@ struct SchemaPageService: Sendable {
             throw SchemaPageError.tableUnavailable
         }
         try await registerPageIfNeeded(tableName: tableName)
-        return SchemaPageTableResponse(name: table.name, columns: table.columns, supportsServerQuery: !HubOwnedCustomTablePolicy.liveRecordTables.contains(table.name))
+        return SchemaPageTableResponse(table)
     }
 
     private func registerPageIfNeeded(tableName: String) async throws {
@@ -154,7 +163,7 @@ struct SchemaPageService: Sendable {
             return SensitiveFieldMask.maskRow(values, table: schemaTable.name)
         }
         return SchemaPageRecordsResponse(
-            table: SchemaPageTableResponse(name: schemaTable.name, columns: schemaTable.columns, supportsServerQuery: !HubOwnedCustomTablePolicy.liveRecordTables.contains(schemaTable.name)),
+            table: SchemaPageTableResponse(schemaTable),
             rows: rows,
             totalCount: totalCount,
             limit: limit,
@@ -203,7 +212,7 @@ struct SchemaPageService: Sendable {
         var values: [String: String?] = [:]
         for column in table.columns { values[column.name] = try row.decode(column: column.name, as: String?.self) }
         values = SensitiveFieldMask.maskRow(values, table: table.name)
-        return SchemaPageRecordResponse(table: SchemaPageTableResponse(name: table.name, columns: table.columns, supportsServerQuery: !HubOwnedCustomTablePolicy.liveRecordTables.contains(table.name)), row: values)
+        return SchemaPageRecordResponse(table: SchemaPageTableResponse(table), row: values)
     }
 
     /// Creates one row using the inspected table contract and assigns its Hub ownership on the server.

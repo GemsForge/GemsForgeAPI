@@ -360,6 +360,8 @@ export interface SchemaPageTable {
   name: string;
   columns: LiveSchemaColumn[];
   supportsServerQuery?: boolean;
+  /** Whether this table's records can be moved to Trash. */
+  supportsTrash?: boolean;
 }
 
 export interface SchemaPageTables {
