@@ -543,14 +543,21 @@ final class WorkspaceSchemaTests: XCTestCase {
     func testMoveKeepsAGeneratedNameTheOwnerChose() async throws {
         try await W.withProfileDatabase { app, sql in
             try await Self.registerTablesBeforeBuiltInTitles(on: app.db, sql)
-            let created = Date().addingTimeInterval(-3600)
+            // A rename can happen immediately after registration.
+            let created = Date().addingTimeInterval(-0.5)
             try await sql.raw(#"UPDATE "Tables" SET "CreatedAt" = \#(bind: created), "UpdatedAt" = \#(bind: created), "Title" = 'Expense Tracker' WHERE "PhysicalName" = 'Transactions'"#).run()
             let found = try await WorkspaceTable.query(on: app.db).filter(\.$physicalName == "Transactions").first()
             let transactions = try XCTUnwrap(found)
+            // An older saved view must not replace the owner's later registry title.
+            let view = TableView(hubID: "hub-a", tableName: "ExpenseTransaction", name: "Table", viewType: .table, isDefault: true,
+                                 workspaceState: #"{"title":"Spending","titleSavedAt":"2000-01-01T00:00:00Z"}"#)
+            try await view.save(on: app.db)
             // What `PATCH /tables/:id` does.
             transactions.title = "Transactions"
             try await transactions.save(on: app.db)
 
+            let preview = try await WorkspaceMoveService().run(on: app.db, dryRun: true)
+            XCTAssertEqual(preview.hubs.first?.tablesToRetitle.map(\.physicalName), ["Services"])
             let applied = try await WorkspaceMoveService().run(on: app.db, dryRun: false)
 
             XCTAssertEqual(applied.hubs.first?.tablesToRetitle.map(\.physicalName), ["Services"])

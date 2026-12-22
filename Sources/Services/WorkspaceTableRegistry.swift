@@ -91,6 +91,7 @@ struct WorkspaceTableRegistry: Sendable {
         for table in tables {
             let saved = presentation[table.physicalName] ?? SavedPresentation()
             let untouched = table.icon == nil && Self.isDefaultTitle(table.title, for: table.physicalName)
+                && (Self.builtInTitles[table.physicalName] == nil || !Self.isEdited(table))
             let copies = { (savedAt: Date?) -> Bool in
                 guard !untouched, let changedAt = table.updatedAt, let savedAt else { return true }
                 return savedAt > changedAt
@@ -227,11 +228,11 @@ struct WorkspaceTableRegistry: Sendable {
     }
 
     /// Whether the row was saved again after it was created. The registry doesn't record which
-    /// field changed, so a change of Space or area counts too. Creating a row sets both times a
-    /// moment apart, hence the one-second margin; a row with a time missing counts as unedited.
+    /// field changed, so a change of Space or area counts too. Fluent sets both times to the
+    /// same instant on creation. A row with a time missing counts as unedited.
     static func isEdited(_ table: WorkspaceTable) -> Bool {
         guard let createdAt = table.createdAt, let updatedAt = table.updatedAt else { return false }
-        return updatedAt.timeIntervalSince(createdAt) > 1
+        return updatedAt > createdAt
     }
 
     /// `HomeInventory` → "Home Inventory", `GemHueImages` → "Gem Hue Images".
