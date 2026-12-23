@@ -43,7 +43,8 @@ table needs no new route.
   through `api.ts`, and keeps each block's API ID and version. `workspace-shell.css` sets
   the editor's colours and sizes from the Gem Life tokens.
 - **Unsaved words:** if a page closes before its last change could be saved, the words
-  stay in memory and come back when the page is opened again, until the app is reloaded.
+  stay in memory and come back when the page is opened again, until the app is
+  reloaded. The browser asks before leaving while any are left.
 
 Hub-owned custom SQL tables with a stable primary key and text `HubID` column
 can be registered as `/schema/:tableName` Table Kit pages. New tables created

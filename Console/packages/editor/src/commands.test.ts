@@ -20,7 +20,10 @@ import {
 import { blocksToDoc, docToBlocks } from "./convert";
 import type { EditorBlock } from "./model";
 import { editorExtensions } from "./schema";
-import { unwrapListItems } from "./session";
+import { cleanPastedHTML } from "./session";
+
+// jsdom has no clipboard events, and ProseMirror makes one for each paste.
+globalThis.ClipboardEvent ??= class extends Event {} as typeof ClipboardEvent;
 
 let editor: Editor;
 afterEach(() => editor?.destroy());
@@ -347,11 +350,51 @@ describe("pasting", () => {
     open("p");
     at("empty-0");
     editor.commands.setContent(
-      unwrapListItems(
+      cleanPastedHTML(
         "<h1>Title</h1><ul><li><p>One</p><ol><li>Two</li></ol></li></ul><blockquote><p>Said</p></blockquote><p>End</p>",
       ),
     );
     editor.state.doc.check();
     expect(outline()).toBe("h Title\n* One\n  1 Two\n> Said\np End");
+  });
+
+  it("keeps only web and mail links, whatever hides the address", () => {
+    for (const href of [
+      " javascript:alert(1)",
+      "java\nscript:alert(1)",
+      "\u0001javascript:alert(1)",
+      "example.com/x",
+    ]) {
+      open("p");
+      at("empty-0");
+      const link = document.createElement("a");
+      link.setAttribute("href", href);
+      link.textContent = "words";
+      editor.view.pasteHTML(cleanPastedHTML(`<p>${link.outerHTML}</p>`));
+      expect(editor.view.dom.querySelector("a")).toBeNull();
+      editor.view.pasteHTML(`<p>${link.outerHTML}</p>`);
+      expect(editor.view.dom.querySelector("a")?.protocol).not.toBe("javascript:");
+      expect(editor.getText()).toContain("words");
+      editor.destroy();
+    }
+  });
+
+  it("cuts and pastes a block it can't write, with everything in it", () => {
+    editor = new Editor({
+      element: document.createElement("div"),
+      extensions: editorExtensions({ readFile: () => new Promise(() => undefined) }),
+      content: blocksToDoc([
+        { id: "v", parentID: null, kind: "View", content: {}, props: { filter: 1 }, extra: { viewID: "V1" } },
+        { id: "in", parentID: "v", kind: "Text", content: { text: "inside" }, props: {} },
+        { id: "z", parentID: null, kind: "Text", content: { text: "z" }, props: {} },
+      ]),
+    });
+    const before = blocks();
+    const { dom } = editor.view.serializeForClipboard(editor.state.doc.slice(0, editor.state.doc.firstChild!.nodeSize));
+    editor.view.dispatch(editor.state.tr.delete(0, editor.state.doc.firstChild!.nodeSize));
+    expect(outline()).toBe("p z");
+    editor.commands.focus("end");
+    editor.view.pasteHTML(cleanPastedHTML(dom.innerHTML));
+    expect(blocks().filter((block) => block.id !== "z" && block.content.text !== "")).toEqual(before.slice(0, 2));
   });
 });

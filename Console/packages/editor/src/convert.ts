@@ -1,5 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { childrenByParent, isKnownKind, newBlockID, safeLink, type EditorBlock, type KnownBlockKind } from "./model";
+import { applyStep } from "./sync";
 
 /** The editor's node for each block kind, and back. */
 export const nodeNames: Record<KnownBlockKind, string> = {
@@ -47,7 +48,8 @@ const propsToAttrs: Partial<Record<KnownBlockKind, (props: Record<string, unknow
     size: typeof size === "number" ? size : null,
   }),
 };
-const ownedProps = new Set(["level", "marker", "checked", "open", "icon", "fileId", "name", "size"]);
+const ownedProps = (kind: string | undefined) =>
+  Object.keys((kind && propsToAttrs[kind as KnownBlockKind]?.({})) || {});
 
 const inlineText = (nodes: readonly JSONContent[]) =>
   nodes.map((node) => (node.type === "hardBreak" ? "\n" : (node.text ?? ""))).join("");
@@ -85,6 +87,8 @@ function contentToInline(content: Record<string, unknown>): JSONContent[] | null
 
 function cleanMarks(nodes: readonly JSONContent[]): JSONContent[] {
   return nodes.map((node) => {
+    // Formatting across a line break marks the break too, which means nothing.
+    if (node.type === "hardBreak") return { type: "hardBreak" };
     const marks = (node.marks ?? []).flatMap((mark) => {
       if (mark.type !== "link") return [{ type: mark.type }];
       const href = safeLink(mark.attrs?.href);
@@ -102,6 +106,54 @@ function inlineToContent(nodes: readonly JSONContent[]): Record<string, unknown>
 
 function descendants(block: EditorBlock, groups: Map<string | null, EditorBlock[]>): EditorBlock[] {
   return (groups.get(block.id) ?? []).flatMap((child) => [child, ...descendants(child, groups)]);
+}
+
+/** Whether the editor can only show the block, with everything inside it, and not edit it. */
+const isLocked = (block: EditorBlock) => !isKnownKind(block.kind) || contentToInline(block.content) === null;
+
+/**
+ * This page's blocks for replacing a page saved elsewhere, without losing what the editor can't write:
+ * locked blocks take their saved version, and ones added elsewhere come along. `base` is the page both
+ * versions started from, so a locked block deleted here stays deleted.
+ */
+export function keepLockedBlocks(
+  mine: readonly EditorBlock[],
+  base: readonly EditorBlock[],
+  saved: readonly EditorBlock[],
+): EditorBlock[] {
+  const known = new Set(base.map((block) => block.id));
+  const groups = childrenByParent(saved);
+  let result = [...mine];
+  const visit = (parentID: string | null) => {
+    const siblings = groups.get(parentID) ?? [];
+    siblings.forEach((block, index) => {
+      if (!isLocked(block)) return visit(block.id);
+      const own = result.find((item) => item.id === block.id);
+      if (own ? !isLocked(own) : known.has(block.id)) return;
+      if (own) {
+        const inside = new Set(descendants(own, childrenByParent(result)).map((item) => item.id));
+        result = result
+          .filter((item) => !inside.has(item.id))
+          .map((item) => (item === own ? { ...block, parentID: own.parentID } : item));
+      } else {
+        const parent = result.find((item) => item.id === parentID && containerKinds.has(item.kind) && !isLocked(item));
+        const place = parent?.id ?? null;
+        const isBeside = (item: EditorBlock) => result.some(({ id, parentID: at }) => id === item.id && at === place);
+        const after = siblings.slice(0, index).filter(isBeside).at(-1);
+        const before = result.find((item) => item.parentID === place);
+        result = applyStep(result, {
+          type: "create",
+          block,
+          place: { parentID: place, ...(after ? { afterID: after.id } : before ? { beforeID: before.id } : {}) },
+        });
+      }
+      for (const child of descendants(block, groups))
+        if (!result.some((item) => item.id === child.id))
+          result = applyStep(result, { type: "create", block: child, place: { parentID: child.parentID } });
+    });
+  };
+  visit(null);
+  return result;
 }
 
 /** Turns a page's blocks into the editor's document. */
@@ -150,7 +202,8 @@ export function docToBlocks(doc: JSONContent, previous: ReadonlyMap<string, Edit
     const kind = kindOfNode.get(node.type ?? "");
     if (!kind) return;
     const old = previous.get(id);
-    const otherProps = Object.fromEntries(Object.entries(old?.props ?? {}).filter(([key]) => !ownedProps.has(key)));
+    const owned = new Set([...ownedProps(kind), ...ownedProps(old?.kind)]);
+    const otherProps = Object.fromEntries(Object.entries(old?.props ?? {}).filter(([key]) => !owned.has(key)));
     const otherContent = Object.fromEntries(
       Object.entries(old?.content ?? {}).filter(([key]) => key !== "text" && key !== "rich"),
     );

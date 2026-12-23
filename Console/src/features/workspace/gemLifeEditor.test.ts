@@ -44,6 +44,14 @@ async function save(saved: EditorBlock[], next: EditorBlock[]) {
   return current;
 }
 
+/** Saves a step whose answer gets lost, then the rest, as the editor does. */
+async function saveAfterLostAnswer(saved: EditorBlock[], next: EditorBlock[]) {
+  const [step] = saveSteps(saved, next);
+  await expect(adapter.apply(step)).rejects.toThrow("Cannot reach Gem Life.");
+  expect(await adapter.wasSaved!(step)).toBe(true);
+  return save(applyStep(saved, step), next);
+}
+
 beforeEach(() => {
   rows = [row("A"), row("B"), row("C", "A")];
   nextID = 1;
@@ -127,8 +135,7 @@ describe("pageEditorAdapter", () => {
       throw new APIError("Cannot reach Gem Life.", 0);
     });
     const next = [...saved, block("new")];
-    await expect(save(saved, next)).rejects.toThrow("Cannot reach Gem Life.");
-    await save(saved, next);
+    await saveAfterLostAnswer(saved, next);
     expect(rows.filter((item) => item.blockID.startsWith("S"))).toHaveLength(1);
     expect(saveSteps(await adapter.load(), next)).toEqual([]);
   });
@@ -142,8 +149,7 @@ describe("pageEditorAdapter", () => {
       throw new APIError("Cannot reach Gem Life.", 0);
     });
     const next = [saved[0], block("B", null, "Mine"), saved[2]];
-    await expect(save(saved, next)).rejects.toThrow("Cannot reach Gem Life.");
-    await save(saved, next);
+    await saveAfterLostAnswer(saved, next);
     expect(rows.find((item) => item.blockID === "B")!.content).toEqual({ text: "Mine" });
   });
 
@@ -158,5 +164,45 @@ describe("pageEditorAdapter", () => {
     adapter.keepDraft!([block("draft")]);
     expect(adapter.takeDraft!()).toEqual([block("draft")]);
     expect(adapter.takeDraft!()).toBeUndefined();
+  });
+
+  it("knows a delete went through when only its answer was lost, and makes the block again after an undo", async () => {
+    const saved = await adapter.load();
+    const remove = vi.mocked(api.deleteBlock);
+    const real = remove.getMockImplementation()!;
+    remove.mockImplementationOnce(async (...input) => {
+      await real(...input);
+      throw new APIError("Cannot reach Gem Life.", 0);
+    });
+    const step = { type: "delete", id: "A" } as const;
+    await expect(adapter.apply(step)).rejects.toThrow("Cannot reach Gem Life.");
+    expect(await adapter.wasSaved!(step)).toBe(true);
+    await save(applyStep(saved, step), saved);
+    expect(rows).toHaveLength(3);
+    expect(saveSteps(await adapter.load(), saved)).toEqual([]);
+  });
+
+  it("asks before leaving while a closed page has unsaved words", async () => {
+    const asks = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+    expect(asks()).toBe(false);
+    let finish = () => undefined as void;
+    const saving = new Promise<void>((resolve) => (finish = resolve));
+    adapter.whileSaving!(saving);
+    expect(asks()).toBe(true);
+    adapter.keepDraft!([block("draft")]);
+    finish();
+    await saving;
+    await Promise.resolve();
+    expect(asks()).toBe(true);
+    adapter.takeDraft!();
+    expect(asks()).toBe(false);
+  });
+
+  it("names a block that is too long to save", async () => {
+    await adapter.load();
+    vi.mocked(api.updateBlock).mockRejectedValueOnce(new APIError("Too large", 413));
+    await expect(
+      adapter.apply({ type: "update", id: "B", changes: { content: { text: "Long words" } } }),
+    ).rejects.toThrow("The block that starts “Long words” is too long.");
   });
 });

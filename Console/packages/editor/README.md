@@ -27,6 +27,7 @@ const adapter = createMemoryAdapter([
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | `load()`                 | Returns the page's blocks. Siblings are in order.                                                                          |
 | `apply(step)`            | Saves one step: `create`, `move`, `update` or `delete`. Throws `EditorConflictError` when the page changed somewhere else. |
+| `wasSaved(step)`         | Optional. Asked before the next save after a step failed: was it saved, with only the answer lost?                         |
 | `upload(file, kind)`     | Stores a file and returns its ID, name and size.                                                                           |
 | `readFile(fileID)`       | Returns the file's bytes, for images and downloads.                                                                        |
 | `keepDraft`, `takeDraft` | Optional. Holds words that couldn't be saved when the page closed.                                                         |
@@ -61,7 +62,7 @@ const adapter = createMemoryAdapter([
 
 ## Rules
 
-- **Unknown kinds:** a block kind this version doesn't know is shown as a labelled box. It can be moved or deleted, and saving never changes it.
+- **Unknown kinds:** a block kind this version doesn't know is shown as a labelled box. It can be moved, cut, pasted or deleted, and saving never changes it, even with **Keep mine**. Pasted in another window, it arrives as plain words.
 - **Unknown settings:** extra keys in `content` and `props`, and everything in `extra`, are handed back as they came.
 - **Nesting:** list items, to-dos, quotes, toggles and callouts hold other blocks. A block saved inside any other kind is shown right after it, and is saved there on the next edit.
 - **Links:** only `http`, `https` and `mailto`.

@@ -108,4 +108,30 @@ describe("BlockEditor", () => {
     unmount();
     await waitFor(() => expect(adapter.blocks()[1]).toMatchObject({ kind: "Image", props: { name: "bean.png" } }));
   });
+
+  it("loads a page again when coming back to it", async () => {
+    const first = createMemoryAdapter([block("old")]);
+    const second = createMemoryAdapter();
+    second.load = () => new Promise(() => {});
+    const { rerender } = render(<BlockEditor adapter={first} label="Page content" />);
+    await screen.findByRole("textbox");
+    rerender(<BlockEditor adapter={second} label="Page content" />);
+    await first.apply({ type: "update", id: "old", changes: { content: { text: "newer" } } });
+    rerender(<BlockEditor adapter={first} label="Page content" />);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect((await screen.findByRole("textbox")).textContent).toBe("newer");
+  });
+
+  it("keeps a view added elsewhere when this page's words are kept", async () => {
+    const { adapter, page } = await open([block("a", "Todo", { checked: false })]);
+    const apply = adapter.apply;
+    vi.spyOn(adapter, "apply").mockRejectedValueOnce(new EditorConflictError());
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.blur(page);
+    const keep = await screen.findByRole("button", { name: "Keep mine" });
+    await apply({ type: "create", block: block("v", "View"), place: { parentID: null, afterID: "a" } });
+    fireEvent.click(keep);
+    await waitFor(() => expect(adapter.blocks()).toEqual([block("a", "Todo", { checked: true }), block("v", "View")]));
+    expect(page.textContent).toContain("View block, kept as it is");
+  });
 });

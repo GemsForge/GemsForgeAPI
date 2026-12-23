@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { getSchema } from "@tiptap/core";
-import { blocksToDoc, docToBlocks } from "./convert";
+import { Editor, getSchema } from "@tiptap/core";
+import { blocksToDoc, docToBlocks, keepLockedBlocks } from "./convert";
 import { blockKinds, safeLink, type EditorBlock } from "./model";
 import { editorExtensions } from "./schema";
 
@@ -112,5 +112,72 @@ describe("safeLink", () => {
   it("accepts web and mail links", () => {
     expect(safeLink("https://example.com/a")).toBe("https://example.com/a");
     expect(safeLink("mailto:a@example.com")).toBe("mailto:a@example.com");
+  });
+
+  describe("line breaks and settings", () => {
+    const page = (block: EditorBlock) =>
+      new Editor({
+        extensions: editorExtensions({ readFile: () => Promise.reject(new Error()) }),
+        content: blocksToDoc([block]),
+      });
+
+    it("keeps a line break that was formatted with the words around it", () => {
+      const editor = page({ id: "a", parentID: null, kind: "Text", content: { text: "one\ntwo" }, props: {} });
+      editor.commands.selectAll();
+      editor.commands.toggleBold();
+      const [saved] = docToBlocks(editor.getJSON());
+      expect(saved.content.text).toBe("one\ntwo");
+      expect(blocksToDoc([saved]).content![0].type).toBe("paragraph");
+      expect(docToBlocks(blocksToDoc([saved]))).toEqual([saved]);
+      editor.destroy();
+    });
+
+    it("drops only the settings of the block's own kinds", () => {
+      const old: EditorBlock = {
+        id: "a",
+        parentID: null,
+        kind: "Heading",
+        content: { text: "x" },
+        props: { level: 2, size: 2, name: "n", grid: 1 },
+      };
+      const doc = blocksToDoc([{ ...old, kind: "Text" }]);
+      expect(docToBlocks(doc, new Map([["a", old]]))[0].props).toEqual({ size: 2, name: "n", grid: 1 });
+    });
+  });
+
+  describe("keepLockedBlocks", () => {
+    const block = (id: string, kind = "Text", parentID: string | null = null, props = {}): EditorBlock => ({
+      id,
+      parentID,
+      kind,
+      content: { text: id },
+      props,
+    });
+
+    it("takes the saved version of a block it can't write, and brings along a new one", () => {
+      const base = [block("a"), block("v", "View"), block("t", "Toggle")];
+      const mine = [block("t", "Toggle"), block("v", "View"), block("a", "Quote")];
+      const saved = [
+        block("a", "Todo"),
+        block("w", "View"),
+        block("in", "Text", "w"),
+        block("v", "View", null, { filter: 1 }),
+        block("t", "Toggle"),
+        block("x", "View", "t"),
+      ];
+      expect(keepLockedBlocks(mine, base, saved)).toEqual([
+        block("t", "Toggle"),
+        block("x", "View", "t"),
+        block("v", "View", null, { filter: 1 }),
+        block("a", "Quote"),
+        block("w", "View"),
+        block("in", "Text", "w"),
+      ]);
+    });
+
+    it("leaves out a block that was deleted here", () => {
+      const base = [block("a"), block("v", "View")];
+      expect(keepLockedBlocks([block("a")], base, base)).toEqual([block("a")]);
+    });
   });
 });

@@ -409,6 +409,9 @@ const File = Node.create<FileOptions>({
   },
 });
 
+/** The locked blocks shown since the app opened, so one that is cut or copied can be pasted whole. */
+const shownLocked = new Map<string, Record<string, unknown>>();
+
 /** A block from a newer or different app. It is shown, can be moved or deleted, and is never changed. */
 const UnknownBlock = Node.create({
   name: "unknownBlock",
@@ -419,8 +422,16 @@ const UnknownBlock = Node.create({
     kind: { default: "", rendered: false },
     blocks: { default: [], rendered: false },
   }),
-  // No parse rule: a copy pasted from HTML could not bring the block's data with it.
+  // The copied HTML only names the block; one from another window arrives as plain words.
+  parseHTML: () => [
+    {
+      tag: 'div[data-kind="Unknown"]',
+      getAttrs: (element) => shownLocked.get(element.getAttribute("data-id") ?? "") ?? false,
+    },
+  ],
   renderHTML: ({ node, HTMLAttributes }) => {
+    const { id, kind, blocks } = node.attrs;
+    if (id) shownLocked.set(String(id), { kind, blocks });
     const [first] = node.attrs.blocks as { content?: { text?: unknown } }[];
     const text = typeof first?.content?.text === "string" ? first.content.text : "";
     return [
@@ -500,8 +511,11 @@ export function editorExtensions(files: FileOptions) {
         autolink: true,
         defaultProtocol: "https",
         HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" },
-        // An address without a scheme gets https; any scheme but these is refused.
-        isAllowedUri: (url) => /^(https?:\/\/|mailto:)/i.test(url) || !/^([a-z][a-z0-9+.-]*:|[/\\#?])/i.test(url),
+        // An address typed without a scheme gets https. Any scheme but these is refused, and so are the
+        // spaces and control characters that can hide one.
+        isAllowedUri: (url) =>
+          !/[^!-\uffff]/.test(url) &&
+          (/^(https?:\/\/|mailto:)/i.test(url) || !/^([a-z][a-z0-9+.-]*:|[/\\#?])/i.test(url)),
       },
     }),
     Paragraph,

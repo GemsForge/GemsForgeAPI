@@ -58,6 +58,8 @@ export function BlockEditor({ adapter, label }: BlockEditorProps) {
     );
     return () => {
       cancelled = true;
+      // Coming back to this page must load it again: these blocks are old by then.
+      setPage(null);
     };
   }, [adapter, attempt]);
 
@@ -249,8 +251,8 @@ function LoadedPage({ adapter, label, blocks }: BlockEditorProps & { blocks: Edi
         {status.state === "conflict" ? (
           <div className="block-editor-notice" role="alert">
             <p>
-              This page has a different saved version, so your changes aren't saved yet. Keep mine replaces the whole
-              saved page with what you see here.
+              This page has a different saved version, so your changes aren't saved yet. Keep mine replaces the saved
+              text with what you see here.
             </p>
             <button type="button" disabled={choosing} onClick={() => void chooseVersion("saved")}>
               Use saved

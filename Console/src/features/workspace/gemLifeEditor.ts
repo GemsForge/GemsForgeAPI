@@ -9,6 +9,23 @@ import {
 } from "@gemsforge/editor";
 import { api, APIError, type WorkspaceBlock, type WorkspaceBlockWrite } from "../../api";
 
+/** Pages closed with words that aren't saved yet. Leaving the app then asks first. */
+const unsavedPages = new Set<object>();
+const askBeforeLeaving = (event: BeforeUnloadEvent) => event.preventDefault();
+
+function markUnsaved(page: object, unsaved: boolean) {
+  if (unsaved) unsavedPages.add(page);
+  else unsavedPages.delete(page);
+  if (unsavedPages.size > 0) window.addEventListener("beforeunload", askBeforeLeaving);
+  else window.removeEventListener("beforeunload", askBeforeLeaving);
+}
+
+/** The start of a block's words, to name it in a message. */
+const opening = (content: Record<string, unknown> | undefined) =>
+  String(content?.text ?? "")
+    .trim()
+    .slice(0, 40);
+
 /**
  * Connects the block editor to a Gem Life page. The API names each new block itself, so this keeps
  * the editor's ID beside the API's, along with the version every change must name.
@@ -45,17 +62,25 @@ class PageEditorAdapter implements EditorAdapter {
   }
 
   async apply(step: SaveStep) {
-    if (this.unanswered) this.adoptUnanswered(await api.listPageBlocks(this.pageID));
     try {
       await this.send(step);
     } catch (error) {
       if (!(error instanceof APIError)) throw error;
-      if (error.status === 0) this.unanswered = step;
+      if (error.status === 0 || error.status >= 500) this.unanswered = step;
+      if (error.status === 413 && step.type !== "move" && step.type !== "delete") {
+        const { content } = step.type === "create" ? step.block : step.changes;
+        throw new Error(`The block that starts “${opening(content)}” is too long. Split it into smaller blocks.`);
+      }
       if (error.status === 409 || error.status === 404) throw new EditorConflictError();
       if (error.status === 422 && "place" in step && !(await this.placeExists(step.place)))
         throw new EditorConflictError();
       throw error;
     }
+  }
+
+  async wasSaved(step: SaveStep) {
+    if (this.unanswered !== step) return false;
+    return this.adoptUnanswered(await api.listPageBlocks(this.pageID));
   }
 
   async upload(file: File, kind: "Image" | "File") {
@@ -69,21 +94,30 @@ class PageEditorAdapter implements EditorAdapter {
 
   keepDraft(blocks: EditorBlock[]) {
     this.draft = blocks;
+    markUnsaved(this, true);
   }
 
   takeDraft() {
     const { draft } = this;
     this.draft = undefined;
+    markUnsaved(this, false);
     return draft;
   }
 
   whileSaving(saving: Promise<void>) {
     this.saving = saving;
+    markUnsaved(this, true);
+    void saving.finally(() => markUnsaved(this, this.draft !== undefined));
   }
 
   private remember(editorID: string, row: WorkspaceBlock) {
     this.serverIDs.set(editorID, row.blockID);
     this.versions.set(editorID, row.version);
+  }
+
+  private forget(editorID: string) {
+    this.versions.delete(editorID);
+    this.serverIDs.delete(editorID);
   }
 
   private serverID(editorID: string) {
@@ -137,11 +171,7 @@ class PageEditorAdapter implements EditorAdapter {
     if (found.some((row) => known.get(row.blockID) !== row.version)) throw new EditorConflictError();
     const block = found.find((row) => row.blockID === this.serverID(id));
     if (block) await api.deleteBlock(block.blockID, block.version);
-    for (const editorID of [...this.versions.keys()])
-      if (going.has(this.serverID(editorID))) {
-        this.versions.delete(editorID);
-        this.serverIDs.delete(editorID);
-      }
+    for (const editorID of [...this.versions.keys()]) if (going.has(this.serverID(editorID))) this.forget(editorID);
   }
 
   private async placeExists({ parentID, afterID, beforeID }: Placement) {
@@ -156,10 +186,16 @@ class PageEditorAdapter implements EditorAdapter {
   }
 
   /** After a lost answer, finds out from the saved page whether the step was saved, so it isn't done twice. */
-  private adoptUnanswered(rows: WorkspaceBlock[]) {
+  private adoptUnanswered(rows: WorkspaceBlock[]): boolean {
     const step = this.unanswered;
     this.unanswered = undefined;
-    if (!step || step.type === "delete") return;
+    if (!step) return false;
+    if (step.type === "delete") {
+      const left = new Set(rows.map((row) => row.blockID));
+      if (left.has(this.serverID(step.id))) return false;
+      for (const id of [...this.versions.keys()]) if (!left.has(this.serverID(id))) this.forget(id);
+      return true;
+    }
     const sent = this.write(step);
     const matches = (row: WorkspaceBlock) =>
       (sent.kind === undefined || sent.kind === row.kind) &&
@@ -170,11 +206,13 @@ class PageEditorAdapter implements EditorAdapter {
       const known = new Set([...this.versions.keys()].map((id) => this.serverID(id)));
       const row = rows.find((item) => !known.has(item.blockID) && matches(item));
       if (row) this.remember(step.block.id, row);
-      return;
+      return row !== undefined;
     }
     const id = step.type === "create" ? step.block.id : step.id;
     const row = rows.find((item) => item.blockID === this.serverID(id));
-    if (row && row.version === (this.versions.get(id) ?? 0) + 1 && matches(row)) this.remember(id, row);
+    if (!row || row.version !== (this.versions.get(id) ?? 0) + 1 || !matches(row)) return false;
+    this.remember(id, row);
+    return true;
   }
 }
 

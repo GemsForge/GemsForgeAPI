@@ -96,4 +96,21 @@ describe("BlockSaver", () => {
     expect(adapter.whileSaving).toHaveBeenCalledOnce();
     expect(adapter.keepDraft).toHaveBeenCalledWith([block("a", "last")]);
   });
+
+  it("finds out whether a step was saved before it reports the page as saved", async () => {
+    const { adapter, edit, saver } = setUp([block("a"), block("b")]);
+    const apply = adapter.apply;
+    vi.spyOn(adapter, "apply").mockImplementationOnce(async (step) => {
+      await apply(step);
+      throw new Error("No answer");
+    });
+    adapter.wasSaved = vi.fn().mockResolvedValue(true);
+    edit([block("a")]);
+    await saver.flush();
+    edit([block("a"), block("b")]);
+    await saver.flush();
+    expect(adapter.wasSaved).toHaveBeenCalledWith({ type: "delete", id: "b" });
+    expect(adapter.blocks()).toEqual([block("a"), block("b")]);
+    expect(saver.status.state).toBe("saved");
+  });
 });

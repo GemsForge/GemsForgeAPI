@@ -10,8 +10,8 @@ import {
   type BlockCommand,
   type DropSide,
 } from "./commands";
-import { blocksToDoc, docToBlocks } from "./convert";
-import type { EditorBlock } from "./model";
+import { blocksToDoc, docToBlocks, keepLockedBlocks } from "./convert";
+import { safeLink, stableJSON, type EditorBlock } from "./model";
 import { BlockSaver, type SaveStatus } from "./saver";
 import { editorExtensions } from "./schema";
 
@@ -52,9 +52,17 @@ function slashQuery(editor: Editor): Omit<SlashState, "left" | "top"> | null {
   return match ? { from: $from.pos - match[1].length - 1, to: $from.pos, query: match[1] } : null;
 }
 
-/** Word processors put a paragraph inside each list item; its words belong to the item itself. */
-export function unwrapListItems(html: string): string {
+/**
+ * Word processors put a paragraph inside each list item; its words belong to the item itself. A link that
+ * could not be saved becomes plain words.
+ */
+export function cleanPastedHTML(html: string): string {
   const page = new DOMParser().parseFromString(html, "text/html");
+  for (const link of page.querySelectorAll("a[href]")) {
+    const href = safeLink(link.getAttribute("href"));
+    if (href) link.setAttribute("href", href);
+    else link.replaceWith(...link.childNodes);
+  }
   for (const item of page.querySelectorAll("li, blockquote")) {
     const first = Array.from(item.childNodes).find((child) => child.textContent?.trim());
     if (first instanceof Element && first.nodeName === "P") first.replaceWith(...first.childNodes);
@@ -76,6 +84,8 @@ export class PageSession {
   private dragged: string | null = null;
   private dismissedAt: number | null = null;
   private closed = false;
+  /** Set while the page shows a kept draft, whose starting version isn't known any more. */
+  private fromDraft: boolean;
   private menuKey: ((key: string) => boolean) | null = null;
 
   constructor(
@@ -86,6 +96,7 @@ export class PageSession {
     private readonly onChange: (state: SessionState) => void,
   ) {
     const draft = adapter.takeDraft?.();
+    this.fromDraft = draft !== undefined;
     const shown = draft ?? saved;
     this.previous = new Map(shown.map((block) => [block.id, block]));
     this.editor = new Editor({
@@ -247,7 +258,15 @@ export class PageSession {
     try {
       const saved = await this.adapter.load();
       if (this.closed) return;
-      if (version === "mine") return await this.saver.keepMine(saved);
+      if (version === "mine") {
+        const mine = docToBlocks(this.editor.getJSON(), this.previous);
+        const kept = keepLockedBlocks(mine, this.fromDraft ? [] : this.saver.lastSaved, saved);
+        if (stableJSON(kept) !== stableJSON(mine))
+          this.editor.commands.setContent(blocksToDoc(kept), { emitUpdate: false });
+        this.fromDraft = false;
+        return await this.saver.keepMine(saved);
+      }
+      this.fromDraft = false;
       this.previous = new Map(saved.map((block) => [block.id, block]));
       this.editor.commands.setContent(blocksToDoc(saved), { emitUpdate: false });
       this.saver.useSaved(saved);
@@ -323,7 +342,7 @@ export class PageSession {
           void this.upload(files);
           return true;
         },
-        transformPastedHTML: unwrapListItems,
+        transformPastedHTML: cleanPastedHTML,
       },
     });
   }

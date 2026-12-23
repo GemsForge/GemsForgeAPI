@@ -1,5 +1,5 @@
 import { EditorConflictError, type EditorAdapter } from "./adapter";
-import { applyStep, saveSteps } from "./sync";
+import { applyStep, saveSteps, type SaveStep } from "./sync";
 import type { EditorBlock } from "./model";
 
 export type SaveStatus =
@@ -13,6 +13,8 @@ export class BlockSaver {
   private running: Promise<void> | null = null;
   private dirty = false;
   private closed = false;
+  /** The step that failed last. It may have been saved without an answer. */
+  private failed: SaveStep | undefined;
   status: SaveStatus = { state: "idle" };
 
   constructor(
@@ -54,9 +56,15 @@ export class BlockSaver {
     return this.running;
   }
 
+  /** The page as last saved, as far as this editor knows. */
+  get lastSaved(): readonly EditorBlock[] {
+    return this.saved;
+  }
+
   /** Starts again from the version that is saved now; the editor's blocks replace it on the next save. */
   keepMine(saved: EditorBlock[]) {
     this.saved = saved;
+    this.failed = undefined;
     this.dirty = true;
     this.status = { state: "unsaved" };
     return this.flush();
@@ -64,6 +72,7 @@ export class BlockSaver {
 
   useSaved(saved: EditorBlock[]) {
     this.saved = saved;
+    this.failed = undefined;
     this.dirty = false;
     clearTimeout(this.timer);
     this.report({ state: "idle" });
@@ -88,10 +97,16 @@ export class BlockSaver {
   private async run() {
     this.report({ state: "saving" });
     try {
+      if (this.failed) {
+        if (await this.adapter.wasSaved?.(this.failed)) this.saved = applyStep(this.saved, this.failed);
+        this.failed = undefined;
+      }
       while (this.dirty) {
         this.dirty = false;
         for (const step of saveSteps(this.saved, this.latest())) {
+          this.failed = step;
           await this.adapter.apply(step);
+          this.failed = undefined;
           // Remember each step as it lands, so a retry never repeats one.
           this.saved = applyStep(this.saved, step);
         }

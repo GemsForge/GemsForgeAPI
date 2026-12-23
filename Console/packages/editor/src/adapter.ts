@@ -12,6 +12,8 @@ export interface EditorAdapter {
   load(): Promise<EditorBlock[]>;
   /** Saves one step. Throws `EditorConflictError` when the page changed somewhere else. */
   apply(step: SaveStep): Promise<void>;
+  /** Asked before saving again after a step failed: was it saved after all, with only its answer lost? */
+  wasSaved?(step: SaveStep): Promise<boolean>;
   upload(file: File, kind: "Image" | "File"): Promise<UploadedFile>;
   readFile(fileID: string): Promise<Blob>;
   /** Called when the editor closes with changes that couldn't be saved, so reopening can offer them. */
