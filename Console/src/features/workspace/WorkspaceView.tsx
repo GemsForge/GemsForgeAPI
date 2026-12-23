@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Dialog, Form, SizableText, Theme } from "tamagui";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { QueryFeedback } from "../../components/QueryFeedback";
 import { GemButton, GemCard, GemStatusPill, GemTextField } from "@gemsforge/ui-tamagui";
 import { usePagesQuery, usePageMutation } from "../../data/workflowQueries";
@@ -63,6 +63,7 @@ export function WorkspaceView({ onSuccess }: { onSuccess: (message: string) => v
         : (pagesQuery.data ?? []),
     [pagesQuery.data],
   );
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [activePageID, setActivePageID] = useState<number | null>(() => {
     const page = Number(new URLSearchParams(window.location.search).get("page"));
@@ -439,7 +440,7 @@ export function WorkspaceView({ onSuccess }: { onSuccess: (message: string) => v
               Your library is ready for its first page
             </SizableText>
             <SizableText>Create a ForgeKeeper page to begin collecting ideas and connections.</SizableText>
-            <GemButton onClick={() => (window.location.href = "/forgekeeper")}>Open page manager</GemButton>
+            <GemButton onClick={() => navigate("/forgekeeper")}>Open page manager</GemButton>
           </div>
         ) : null}
         {activePage && editing ? (
