@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { APIError } from "../../api";
 import { useDropTableMutation, usePreviewTableDropMutation } from "../../data/workflowQueries";
 import type { TableDropPreview } from "../../types";
+import { countOf } from "../workspace/relationText";
 import { keepDialogTabFocus } from "../workspace/WireframePropertyEditor";
 
 export function TableDropDialog({
@@ -129,6 +130,13 @@ export function TableDropDialog({
                 ))}
               </ul>
             </details>
+            {preview.metadata.recordLinks > 0 || preview.metadata.incomingRelations > 0 ? (
+              <p>
+                {countOf(preview.metadata.recordLinks, "link")} between this table's records and others will be removed,
+                and {countOf(preview.metadata.incomingRelations, "relation")} from other tables. The other tables'
+                records stay.
+              </p>
+            ) : null}
             {preview.metadata.notionImportReferences > 0 ? (
               <p>Notion import mappings will be removed. A later Notion import will create a new table.</p>
             ) : null}

@@ -8,6 +8,7 @@ import type {
   SchemaPageQueryRequest,
 } from "../types";
 import { fileQueryKeys } from "./fileQueries";
+import { relationQueryKeys } from "./relationQueries";
 import { presentationQueryKeys } from "./presentationQueries";
 import { trashQueryKeys } from "./trashQueries";
 
@@ -78,6 +79,7 @@ export function useDropTableMutation(tableName: string) {
       api.dropTable(tableName, confirmationToken, typedTableName),
     onSuccess: async () => {
       await Promise.all([
+        client.invalidateQueries({ queryKey: relationQueryKeys.all }),
         client.invalidateQueries({ queryKey: workflowQueryKeys.schema }),
         client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageTables }),
         client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageRecords(tableName) }),

@@ -174,7 +174,7 @@ export function WireframeRecordInspector({
           </ul>
         ) : (
           // No backlink graph yet (#544 non-goal): the panel shows its empty state until callers pass links.
-          <p className="wireframe-backlinks-empty">No records or pages link here yet.</p>
+          <p className="wireframe-backlinks-empty">No pages link here yet.</p>
         )}
       </div>
     </div>
