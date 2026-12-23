@@ -243,18 +243,26 @@ func saveTableViewConfiguration(
                 value: query.value,
                 booleanOperator: query.booleanOperator,
                 direction: query.direction,
-                sortOrder: query.sortOrder
+                sortOrder: query.sortOrder,
+                fieldKey: query.fieldKey,
+                sourceID: query.sourceID
             )
         }
-        do {
-            _ = try await ViewQueryConfigurationValidator(database: database, hubID: hubID).validate(
-                proposedQueries,
-                viewID: viewID,
-                tableName: tableName,
-                context: TableViewReferenceContext(viewID: viewID)
-            )
-        } catch let error as ViewQueryConfigurationValidationError {
-            throw Abort(.badRequest, reason: error.description)
+        let namesSharedFields = queries.contains { $0.fieldKey != nil || $0.sourceID != nil }
+        let readsSharedFields = namesSharedFields ? true : try await viewReadsSharedFields(view, on: database)
+        if readsSharedFields {
+            try await CrossTableViewQuery(database: database, hubID: hubID).validate(proposedQueries, view: view)
+        } else {
+            do {
+                _ = try await ViewQueryConfigurationValidator(database: database, hubID: hubID).validate(
+                    proposedQueries,
+                    viewID: viewID,
+                    tableName: tableName,
+                    context: TableViewReferenceContext(viewID: viewID)
+                )
+            } catch let error as ViewQueryConfigurationValidationError {
+                throw Abort(.badRequest, reason: error.description)
+            }
         }
     }
     let sourceIDs = Set(queries.compactMap(\.sourceID))
