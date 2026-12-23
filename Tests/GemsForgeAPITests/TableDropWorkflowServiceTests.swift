@@ -264,8 +264,8 @@ final class TableDropWorkflowServiceTests: XCTestCase {
             try await sql.raw("CREATE TABLE DropForeignReference (ID TEXT PRIMARY KEY, TargetID TEXT REFERENCES SchemaPageFixture(ID))").run()
             try await sql.raw("""
                 INSERT INTO "TablePropertyDefinitions"
-                    ("DefinitionID", "HubID", "TableName", "Name", "Kind", "TargetTableName")
-                VALUES ('REL-1', 'hub-a', 'IntegerSchemaPageFixture', 'Garden reference', 'Relation', 'SchemaPageFixture')
+                    ("DefinitionID", "HubID", "TableName", "Name", "Kind", "SourceColumnName", "TargetTableName")
+                VALUES ('REL-1', 'hub-a', 'IntegerSchemaPageFixture', 'Garden reference', 'Relation', 'GardenID', 'SchemaPageFixture')
                 """).run()
             let protected = try await service.preview(tableName: "Hubs", hubID: "hub-a", using: app.db)
             XCTAssertFalse(protected.blockingReferences.isEmpty)
