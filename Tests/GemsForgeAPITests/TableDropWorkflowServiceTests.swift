@@ -265,7 +265,7 @@ final class TableDropWorkflowServiceTests: XCTestCase {
             try await sql.raw("""
                 INSERT INTO "TablePropertyDefinitions"
                     ("DefinitionID", "HubID", "TableName", "Name", "Kind", "SourceColumnName", "TargetTableName")
-                VALUES ('REL-1', 'hub-a', 'IntegerSchemaPageFixture', 'Garden reference', 'Relation', 'ID', 'SchemaPageFixture')
+                VALUES ('REL-1', 'hub-a', 'IntegerSchemaPageFixture', 'Garden reference', 'Relation', 'GardenID', 'SchemaPageFixture')
                 """).run()
             let protected = try await service.preview(tableName: "Hubs", hubID: "hub-a", using: app.db)
             XCTAssertFalse(protected.blockingReferences.isEmpty)

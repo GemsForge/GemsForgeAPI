@@ -1,6 +1,5 @@
 import Fluent
 import Foundation
-import Vapor
 
 /// A flexible relation: a `TablePropertyDefinitions` row of kind `Relation` with no source column (#700).
 ///
@@ -41,3 +40,4 @@ final class FlexibleRelation: Model, @unchecked Sendable {
         self.targetSideName = targetSideName
     }
 }
+
