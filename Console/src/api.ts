@@ -542,6 +542,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ confirmationToken }),
     }),
+  createDatabaseBackup: () => request<import("./types").DatabaseBackup>("/live-database/backups", { method: "POST" }),
   getSchemaBuilderGuidance: (signal?: AbortSignal) =>
     request<SchemaBuilderGuidance>("/schema-builder/metadata", { signal }),
   getSchemaPageTables: (signal?: AbortSignal) => request<SchemaPageTables>("/schema-builder/tables", { signal }),

@@ -283,6 +283,10 @@ export function useExecuteRepositoryMigrationsMutation() {
     },
   });
 }
+/** Reads the database and writes files only, so no cached query changes. */
+export function useCreateDatabaseBackupMutation() {
+  return useMutation({ mutationFn: () => api.createDatabaseBackup() });
+}
 export function useSchemaGuidanceQuery() {
   return useQuery({
     queryKey: workflowQueryKeys.guidance,

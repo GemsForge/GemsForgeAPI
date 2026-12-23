@@ -579,6 +579,21 @@ export interface LiveRepositoryMigrationExecution {
   status: string;
 }
 
+/** A finished full backup (#579): folder names and counts, never a local path. */
+export interface DatabaseBackup {
+  folderName: string;
+  environment: string;
+  createdAt: string;
+  snapshotFileName: string;
+  snapshotSizeBytes: number;
+  snapshotSHA256: string;
+  tableCount: number;
+  rowCount: number;
+  prunedCount: number;
+  offsiteStatus: "copied" | "not-configured" | "failed";
+  warnings: string[];
+}
+
 export interface TableBuilderColumn {
   name: string;
   dataType: "ANY" | "BLOB" | "INTEGER" | "NUMERIC" | "REAL" | "TEXT";

@@ -121,6 +121,46 @@ final class GemLifeProfileRouteTests: XCTestCase {
         }
     }
 
+    /// Each event loop has its own connection. The one that rolls back has read the table before the
+    /// columns existed, which SQLite's DROP COLUMN reports as a missing column.
+    func testRollbackWorksOnAConnectionThatHasNotSeenTheNewColumns() async throws {
+        try await withProfileApp(migrated: false) { app in
+            try await CreateGemLifeProfileTables().prepare(on: app.db)
+            var loops = Array(app.eventLoopGroup.makeIterator()).makeIterator()
+            let first = try XCTUnwrap(loops.next())
+            guard let second = loops.next() else { throw XCTSkip("Needs two event loops.") }
+            let migrating = try XCTUnwrap(app.databases.database(.sqlite, logger: app.logger, on: first))
+            let rollingBack = try XCTUnwrap(app.databases.database(.sqlite, logger: app.logger, on: second))
+            _ = try await GemLifeProfile.query(on: rollingBack).field(\.$id).count()
+
+            try await AddGemLifeProfilePreferencesAndConstraints().prepare(on: migrating)
+            try await AddGemLifeProfilePreferencesAndConstraints().revert(on: rollingBack)
+            let columns = try await LiveSchemaService(database: app.db).inspect().tables
+                .first { $0.name == "GemLifeProfiles" }?.columns.map(\.name) ?? []
+            XCTAssertTrue(columns.contains("You"))
+            XCTAssertFalse(columns.contains("Preferences"))
+            XCTAssertFalse(columns.contains("Constraints"))
+        }
+    }
+
+    func testRollbackThatFailsPartwayChangesNothing() async throws {
+        try await withProfileApp(migrated: false) { app in
+            try await CreateGemLifeProfileTables().prepare(on: app.db)
+            try await AddGemLifeProfilePreferencesAndConstraints().prepare(on: app.db)
+            let sql = try XCTUnwrap(app.db as? any SQLDatabase)
+            // SQLite refuses to drop an indexed column, so the second drop fails.
+            try await sql.raw(#"CREATE INDEX "blocks_drop" ON "GemLifeProfiles" ("Preferences")"#).run()
+            do {
+                try await AddGemLifeProfilePreferencesAndConstraints().revert(on: app.db)
+                XCTFail("Expected the second drop to fail")
+            } catch {}
+            let columns = try await LiveSchemaService(database: app.db).inspect().tables
+                .first { $0.name == "GemLifeProfiles" }?.columns.map(\.name) ?? []
+            XCTAssertTrue(columns.contains("Preferences"))
+            XCTAssertTrue(columns.contains("Constraints"))
+        }
+    }
+
     /// Creates a session for the synthetic pre-migration hub.
     private func seedSessionForExistingHub(on database: any Database) async throws -> String {
         let token = "gem-profile-existing"
