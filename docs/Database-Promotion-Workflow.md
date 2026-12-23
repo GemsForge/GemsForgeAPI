@@ -180,6 +180,34 @@ PRAGMA foreign_key_check;                                 -- no rows
 **Decided:** FIT and PROD each need a verified backup and the owner's approval, as for
 every migration. Rollback is the pre-migration backup; the migration is not undone in place.
 
+## Property types (#564)
+
+**What changes:** `AddPropertyTypesToColumnDefinitions` rebuilds the check rules of
+`TableColumnDefinitions` and adds the name, icon and date settings.
+`BackfillTableColumnDefinitions` then adds one row for each column of each hub's
+tables. No record, column name or saved view changes.
+
+**Order:** only a build that includes #564 knows these migrations. Start it on the
+environment's database, then open **Repository migrations** and run **Confirm backup and
+migrate**. Until that finishes, property settings can't load in the new build.
+
+**Example:** in a rehearsal on a copy of a 14-table database, the migration added 160
+rows, and running it again changed nothing.
+
+**Verify:**
+
+```sql
+SELECT "PropertyType", COUNT(*) FROM "TableColumnDefinitions" GROUP BY 1;
+-- One Title at most in each table: no rows
+SELECT "HubID", "TableName" FROM "TableColumnDefinitions"
+WHERE "PropertyType" = 'Title' GROUP BY 1, 2 HAVING COUNT(*) > 1;
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** restore the pre-migration backup before running an older build, which
+can't read the new types.
+
 ## Rollback and restore
 
 If preview, execution, or verification fails:

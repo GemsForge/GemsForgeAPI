@@ -141,6 +141,14 @@ final class PropertyTypeTests: XCTestCase {
             XCTAssertEqual(rows["look-1"]?.icon, "Globe")
             XCTAssertEqual(rows["look-1"]?.propertyDefinitionID, "look-1")
 
+            // Linked rows are left alone, UpdatedAt included, when nothing about them changed.
+            let updated = #"SELECT "ColumnName" || "UpdatedAt" AS "row" FROM "TableColumnDefinitions" WHERE "PropertyDefinitionID" IS NOT NULL ORDER BY 1"#
+            let before = try await sql.raw(SQLQueryString(updated)).all().map { try $0.decode(column: "row", as: String.self) }
+            XCTAssertEqual(before.count, 2)
+            try await BackfillTableColumnDefinitions().prepare(on: app.db)
+            let after = try await sql.raw(SQLQueryString(updated)).all().map { try $0.decode(column: "row", as: String.self) }
+            XCTAssertEqual(before, after)
+
             _ = try await properties.replace(tableName: "Gear", definitions: [])
             rows = try await Self.definitions("Gear", on: app.db)
             XCTAssertNil(rows["look-1"])

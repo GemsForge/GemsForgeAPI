@@ -387,6 +387,22 @@ and each budget category can point to one.
 - `Tests/GemsForgeAPITests/LifeAreaRouteTests.swift` verifies the database rules,
   hub isolation, archive and restore, and the category fallback.
 
+Property types (#564) are stored once per hub, table and column in
+`TableColumnDefinitions`, with the display name, icon, number format and date
+format. Every view reads them; a column without a definition still falls back to
+inference in the Console. Renaming changes only the display name.
+
+- `Sources/Services/ColumnTypeInference.swift` works out a column's type from its
+  name and storage, and says which types a storage can hold.
+- `Sources/Services/TableColumnDefinitionBackfillService.swift` fills in missing
+  definitions; `Sources/Migrations/AddPropertyTypesToColumnDefinitions.swift` runs
+  it for every table.
+- `Sources/Services/PropertyDefinitionLinks.swift` keeps relation and lookup rows
+  in step with `TablePropertyDefinitions`, which still decides how they resolve.
+- `Console/src/features/workspace/propertyDefinitions.ts` applies a definition to
+  a property. `property-type-inference.json` beside it holds the cases that the
+  Swift and Console tests both check.
+
 FileMetadata is the local-file bridge for future image, document, and other
 asset workflows. It stores portable file descriptions in SQLite rather than
 large binary file contents. The current feature deliberately stops at metadata:

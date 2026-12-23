@@ -39,7 +39,10 @@ struct PropertyDefinitionLinks: Sendable {
             let type: TableColumnPropertyType = isRelation ? .relation : .rollup
             linked.insert(columnName)
             if let row = rowsByColumn[columnName] {
-                if overwriting { row.propertyType = type.rawValue }
+                let newType = overwriting ? type.rawValue : row.propertyType
+                // Saving an unchanged row would still move its UpdatedAt.
+                guard row.propertyType != newType || row.propertyDefinitionID != linkID else { continue }
+                row.propertyType = newType
                 row.propertyDefinitionID = linkID
                 try await row.save(on: database)
             } else {

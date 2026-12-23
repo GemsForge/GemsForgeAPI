@@ -34,12 +34,37 @@ For SQLite, the token match pattern is
 as a bound value. Escape LIKE metacharacters (`%`, `_`, and `\\`) in the bound
 option so the match remains literal.
 
+## Property types
+
+**Stored types (#564):** `TableColumnDefinitions` holds a type for every column, not
+only the option types: Title, Text, URL, Email, Phone, Number, Checkbox, Date,
+Select, MultiSelect, Status, Files, CreatedTime, LastEditedTime, Relation and Rollup.
+
+| Field in `PUT /table-column-definitions/:tableName/:columnName` | Meaning |
+|---|---|
+| `propertyType`, `options` | The type, and its options for Select, MultiSelect and Status. |
+| `displayFormat` | `Currency` or `Percent`, for Number. |
+| `displayName`, `icon` | Shown in every view. Leave out to keep; send `""` to clear. |
+| `dateFormat`, `includesTime` | `iso`, `local` or `relative`, for dates and times. |
+
+**Rules:** a type the column's storage can't hold is refused, for example Select on an
+integer column. A Select, MultiSelect or Status column with no options accepts any
+value. Created and last edited times are set by the API and can't be edited. A table
+has at most one Title. Relation and Rollup are set by saving the relation or lookup.
+
+**Example:** `PUT /table-column-definitions/Trips/Contact` with
+`{"propertyType": "Phone", "options": [], "displayName": "Phone"}` shows a call link
+named "Phone". The column is still `Contact` in filters, sorts and the database.
+
 ## Legacy workspace settings
 
 Earlier Console versions stored primitive types and option arrays inside
 Table View workspace JSON. The new API reads and writes durable definitions
 separately. Existing workspace JSON is retained for compatibility and is not
 silently converted or used to overwrite saved definitions.
+
+**Migration (#564):** `BackfillTableColumnDefinitions` runs the backfill below for every
+table of every hub. A type or icon picked in a view is used, the newest view first.
 
 An authenticated operator can review a table's legacy metadata with
 `GET /table-column-definitions/:tableName/backfill/preview`. The response lists
