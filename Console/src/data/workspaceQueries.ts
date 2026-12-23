@@ -6,7 +6,6 @@ export const workspaceQueryKeys = {
   views: ["workspace-views"] as const,
   spaces: ["workspace-spaces"] as const,
   pages: ["workspace-pages"] as const,
-  blocks: (pageID: string) => ["workspace-pages", pageID, "blocks"] as const,
   pins: ["sidebar-pins"] as const,
 };
 
@@ -22,13 +21,6 @@ export function useWorkspacePagesQuery() {
   return useQuery({
     queryKey: workspaceQueryKeys.pages,
     queryFn: ({ signal }) => api.listWorkspacePages(signal),
-  });
-}
-
-export function usePageBlocksQuery(pageID: string) {
-  return useQuery({
-    queryKey: workspaceQueryKeys.blocks(pageID),
-    queryFn: ({ signal }) => api.listPageBlocks(pageID, signal),
   });
 }
 

@@ -597,7 +597,7 @@
 
 /* ── Workspace pages ───────────────────────────────────────────────────── */
 
-.workspace-page-blocks,
+.workspace-page-editor,
 .workspace-page-children,
 .workspace-page-note {
   max-width: 46rem;
@@ -605,13 +605,34 @@
   line-height: 1.6;
 }
 
-.workspace-page-blocks p {
-  margin: 0 0 0.75rem;
-  white-space: pre-wrap;
+/* Gem Life's theme for the block editor (@gemsforge/editor). */
+.workspace-page-editor {
+  /* The browser draws its own checkboxes for a light page. */
+  color-scheme: light;
+  --block-editor-bar-top: var(--workspace-toolbar-height, 44px);
+  --block-editor-ink: var(--gem-wireframe-text);
+  --block-editor-muted: var(--gem-wireframe-muted);
+  --block-editor-surface: var(--gem-wireframe-surface);
+  --block-editor-raised: var(--gem-wireframe-surface-raised);
+  --block-editor-line: var(--gem-wireframe-border-strong);
+  --block-editor-accent: var(--gem-wireframe-action);
+  --block-editor-danger: var(--danger);
+  --block-editor-shadow: var(--gem-elevation-floating);
+  --block-editor-heading-font: var(--gem-font-family-serif);
+  /* The type tokens in packages/ui (tamagui.config.ts). */
+  --block-editor-heading-1-size: var(--f-size-5);
+  --block-editor-heading-2-size: var(--f-size-4);
+  --block-editor-heading-3-size: var(--f-size-3);
+  --block-editor-text-size: var(--f-size-3);
+  --block-editor-caption-size: var(--f-size-2);
 }
 
-.workspace-page-note,
-.workspace-page-blocks .workspace-page-note {
+/* The editor marks focus with a line beside the page; a ring around a whole page gets in the way. */
+.workspace-page-editor .block-editor-page:focus-visible {
+  outline: none !important;
+}
+
+.workspace-page-note {
   color: var(--gem-wireframe-muted);
   font-size: 13px;
 }

@@ -93,6 +93,7 @@ export default defineConfig(({ mode }) => {
           "/spaces",
           "/sidebar-pins",
           "/pages",
+          "/blocks",
           "/views",
         ].map((path) => [
           path,
