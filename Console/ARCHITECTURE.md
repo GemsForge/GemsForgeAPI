@@ -35,6 +35,16 @@ table needs no new route.
   tables, views and pages into paths, titles and icons for the sidebar, breadcrumb,
   search and recent list.
 
+**Page editor (#701):** `/p/:pageId` writes with `packages/editor`.
+
+- **Boundary:** the package may import only Tiptap, React and its own files; a lint rule
+  checks it. `/editor-demo.html` runs it on the dev server without the API.
+- **Gem Life's side:** `features/workspace/gemLifeEditor.ts` loads, saves and uploads
+  through `api.ts`, and keeps each block's API ID and version. `workspace-shell.css` sets
+  the editor's colours and sizes from the Gem Life tokens.
+- **Unsaved words:** if a page closes before its last change could be saved, the words
+  stay in memory and come back when the page is opened again, until the app is reloaded.
+
 Hub-owned custom SQL tables with a stable primary key and text `HubID` column
 can be registered as `/schema/:tableName` Table Kit pages. New tables created
 in the Schema Builder receive server-managed `ID`, `HubID`, and required text
@@ -149,6 +159,7 @@ The implementation remains in the existing `GemsForgeAPI` repository:
 ```text
 Console/
 ├── packages/
+│   ├── editor/          private @gemsforge/editor workspace package
 │   └── ui/              private @gemsforge/ui-tamagui workspace package
 ├── src/
 │   ├── components/       Console-specific composition and legacy adapters

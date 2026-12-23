@@ -369,6 +369,8 @@ sessions and to client tokens with the `workspace:read` scope.
   orders blocks; `WorkspaceMoveService.swift` copies old data across.
 - `Sources/Routes/WorkspaceRoutes.swift`, `PageRoutes.swift`, `BlockRoutes.swift`
   and `ViewRoutes.swift` expose the HTTP contract.
+- `Sources/Migrations/AddBasicEditorBlockKinds.swift` adds the page editor's block
+  kinds (#701). The editor is `Console/packages/editor`.
 - `Tests/GemsForgeAPITests/WorkspaceSchemaTests.swift` and
   `WorkspaceRouteTests.swift` verify the schema, the move and hub isolation.
 

@@ -9,7 +9,7 @@
 | `Spaces` | Sidebar groups: name, icon, hue token, parent space, optional `DomainID`, sort order. |
 | `Tables` | One row per data table: physical name, title, icon, space, default life area (`AreaID`), `IsBuiltIn`. |
 | `Pages` | `Document` or `Dashboard` pages; a record page sets `RecordTableID` + `RecordID`; `ShareMode` is `Private` or `Link` with a hashed share token. |
-| `Blocks` | 13 block kinds, `Content` and `Props` JSON, fractional `SortKey`, `Version`, optional `ViewID` or `NotebookID`. |
+| `Blocks` | 17 block kinds, `Content` and `Props` JSON, fractional `SortKey`, `Version`, optional `ViewID` or `NotebookID`. |
 | `BlockLinks` | Page mentions and page links, rebuilt on each block write; they answer backlinks. |
 | `ViewSources` | A view's tables, each with an alias and a `FieldMap` JSON. |
 | `SidebarPins` | Favourites: a space, page or view, in order. |
@@ -20,9 +20,37 @@
 
 **Example:** a currency field on `Transactions.Total` is a `TableColumnDefinitions` row with `PropertyType = 'Number'` and `DisplayFormat = 'Currency'`; the stored number is unchanged.
 
+## Writing on a page (#701)
+
+**What it is:** `/p/:pageId` in the Console edits the page's blocks with `@gemsforge/editor`, a package with no Gem Life code in it. How it works, its shortcuts and its adapter: [the package README](../Console/packages/editor/README.md).
+
+**New kinds:** `Quote`, `BulletedList`, `NumberedList` and `Code`. The editor writes the first three; `Code` waits for #705.
+
+| Kind | `Content` | `Props` |
+|---|---|---|
+| Text, Quote, NumberedList | `text`, and `rich` when formatted | none |
+| Heading | same | `level`: 1, 2 or 3 |
+| BulletedList | same | `marker`: `bullet` or `dash` |
+| Todo | same | `checked` |
+| Toggle | same | `open` |
+| Callout | same | `icon` |
+| Image | the caption, as above | `fileId`, `name` |
+| File | `text`: the file's name | `fileId`, `name`, `size` |
+| Divider | empty | none |
+
+- **Words:** `text` always holds the plain words, with a line break as `\n`. `rich` is the same words with their formatting. If something else changes only `text`, the editor uses `text`.
+- **Lists:** each item is one block; a nested item's parent is the item above it.
+- **Kinds the editor can't write yet** (`View`, `Metric`, `Notebook`, `Columns`, `PageLink`, `Code`): shown as a labelled box. Saving never changes them.
+
+**Example:** `{"kind": "BulletedList", "content": {"text": "Sow beans"}, "props": {"marker": "dash"}}`
+
+**Saving:** changes save about a second after typing stops, one block at a time, each with the block's version. If a block changed somewhere else, saving stops and the page asks: **Use saved** or **Keep mine**.
+
 ## Migrations
 
 **Order:** `CreateWorkspaceSchema`, `AddViewRevisionTwoFields`, `AddWorkspaceTableReferences`, `RegisterBuiltInWorkspaceTables`, after `CreateNotebooks`. All are additive: new tables, new nullable columns, and two CHECK constraints widened by a table rebuild that keeps rows, indexes and foreign keys.
+
+**Block kinds (#701):** `AddBasicEditorBlockKinds` widens the `Blocks.Kind` check the same way. See [Database promotion](Database-Promotion-Workflow.md#block-kinds-701).
 
 **Table registry:** `RegisterBuiltInWorkspaceTables` and `GET /tables` (owner sessions) run `WorkspaceTableRegistry.sync`, which registers built-in and builder-created tables and backfills `TableID`. Titles and icons come from the newest saved view's `WorkspaceState`.
 

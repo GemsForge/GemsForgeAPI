@@ -164,8 +164,9 @@ ASSET_DIRECTORY=/absolute/path/to/your/local-assets
 ASSET_MAX_BYTES=10485760
 ```
 
-`ASSET_MAX_BYTES` defaults to 10 MiB. Only image MIME types are accepted, and
-the API rejects path traversal, oversized files, and mismatched owner fields.
+`ASSET_MAX_BYTES` defaults to 10 MiB. Images are accepted, and with
+`fileKind` set to `file` also PDF, plain text, CSV, Word, Excel and zip files
+(#701), which are always served as downloads. The API rejects path traversal, oversized files, and mismatched owner fields.
 The response never exposes the absolute asset directory. Uploading a file does
 not alter the personal database schema; it creates a `FileMetadata` record in
 the configured database.
