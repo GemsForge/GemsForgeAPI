@@ -61,6 +61,18 @@ function skillsIn(dir) {
   );
 }
 
+/** Every file in a skill folder with its content, except Finder's .DS_Store: path → base64 text. */
+function filesIn(dir, prefix = "") {
+  return readdirSync(dir).sort().flatMap((n) => {
+    const path = join(dir, n);
+    if (n === ".DS_Store" || !existsSync(path)) return [];
+    return isDir(path) ? filesIn(path, `${prefix}${n}/`) : [[`${prefix}${n}`, readFileSync(path, "base64")]];
+  });
+}
+
+/** Whether two copies of a skill hold the same files with the same content, scripts included (#312). */
+const sameSkill = (a, b) => JSON.stringify(filesIn(a)) === JSON.stringify(filesIn(b));
+
 const hasDescription = (text) => /^description:[ \t]*\S/m.test(/^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? "");
 /**
  * Names under a TOML prefix, such as `[mcp_servers.notion]`, `[ mcp_servers."my server" ]` or a dotted key
@@ -118,9 +130,9 @@ export async function gather({ home = homedir(), platform } = {}) {
 
   const skills = Object.fromEntries(Object.entries(SKILL_HOMES).map(([k, d]) => [k, skillsIn(join(home, d))]));
   const names = [...new Set([...skills.claude.keys(), ...skills.codex.keys()])].sort();
-  // The plugin skill each loose skill records as its other form (`metadata.plugin`), such as gemsforge-email → gemsforge/email.
+  // The plugin skill each loose skill records as its other form (`metadata.plugin`), such as promo → gemsforge-promo/gemsforge-promo.
   // Any copy's record counts: a copy written before the record existed must not hide another copy's.
-  // The source counts too: a copy installed before the record existed (such as gemsforge-visuals → gemsforge/visuals)
+  // The source counts too: a copy installed before the record existed (such as promo → gemsforge-promo/gemsforge-promo)
   // is still matched when its source records it (#218). As in workspace-sync, local-skills wins over the platform.
   const localSource = (n) => join(home, ".gemsforge/local-skills", n, "SKILL.md");
   const platformSource = (n) => (platformOk ? join(root, "skills", n, "SKILL.md") : null);
@@ -142,7 +154,7 @@ export async function gather({ home = homedir(), platform } = {}) {
   const gemsforgeNames = new Set([...plugins.claude, ...plugins.codex].filter((p) => p.gemsforge).map((p) => p.name));
   const gemsforgeSourced = (n) => !platformOk || existsSync(localSource(n)) || existsSync(platformSource(n)) || gemsforgeNames.has(refOf(n)?.plugin) || /^gemsforge(-|$)/i.test(refOf(n)?.plugin ?? "");
   const otherOneTool = [...onlyClaude, ...onlyCodex].filter((n) => !gemsforgeSourced(n)).sort();
-  const drift = names.filter((n) => skills.claude.has(n) && skills.codex.has(n) && skills.claude.get(n) !== skills.codex.get(n));
+  const drift = names.filter((n) => skills.claude.has(n) && skills.codex.has(n) && !sameSkill(join(home, SKILL_HOMES.claude, n), join(home, SKILL_HOMES.codex, n)));
   const noDescription = names.filter((n) => !hasDescription(skills.claude.get(n) ?? skills.codex.get(n)));
   // Loose skills that a plugin of the same tool also carries, by name or by record.
   const duplicates = [...new Set([
@@ -188,6 +200,8 @@ export async function gather({ home = homedir(), platform } = {}) {
   // Every skill workspace-sync could install here, and the gemsforge-plugin skills it lists (#222).
   let sourceSkills = [];
   let pluginSkillLayers = {};
+  // The plugin those skills ship in, as workspace-sync names it.
+  let pluginName = "ai-workspace-kit";
   if (platformOk) {
     try {
       const mod = await import(pathToFileURL(join(root, "scripts/workspace-sync.mjs")).href);
@@ -195,6 +209,7 @@ export async function gather({ home = homedir(), platform } = {}) {
       codexBoundary = merged?.status ?? null;
       codexNote = merged?.status === "left alone" ? merged.note : null;
       pluginSkillLayers = mod.PLUGIN_SKILLS?.skills ?? {};
+      pluginName = mod.PLUGIN_SKILLS?.plugin ?? pluginName;
       sourceSkills = mod.listSkills?.(home, root) ?? [];
     } catch {
       codexBoundary = null;
@@ -228,7 +243,7 @@ export async function gather({ home = homedir(), platform } = {}) {
       const owners = plugins.claude.filter((p) => p.gemsforge && p.skills.includes(s)).map((p) => p.name);
       const hit = sourceSkills.find((k) => k.source !== "gemsforge-plugin" && (k.name === s || (k.plugin && owners.includes(k.plugin.plugin) && k.plugin.skill === s)));
       if (hit) return [s, { from: hit.source, layer: hit.layer }];
-      if (owners.includes("gemsforge") && pluginSkillLayers[s]) return [s, { from: "gemsforge-plugin", layer: pluginSkillLayers[s] }];
+      if (owners.includes(pluginName) && pluginSkillLayers[s]) return [s, { from: "gemsforge-plugin", layer: pluginSkillLayers[s] }];
       return [s, null];
     }),
   );

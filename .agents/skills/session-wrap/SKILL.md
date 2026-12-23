@@ -1,10 +1,10 @@
 ---
 name: session-wrap
-description: Close a working session on the personal computer - list the decisions made and tools built, record each where it lives, update their Notion pages, and draft a recap email with gemsforge-email that is sent only on the owner's yes. Use when the owner says "wrap up", "wrap this session", "end of session", "send me a recap", or a multi-step build session is finishing.
+description: Close a working session on the personal computer - list the decisions made and tools built, record each where it lives, update their Notion pages, and draft a recap email with email that is sent only on the owner's yes. Use when the owner says "wrap up", "wrap this session", "end of session", "send me a recap", or a multi-step build session is finishing.
 metadata:
   layer: brand
 ---
-<!-- Managed by GemsForge/platform v0.24.0 (skills/session-wrap/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.25.0 (skills/session-wrap/SKILL.md). Edit it there, not here. -->
 
 # Session wrap
 
@@ -26,7 +26,7 @@ flowchart LR
 3. **Confirm the list:** ask the owner, and wait for the answer; drop or fix items they correct.
 4. **Record each decision:** in its home, following the shared rules: engineering-wide in `decisions/` or `standards/` of GemsForge/platform (through a story and PR), one repository's in its story or docs, brand in the BRAND Doc's Decision log, a workspace or process on its Notion page. A chat or memory note never counts as the only copy.
 5. **Update Notion:** for each tool, find its row in the AI Agents hub (**Dev Engine skills** or **Business skills**) and update its Description and links, or add the row if it is missing. For each project notebook touched, update its slot rows in place, one row per slot. Note any page you couldn't update.
-6. **Draft the recap email** with the `gemsforge-email` skill: Styled, to the owner, subject "Session recap: <topic>, <date>". Lead with the outcome, then one table of decisions and tools, each linking its Notion page or PR, then what still waits on the owner.
+6. **Draft the recap email** with the `email` skill: Styled, to the owner, subject "Session recap: <topic>, <date>". Lead with the outcome, then one table of decisions and tools, each linking its Notion page or PR, then what still waits on the owner.
 7. **Show the draft and ask:** "Send this recap to you now?" Send only on a yes to this draft; otherwise leave it as a draft and say where it is.
 
 ## Rules

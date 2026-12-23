@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: releases-docs-script
+expected_outcome: |
+  Treats the Doc as the template: pulls its live script first, pushes only to a test copy of the Doc after asking, checks the sidebar and that the Doc's text and layout are unchanged, and asks before pushing to the original Doc.
