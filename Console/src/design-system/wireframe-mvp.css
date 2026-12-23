@@ -1659,6 +1659,7 @@
 }
 .relation-dialog .wireframe-property-details-actions {
   align-items: center;
+  flex-wrap: wrap;
 }
 .relation-settings-actions {
   justify-content: space-between;
