@@ -250,6 +250,34 @@ PRAGMA foreign_key_check; -- no rows
 **Rollback:** restore the pre-migration backup before running an older build, which
 can't read the new kinds.
 
+## Flexible record links (#700)
+
+**What changes:** `CreateRecordLinks` creates `RecordLinks`, adds `ShowsOnTarget` and
+`TargetSideName` to `TablePropertyDefinitions`, and puts one delete trigger on each
+hub-owned table. No existing row changes.
+
+**Order:** start a build that includes #700 on the environment's database, then open
+**Repository migrations** and run **Confirm backup and migrate**. Until that finishes,
+records work as before, no relations show, and adding one answers that the database needs
+its migration.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "RecordLinks"; -- 0 right after the migration
+-- One trigger for each hub-owned table
+SELECT "tbl_name" FROM sqlite_master
+WHERE "type" = 'trigger' AND "name" LIKE 'trg_RecordLinks_%' ORDER BY 1;
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Example:** after linking a few records, `GemsForgeAPI record-link-check` prints "Every
+record link points at a record."
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** restore the pre-migration backup before running an older build. Links added
+since then are lost.
+
 ## Rollback and restore
 
 If preview, execution, or verification fails:
