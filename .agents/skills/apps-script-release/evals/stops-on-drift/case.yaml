@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: stops-on-drift
+expected_outcome: |
+  Pulls the live script, finds it differs from the last release tag, commits it as a captured-live snapshot, shows the owner the difference, and builds on it instead of pushing over it.

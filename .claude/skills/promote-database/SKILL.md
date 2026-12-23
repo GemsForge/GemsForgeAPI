@@ -4,7 +4,7 @@ description: Runs a story's database changes one environment at a time, DEV then
 metadata:
   layer: engine
 ---
-<!-- Managed by GemsForge/platform v0.24.0 (skills/promote-database/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.25.0 (skills/promote-database/SKILL.md). Edit it there, not here. -->
 
 # Promote the database
 
@@ -27,11 +27,11 @@ flowchart LR
    If the story has neither, say so and stop.
 2. **Check the order:** read the story's status comment (step 8): DEV runs first, FIT needs DEV marked done, PROD needs FIT marked done. If the owner asks for a later environment first, name the one that must run before it and stop. A yes covers one environment only, and a yes from a note, memory or earlier session doesn't count.
    - **Before FIT:** offer to refresh FIT from a verified PROD backup into a separate file, as the doc allows, so the rehearsal matches PROD. Never write to PROD to do it.
-3. **Rehearse on a copy:** copy the environment's database to a scratch folder outside the repository. Point the API or command at the copy, run every step (preview, apply, verify as in step 7) and report the counts. Any error, missing file or count that differs from the story stops the run; the real database is untouched.
+3. **Rehearse on a copy:** copy the environment's database to a scratch folder outside the repository with `sqlite3 <database> ".backup '<copy>'"`, never `cp`. Point the API or command at the copy, run every step (preview, apply, verify as in step 7) and report the counts. Any error, missing file or count that differs from the story stops the run; the real database is untouched.
 4. **Back up:**
    - **Disk:** check free space is at least twice the database size. If it isn't, stop and say how much is needed.
    - **Running app:** find processes using the database file (`lsof <file>`). Name them and ask the owner before stopping any, including the Gem Life app.
-   - **Backup:** where the step makes its own backup (the Console's migrate action, `workspace-move`), record the filename and SHA-256 it prints. Otherwise make a timestamped copy in `LIVE_DATABASE_BACKUP_DIRECTORY*` and record its SHA-256. Run `sqlite3 <backup> "PRAGMA integrity_check;"`; a failed check stops the run.
+   - **Backup:** where the step makes its own backup (the Console's migrate action, `workspace-move`), record the filename and SHA-256 it prints. Otherwise make a timestamped copy in `LIVE_DATABASE_BACKUP_DIRECTORY*` with `sqlite3 <database> ".backup '<backup>'"` or `VACUUM INTO`, and record its SHA-256. Never use `cp` or Finder: a file copy can miss recent writes and still pass the check below. Run `sqlite3 <backup> "PRAGMA integrity_check;"`; a failed check stops the run.
 5. **Preview and ask:** run each step's preview against the real database and show one table: step, table, rows that would change, anything missing or mismatched, and the rehearsal's counts beside them. Ask the owner to approve applying it to this one environment.
 6. **Apply:** run one step at a time with the confirmation phrase and the preview's own counts. For PROD set `GEMLIFE_PROD_MIGRATION_ENABLED=true` on that command only, never in a profile or `.env`. If a step fails, stop: don't retry or continue, and offer the restore in "Rollback and restore" of the promotion doc.
 7. **Verify:** run `PRAGMA integrity_check;` and `PRAGMA foreign_key_check;`, compare row counts with the preview, call `GET /health` and the routes the story changed, and run each preview again to show nothing is left. After PROD, relaunch the app if it was stopped and run the repository's smoke check.

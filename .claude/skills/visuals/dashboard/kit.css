@@ -1,0 +1,179 @@
+/*
+ * GemsForge dashboard kit (visuals skill, platform #105; section nav #150).
+ * Paste this whole file into a <style> tag, then kit.js into a <script>, and build the page with GF.* helpers.
+ * Source: the "AI Workspace Jobs and Roles" page the owner approved on 13 Dec 2026.
+ * Every colour lives in the tokens below; components never use raw hex (a test checks this).
+ * The @import below must stay the first rule of the page's CSS, or the browser ignores it; if the page has
+ * other CSS before the kit, load Comfortaa with the <link> tags in references/dashboards.md instead.
+ */
+@import url("https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;600;700&display=swap");
+:root{color-scheme:light dark;
+/* surfaces and text */
+--gf-bg:light-dark(#f4f4f2,#111712);--gf-card:light-dark(#ffffff,#1a231c);--gf-ink:light-dark(#1f2a22,#eef1ee);--gf-mute:light-dark(#5f6b66,#a9b5ad);
+--gf-acc:light-dark(#365e3c,#9cc5a4);--gf-on-acc:light-dark(#ffffff,#111712);--gf-line:light-dark(#dfe4e0,#2c372f);
+/* status trio: colour + tint. Each status also has its own icon and line style. */
+--gf-ok:light-dark(#22663e,#7fd49a);--gf-ok-bg:light-dark(#dcf1e3,#1d3526);
+--gf-watch:light-dark(#8a5a00,#f2c062);--gf-watch-bg:light-dark(#fbeccb,#3a2e14);
+--gf-broken:light-dark(#b23c2a,#ff9a85);--gf-broken-bg:light-dark(#fbdfd8,#3d221d);
+/* the hero band is forest in both themes */
+--gf-band:#1f2a22;--gf-band-2:#243027;--gf-band-3:#2a372d;--gf-band-ink:#ffffff;--gf-band-mute:#c3cfc6;--gf-forest:#365e3c;
+--gf-band-ok:#7fd49a;--gf-band-ok-bg:#1d3a27;--gf-band-watch:#f2c062;--gf-band-watch-bg:#3d3115;--gf-band-broken:#ff9a85;--gf-band-broken-bg:#43251f;
+/* type and shape (Georgia headings; Comfortaa body on every page, owner 18 Dec 2026; radii 8 controls, 20 cards, pill chips) */
+--gf-head:Georgia,"Times New Roman",serif;--gf-body:Comfortaa,"Avenir Next",Avenir,system-ui,-apple-system,"Segoe UI",sans-serif;
+--gf-r-card:20px;--gf-r-ctl:8px;--gf-r-pill:999px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--gf-bg);color:var(--gf-ink);font:16px/1.5 var(--gf-body);overflow-x:clip}
+h1,h2,h3{font-family:var(--gf-head);font-weight:700;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.6vw,48px)}h2{font-size:clamp(24px,3vw,32px)}h3{font-size:18px}
+p{margin:0}a{color:var(--gf-acc)}
+.gf-wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+.gf-i{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em}
+.gf-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* 1. Header: logo, title, one-line short answer, snapshot stamp */
+.gf-header{background:var(--gf-band);color:var(--gf-band-ink);padding:26px 0 6px}
+.gf-brand{display:flex;gap:18px;align-items:center}
+.gf-brand img{width:64px;height:64px;flex:none}
+.gf-brand p{color:var(--gf-band-mute);margin-top:6px;max-width:60ch}
+.gf-stamp{display:inline-flex;gap:6px;align-items:center;margin-top:12px;font-size:13px;color:var(--gf-band-mute);background:var(--gf-band-3);border-radius:var(--gf-r-pill);padding:4px 12px}
+.gf-band{background:var(--gf-band);color:var(--gf-band-ink);padding:6px 0 34px}
+
+/* 2. Number tiles (on the band) */
+.gf-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:22px 0}
+.gf-tile{background:var(--gf-band-3);border-radius:var(--gf-r-card);padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center}
+.gf-tile .gf-ic{grid-row:span 2;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:22px;background:var(--gf-forest);color:var(--gf-band-ink)}
+.gf-tile b{font:700 clamp(24px,3vw,32px)/1 var(--gf-head)}
+.gf-tile span{font-size:13px;color:var(--gf-band-mute);line-height:1.3}
+.gf-tile.ok b,.gf-tile.ok .gf-ic{color:var(--gf-band-ok)}.gf-tile.ok .gf-ic{background:var(--gf-band-ok-bg)}
+.gf-tile.watch b,.gf-tile.watch .gf-ic{color:var(--gf-band-watch)}.gf-tile.watch .gf-ic{background:var(--gf-band-watch-bg)}
+.gf-tile.broken b,.gf-tile.broken .gf-ic{color:var(--gf-band-broken)}.gf-tile.broken .gf-ic{background:var(--gf-band-broken-bg)}
+
+/* 3. Status key: the plain-words meaning of each status, always shown before the data */
+.gf-key{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-bottom:22px}
+.gf-k{border-radius:var(--gf-r-card);padding:14px 16px;border:2px solid;background:var(--gf-band-2)}
+.gf-k h3{display:flex;gap:8px;align-items:center;font:700 17px/1.2 var(--gf-body)}
+.gf-k p{font-size:14.5px;color:var(--gf-band-mute);margin-top:6px}
+.gf-k p b{color:var(--gf-band-ink)}
+.gf-k .gf-line{display:block;height:0;border-top:3px solid;margin-top:10px;width:70px}
+.gf-k.ok{border-color:var(--gf-band-ok)}.gf-k.ok h3,.gf-k.ok .gf-line{color:var(--gf-band-ok);border-color:var(--gf-band-ok)}
+.gf-k.watch{border-color:var(--gf-band-watch);border-style:dashed}.gf-k.watch h3{color:var(--gf-band-watch)}.gf-k.watch .gf-line{border-color:var(--gf-band-watch);border-top-style:dashed}
+.gf-k.broken{border-color:var(--gf-band-broken);border-style:dotted}.gf-k.broken h3{color:var(--gf-band-broken)}.gf-k.broken .gf-line{border-color:var(--gf-band-broken);border-top-style:dotted}
+
+/* 4. Status pill: icon + word + colour, never colour alone */
+.gf-pill{align-self:flex-start;justify-self:start;display:inline-flex;gap:5px;align-items:center;font-size:13px;font-weight:700;border-radius:var(--gf-r-pill);padding:3px 11px 3px 8px}
+.gf-pill.ok{background:var(--gf-ok-bg);color:var(--gf-ok)}.gf-pill.watch{background:var(--gf-watch-bg);color:var(--gf-watch)}.gf-pill.broken{background:var(--gf-broken-bg);color:var(--gf-broken)}
+.gf-band .gf-pill.ok,.gf-header .gf-pill.ok{background:var(--gf-band-ok-bg);color:var(--gf-band-ok)}
+.gf-band .gf-pill.watch,.gf-header .gf-pill.watch{background:var(--gf-band-watch-bg);color:var(--gf-band-watch)}
+.gf-band .gf-pill.broken,.gf-header .gf-pill.broken{background:var(--gf-band-broken-bg);color:var(--gf-band-broken)}
+
+/* 5. Time badge: every time of day gets a clock badge */
+.gf-time{display:inline-flex;gap:4px;align-items:center;font-size:13px;font-weight:700;border-radius:var(--gf-r-pill);padding:3px 10px;background:var(--gf-bg);color:var(--gf-ink);margin:4px 4px 0 0}
+.gf-band .gf-time{background:var(--gf-band-ink);color:var(--gf-band)}
+
+/* 6. Who tag: who takes the next step */
+.gf-who{display:inline-flex;gap:5px;align-items:center;align-self:flex-start;font-size:12.5px;font-weight:700;border-radius:var(--gf-r-pill);padding:3px 11px}
+.gf-who.you{background:var(--gf-watch-bg);color:var(--gf-watch)}.gf-who.agent{background:var(--gf-ok-bg);color:var(--gf-ok)}
+
+/* 7. Countdown chip: "Next in 1h 31m", outlined in the item's status */
+.gf-chips{display:flex;flex-wrap:wrap;gap:10px}
+.gf-next{display:flex;gap:8px;align-items:center;background:var(--gf-card);border-radius:var(--gf-r-pill);padding:6px 14px 6px 8px;font-size:14px}
+.gf-next b{font:700 17px var(--gf-head)}
+.gf-next.ok{box-shadow:inset 0 0 0 2px var(--gf-ok)}.gf-next.watch{box-shadow:inset 0 0 0 2px var(--gf-watch)}.gf-next.broken{box-shadow:inset 0 0 0 2px var(--gf-broken)}
+
+/* 8. Avatar: a square icon that names the kind of thing (agent, file, repo) */
+.gf-av{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--gf-forest);color:var(--gf-band-ink);font-size:19px;flex:none}
+.gf-next .gf-av{width:30px;height:30px;font-size:15px;border-radius:50%}
+
+/* 9. Section heading with an icon badge */
+.gf-section{padding:44px 0}
+.gf-section+.gf-section{border-top:1px solid var(--gf-line)}
+.gf-sh{display:flex;gap:12px;align-items:center}
+.gf-sh .gf-badge{width:46px;height:46px;border-radius:14px;background:var(--gf-acc);color:var(--gf-on-acc);display:grid;place-items:center;font-size:22px;flex:none}
+.gf-sh .gf-badge.broken{background:var(--gf-broken);color:var(--gf-card)}
+.gf-sub{color:var(--gf-mute);margin-top:8px;max-width:70ch}
+
+/* 10. Big numbers on light ground */
+.gf-big{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:14px;margin-top:22px}
+.gf-bn{background:var(--gf-card);border-radius:var(--gf-r-card);padding:18px}
+.gf-bn b{display:block;font:700 46px/1 var(--gf-head);color:var(--gf-acc)}
+.gf-bn.watch b{color:var(--gf-watch)}.gf-bn.broken b{color:var(--gf-broken)}
+.gf-bn span{display:block;font-size:14.5px;margin-top:6px}
+.gf-bn small{display:block;font-size:12.5px;color:var(--gf-mute);margin-top:4px}
+
+/* 11. Bar rows: a comparison as bars, value at the end */
+.gf-bars{background:var(--gf-card);border-radius:var(--gf-r-card);padding:18px;margin-top:14px}
+.gf-row{display:grid;grid-template-columns:170px minmax(0,1fr) 44px;gap:10px;align-items:center;margin-top:10px;font-size:14.5px;font-weight:600}
+.gf-row .gf-t{height:16px;background:var(--gf-bg);border-radius:var(--gf-r-pill);overflow:hidden}
+.gf-row .gf-t i{display:block;height:100%;background:var(--gf-acc);border-radius:var(--gf-r-pill)}
+.gf-row.watch .gf-t i{background:var(--gf-watch)}.gf-row.broken .gf-t i{background:var(--gf-broken)}
+.gf-row b{text-align:right;font:700 18px var(--gf-head)}
+
+/* 12. Cards: status cards (border carries the status) and fact boxes */
+.gf-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px;margin-top:22px}
+.gf-card{background:var(--gf-card);border-radius:var(--gf-r-card);padding:16px;border:2px solid var(--gf-line);display:flex;flex-direction:column;gap:8px}
+.gf-card.ok{border-color:var(--gf-ok)}.gf-card.watch{border-color:var(--gf-watch);border-style:dashed}.gf-card.broken{border-color:var(--gf-broken);border-style:dotted}
+.gf-card h3{font:700 16.5px/1.25 var(--gf-body);display:flex;gap:8px;align-items:flex-start}
+.gf-card.broken h3 .gf-i{color:var(--gf-broken)}
+.gf-card p{font-size:14.5px}
+.gf-card .gf-note{font-size:13px;color:var(--gf-mute)}
+.gf-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.gf-facts div{background:var(--gf-bg);border-radius:12px;padding:8px;text-align:center}
+.gf-facts b{display:block;font:700 20px/1.1 var(--gf-head)}
+.gf-facts span{font-size:11.5px;color:var(--gf-mute);font-weight:600}
+.gf-facts .broken b{color:var(--gf-broken)}.gf-facts .watch b{color:var(--gf-watch)}
+
+/* 13. Steps: numbered, with a "when" time badge; the owner's step is amber */
+.gf-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-top:22px}
+.gf-step{background:var(--gf-card);border-radius:var(--gf-r-card);padding:16px;border:2px solid var(--gf-line);display:flex;flex-direction:column;gap:8px}
+.gf-step .gf-top{display:flex;gap:10px;align-items:center}
+.gf-num{width:36px;height:36px;border-radius:50%;background:var(--gf-acc);color:var(--gf-on-acc);display:grid;place-items:center;font:700 17px var(--gf-head);flex:none}
+.gf-num.you{background:var(--gf-watch);color:var(--gf-card)}
+.gf-tags{display:flex;flex-wrap:wrap;gap:5px}
+.gf-tags span{font-size:12.5px;font-weight:600;border-radius:var(--gf-r-ctl);padding:2px 8px;background:var(--gf-bg);display:inline-flex;gap:4px;align-items:center}
+.gf-tags span.gf-actor{background:var(--gf-acc);color:var(--gf-on-acc);border-radius:var(--gf-r-pill)}
+
+/* 14. Day timeline: lanes on a 24 h axis with a "now" marker */
+.gf-day{background:var(--gf-card);border-radius:var(--gf-r-card);padding:20px 18px;margin-top:20px}
+.gf-axis{position:relative;height:26px;border-bottom:2px solid var(--gf-line);margin:0 8px 0 236px}
+.gf-axis span{position:absolute;bottom:4px;transform:translateX(-50%);font-size:12.5px;font-weight:600;color:var(--gf-mute)}
+.gf-lanes{display:grid;gap:10px;margin-top:12px}
+.gf-lane{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:center}
+.gf-lane .gf-nm{display:flex;gap:10px;align-items:center}
+.gf-lane .gf-nm b{display:block;font-size:14.5px}
+.gf-lane .gf-nm small{font-size:12.5px;font-weight:700}
+.gf-lane .gf-nm small.ok{color:var(--gf-ok)}.gf-lane .gf-nm small.watch{color:var(--gf-watch)}.gf-lane .gf-nm small.broken{color:var(--gf-broken)}
+.gf-track{position:relative;height:40px;background:var(--gf-bg);border-radius:var(--gf-r-pill);margin:0 8px}
+.gf-dot{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:12px;font-weight:700;border-radius:var(--gf-r-pill);padding:3px 8px;white-space:nowrap;border:2px solid}
+.gf-dot.ok{background:var(--gf-ok-bg);color:var(--gf-ok);border-color:var(--gf-ok)}
+.gf-dot.watch{background:var(--gf-watch-bg);color:var(--gf-watch);border-color:var(--gf-watch);border-style:dashed}
+.gf-dot.broken{background:var(--gf-broken-bg);color:var(--gf-broken);border-color:var(--gf-broken);border-style:dotted}
+.gf-times{display:none}.gf-times .gf-time{position:relative;z-index:1}
+.gf-now{position:absolute;top:0;width:3px;background:var(--gf-ink);border-radius:2px}
+.gf-now b{position:absolute;top:-24px;left:50%;transform:translateX(-50%);font-size:12px;background:var(--gf-ink);color:var(--gf-card);border-radius:var(--gf-r-pill);padding:2px 9px;white-space:nowrap}
+
+/* 15. Footer with logo */
+.gf-footer{background:var(--gf-band);color:var(--gf-band-mute);padding:20px 0;font-size:13px}
+.gf-footer .gf-wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.gf-footer img{width:32px}
+.gf-footer a{color:var(--gf-band-ok)}
+
+/* 16. Section nav: one plain anchor per section, right after the header band. Sticky at every width (owner rule:
+   navigation always sticks); on phones its links scroll sideways and never wrap. Background matches the page, one hairline rule, no shadow. */
+.gf-nav{position:sticky;top:0;z-index:5;background:var(--gf-bg);border-bottom:1px solid var(--gf-line)}
+.gf-nav .gf-wrap{display:flex;gap:4px;overflow-x:auto;padding-block:6px;padding-inline:20px}
+.gf-nav a{flex:none;display:inline-flex;align-items:center;padding:10px 12px;border-radius:10px;text-decoration:none;color:var(--gf-ink);font-size:15px;min-height:44px}
+.gf-nav a:hover{background:var(--gf-card)}
+.gf-nav+.gf-band{padding-top:24px}
+a:focus-visible{outline:3px solid var(--gf-acc);outline-offset:2px;border-radius:6px}
+.gf-header a:focus-visible,.gf-band a:focus-visible,.gf-footer a:focus-visible{outline-color:var(--gf-band-ink)}
+html{scroll-padding-top:72px}
+@media(max-width:900px){html{scroll-padding-top:64px}}
+
+/* controls */
+.gf-btn{all:unset;box-sizing:border-box;cursor:pointer;border-radius:var(--gf-r-pill);padding:10px 18px;min-height:44px;display:inline-flex;align-items:center;gap:6px;background:var(--gf-acc);color:var(--gf-on-acc);font-weight:700;font-size:15px}
+.gf-btn:focus-visible,button:focus-visible{outline:3px solid var(--gf-acc);outline-offset:2px}
+
+/* phone: the lane lists its times as badges and the track shows plain markers, so close times never overlap */
+@media(max-width:760px){.gf-lane{grid-template-columns:minmax(0,1fr);gap:6px}.gf-axis{margin:0 8px}.gf-row{grid-template-columns:120px minmax(0,1fr) 34px}.gf-times{display:flex;flex-wrap:wrap}.gf-dot{font-size:0;width:14px;height:14px;padding:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
