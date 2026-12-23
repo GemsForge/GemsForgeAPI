@@ -90,8 +90,8 @@ struct RecordLinkOrderRequest: Content, Sendable {
 // MARK: - Routes
 
 /// Flexible relations and their links (#700). Every route is scoped to the caller's hub: another
-/// hub's relation or table answers 404, and its records can't be linked. No route changes a
-/// table's columns.
+/// hub's relation answers 404, and its tables and records are refused. No route changes a table's
+/// columns.
 func registerRelationRoutes(_ app: Application) {
     let relations = app.grouped("relations")
 
