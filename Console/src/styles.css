@@ -6315,6 +6315,9 @@ dialog::backdrop {
   margin-top: 0.15rem;
   accent-color: var(--mint);
 }
+.database-backup-folder {
+  overflow-wrap: anywhere;
+}
 .database-panel .primary-button:disabled {
   cursor: not-allowed;
   opacity: 0.45;

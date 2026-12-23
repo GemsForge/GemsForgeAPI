@@ -23,6 +23,10 @@ The terminal launcher does not read Xcode schemes, so terminal sessions must
 load .env or export the variables separately. Never commit the real .env or
 a token.
 
+To back up everything, with a CSV per table, run `Scripts/gemlife backup` or use
+**Back up now** on the Console's Live Database screen. The nightly job, the
+off-Mac copy and clean-up are in [Live database backups](Live-Database-Backups.md).
+
 Pull requests validate against the FIT GitHub Actions environment through
 `.github/workflows/database-validation.yml`. The workflow uses temporary
 runner-local paths and receives no production database or production secrets.
