@@ -1,5 +1,5 @@
 import { Editor, Extension } from "@tiptap/core";
-import { NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import { EditorState, NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorAdapter } from "./adapter";
 import {
   addBlockBelow,
@@ -261,18 +261,24 @@ export class PageSession {
       if (version === "mine") {
         const mine = docToBlocks(this.editor.getJSON(), this.previous);
         const kept = keepLockedBlocks(mine, this.fromDraft ? [] : this.saver.lastSaved, saved);
-        if (stableJSON(kept) !== stableJSON(mine))
-          this.editor.commands.setContent(blocksToDoc(kept), { emitUpdate: false });
+        if (stableJSON(kept) !== stableJSON(mine)) this.showBlocks(kept);
         this.fromDraft = false;
         return await this.saver.keepMine(saved);
       }
       this.fromDraft = false;
       this.previous = new Map(saved.map((block) => [block.id, block]));
-      this.editor.commands.setContent(blocksToDoc(saved), { emitUpdate: false });
+      this.showBlocks(saved);
       this.saver.useSaved(saved);
     } catch (error) {
       this.set({ notice: { text: messageOf(error, "The saved page could not be loaded."), problem: true } });
     }
+  }
+
+  /** Shows other blocks and forgets the undo steps, which would bring back the version not chosen. */
+  private showBlocks(blocks: EditorBlock[]) {
+    this.editor.commands.setContent(blocksToDoc(blocks), { emitUpdate: false });
+    const { doc, selection, plugins } = this.editor.state;
+    this.editor.view.updateState(EditorState.create({ doc, selection, plugins }));
   }
 
   private set(change: Partial<SessionState>) {

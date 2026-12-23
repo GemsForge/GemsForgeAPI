@@ -124,18 +124,35 @@ export function keepLockedBlocks(
   const known = new Set(base.map((block) => block.id));
   const groups = childrenByParent(saved);
   let result = [...mine];
+  const has = (id: string) => result.some((item) => item.id === id);
+  const lockedInSaved: EditorBlock[] = [];
+  const collect = (parentID: string | null) => {
+    for (const block of groups.get(parentID) ?? [])
+      if (isLocked(block)) lockedInSaved.push(block);
+      else collect(block.id);
+  };
+  collect(null);
+
+  // First the locked blocks on both pages: each keeps its place here and takes its saved contents.
+  const replaced = new Set<string>();
+  const takenOut = new Set<string>();
+  for (const block of lockedInSaved) {
+    const own = result.find((item) => item.id === block.id);
+    if (!own || !isLocked(own)) continue;
+    replaced.add(block.id);
+    const inside = new Set(descendants(own, childrenByParent(result)).map((item) => item.id));
+    for (const id of inside) takenOut.add(id);
+    result = result
+      .filter((item) => !inside.has(item.id))
+      .map((item) => (item === own ? { ...block, parentID: own.parentID } : item));
+  }
+
+  // Then what is missing: locked blocks added elsewhere, and blocks moved out of a locked one there.
   const visit = (parentID: string | null) => {
     const siblings = groups.get(parentID) ?? [];
     siblings.forEach((block, index) => {
-      if (!isLocked(block)) return visit(block.id);
-      const own = result.find((item) => item.id === block.id);
-      if (own ? !isLocked(own) : known.has(block.id)) return;
-      if (own) {
-        const inside = new Set(descendants(own, childrenByParent(result)).map((item) => item.id));
-        result = result
-          .filter((item) => !inside.has(item.id))
-          .map((item) => (item === own ? { ...block, parentID: own.parentID } : item));
-      } else {
+      const locked = isLocked(block);
+      if (!has(block.id) && (takenOut.has(block.id) || (locked && !known.has(block.id)))) {
         const parent = result.find((item) => item.id === parentID && containerKinds.has(item.kind) && !isLocked(item));
         const place = parent?.id ?? null;
         const isBeside = (item: EditorBlock) => result.some(({ id, parentID: at }) => id === item.id && at === place);
@@ -146,9 +163,12 @@ export function keepLockedBlocks(
           block,
           place: { parentID: place, ...(after ? { afterID: after.id } : before ? { beforeID: before.id } : {}) },
         });
+        if (locked) replaced.add(block.id);
       }
+      if (!locked) return visit(block.id);
+      if (!replaced.has(block.id)) return;
       for (const child of descendants(block, groups))
-        if (!result.some((item) => item.id === child.id))
+        if (!has(child.id))
           result = applyStep(result, { type: "create", block: child, place: { parentID: child.parentID } });
     });
   };

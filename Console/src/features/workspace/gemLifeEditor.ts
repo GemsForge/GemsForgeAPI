@@ -65,8 +65,10 @@ class PageEditorAdapter implements EditorAdapter {
     try {
       await this.send(step);
     } catch (error) {
+      if (error instanceof EditorConflictError) throw error;
+      // No answer, a broken one or a server failure: the step may have been saved.
+      if (!(error instanceof APIError) || error.status === 0 || error.status >= 500) this.unanswered = step;
       if (!(error instanceof APIError)) throw error;
-      if (error.status === 0 || error.status >= 500) this.unanswered = step;
       if (error.status === 413 && step.type !== "move" && step.type !== "delete") {
         const { content } = step.type === "create" ? step.block : step.changes;
         throw new Error(`The block that starts “${opening(content)}” is too long. Split it into smaller blocks.`);

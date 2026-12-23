@@ -175,6 +175,14 @@ describe("safeLink", () => {
       ]);
     });
 
+    it("keeps a block that was moved out of a locked one elsewhere", () => {
+      const base = [block("col", "Columns"), block("c", "Text", "col"), block("z")];
+      const saved = [block("col", "Columns"), block("c"), block("z")];
+      expect(
+        keepLockedBlocks([block("col", "Columns"), block("c", "Text", "col"), block("z", "Quote")], base, saved),
+      ).toEqual([block("col", "Columns"), block("c"), block("z", "Quote")]);
+    });
+
     it("leaves out a block that was deleted here", () => {
       const base = [block("a"), block("v", "View")];
       expect(keepLockedBlocks([block("a")], base, base)).toEqual([block("a")]);
