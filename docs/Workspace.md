@@ -62,10 +62,12 @@
 | `/tables` | List (`?spaceID`), read, rename, re-icon, move to a space, set its life area (`areaID`). |
 | `/pages` | List (by space, parent, record), CRUD with `If-Match`, `/:id/backlinks`, `PUT /:id/share`. |
 | `/pages/:pageID/blocks`, `/blocks/:blockID` | Block CRUD with `If-Match` and `afterID`/`beforeID` placement. |
+| `/tables/:tableID/fields` | The fields a table offers to views (#667). |
 | `/views` | Views by ID: create, read, save, delete, `PUT /:id/default`, `GET`/`PUT /:id/sources`. |
+| `/views/:viewID/rows`, `/views/:viewID/summary` | A view's records from every table it reads, and one number for a widget. See [Saved view rows](View-Query-Execution.md#saved-view-rows-667). |
 | `/sidebar-pins` | List, pin, `PUT /order`, unpin. |
 
-**Client tokens:** the `workspace:read` scope allows `GET` on these routes only, for read-only apps such as the avatar app.
+**Client tokens:** the `workspace:read` scope allows `GET` on these routes only, for read-only apps such as the avatar app. Since #667 that includes record values, through `/views/:viewID/rows`, `/summary` and `/tables/:tableID/fields`: one engine answers the Console and other apps (owner decision, 18 Dec 2026, recorded in #667).
 
 **Sharing:** `PUT /pages/:id/share` with `Link` returns a `gfs_` token once and stores only its SHA-256. The public read route waits for hosting (#581).
 

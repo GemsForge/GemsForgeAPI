@@ -1,4 +1,4 @@
-import { useEffect, useId, type CSSProperties, type ReactNode, type Ref } from "react";
+import { Fragment, useEffect, useId, type CSSProperties, type ReactNode, type Ref } from "react";
 import {
   ChevronRight,
   FileText,
@@ -22,6 +22,7 @@ import { groupByArea, lifeAreaHue, useLifeAreaCatalog, type AreaSection } from "
 import { getPropertyIconByName } from "./propertyIcons";
 import { useBuiltInRecordCounts, useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import { SidebarRow, type RowIcon } from "./SidebarRow";
+import { viewLayoutIcon } from "./viewLayoutIcons";
 import { WireframePageLinks } from "./WireframePageLinks";
 import {
   collectionPath,
@@ -29,7 +30,9 @@ import {
   orderedSpaces,
   pagePath,
   resolveTarget,
+  savedViewsForTable,
   targetFromPath,
+  viewPath,
   workspaceScreens,
   type CollectionEntry,
   type ResolvedTarget,
@@ -226,17 +229,27 @@ export function WorkspaceSidebar({
             const active = entry.label === activeCollection;
             const icon = findRegistryTable(tables, entry.tableName)?.icon;
             return (
-              <SidebarRow
-                key={entry.tableName}
-                to={collectionPath(entry, views)}
-                label={collectionTitle(entry.tableName, tables)}
-                icon={
-                  active && activeCollectionIcon ? activeCollectionIcon : getPropertyIconByName(icon || "Folder").icon
-                }
-                hue={area.hue}
-                count={active ? recordCount : counts[entry.tableName]}
-                active={active}
-              />
+              <Fragment key={entry.tableName}>
+                <SidebarRow
+                  to={collectionPath(entry, views)}
+                  label={collectionTitle(entry.tableName, tables)}
+                  icon={
+                    active && activeCollectionIcon ? activeCollectionIcon : getPropertyIconByName(icon || "Folder").icon
+                  }
+                  hue={area.hue}
+                  count={active ? recordCount : counts[entry.tableName]}
+                  active={active}
+                />
+                {savedViewsForTable(views, entry.tableName).map((view) => (
+                  <SidebarRow
+                    key={view.viewID}
+                    to={viewPath(view.viewID)}
+                    label={view.name}
+                    icon={viewLayoutIcon(view.viewType)}
+                    depth={1}
+                  />
+                ))}
+              </Fragment>
             );
           })}
         </div>

@@ -27,7 +27,13 @@ import { RequireAuth } from "../auth/RequireAuth";
 import { SignInPage } from "../auth/SignInPage";
 import { AppShell, useAppShell } from "../features/workspace/AppShell";
 import { OpenViewContext, type ScreenState } from "../features/workspace/viewAddress";
-import { builtInCollection, builtInCollections, openingView, viewPath } from "../features/workspace/workspaceTargets";
+import {
+  builtInCollection,
+  builtInCollections,
+  drawsFromRows,
+  openingView,
+  viewPath,
+} from "../features/workspace/workspaceTargets";
 import { useSchemaPageTablesQuery } from "../data/workflowQueries";
 import { useCreateFirstViewMutation, useViewsQuery, useWorkspacePagesQuery } from "../data/workspaceQueries";
 const EducationWireframeView = lazy(() =>
@@ -59,6 +65,9 @@ const WireframeSchemaPage = lazy(() =>
 );
 const WorkspaceView = lazy(() =>
   import("../features/workspace/WorkspaceView").then((module) => ({ default: module.WorkspaceView })),
+);
+const SavedViewScreen = lazy(() =>
+  import("../features/workspace/SavedViewScreen").then((module) => ({ default: module.SavedViewScreen })),
 );
 const WorkspacePageView = lazy(() =>
   import("../features/workspace/WorkspacePageView").then((module) => ({ default: module.WorkspacePageView })),
@@ -305,7 +314,7 @@ function TableScreen({ tableName }: { tableName: string }) {
 /** Table addresses accept the table itself and `record/:id`; anything else is not found. */
 const isTableAddress = (rest: string) => !rest || /^record\/[^/]+$/.test(rest);
 
-/** `/v/:viewId`: one saved view of a table (#668). */
+/** `/v/:viewId`: one saved view (#668), on its table's screen or its own (#667). Records open under their table. */
 function ViewRoute() {
   const { viewId = "", "*": rest = "" } = useParams();
   const views = useViewsQuery();
@@ -319,6 +328,7 @@ function ViewRoute() {
       </ShellPage>
     );
   if (!view) return <NotFoundPage />;
+  if (drawsFromRows(view)) return rest ? <NotFoundPage /> : <SavedViewScreen key={view.viewID} view={view} />;
   return (
     <OpenViewContext value={view}>
       <TableScreen tableName={view.tableName} />

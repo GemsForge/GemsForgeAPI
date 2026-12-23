@@ -98,3 +98,6 @@ export type {
   TableRecordId,
 } from "./recordContracts";
 export type { TableWorkspaceDefinition } from "./workspaceContracts";
+export { RecordBoard, RecordCalendar, RecordCards, RecordTimeline } from "./layouts";
+export type { BoardColumn, LayoutRecord, TimelineLane } from "./layouts";
+export { addDays, addMonths, formatDay, isDay, monthWeeks, startOfWeek, today } from "./calendarDays";

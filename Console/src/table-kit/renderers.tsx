@@ -472,7 +472,13 @@ export function RecordList<Record>({
               }}
             />
             {record.id !== effectiveRecords[effectiveRecords.length - 1]?.id && (
-              <Separator className="table-kit-list-separator" vertical={false} borderColor="$gemLine" opacity={0.7} />
+              <Separator
+                role="presentation"
+                className="table-kit-list-separator"
+                vertical={false}
+                borderColor="$gemLine"
+                opacity={0.7}
+              />
             )}
           </YGroup.Item>
         );

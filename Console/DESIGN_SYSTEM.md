@@ -187,6 +187,9 @@ flowchart LR
   navigation opens as a sheet. At 640px and below, the inspector becomes a bottom sheet,
   list properties stack below each title, view modes move into a touch-sized
   dropdown, and the remaining collection actions keep room in the toolbar.
+- Saved views (#667): Board columns scroll sideways inside the view. Below 768px,
+  Calendar and Timeline read as a list of days and lanes, so names are never cut to
+  a few letters.
 - The selected record uses the same quiet mint surface in list, table, and
   gallery views. Property labels and values share a compact readable size.
 

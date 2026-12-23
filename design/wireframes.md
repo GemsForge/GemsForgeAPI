@@ -168,6 +168,7 @@ flowchart TB
 
 - **Same shell:** only the area under the view bar changes.
 - **Columns:** one per Status value, with its count. Each card shows the record name and its next step.
+- **As built (#667):** a card shows its first four visible fields. Saved views sit under their table in the sidebar and in ⌘K instead of in tabs, because a view can read several tables.
 
 ## 3. Command bar
 

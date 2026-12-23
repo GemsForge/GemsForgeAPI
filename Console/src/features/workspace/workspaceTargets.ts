@@ -66,9 +66,17 @@ export function collectionEntries(schemaTables: readonly { name: string }[] | un
   ];
 }
 
-const drawnLayouts = new Set<string>(["Table", "List", "Gallery"]);
+const tableScreenLayouts = new Set<string>(["Table", "Grid", "List", "Gallery"]);
 
-/** The Console layout that draws a view. Layouts the Console can't draw yet open as a table. */
+/**
+ * Whether a view is drawn from the API's rows (`SavedViewScreen`) instead of its table's own screen:
+ * every Board, Calendar and Timeline, and every view set up in View settings (#667).
+ */
+export function drawsFromRows(view: Pick<WorkspaceViewSummary, "viewType" | "readsSharedFields">) {
+  return Boolean(view.readsSharedFields) || !tableScreenLayouts.has(view.viewType);
+}
+
+/** The table screen's layout for a view. Views it doesn't draw never reach it; see `drawsFromRows`. */
 export function layoutForView(view: Pick<WorkspaceViewSummary, "viewType">): "table" | "list" | "gallery" {
   return view.viewType === "List" ? "list" : view.viewType === "Gallery" ? "gallery" : "table";
 }
@@ -77,14 +85,19 @@ export function viewsForTable(views: readonly WorkspaceViewSummary[] | undefined
   return (views ?? []).filter((view) => physicalTableName(view.tableName) === physicalTableName(tableName));
 }
 
+/** The views a table has besides its own screen, in the API's order. The sidebar and ⌘K list them by name. */
+export function savedViewsForTable(views: readonly WorkspaceViewSummary[] | undefined, tableName: string) {
+  return viewsForTable(views, tableName).filter(drawsFromRows);
+}
+
 /**
  * The view a table opens with: the one used last, as before `/v/:viewId`, then its default, then its
- * first. Undefined when the table has no saved view.
+ * first. Views with a screen of their own are never it. Undefined when the table has no view left.
  */
 export function openingView(views: readonly WorkspaceViewSummary[] | undefined, tableName: string) {
-  const candidates = viewsForTable(views, tableName);
+  const candidates = viewsForTable(views, tableName).filter((view) => !drawsFromRows(view));
   const used = candidates
-    .filter((view) => view.workspaceState && drawnLayouts.has(view.viewType))
+    .filter((view) => view.workspaceState)
     .sort((left, right) => (Date.parse(right.updatedAt ?? "") || 0) - (Date.parse(left.updatedAt ?? "") || 0));
   return used[0] ?? candidates.find((view) => view.isDefault) ?? candidates[0];
 }
@@ -117,7 +130,7 @@ export function targetFromPath(pathname: string): OpenTarget | undefined {
   }
 }
 
-/** `key` is the same for every view of one table. */
+/** `key` is the same for every view a table's own screen draws; a view with its own screen has its own. */
 export type ResolvedTarget = { key: string; title: string; path: string; kind: "table" | "page" | "dash" };
 
 /** The live name and address of a target, or undefined once it has been deleted. */
@@ -132,6 +145,7 @@ export function resolveTarget(
   if (target.targetKind === "View") {
     const view = data.views?.find((item) => item.viewID === target.targetID);
     if (!view) return undefined;
+    if (drawsFromRows(view)) return { key: view.viewID, title: view.name, path: viewPath(view.viewID), kind: "table" };
     const title = collectionTitle(view.tableName, data.tables);
     // Views are named after their layout until the owner renames one; only a real name is worth showing.
     const named = view.name && view.name !== view.viewType && view.name !== view.tableName;
