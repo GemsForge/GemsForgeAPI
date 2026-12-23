@@ -108,6 +108,7 @@ struct UserTableCreationService: Sendable {
                 verificationFailureDetails: "The expected table was not found after creation.",
                 apply: {
                     try await sqlDatabase.raw(SQLQueryString(Self.buildCreateTableSQL(for: definition))).run()
+                    try await RecordLinkTriggers.install(onTableNamed: definition.tableName, database: database)
                 },
                 verify: {
                     let schema = try await LiveSchemaService(database: database).inspect()

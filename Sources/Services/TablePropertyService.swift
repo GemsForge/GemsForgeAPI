@@ -20,10 +20,12 @@ struct TablePropertyService: Sendable {
             .filter(\.$tableName == tableName)
             .sort(\.$sortOrder)
             .all()
+            .filter { !$0.isFlexibleRelation }
         return try rows.map(TablePropertyDefinitionResponse.init(model:))
     }
 
-    /// Replaces definitions atomically after validating every source, target, and dependency.
+    /// Replaces the column relations and lookups atomically after validating every source, target, and
+    /// dependency. Flexible relations (#700) are kept: deleting one would delete its links.
     func replace(tableName: String, definitions input: [TablePropertyDefinitionRequest]) async throws -> [TablePropertyDefinitionResponse] {
         try await requireRegisteredTable(tableName)
         guard input.count <= 100 else {
@@ -32,6 +34,10 @@ struct TablePropertyService: Sendable {
         let names = input.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
         guard names.allSatisfy({ !$0.isEmpty && $0.count <= 100 }), Set(names).count == names.count else {
             throw TablePropertyServiceError.invalidDefinition("Property names must be non-empty, unique, and at most 100 characters.")
+        }
+        let flexibleNames = try await RecordLinkService.relationNames(on: tableName, hubID: hubID, database: database)
+        if let taken = zip(input, names).first(where: { flexibleNames.contains($0.1) }) {
+            throw TablePropertyServiceError.invalidDefinition("This table already has a relation named \(taken.0.name).")
         }
         let ids = input.map { $0.id ?? "" }.filter { !$0.isEmpty }
         guard Set(ids).count == ids.count else {
@@ -111,6 +117,10 @@ struct TablePropertyService: Sendable {
             try await TablePropertyDefinition.query(on: transaction)
                 .filter(\.$hubID == hubID)
                 .filter(\.$tableName == tableName)
+                .group(.or) { column in
+                    column.filter(\.$kind != TablePropertyKind.relation.rawValue)
+                    column.filter(\.$sourceColumnName != nil)
+                }
                 .delete()
             var models: [TablePropertyDefinition] = []
             for (index, definition) in input.enumerated() {
@@ -336,6 +346,7 @@ struct TablePropertyService: Sendable {
         try await requireRegisteredTable(tableName)
         return try await TablePropertyDefinition.query(on: database)
             .filter(\.$hubID == hubID).filter(\.$tableName == tableName).sort(\.$sortOrder).all()
+            .filter { !$0.isFlexibleRelation }
     }
 
     private func requireRegisteredTable(_ tableName: String) async throws {

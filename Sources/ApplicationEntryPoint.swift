@@ -32,6 +32,7 @@ enum EntryPoint {
         app.asyncCommands.use(BootstrapLegacyDatabaseCommand(), as: "bootstrap-legacy-database")
         app.asyncCommands.use(WorkspaceMoveCommand(), as: "workspace-move")
         app.asyncCommands.use(BackupCommand(), as: "backup")
+        app.asyncCommands.use(RecordLinkCheckCommand(), as: "record-link-check")
         app.middleware.use(SessionAuthenticationMiddleware())
         registerLocalAuthenticationRoutes(app)
         registerLocalDatabaseRoutes(app, configuration: .fromEnvironment())
@@ -79,6 +80,7 @@ enum EntryPoint {
         registerNotebookRoutes(app)
         registerWorkspaceRoutes(app)
         registerLifeAreaRoutes(app)
+        registerRelationRoutes(app)
         registerGemLifeAssetRoutes(app)
 
         do {
