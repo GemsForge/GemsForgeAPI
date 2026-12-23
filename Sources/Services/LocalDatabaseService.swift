@@ -69,7 +69,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "RegisterBuiltInWorkspaceTables",
             "CreateLifeAreas",
             "AddPropertyTypesToColumnDefinitions",
-            "BackfillTableColumnDefinitions"
+            "BackfillTableColumnDefinitions",
+            "AddBasicEditorBlockKinds"
         ]
     }
 
@@ -142,6 +143,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             // Property types (#564): the wider definition table first, then a type for every column.
             app.migrations.add(AddPropertyTypesToColumnDefinitions())
             app.migrations.add(BackfillTableColumnDefinitions())
+            // Page editor block kinds (#701): a wider check on Blocks.Kind only.
+            app.migrations.add(AddBasicEditorBlockKinds())
         }
     }
 }

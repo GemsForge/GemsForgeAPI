@@ -225,6 +225,31 @@ PRAGMA foreign_key_check; -- no rows
 **Rollback:** restore the pre-migration backup before running an older build, which
 can't read the new types.
 
+## Block kinds (#701)
+
+**What changes:** `AddBasicEditorBlockKinds` rebuilds the `Blocks` check rule so it also
+accepts `Quote`, `BulletedList`, `NumberedList` and `Code`. Blocks, their nesting, links
+and indexes stay as they are.
+
+**Order:** start a build that includes #701 on the environment's database, then open
+**Repository migrations** and run **Confirm backup and migrate**. Until that finishes,
+pages open and the older kinds save, but a page with a quote or a list shows **Not saved**.
+
+**Example:** in a rehearsal on a copy of DEV, the migration ran with the #564 ones, the
+integrity and foreign key checks were clean, and a second run changed nothing.
+
+**Verify:**
+
+```sql
+SELECT "Kind", COUNT(*) FROM "Blocks" GROUP BY 1; -- same counts as before
+SELECT "sql" LIKE '%''NumberedList''%' FROM sqlite_master WHERE "name" = 'Blocks'; -- 1
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** restore the pre-migration backup before running an older build, which
+can't read the new kinds.
+
 ## Rollback and restore
 
 If preview, execution, or verification fails:

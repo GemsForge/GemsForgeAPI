@@ -1,0 +1,474 @@
+/*
+ * Every colour and text size comes from a --block-editor-* property, so an app applies its own theme.
+ * The fallbacks are the browser's own system colours and the surrounding text size.
+ */
+.block-editor {
+  --_ink: var(--block-editor-ink, CanvasText);
+  --_muted: var(--block-editor-muted, color-mix(in srgb, CanvasText 70%, Canvas));
+  --_surface: var(--block-editor-surface, Canvas);
+  --_raised: var(--block-editor-raised, ButtonFace);
+  --_line: var(--block-editor-line, ButtonBorder);
+  --_accent: var(--block-editor-accent, LinkText);
+  --_danger: var(--block-editor-danger, CanvasText);
+  --_radius: var(--block-editor-radius, 0.4rem);
+  position: relative;
+  color: var(--_ink);
+  font-size: var(--block-editor-text-size, 1em);
+  line-height: 1.6;
+}
+
+.block-editor button,
+.block-editor-link input {
+  min-height: 2rem;
+  border: 1px solid transparent;
+  border-radius: var(--_radius);
+  padding: 0.15rem 0.5rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor button {
+  cursor: pointer;
+}
+
+.block-editor button:hover:not(:disabled),
+.block-editor button[aria-pressed="true"],
+.block-editor button[aria-expanded="true"] {
+  background: var(--_raised);
+}
+
+.block-editor button:disabled {
+  color: var(--_muted);
+  cursor: default;
+}
+
+.block-editor :is(button, input):focus-visible {
+  outline: 2px solid var(--_accent);
+  outline-offset: 1px;
+}
+
+/* The tools and any message stay in sight on a long page. */
+.block-editor-head {
+  position: sticky;
+  z-index: 2;
+  top: var(--block-editor-bar-top, 0);
+  background: var(--_surface);
+}
+
+.block-editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem;
+  border-bottom: 1px solid var(--_line);
+  padding: 0.15rem 0;
+}
+
+.block-editor-formats {
+  display: inline-flex;
+  gap: 0.1rem;
+}
+
+.block-editor-formats button {
+  min-width: 2rem;
+}
+
+.block-editor-formats .is-bold {
+  font-weight: 700;
+}
+.block-editor-formats .is-italic {
+  font-style: italic;
+}
+.block-editor-formats .is-underline {
+  text-decoration: underline;
+}
+.block-editor-formats .is-strike {
+  text-decoration: line-through;
+}
+
+.block-editor-status {
+  margin-left: auto;
+  color: var(--_muted);
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor-notice,
+.block-editor-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  padding: 0.5rem 0.75rem;
+}
+
+.block-editor-notice {
+  border-color: var(--_danger);
+}
+
+.block-editor-notice p,
+.block-editor-link p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.block-editor-link p {
+  color: var(--_danger);
+}
+
+.block-editor-link input {
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.block-editor :is(.block-editor-notice, .block-editor-link) :is(button, input) {
+  border-color: var(--_line);
+}
+
+/* The page. The space on the left holds the drag handle. */
+.block-editor-mount {
+  min-height: 12rem;
+  padding: 0.75rem 0 4rem 1.75rem;
+  cursor: text;
+}
+
+.block-editor-page {
+  outline: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.block-editor-mount:has(.block-editor-page:focus-visible) {
+  box-shadow: inset 2px 0 0 var(--_accent);
+}
+
+.block-editor-page > * + * {
+  margin-top: 0.35rem;
+}
+
+.block-editor-page :is(p, h2, h3, h4, ul, ol, blockquote, figure, hr) {
+  margin-bottom: 0;
+}
+
+.block-editor-page :is(p, blockquote, figure, li, ul, ol) {
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.block-editor-page :is(p, ul, ol, blockquote, figure, [data-kind]) {
+  margin-top: 0.35rem;
+}
+
+.block-editor-page [data-hint]::before {
+  float: left;
+  height: 0;
+  color: var(--_muted);
+  content: attr(data-hint);
+  pointer-events: none;
+}
+
+.block-editor-page :is(h2, h3, h4) {
+  margin-top: 0.9rem;
+  color: inherit;
+  font-family: var(--block-editor-heading-font, inherit);
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.block-editor-page h2 {
+  font-size: var(--block-editor-heading-1-size, 1.6em);
+}
+.block-editor-page h3 {
+  font-size: var(--block-editor-heading-2-size, 1.3em);
+}
+.block-editor-page h4 {
+  font-size: var(--block-editor-heading-3-size, 1.1em);
+}
+
+.block-editor-page a {
+  color: var(--_accent);
+  text-decoration: underline;
+}
+
+.block-editor-page code {
+  border-radius: 0.25rem;
+  padding: 0.1em 0.3em;
+  background: var(--_raised);
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}
+
+/* Lists: each item is its own block, so the numbers restart whenever a run of items starts. */
+.block-editor-page :is(ul, ol)[data-kind] {
+  padding: 0;
+  list-style: none;
+}
+
+.block-editor-page [data-kind$="List"] > li {
+  position: relative;
+  padding-left: 1.6em;
+}
+
+.block-editor-page [data-kind$="List"] > li::before {
+  position: absolute;
+  left: 0.2em;
+  min-width: 1.2em;
+  color: var(--_muted);
+  content: "•";
+}
+
+.block-editor-page [data-marker="dash"] > li::before {
+  content: "–";
+}
+
+.block-editor-page [data-kind="NumberedList"] {
+  counter-increment: block-number;
+}
+
+.block-editor-page :not([data-kind="NumberedList"]) + [data-kind="NumberedList"],
+.block-editor-page [data-kind="NumberedList"]:first-child {
+  counter-reset: block-number;
+}
+
+.block-editor-page [data-kind="NumberedList"] > li::before {
+  left: 0;
+  content: counter(block-number) ".";
+}
+
+.block-editor-page :is([data-kind="Todo"], [data-kind="Toggle"], [data-kind="Callout"]) {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.block-editor-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.block-editor-check {
+  display: grid;
+  width: 1.5rem;
+  height: 1.6em;
+  flex: none;
+  place-items: center;
+  cursor: pointer;
+}
+
+.block-editor-check input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--_accent);
+}
+
+.block-editor-page [data-checked="true"] > .block-editor-body > [data-block-text] {
+  color: var(--_muted);
+  text-decoration: line-through;
+}
+
+.block-editor-page button.block-editor-disclosure {
+  width: 1.5rem;
+  min-height: 1.6em;
+  flex: none;
+  padding: 0;
+  background: transparent;
+}
+
+.block-editor-disclosure::before {
+  display: inline-block;
+  width: 0.4em;
+  height: 0.4em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  content: "";
+  transform: rotate(-45deg);
+}
+
+.block-editor-disclosure[aria-expanded="true"]::before {
+  transform: translateY(-0.15em) rotate(45deg);
+}
+
+.block-editor-page [data-open="false"] > .block-editor-body > :not([data-block-text]) {
+  display: none;
+}
+
+.block-editor-page blockquote {
+  border-left: 3px solid var(--_accent);
+  padding: 0 0 0 0.9rem;
+}
+
+.block-editor-page [data-kind="Callout"] {
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  padding: 0.6rem 0.75rem;
+  background: var(--_raised);
+}
+
+.block-editor-page button.block-editor-icon {
+  width: 1.75rem;
+  min-height: 1.6em;
+  flex: none;
+  padding: 0;
+  font-size: 1em;
+  line-height: 1.6;
+}
+
+.block-editor-page hr {
+  height: 1px;
+  margin: 0.9rem 0;
+  border: 0;
+  background: var(--_line);
+}
+
+.block-editor-image {
+  color: var(--_muted);
+}
+
+.block-editor-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--_radius);
+}
+
+.block-editor-page figcaption {
+  color: var(--_muted);
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor-page figcaption[data-empty="true"]::before {
+  float: left;
+  height: 0;
+  content: "Add a caption";
+  pointer-events: none;
+}
+
+.block-editor-page [data-kind="File"] button {
+  display: flex;
+  max-width: 100%;
+  align-items: baseline;
+  gap: 0.75rem;
+  border-color: var(--_line);
+  text-align: left;
+}
+
+.block-editor-page [data-kind="File"] small {
+  color: var(--_muted);
+}
+
+.block-editor-page [data-kind="Unknown"] {
+  border: 1px dashed var(--_line);
+  border-radius: var(--_radius);
+  padding: 0.4rem 0.75rem;
+  color: var(--_muted);
+}
+
+.block-editor-page .ProseMirror-selectednode {
+  outline: 2px solid var(--_accent);
+  outline-offset: 2px;
+}
+
+.block-editor-grip {
+  position: absolute;
+  z-index: 1;
+  width: 1.4rem;
+  border-radius: 0.25rem;
+  color: var(--_muted);
+  cursor: grab;
+  line-height: 1.6;
+  text-align: center;
+  transform: translateX(-1.6rem);
+  user-select: none;
+}
+
+.block-editor-grip:hover {
+  background: var(--_raised);
+}
+
+.block-editor-drop {
+  position: fixed;
+  z-index: 4;
+  height: 2px;
+  background: var(--_accent);
+  pointer-events: none;
+}
+
+.block-editor-actions {
+  position: relative;
+}
+
+.block-editor-menu {
+  position: absolute;
+  z-index: 5;
+  overflow-y: auto;
+  width: 15rem;
+  max-width: calc(100vw - 2rem);
+  max-height: min(20rem, 50vh);
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  padding: 0.25rem;
+  background: var(--_surface);
+  box-shadow: var(--block-editor-shadow, none);
+}
+
+/* Placed from the cursor, in window coordinates. */
+.block-editor-menu.is-slash {
+  position: fixed;
+}
+
+.block-editor-menu > * {
+  display: flex;
+  width: 100%;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-radius: var(--_radius);
+  padding: 0.15rem 0.5rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.block-editor-menu > [aria-selected="true"] {
+  background: var(--_raised);
+}
+
+.block-editor-menu kbd {
+  color: var(--_muted);
+  font: inherit;
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+/* On a narrow screen the save status keeps its place on the first row, so nothing jumps as it changes. */
+@media (max-width: 40rem) {
+  .block-editor-formats {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .block-editor-bar button,
+  .block-editor-notice button,
+  .block-editor-link :is(button, input),
+  .block-editor-menu > * {
+    min-height: 44px;
+  }
+
+  .block-editor-formats button {
+    min-width: 44px;
+  }
+
+  .block-editor-grip {
+    display: none;
+  }
+
+  .block-editor-mount {
+    padding-left: 0.6rem;
+  }
+}

@@ -144,6 +144,22 @@ export interface WorkspaceBlock {
   parentBlockID: string | null;
   kind: string;
   content: Record<string, unknown>;
+  props: Record<string, unknown>;
+  viewID: string | null;
+  notebookID: string | null;
+  version: number;
+}
+
+/** What a block write sends. `""` as `parentBlockID` puts the block at the top level. */
+export interface WorkspaceBlockWrite {
+  kind?: string;
+  content?: Record<string, unknown>;
+  props?: Record<string, unknown>;
+  parentBlockID?: string;
+  viewID?: string;
+  notebookID?: string;
+  afterID?: string;
+  beforeID?: string;
 }
 
 export type SidebarPinTarget = { targetKind: "Space" | "Page" | "View"; targetID: string };
@@ -325,6 +341,24 @@ export const api = {
     }),
   listPageBlocks: (pageID: string, signal?: AbortSignal) =>
     request<WorkspaceBlock[]>(`/pages/${encodeURIComponent(pageID)}/blocks`, { signal }),
+  createPageBlock: (pageID: string, block: WorkspaceBlockWrite & { kind: string }) =>
+    request<WorkspaceBlock>(`/pages/${encodeURIComponent(pageID)}/blocks`, {
+      method: "POST",
+      body: JSON.stringify(block),
+    }),
+  /** `version` guards against overwriting a newer edit: a stale one answers 409. */
+  updateBlock: (blockID: string, changes: WorkspaceBlockWrite, version: number) =>
+    request<WorkspaceBlock>(`/blocks/${encodeURIComponent(blockID)}`, {
+      method: "PATCH",
+      headers: { "If-Match": String(version) },
+      body: JSON.stringify(changes),
+    }),
+  /** Deletes the block and the blocks nested in it. */
+  deleteBlock: (blockID: string, version: number) =>
+    request<null>(`/blocks/${encodeURIComponent(blockID)}`, {
+      method: "DELETE",
+      headers: { "If-Match": String(version) },
+    }),
   listSidebarPins: (signal?: AbortSignal) => request<SidebarPin[]>("/sidebar-pins", { signal }),
   createSidebarPin: (target: SidebarPinTarget) =>
     request<SidebarPin>("/sidebar-pins", { method: "POST", body: JSON.stringify(target) }),

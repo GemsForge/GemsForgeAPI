@@ -29,6 +29,11 @@ enum BlockKind: String, Codable, CaseIterable, Sendable {
     case view = "View"
     case metric = "Metric"
     case notebook = "Notebook"
+    case quote = "Quote"
+    case bulletedList = "BulletedList"
+    case numberedList = "NumberedList"
+    /// Allowed by the database since #701; the editor's code block is #705.
+    case code = "Code"
 }
 
 enum SidebarPinSection: String, Codable, CaseIterable, Sendable {

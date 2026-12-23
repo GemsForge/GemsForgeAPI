@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { FileText } from "lucide-react";
-import type { WorkspaceBlock, WorkspacePage } from "../../api";
+import { useQueryClient } from "@tanstack/react-query";
+import { BlockEditor } from "@gemsforge/editor";
+import "@gemsforge/editor/editor.css";
+import type { WorkspacePage } from "../../api";
 import {
-  usePageBlocksQuery,
   useRenameWorkspacePageMutation,
   useSpacesQuery,
   useViewsQuery,
@@ -10,55 +12,19 @@ import {
 } from "../../data/workspaceQueries";
 import { useTablesQuery } from "../../data/tableRegistryQueries";
 import { useAppShell } from "./AppShell";
+import { pageEditorAdapter } from "./gemLifeEditor";
 import { lifeAreaHue } from "./lifeAreaGroups";
 import { getPropertyIconByName } from "./propertyIcons";
 import { WireframePageView } from "./WireframePageView";
 import { openingView, pagePath, viewPath } from "./workspaceTargets";
 
-const blockText = (block: WorkspaceBlock) => (typeof block.content.text === "string" ? block.content.text : "");
-
-/** The words of a page's blocks, read only. The block editor is #666. */
-function PageBlocks({ page }: { page: WorkspacePage }) {
-  const blocks = usePageBlocksQuery(page.pageID);
-  if (blocks.isPending) return <p role="status">Loading page…</p>;
-  if (blocks.isError)
-    return (
-      <div role="alert">
-        <p>This page's text could not be loaded.</p>
-        <button type="button" className="secondary-button" onClick={() => void blocks.refetch()}>
-          Try again
-        </button>
-      </div>
-    );
-  const written = blocks.data.filter((block) => blockText(block).trim());
-  const hidden = blocks.data.filter((block) => !blockText(block).trim() && block.kind !== "Divider").length;
-  return (
-    <div className="workspace-page-blocks">
-      {written.map((block) =>
-        block.kind === "Heading" ? (
-          <h3 key={block.blockID}>{blockText(block)}</h3>
-        ) : (
-          <p key={block.blockID}>{blockText(block)}</p>
-        ),
-      )}
-      {written.length === 0 && hidden === 0 ? (
-        <p className="workspace-page-note">This page is empty. Writing on pages arrives with the page editor.</p>
-      ) : null}
-      {hidden > 0 ? (
-        <p className="workspace-page-note">
-          {hidden === 1 ? "1 block" : `${hidden} blocks`} on this page can't be shown yet.
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-/** A workspace page at `/p/:pageId`: its title, text and child pages. */
+/** A workspace page at `/p/:pageId`: its title, blocks and child pages. */
 export function WorkspacePageView({ page }: { page: WorkspacePage }) {
   const pages = useWorkspacePagesQuery().data ?? [];
   const space = useSpacesQuery().data?.find((item) => item.spaceID === page.spaceID);
   const tables = useTablesQuery().data;
   const views = useViewsQuery().data;
+  const editor = pageEditorAdapter(useQueryClient(), page.pageID);
   const rename = useRenameWorkspacePageMutation();
   const children = pages.filter((item) => item.parentPageID === page.pageID);
   const table = tables?.find((item) => item.tableID === page.recordTableID);
@@ -94,7 +60,9 @@ export function WorkspacePageView({ page }: { page: WorkspacePage }) {
           </Link>
         </p>
       ) : null}
-      <PageBlocks page={page} />
+      <div className="workspace-page-editor">
+        <BlockEditor adapter={editor} label="Page content" />
+      </div>
       {children.length > 0 ? (
         <nav className="workspace-page-children" aria-label="Pages inside this page">
           {children.map((child) => (

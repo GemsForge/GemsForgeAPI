@@ -1,0 +1,537 @@
+import { Extension, Node, mergeAttributes, type Editor, type NodeViewRenderer } from "@tiptap/core";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import StarterKit from "@tiptap/starter-kit";
+import { defaultCalloutIcon } from "./convert";
+import { newBlockID } from "./model";
+
+const calloutIcons = [
+  ["💡", "Idea"],
+  ["📌", "Pin"],
+  ["✅", "Done"],
+  ["⚠️", "Warning"],
+  ["❓", "Question"],
+  ["💚", "Heart"],
+] as const;
+
+const idAttribute = {
+  id: {
+    default: null,
+    parseHTML: (element: HTMLElement) => element.getAttribute("data-id"),
+    renderHTML: ({ id }: Record<string, unknown>) => (id ? { "data-id": id } : {}),
+    // Splitting a block leaves its ID on the first half; `BlockIDs` names the second.
+    keepOnSplit: false,
+  },
+};
+
+const Paragraph = Node.create({
+  name: "paragraph",
+  priority: 1000,
+  group: "block",
+  content: "inline*",
+  addAttributes: () => idAttribute,
+  parseHTML: () => [{ tag: "p" }],
+  renderHTML: ({ HTMLAttributes }) => ["p", HTMLAttributes, 0],
+});
+
+const Heading = Node.create({
+  name: "heading",
+  group: "block",
+  content: "inline*",
+  defining: true,
+  addAttributes: () => ({ ...idAttribute, level: { default: 1, rendered: false } }),
+  // The page's title is the h1, so a page's headings start at h2.
+  parseHTML: () =>
+    [1, 2, 3, 4, 5, 6].map((tag) => ({
+      tag: `h${tag}`,
+      getAttrs: (element: HTMLElement) => ({
+        level: Number(element.dataset.level) || Math.min(tag, 3),
+      }),
+    })),
+  renderHTML: ({ node, HTMLAttributes }) => [
+    `h${Number(node.attrs.level) + 1}`,
+    mergeAttributes(HTMLAttributes, { "data-level": node.attrs.level as number }),
+    0,
+  ],
+});
+
+/** The words of a block that also holds other blocks. */
+const BlockText = Node.create({
+  name: "blockText",
+  content: "inline*",
+  parseHTML: () => [{ tag: "div[data-block-text]", priority: 60 }],
+  renderHTML: () => ["div", { "data-block-text": "" }, 0],
+});
+
+const container = { group: "block", content: "blockText block*", defining: true } as const;
+
+const BulletedList = Node.create({
+  name: "bulletedList",
+  ...container,
+  addAttributes: () => ({
+    ...idAttribute,
+    marker: {
+      default: "bullet",
+      parseHTML: (element: HTMLElement) =>
+        element.parentElement?.getAttribute("data-marker") === "dash" ? "dash" : "bullet",
+      rendered: false,
+    },
+  }),
+  parseHTML: () => [{ tag: "li" }],
+  renderHTML: ({ node, HTMLAttributes }) => [
+    "ul",
+    mergeAttributes(HTMLAttributes, { "data-kind": "BulletedList", "data-marker": node.attrs.marker as string }),
+    ["li", 0],
+  ],
+});
+
+const NumberedList = Node.create({
+  name: "numberedList",
+  ...container,
+  addAttributes: () => idAttribute,
+  parseHTML: () => [
+    { tag: "li", priority: 60, getAttrs: (element) => (element.parentElement?.nodeName === "OL" ? {} : false) },
+  ],
+  renderHTML: ({ HTMLAttributes }) => [
+    "ol",
+    mergeAttributes(HTMLAttributes, { "data-kind": "NumberedList" }),
+    ["li", 0],
+  ],
+});
+
+/** Builds a block whose controls sit beside its text. `update` refreshes them when settings change. */
+function controlledView(
+  kind: string,
+  build: (
+    editor: Editor,
+    set: (attrs: Record<string, unknown>) => void,
+  ) => { control: HTMLElement; update(node: ProseMirrorNode, dom: HTMLElement): void },
+): NodeViewRenderer {
+  return ({ node, getPos, editor }) => {
+    const dom = document.createElement("div");
+    dom.dataset.kind = kind;
+    const contentDOM = document.createElement("div");
+    contentDOM.className = "block-editor-body";
+    const { control, update } = build(editor, (attrs) => {
+      const pos = getPos();
+      const current = pos === undefined ? null : editor.state.doc.nodeAt(pos);
+      if (pos === undefined || !current || !editor.isEditable) return;
+      editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, ...attrs }));
+    });
+    control.contentEditable = "false";
+    dom.append(control, contentDOM);
+    const refresh = (current: ProseMirrorNode) => {
+      dom.dataset.id = String(current.attrs.id ?? "");
+      update(current, dom);
+    };
+    refresh(node);
+    return {
+      dom,
+      contentDOM,
+      update: (next) => {
+        if (next.type !== node.type) return false;
+        refresh(next);
+        return true;
+      },
+      ignoreMutation: (mutation) => !contentDOM.contains(mutation.target),
+      stopEvent: (event) => control.contains(event.target as globalThis.Node),
+    };
+  };
+}
+
+const labelText = (node: ProseMirrorNode, fallback: string) => node.firstChild?.textContent.trim() || fallback;
+
+const Todo = Node.create({
+  name: "todo",
+  ...container,
+  addAttributes: () => ({
+    ...idAttribute,
+    checked: {
+      default: false,
+      parseHTML: (element: HTMLElement) => element.dataset.checked === "true",
+      renderHTML: ({ checked }: Record<string, unknown>) => ({ "data-checked": String(checked === true) }),
+    },
+  }),
+  parseHTML: () => [{ tag: 'div[data-kind="Todo"]' }],
+  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-kind": "Todo" }), 0],
+  addNodeView: () =>
+    controlledView("Todo", (_editor, set) => {
+      const control = document.createElement("label");
+      control.className = "block-editor-check";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.addEventListener("change", () => set({ checked: box.checked }));
+      control.append(box);
+      return {
+        control,
+        update: (node, dom) => {
+          box.checked = node.attrs.checked === true;
+          box.setAttribute("aria-label", labelText(node, "To-do"));
+          dom.dataset.checked = String(box.checked);
+        },
+      };
+    }),
+});
+
+const Quote = Node.create({
+  name: "quote",
+  ...container,
+  addAttributes: () => idAttribute,
+  parseHTML: () => [{ tag: "blockquote" }],
+  renderHTML: ({ HTMLAttributes }) => ["blockquote", mergeAttributes(HTMLAttributes, { "data-kind": "Quote" }), 0],
+});
+
+const Toggle = Node.create({
+  name: "toggle",
+  ...container,
+  addAttributes: () => ({
+    ...idAttribute,
+    open: {
+      default: true,
+      parseHTML: (element: HTMLElement) => element.dataset.open !== "false",
+      renderHTML: ({ open }: Record<string, unknown>) => ({ "data-open": String(open !== false) }),
+    },
+  }),
+  parseHTML: () => [{ tag: 'div[data-kind="Toggle"]' }],
+  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-kind": "Toggle" }), 0],
+  addNodeView: () =>
+    controlledView("Toggle", (_editor, set) => {
+      const control = document.createElement("button");
+      control.type = "button";
+      control.className = "block-editor-disclosure";
+      let open = true;
+      control.addEventListener("click", () => set({ open: !open }));
+      return {
+        control,
+        update: (node, dom) => {
+          open = node.attrs.open !== false;
+          control.setAttribute("aria-expanded", String(open));
+          control.setAttribute("aria-label", `Contents of ${labelText(node, "toggle")}`);
+          dom.dataset.open = String(open);
+        },
+      };
+    }),
+});
+
+const Callout = Node.create({
+  name: "callout",
+  ...container,
+  addAttributes: () => ({
+    ...idAttribute,
+    icon: {
+      default: defaultCalloutIcon,
+      parseHTML: (element: HTMLElement) => element.dataset.icon || defaultCalloutIcon,
+      renderHTML: ({ icon }: Record<string, unknown>) => ({ "data-icon": icon }),
+    },
+  }),
+  parseHTML: () => [{ tag: 'div[data-kind="Callout"]' }],
+  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-kind": "Callout" }), 0],
+  addNodeView: () =>
+    controlledView("Callout", (_editor, set) => {
+      const control = document.createElement("button");
+      control.type = "button";
+      control.className = "block-editor-icon";
+      let icon: string = defaultCalloutIcon;
+      control.addEventListener("click", () => {
+        const at = calloutIcons.findIndex(([symbol]) => symbol === icon);
+        set({ icon: calloutIcons[(at + 1) % calloutIcons.length][0] });
+      });
+      return {
+        control,
+        update: (node) => {
+          icon = String(node.attrs.icon);
+          control.textContent = icon;
+          const name = calloutIcons.find(([symbol]) => symbol === icon)?.[1] ?? "Custom";
+          control.setAttribute("aria-label", `Callout icon: ${name}. Change it`);
+        },
+      };
+    }),
+});
+
+const Divider = Node.create({
+  name: "divider",
+  group: "block",
+  atom: true,
+  addAttributes: () => idAttribute,
+  parseHTML: () => [{ tag: "hr" }],
+  renderHTML: ({ HTMLAttributes }) => ["hr", HTMLAttributes],
+});
+
+export interface FileOptions {
+  readFile: (fileID: string) => Promise<Blob>;
+}
+
+const fileAttributes = (names: readonly string[]) =>
+  Object.fromEntries(
+    names.map((name) => [
+      name,
+      {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const value = element.getAttribute(`data-${name.toLowerCase()}`);
+          return name === "size" && value !== null ? Number(value) : value;
+        },
+        renderHTML: (attrs: Record<string, unknown>) =>
+          attrs[name] === null ? {} : { [`data-${name.toLowerCase()}`]: attrs[name] },
+      },
+    ]),
+  );
+
+const Image = Node.create<FileOptions>({
+  name: "image",
+  group: "block",
+  content: "inline*",
+  isolating: true,
+  addOptions: () => ({ readFile: () => Promise.reject(new Error("No files here.")) }),
+  addAttributes: () => ({ ...idAttribute, ...fileAttributes(["fileId", "name"]) }),
+  parseHTML: () => [{ tag: 'figure[data-kind="Image"]', contentElement: "figcaption" }],
+  renderHTML: ({ HTMLAttributes }) => [
+    "figure",
+    mergeAttributes(HTMLAttributes, { "data-kind": "Image" }),
+    ["figcaption", 0],
+  ],
+  addNodeView() {
+    const { readFile } = this.options;
+    return ({ node }) => {
+      const dom = document.createElement("figure");
+      dom.dataset.kind = "Image";
+      const frame = document.createElement("div");
+      frame.className = "block-editor-image";
+      frame.contentEditable = "false";
+      const contentDOM = document.createElement("figcaption");
+      dom.append(frame, contentDOM);
+      let url: string | undefined;
+      let shown: unknown;
+      let destroyed = false;
+      const show = (current: ProseMirrorNode) => {
+        dom.dataset.id = String(current.attrs.id ?? "");
+        contentDOM.dataset.empty = String(current.content.size === 0);
+        const { fileId, name } = current.attrs as { fileId: string | null; name: string };
+        const picture = frame.querySelector("img");
+        if (picture) picture.alt = name || "Image";
+        if (fileId === shown) return;
+        shown = fileId;
+        frame.textContent = fileId ? "Loading image…" : "No image";
+        if (!fileId) return;
+        readFile(fileId).then(
+          (blob) => {
+            if (destroyed || shown !== fileId) return;
+            if (url) URL.revokeObjectURL(url);
+            url = URL.createObjectURL(blob);
+            const image = document.createElement("img");
+            image.src = url;
+            image.alt = name || "Image";
+            image.draggable = false;
+            frame.replaceChildren(image);
+          },
+          () => {
+            if (!destroyed) frame.textContent = `${name || "This image"} could not be loaded.`;
+          },
+        );
+      };
+      show(node);
+      return {
+        dom,
+        contentDOM,
+        update: (next) => {
+          if (next.type !== node.type) return false;
+          show(next);
+          return true;
+        },
+        ignoreMutation: (mutation) => !contentDOM.contains(mutation.target),
+        destroy: () => {
+          destroyed = true;
+          if (url) URL.revokeObjectURL(url);
+        },
+      };
+    };
+  },
+});
+
+export function fileSize(bytes: unknown): string {
+  if (typeof bytes !== "number") return "";
+  if (bytes < 1000) return `${bytes} bytes`;
+  return bytes < 1_000_000 ? `${Math.round(bytes / 1000)} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+const File = Node.create<FileOptions>({
+  name: "file",
+  group: "block",
+  atom: true,
+  addOptions: () => ({ readFile: () => Promise.reject(new Error("No files here.")) }),
+  addAttributes: () => ({ ...idAttribute, ...fileAttributes(["fileId", "name", "size"]) }),
+  parseHTML: () => [{ tag: 'div[data-kind="File"]' }],
+  renderHTML: ({ node, HTMLAttributes }) => [
+    "div",
+    mergeAttributes(HTMLAttributes, { "data-kind": "File" }),
+    String(node.attrs.name ?? "File"),
+  ],
+  addNodeView() {
+    const { readFile } = this.options;
+    return ({ node }) => {
+      const { id, fileId, name, size } = node.attrs as { id: string; fileId: string; name: string; size: number };
+      const dom = document.createElement("div");
+      dom.dataset.kind = "File";
+      dom.dataset.id = id;
+      const button = document.createElement("button");
+      button.type = "button";
+      const title = document.createElement("span");
+      title.textContent = name || "File";
+      const detail = document.createElement("small");
+      detail.textContent = fileSize(size);
+      // The space keeps the name and size apart for screen readers.
+      button.append(title, " ", detail);
+      button.title = "Download";
+      button.addEventListener("click", () => {
+        readFile(fileId).then(
+          (blob) => {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = name || "file";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+          },
+          () => {
+            detail.textContent = "Could not be downloaded";
+            detail.setAttribute("role", "alert");
+          },
+        );
+      });
+      dom.append(button);
+      return {
+        dom,
+        stopEvent: (event) => button.contains(event.target as globalThis.Node) && !/^drag|drop/.test(event.type),
+        ignoreMutation: () => true,
+      };
+    };
+  },
+});
+
+/** The locked blocks shown since the app opened, so one that is cut or copied can be pasted whole. */
+const shownLocked = new Map<string, Record<string, unknown>>();
+
+/** A block from a newer or different app. It is shown, can be moved or deleted, and is never changed. */
+const UnknownBlock = Node.create({
+  name: "unknownBlock",
+  group: "block",
+  atom: true,
+  addAttributes: () => ({
+    ...idAttribute,
+    kind: { default: "", rendered: false },
+    blocks: { default: [], rendered: false },
+  }),
+  // The copied HTML only names the block; one from another window arrives as plain words.
+  parseHTML: () => [
+    {
+      tag: 'div[data-kind="Unknown"]',
+      getAttrs: (element) => shownLocked.get(element.getAttribute("data-id") ?? "") ?? false,
+    },
+  ],
+  renderHTML: ({ node, HTMLAttributes }) => {
+    const { id, kind, blocks } = node.attrs;
+    if (id) shownLocked.set(String(id), { kind, blocks });
+    const [first] = node.attrs.blocks as { content?: { text?: unknown } }[];
+    const text = typeof first?.content?.text === "string" ? first.content.text : "";
+    return [
+      "div",
+      mergeAttributes(HTMLAttributes, { "data-kind": "Unknown" }),
+      `${String(node.attrs.kind)} block, kept as it is${text ? `: ${text}` : ""}`,
+    ];
+  },
+});
+
+/** Gives every block an ID, and a new one to a copy. */
+const BlockIDs = Extension.create({
+  name: "blockIDs",
+  addProseMirrorPlugins: () => [
+    new Plugin({
+      key: new PluginKey("blockIDs"),
+      appendTransaction: (transactions, _old, state) => {
+        if (!transactions.some((transaction) => transaction.docChanged)) return null;
+        const seen = new Set<string>();
+        const transaction = state.tr;
+        state.doc.descendants((node, pos) => {
+          if (!node.type.isInGroup("block")) return node.type.name === "doc";
+          const id = node.attrs.id as string | null;
+          if (!id || seen.has(id)) {
+            const fresh = newBlockID();
+            transaction.setNodeAttribute(pos, "id", fresh);
+            seen.add(fresh);
+          } else seen.add(id);
+          return true;
+        });
+        return transaction.docChanged ? transaction.setMeta("addToHistory", false) : null;
+      },
+    }),
+  ],
+});
+
+/** Shows a hint in the empty block being written in. */
+const Hint = Extension.create({
+  name: "hint",
+  addProseMirrorPlugins() {
+    const { editor } = this;
+    return [
+      new Plugin({
+        key: new PluginKey("hint"),
+        props: {
+          decorations: ({ doc, selection }) => {
+            const { $from, empty } = selection;
+            if (!editor.isEditable || !empty || !$from.parent.isTextblock || $from.parent.content.size > 0) return null;
+            if ($from.parent.type.name !== "paragraph") return null;
+            return DecorationSet.create(doc, [
+              Decoration.node($from.before(), $from.after(), { "data-hint": "Write, or type / for blocks" }),
+            ]);
+          },
+        },
+      }),
+    ];
+  },
+});
+
+export function editorExtensions(files: FileOptions) {
+  return [
+    StarterKit.configure({
+      paragraph: false,
+      heading: false,
+      blockquote: false,
+      bulletList: false,
+      orderedList: false,
+      listItem: false,
+      listKeymap: false,
+      codeBlock: false,
+      horizontalRule: false,
+      trailingNode: false,
+      // Dragged blocks have their own line (`PageSession.dragOver`).
+      dropcursor: false,
+      link: {
+        openOnClick: false,
+        autolink: true,
+        defaultProtocol: "https",
+        HTMLAttributes: { rel: "noopener noreferrer nofollow", target: "_blank" },
+        // An address typed without a scheme gets https. Any scheme but these is refused, and so are the
+        // spaces and control characters that can hide one.
+        isAllowedUri: (url) =>
+          !/[^!-\uffff]/.test(url) &&
+          (/^(https?:\/\/|mailto:)/i.test(url) || !/^([a-z][a-z0-9+.-]*:|[/\\#?])/i.test(url)),
+      },
+    }),
+    Paragraph,
+    Heading,
+    BlockText,
+    BulletedList,
+    NumberedList,
+    Todo,
+    Quote,
+    Toggle,
+    Callout,
+    Divider,
+    Image.configure(files),
+    File.configure(files),
+    UnknownBlock,
+    BlockIDs,
+    Hint,
+  ];
+}

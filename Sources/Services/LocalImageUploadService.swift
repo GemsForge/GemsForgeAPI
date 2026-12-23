@@ -19,6 +19,29 @@ struct LocalImageUploadConfiguration: Sendable {
     }
 }
 
+/// The documents a page's File block can hold (#701). They need `fileKind=file`, so every other upload
+/// stays images only, and a name whose extension matches the type.
+enum LocalDocumentUpload {
+    static let fileKind = "file"
+
+    private static let extensionsByType: [String: Set<String>] = [
+        "application/pdf": ["pdf"],
+        "text/plain": ["txt"],
+        "text/csv": ["csv"],
+        "application/msword": ["doc"],
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ["docx"],
+        "application/vnd.ms-excel": ["xls", "csv"],
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ["xlsx"],
+        "application/zip": ["zip"],
+        "application/x-zip-compressed": ["zip"]
+    ]
+
+    static func allows(_ type: HTTPMediaType, extension name: String?) -> Bool {
+        guard let name = name?.lowercased() else { return false }
+        return extensionsByType["\(type.type)/\(type.subType)".lowercased()]?.contains(name) == true
+    }
+}
+
 struct LocalImageUploadService: Sendable {
     private let configuration: LocalImageUploadConfiguration
     private let database: any Database
@@ -50,8 +73,11 @@ struct LocalImageUploadService: Sendable {
         }
 
         guard let contentType = file.contentType,
-              contentType.type == "image" else {
+              contentType.type == "image" || fileKind == LocalDocumentUpload.fileKind else {
             throw Abort(.unsupportedMediaType, reason: "Only image uploads are supported.")
+        }
+        if contentType.type != "image", !LocalDocumentUpload.allows(contentType, extension: file.extension) {
+            throw Abort(.unsupportedMediaType, reason: "Files can be PDF, text, CSV, Word, Excel or zip.")
         }
 
         let originalName = file.filename.trimmingCharacters(in: .whitespacesAndNewlines)

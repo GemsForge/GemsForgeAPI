@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { TamaguiProvider } from "tamagui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { api, type SidebarPin, type WorkspacePage, type WorkspaceViewSummary } from "../api";
+import { api, type SidebarPin, type WorkspaceBlock, type WorkspacePage, type WorkspaceViewSummary } from "../api";
 import { AuthProvider } from "../auth/AuthProvider";
 import { clearSession, saveSession } from "../auth/session";
 import type { Education } from "../types";
@@ -91,8 +91,8 @@ beforeEach(() => {
   vi.spyOn(api, "listSpaces").mockResolvedValue([]);
   vi.spyOn(api, "listWorkspacePages").mockResolvedValue([plan]);
   vi.spyOn(api, "listPageBlocks").mockResolvedValue([
-    { blockID: "B1", parentBlockID: null, kind: "Text", content: { text: "Sow the beans in May." } },
-    { blockID: "B2", parentBlockID: null, kind: "View", content: {} },
+    pageBlock("B1", "Text", { text: "Sow the beans in May." }),
+    pageBlock("B2", "View", {}),
   ]);
   vi.spyOn(api, "listSidebarPins").mockImplementation(async () => pins);
   vi.spyOn(api, "saveTableViewWorkspaceState").mockImplementation(async (tableName, viewType) => {
@@ -136,6 +136,16 @@ function open(...paths: string[]) {
     </QueryClientProvider>,
   );
 }
+const pageBlock = (blockID: string, kind: string, content: Record<string, unknown>): WorkspaceBlock => ({
+  blockID,
+  parentBlockID: null,
+  kind,
+  content,
+  props: {},
+  viewID: null,
+  notebookID: null,
+  version: 1,
+});
 const address = () => screen.getByTestId("address").textContent;
 const breadcrumb = () => within(screen.getByRole("navigation", { name: "Breadcrumb" }));
 
@@ -224,11 +234,11 @@ describe("Addresses", () => {
     },
   );
 
-  it("opens a page with its text, says what it can't show, and renames it with its version", async () => {
+  it("opens a page with its text, keeps a block it can't show, and renames it with its version", async () => {
     const rename = vi.spyOn(api, "renameWorkspacePage").mockResolvedValue({ ...plan, title: "Bean plan", version: 5 });
     open("/p/P1");
     expect(await screen.findByText("Sow the beans in May.")).toBeInTheDocument();
-    expect(screen.getByText("1 block on this page can't be shown yet.")).toBeInTheDocument();
+    expect(screen.getByText("View block, kept as it is")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Share/ })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(screen.getByRole("heading", { name: /Planting plan/ }).querySelector(".gem-field-display-value")!);
     const field = screen.getByRole("textbox", { name: "Page title" });
