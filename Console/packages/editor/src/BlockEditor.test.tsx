@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BlockEditor } from "./BlockEditor";
 import { createMemoryAdapter, EditorConflictError } from "./adapter";
 import type { EditorBlock } from "./model";
+
+// Finding by role is slow in jsdom, and slower still while other tests run.
+configure({ asyncUtilTimeout: 4_000 });
 
 const block = (id: string, kind = "Text", props = {}): EditorBlock => ({
   id,
@@ -133,5 +136,26 @@ describe("BlockEditor", () => {
     fireEvent.click(keep);
     await waitFor(() => expect(adapter.blocks()).toEqual([block("a", "Todo", { checked: true }), block("v", "View")]));
     expect(page.textContent).toContain("View block, kept as it is");
+  });
+
+  it.each(["Keep mine", "Use saved"])("can't undo back to the other version after %s", async (choice) => {
+    const { adapter, page } = await open([block("a", "Todo", { checked: false })]);
+    const apply = adapter.apply;
+    vi.spyOn(adapter, "apply").mockRejectedValueOnce(new EditorConflictError());
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.blur(page);
+    const button = await screen.findByRole("button", { name: choice });
+    await apply({ type: "create", block: block("v", "View"), place: { parentID: null, afterID: "a" } });
+    fireEvent.click(button);
+    await waitFor(() => expect(page.textContent).toContain("View block, kept as it is"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: choice })).toBeNull());
+    fireEvent.keyDown(page, { key: "z", ctrlKey: true });
+    fireEvent.keyDown(page, { key: "z", metaKey: true });
+    fireEvent.blur(page);
+    expect(page.textContent).toContain("View block, kept as it is");
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.blur(page);
+    const checked = choice === "Use saved";
+    await waitFor(() => expect(adapter.blocks()).toEqual([block("a", "Todo", { checked }), block("v", "View")]));
   });
 });

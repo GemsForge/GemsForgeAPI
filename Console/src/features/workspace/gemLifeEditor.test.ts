@@ -205,4 +205,16 @@ describe("pageEditorAdapter", () => {
       adapter.apply({ type: "update", id: "B", changes: { content: { text: "Long words" } } }),
     ).rejects.toThrow("The block that starts “Long words” is too long.");
   });
+
+  it("does not add a block twice when the answer was cut off", async () => {
+    const saved = await adapter.load();
+    const create = vi.mocked(api.createPageBlock);
+    const real = create.getMockImplementation()!;
+    create.mockImplementationOnce(async (...input) => {
+      await real(...input);
+      throw new SyntaxError("Cannot reach Gem Life.");
+    });
+    await saveAfterLostAnswer(saved, [...saved, block("new")]);
+    expect(rows.filter((item) => item.blockID.startsWith("S"))).toHaveLength(1);
+  });
 });
