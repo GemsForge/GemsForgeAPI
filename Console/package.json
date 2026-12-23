@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "workspaces": [
-    "packages/ui"
+    "packages/ui",
+    "packages/editor"
   ],
   "scripts": {
     "dev": "vite",
@@ -16,6 +17,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@gemsforge/editor": "*",
     "@gemsforge/ui-tamagui": "*",
     "@google/model-viewer": "^4.4.0",
     "@hookform/resolvers": "^5.9.1",

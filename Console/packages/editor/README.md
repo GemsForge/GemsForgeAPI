@@ -1,0 +1,81 @@
+# @gemsforge/editor
+
+**What it is:** a page editor made of blocks, built on [Tiptap](https://tiptap.dev) (MIT). It has no Gem Life code in it: an app gives it a way to load, save and upload.
+
+**Decided (owner, 22 Dec 2026, chat, recorded in [GemsForge/GemsForgeAPI#701](https://github.com/GemsForge/GemsForgeAPI/issues/701)):** build on Tiptap instead of the browser's own editing.
+
+## Use it
+
+```tsx
+import { BlockEditor, createMemoryAdapter } from "@gemsforge/editor";
+import "@gemsforge/editor/editor.css";
+
+const adapter = createMemoryAdapter([
+  { id: "1", parentID: null, kind: "Text", content: { text: "Sow the beans" }, props: {} },
+]);
+
+<BlockEditor adapter={adapter} label="Page content" />;
+```
+
+**Keep the adapter stable:** create it once for each page. A new adapter object loads the page again.
+
+**Try it:** run `npm run dev` in `Console` and open `/editor-demo.html`. It needs no API.
+
+## Adapter
+
+| Method                   | Does                                                                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `load()`                 | Returns the page's blocks. Siblings are in order.                                                                          |
+| `apply(step)`            | Saves one step: `create`, `move`, `update` or `delete`. Throws `EditorConflictError` when the page changed somewhere else. |
+| `upload(file, kind)`     | Stores a file and returns its ID, name and size.                                                                           |
+| `readFile(fileID)`       | Returns the file's bytes, for images and downloads.                                                                        |
+| `keepDraft`, `takeDraft` | Optional. Holds words that couldn't be saved when the page closed.                                                         |
+| `whileSaving(saving)`    | Optional. Tells the app a save is still running after the page closed.                                                     |
+
+**Steps are safe one at a time:** a parent is created before what goes inside it, and blocks move out before their old parent is deleted. After a failure the editor continues from the step that failed.
+
+**Example:** `{ type: "move", id: "b", place: { parentID: null, afterID: "a" } }`
+
+## Shortcuts
+
+| Type or press                          | Does                              |
+| -------------------------------------- | --------------------------------- |
+| `#`, `##`, `###` then space            | Heading 1, 2 or 3                 |
+| `*`, `-` or `1.` then space            | Bulleted, dashed or numbered list |
+| `>` then space, `[]` then space, `---` | Quote, to-do, divider             |
+| `/`                                    | Block menu                        |
+| Tab, Shift+Tab                         | Nest, un-nest                     |
+| Alt+Shift+↑ or ↓                       | Move the block                    |
+| Cmd or Ctrl+Enter                      | Tick a to-do                      |
+| Escape, then Tab                       | Leave the page by keyboard        |
+
+**Without the shortcuts:** **Add block** and **Block actions** do the same by mouse, touch or screen reader.
+
+## Theme
+
+**How:** set these properties on any element around the editor. Each has a fallback, so none is required.
+
+- **Colours:** `--block-editor-ink`, `-muted`, `-surface`, `-raised`, `-line`, `-accent`, `-danger`, `-shadow`.
+- **Type:** `--block-editor-text-size`, `-caption-size`, `-heading-font`, `-heading-1-size`, `-heading-2-size`, `-heading-3-size`.
+- **Layout:** `--block-editor-radius`, and `--block-editor-bar-top` for a page with a fixed header.
+
+## Rules
+
+- **Unknown kinds:** a block kind this version doesn't know is shown as a labelled box. It can be moved or deleted, and saving never changes it.
+- **Unknown settings:** extra keys in `content` and `props`, and everything in `extra`, are handed back as they came.
+- **Nesting:** list items, to-dos, quotes, toggles and callouts hold other blocks. A block saved inside any other kind is shown right after it, and is saved there on the next edit.
+- **Links:** only `http`, `https` and `mailto`.
+- **Imports:** only Tiptap, React and this folder. The Console's lint checks it.
+
+## Files
+
+| File              | Holds                                          |
+| ----------------- | ---------------------------------------------- |
+| `model.ts`        | The block type and its kinds                   |
+| `convert.ts`      | Blocks to a Tiptap document, and back          |
+| `sync.ts`         | The steps between two versions of a page       |
+| `saver.ts`        | When to save, retry or stop                    |
+| `schema.ts`       | How each kind is drawn                         |
+| `commands.ts`     | Moving, nesting, splitting and changing blocks |
+| `session.ts`      | One open page: menu, uploads and dragging      |
+| `BlockEditor.tsx` | The toolbar, menus and messages                |

@@ -1,0 +1,111 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { BlockEditor } from "./BlockEditor";
+import { createMemoryAdapter, EditorConflictError } from "./adapter";
+import type { EditorBlock } from "./model";
+
+const block = (id: string, kind = "Text", props = {}): EditorBlock => ({
+  id,
+  parentID: null,
+  kind,
+  content: { text: id },
+  props,
+});
+async function open(blocks: EditorBlock[]) {
+  const adapter = createMemoryAdapter(blocks);
+  const view = render(<BlockEditor adapter={adapter} label="Page content" />);
+  const page = await screen.findByRole("textbox", { name: "Page content" });
+  return { adapter, page, ...view };
+}
+
+beforeEach(() => {
+  // jsdom has no layout.
+  document.elementFromPoint = () => null;
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("BlockEditor", () => {
+  it("adds a block from the menu and saves it when the editor closes", async () => {
+    const { adapter, page, unmount } = await open([block("First")]);
+    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    const menu = await screen.findByRole("listbox", { name: "Blocks" });
+    expect(within(menu).getAllByRole("option")).toHaveLength(14);
+    expect(page.getAttribute("aria-activedescendant")).toBe(within(menu).getAllByRole("option")[0].id);
+    fireEvent.click(within(menu).getByRole("option", { name: /To-do/ }));
+    expect(await screen.findByRole("checkbox", { name: "To-do" })).toBeTruthy();
+    unmount();
+    await waitFor(() => expect(adapter.blocks().map((item) => item.kind)).toEqual(["Text", "Todo"]));
+  });
+
+  it("chooses a block with the keyboard, and Escape closes the menu", async () => {
+    const { page } = await open([block("First")]);
+    fireEvent.click(screen.getByRole("button", { name: "Add block" }));
+    await screen.findByRole("listbox");
+    fireEvent.keyDown(page, { key: "ArrowDown" });
+    await waitFor(() => expect(screen.getByRole("option", { selected: true }).textContent).toContain("Heading 1"));
+    fireEvent.keyDown(page, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  });
+
+  it("moves a block from Block actions", async () => {
+    const { adapter, unmount } = await open([block("a"), block("b")]);
+    fireEvent.click(screen.getByRole("button", { name: "Block actions" }));
+    const menu = screen.getByRole("menu", { name: "Block actions" });
+    expect(within(menu).getByRole("menuitem", { name: "Move up" })).toHaveProperty("disabled", true);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Move down" }));
+    unmount();
+    await waitFor(() => expect(adapter.blocks().map((item) => item.id)).toEqual(["b", "a"]));
+  });
+
+  it("ticks a to-do", async () => {
+    const { adapter, unmount } = await open([block("Water", "Todo", { checked: false })]);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Water" }));
+    unmount();
+    await waitFor(() => expect(adapter.blocks()[0].props.checked).toBe(true));
+  });
+
+  it("does not save a page that was only opened", async () => {
+    const { adapter, unmount } = await open([block("Old", "Mystery"), block("Text")]);
+    unmount();
+    await Promise.resolve();
+    expect(adapter.steps).toEqual([]);
+  });
+
+  it("asks which version to keep when the page changed somewhere else", async () => {
+    const { adapter } = await open([block("Water", "Todo", { checked: false })]);
+    vi.spyOn(adapter, "apply").mockRejectedValueOnce(new EditorConflictError());
+    vi.spyOn(adapter, "load").mockResolvedValue([block("Theirs")]);
+    fireEvent.click(screen.getByRole("checkbox"));
+    const notice = await screen.findByRole("alert", {}, { timeout: 3_000 });
+    fireEvent.click(within(notice).getByRole("button", { name: "Use saved" }));
+    expect(await screen.findByText("Theirs")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(adapter.steps).toEqual([]);
+  });
+
+  it("offers to try again when the page can't be loaded", async () => {
+    const adapter = createMemoryAdapter([block("Here")]);
+    vi.spyOn(adapter, "load").mockRejectedValueOnce(new Error("Offline"));
+    render(<BlockEditor adapter={adapter} label="Page content" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Here")).toBeTruthy();
+  });
+
+  it("uploads a file and says why when one is refused", async () => {
+    const { adapter, container, unmount } = await open([block("a")]);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const upload = vi.spyOn(adapter, "upload").mockRejectedValueOnce(new Error("Too large"));
+    fireEvent.change(input, { target: { files: [new File(["x"], "bean.png", { type: "image/png" })] } });
+    expect((await screen.findByRole("alert")).textContent).toContain("bean.png: Too large");
+    upload.mockRestore();
+    fireEvent.change(input, { target: { files: [new File(["x"], "bean.png", { type: "image/png" })] } });
+    await waitFor(() => expect(container.querySelector('[data-kind="Image"]')).toBeTruthy());
+    unmount();
+    await waitFor(() => expect(adapter.blocks()[1]).toMatchObject({ kind: "Image", props: { name: "bean.png" } }));
+  });
+});
