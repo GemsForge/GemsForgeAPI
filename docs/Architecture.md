@@ -389,6 +389,19 @@ and each budget category can point to one.
 - `Tests/GemsForgeAPITests/LifeAreaRouteTests.swift` verifies the database rules,
   hub isolation, archive and restore, and the category fallback.
 
+Flexible relations (#700) link any two records without adding a column. A relation is a
+`TablePropertyDefinitions` row with no source column; each link is a `RecordLinks` row.
+
+- `Sources/Models/Workspace/FlexibleRelation.swift` and `RecordLinkModels.swift` map them,
+  and `Sources/Migrations/CreateRecordLinks.swift` adds them.
+- `Sources/Services/RecordLinkService.swift` owns the rules and reads both sides.
+- `Sources/Services/RecordLinkTriggers.swift` keeps a delete trigger on each hub-owned table,
+  because record IDs can't be foreign keys here (see
+  [`Database-Relationship-Integrity.md`](Database-Relationship-Integrity.md)).
+- `Sources/Routes/RelationRoutes.swift` exposes `/relations`.
+- `Tests/GemsForgeAPITests/RelationRouteTests.swift` verifies both sides, Trash, deletes by
+  any path, hub isolation and table drops.
+
 Property types (#564) are stored once per hub, table and column in
 `TableColumnDefinitions`, with the display name, icon, number format and date
 format. Every view reads them; a column without a definition still falls back to

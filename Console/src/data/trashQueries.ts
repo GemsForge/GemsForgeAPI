@@ -3,6 +3,7 @@ import { api } from "../api";
 import type { TrashEntryInput } from "../types";
 import { lifeQueryKeys } from "./lifeQueries";
 import { presentationQueryKeys } from "./presentationQueries";
+import { relationQueryKeys } from "./relationQueries";
 import { workflowQueryKeys } from "./workflowQueries";
 
 export const trashQueryKeys = {
@@ -16,10 +17,11 @@ export function useTrashEntriesQuery() {
   });
 }
 
-/** Refreshes Trash and the table's server-run record lists, which leave out archived records. */
+/** Refreshes Trash, and the server-run record lists and relation links, which leave out archived records. */
 async function refreshAfterTrashChange(client: QueryClient, tableName: string | undefined) {
   await Promise.all([
     client.invalidateQueries({ queryKey: trashQueryKeys.entries }),
+    client.invalidateQueries({ queryKey: relationQueryKeys.all }),
     ...(tableName ? [client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageQueries(tableName) })] : []),
   ]);
 }

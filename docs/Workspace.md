@@ -104,6 +104,39 @@
 
 **Migration:** `CreateLifeAreas` runs after `RegisterBuiltInWorkspaceTables`. It is additive and safe to run twice. No area is seeded; the owner adds areas in the app.
 
+## Flexible relations (#700)
+
+**What it is:** a relation the owner adds between any two tables in the app, with **+ Relation**. It adds no column to either table; each link is a row. It is separate from the older relations that read a foreign key column.
+
+| Table or column | Holds |
+|---|---|
+| `TablePropertyDefinitions` | One `Relation` row with no source column: name, both tables, order. |
+| `ShowsOnTarget`, `TargetSideName` | Whether the other table shows it too, and under which name. An empty name means the source table's title. |
+| `RecordLinks` | One row per linked pair: relation, source and target table and record, order. |
+
+**Routes** (owner sessions only; another hub's relation answers 404):
+
+| Route | Does |
+|---|---|
+| `GET /relations?tableID=` | The relations a table shows, from both sides. |
+| `POST /relations/preview`, `POST /relations` | Check without saving, then create. |
+| `PATCH /relations/:id` | Rename, or change how the other table shows it. |
+| `GET /relations/:id/removal`, `DELETE /relations/:id?expectedLinkCount=` | Count the links, then remove the relation and its links. A changed count answers 409. |
+| `GET /relations/records?tableID=&recordID=` | One record's relations and linked records. |
+| `GET /relations/:id/options` | Records that can be linked, with search. |
+| `POST /relations/:id/links`, `DELETE /relations/:id/links/:linkID` | Link and unlink. |
+| `PUT /relations/:id/links/order` | Reorder a source record's links. The Console has no control for this yet. |
+
+**Rules:**
+- **Names:** a relation's name can't match a column or another relation on the table that shows it.
+- **Order:** the source side keeps its own order; the other side sorts by title.
+- **Trash:** a record in Trash hides its links and restoring brings them back. Deleting it for good removes them.
+- **Before the migration:** lists are empty and changes answer 503.
+
+**Example:** on Courses, add "Led to" pointing at Jobs, shown there as "Learned from". Link the course "Northview School" to the job "Fern & Co". Opening Fern & Co shows Northview School under "Learned from".
+
+**Why no foreign key on record IDs:** see [Database relationship integrity](Database-Relationship-Integrity.md#flexible-record-links-700). **Running the migration:** see [Database promotion](Database-Promotion-Workflow.md#flexible-record-links-700).
+
 ## Moving existing data
 
 **Command:** `GemsForgeAPI workspace-move` copies `Domains` into `Spaces`, `ForgeKeeper` rows into `Pages` (description as a Text block), and gives each view a `ViewSource`. It never changes the old tables and is safe to run twice.

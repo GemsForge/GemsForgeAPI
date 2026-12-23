@@ -88,6 +88,8 @@ export default defineConfig(({ mode }) => {
           "/gem-companions",
           // Life areas and the table registry (#699).
           "/life-areas",
+          // Flexible relations and their links (#700).
+          "/relations",
           "/tables",
           // Spaces, pages, views and sidebar pins behind the compact shell (#668).
           "/spaces",

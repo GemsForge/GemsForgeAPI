@@ -231,6 +231,81 @@ export interface LifeAreaWrite {
   hueToken?: string;
 }
 
+/** Which end of a relation a table is on: `source` is the table it was added to (#700). */
+export type RelationSide = "source" | "target";
+
+/** A flexible relation as one table sees it (#700). */
+export interface TableRelation {
+  relationID: string;
+  side: RelationSide;
+  /** The name on this side. */
+  name: string;
+  tableID: string;
+  otherTableID: string;
+  otherTableName: string;
+  otherTableTitle: string;
+  otherTableIcon: string | null;
+  showsOnTarget: boolean;
+  /** The saved name on the target table; null uses the source table's title. */
+  targetSideName: string | null;
+  /** Every link, including those hidden because a record is in Trash. */
+  linkCount: number;
+}
+
+export interface RelationCreate {
+  sourceTableID: string;
+  targetTableID: string;
+  name: string;
+  showsOnTarget?: boolean;
+  targetSideName?: string;
+}
+
+/** Send `""` to clear `targetSideName`. */
+export type RelationPatch = Partial<Pick<RelationCreate, "name" | "showsOnTarget" | "targetSideName">>;
+
+export interface RelationPreview {
+  name: string;
+  sourceTableID: string;
+  sourceTableTitle: string;
+  targetTableID: string;
+  targetTableTitle: string;
+  showsOnTarget: boolean;
+  /** What the relation would be called on the target table; null when it won't show there. */
+  targetSideName: string | null;
+  status: string;
+}
+
+export interface RelationRemoval {
+  relationID: string;
+  name: string;
+  linkCount: number;
+}
+
+export interface RecordLink {
+  linkID: string;
+  recordID: string;
+  /** Null when the record has no title. */
+  title: string | null;
+}
+
+export interface RecordRelation {
+  relation: TableRelation;
+  links: RecordLink[];
+}
+
+export interface RelationOption {
+  recordID: string;
+  title: string | null;
+  isLinked: boolean;
+}
+
+/** Links `recordID`, which is on `side` of the relation, to each of `linkedRecordIDs`. */
+export interface RecordLinkAdd {
+  side: RelationSide;
+  recordID: string;
+  linkedRecordIDs: string[];
+}
+
 export interface Merchant {
   id: string;
   name: string;
@@ -417,6 +492,10 @@ export interface TableDropMetadataCounts {
   trashEntries: number;
   notionImportReferences: number;
   attachmentReferences: number;
+  /** Flexible relations that other tables point at this one (#700). */
+  incomingRelations: number;
+  /** Links between records in any flexible relation this table is part of (#700). */
+  recordLinks: number;
 }
 
 export interface TableDropPreview {

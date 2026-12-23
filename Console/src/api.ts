@@ -11,6 +11,16 @@ import type {
   ExpenseCategory,
   LifeArea,
   LifeAreaWrite,
+  RecordLink,
+  RecordLinkAdd,
+  RecordRelation,
+  RelationCreate,
+  RelationOption,
+  RelationPatch,
+  RelationPreview,
+  RelationRemoval,
+  RelationSide,
+  TableRelation,
   Merchant,
   ExpenseSubcategory,
   FileMetadata,
@@ -463,6 +473,43 @@ export const api = {
     request<LifeArea>(`/life-areas/${encodeURIComponent(areaID)}/archive`, { method: "POST" }),
   restoreLifeArea: (areaID: string) =>
     request<LifeArea>(`/life-areas/${encodeURIComponent(areaID)}/restore`, { method: "POST" }),
+  listRelations: (tableID: string, signal?: AbortSignal) =>
+    request<TableRelation[]>(`/relations?tableID=${encodeURIComponent(tableID)}`, { signal }),
+  previewRelation: (input: RelationCreate) =>
+    request<RelationPreview>("/relations/preview", { method: "POST", body: JSON.stringify(input) }),
+  createRelation: (input: RelationCreate) =>
+    request<TableRelation>("/relations", { method: "POST", body: JSON.stringify(input) }),
+  patchRelation: (relationID: string, patch: RelationPatch) =>
+    request<TableRelation>(`/relations/${encodeURIComponent(relationID)}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
+  getRelationRemoval: (relationID: string, signal?: AbortSignal) =>
+    request<RelationRemoval>(`/relations/${encodeURIComponent(relationID)}/removal`, { signal }),
+  removeRelation: (relationID: string, expectedLinkCount: number) =>
+    request<null>(`/relations/${encodeURIComponent(relationID)}?expectedLinkCount=${expectedLinkCount}`, {
+      method: "DELETE",
+    }),
+  getRecordRelations: (tableID: string, recordID: string, signal?: AbortSignal) =>
+    request<RecordRelation[]>(`/relations/records?${new URLSearchParams({ tableID, recordID })}`, { signal }),
+  listRelationOptions: (
+    relationID: string,
+    query: { side: RelationSide; recordID: string; search: string; limit: number },
+    signal?: AbortSignal,
+  ) =>
+    request<RelationOption[]>(
+      `/relations/${encodeURIComponent(relationID)}/options?${new URLSearchParams({ ...query, limit: String(query.limit) })}`,
+      { signal },
+    ),
+  addRecordLinks: (relationID: string, input: RecordLinkAdd) =>
+    request<RecordLink[]>(`/relations/${encodeURIComponent(relationID)}/links`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  removeRecordLink: (relationID: string, linkID: string) =>
+    request<null>(`/relations/${encodeURIComponent(relationID)}/links/${encodeURIComponent(linkID)}`, {
+      method: "DELETE",
+    }),
   listExpenseSubcategories: (categoryID: number | null, signal?: AbortSignal) =>
     request<ExpenseSubcategory[]>(`/expense-subcategories${categoryID === null ? "" : `?categoryID=${categoryID}`}`, {
       signal,

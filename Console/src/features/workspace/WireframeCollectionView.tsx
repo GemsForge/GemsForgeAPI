@@ -30,6 +30,7 @@ import {
 import { useAppShell } from "./AppShell";
 import { useViewAddress } from "./viewAddress";
 import { WireframePageView } from "./WireframePageView";
+import { AddRelationAction, RecordRelations } from "./RecordRelations";
 import { WireframeRecordPageView } from "./WireframeRecordPageView";
 import { WireframeRecordBody } from "./WireframeRecordBody";
 import { PropertyIcon } from "./PropertyIconPicker";
@@ -1009,6 +1010,14 @@ export function WireframeCollectionView<T extends WireframeRecord>({
         ) : null}
         <WireframeInspector node={config.inspector(selected, schemaProperties)} options={inspectorRenderOptions} />
       </WireframePropertyIconProvider>
+      {registryTable ? (
+        <RecordRelations
+          key={selected.id}
+          tableID={registryTable.tableID}
+          recordID={selected.id}
+          recordName={config.cardTitle(selected)}
+        />
+      ) : null}
     </PropertyDefinitionContext.Provider>
   ) : null;
   // The toolbar's and ⌘K's New record opens the same dialog as the view bar's button.
@@ -1242,6 +1251,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
               tableIconOptions={PROPERTY_ICON_LIBRARY}
               onTableIconChange={updateTableIcon}
             />
+            {registryTable ? <AddRelationAction table={registryTable} /> : null}
             {config.tableActions}
             <Theme name="light">
               <Table.Actions

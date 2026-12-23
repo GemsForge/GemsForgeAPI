@@ -30,6 +30,11 @@ enum HubOwnedCustomTablePolicy {
         savedTableNameAliases[savedName] ?? savedName
     }
 
+    /// Every name rows may be saved under for a physical table: its own name, then its aliases.
+    static func savedTableNames(for physicalName: String) -> [String] {
+        [physicalName] + savedTableNameAliases.filter { $0.value == physicalName }.keys.sorted()
+    }
+
     static let protectedTables: Set<String> = [
         "Hubs", "Accounts", "AccountIdentities", "AuthenticationSessions", "AppleAccounts",
         "AppleAuthChallenges", "TableViews", "ViewColumnConfigurations", "ViewQueryConfigurations",
@@ -42,7 +47,7 @@ enum HubOwnedCustomTablePolicy {
         // The workspace schema has its own routes (#665).
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
         // Life areas have their own routes (#699).
-        "LifeAreas",
+        "LifeAreas", "RecordLinks",
     ]
 
     /// Tables created by repository migrations are never user-owned tables,
@@ -58,7 +63,7 @@ enum HubOwnedCustomTablePolicy {
         "GemLifeProfiles", "GemLifeLooks", "GemLifeCompanions",
         "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
-        "LifeAreas",
+        "LifeAreas", "RecordLinks",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {

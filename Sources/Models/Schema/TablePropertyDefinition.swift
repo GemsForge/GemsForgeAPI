@@ -25,6 +25,12 @@ final class TablePropertyDefinition: Model, @unchecked Sendable {
     @OptionalField(key: "TargetFilterColumnName") var targetFilterColumnName: String?
     @Field(key: "SortOrder") var sortOrder: Int
 
+    /// A relation whose links are `RecordLinks` rows instead of a column (#700). `RecordLinkService`
+    /// owns these; `TablePropertyService` leaves them alone.
+    var isFlexibleRelation: Bool {
+        kind == TablePropertyKind.relation.rawValue && sourceColumnName == nil
+    }
+
     init() {}
 
     init(hubID: String, tableName: String, definition: TablePropertyDefinitionRequest, id: String, sortOrder: Int) {

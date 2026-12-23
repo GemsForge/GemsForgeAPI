@@ -823,6 +823,7 @@ struct NotionImportWriter: Sendable {
         // Every definition is validated before the first DDL or reference write.
         for (sourceID, target, definition, properties) in definitions {
             try await sqlDatabase.raw(SQLQueryString(UserTableCreationService.buildCreateTableSQL(for: definition))).run()
+            try await RecordLinkTriggers.install(onTableNamed: target, database: database)
             let schema = try await LiveSchemaService(database: database).inspect()
             guard let table = schema.tables.first(where: { $0.name == target }) else { throw Abort(.internalServerError) }
             result[target] = table

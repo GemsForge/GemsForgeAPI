@@ -34,6 +34,31 @@ the reason, keep server validation, and record the migration needed to remove
 the exception. Do not silently make new relationships follow that legacy
 pattern.
 
+### Flexible record links (#700)
+
+**Exception:** in `RecordLinks`, the source and target **record IDs** have no foreign key. A
+link can point into any table, and SQLite can't reference "whichever table this row names".
+
+**Decided:** the owner accepted this exception on 22 Dec 2026 ("Accept the exception", on
+[#700](https://github.com/GemsForge/GemsForgeAPI/issues/700)). It covers `RecordLinks` only.
+
+**What still protects the data:**
+- **Foreign keys:** the hub, the relation and both tables are real ones and cascade.
+- **Triggers:** each hub-owned table has `trg_RecordLinks_<Table>_AfterDelete`, so deleting a
+  record by any path, plain SQL included, removes its links.
+- **Server checks:** a link is saved only when both records exist in the caller's hub.
+- **A check command:** `GemsForgeAPI record-link-check` lists links with a missing record, by
+  ID only. It changes nothing and exits with an error when it finds one.
+
+**Rebuilding a table:** SQLite drops a table's triggers with the table. Schema changes made
+through the app put the link trigger back. After a rebuild by hand, run the check.
+
+**Example:** course `EDU-1` is linked to job `JOB-1`. `DELETE FROM "Employment" WHERE "ID" =
+'JOB-1'` removes the job and its link; the course stays.
+
+**Use a foreign key instead** when one table always points at one other table, such as a
+transaction's category. A flexible link never replaces that.
+
 ## Migration and verification
 
 Before adding a relationship, inspect the actual schema and existing data.

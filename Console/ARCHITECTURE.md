@@ -46,6 +46,13 @@ table needs no new route.
   stay in memory and come back when the page is opened again, until the app is
   reloaded. The browser asks before leaving while any are left.
 
+**Flexible relations (#700):** `features/workspace/RecordRelations.tsx` shows a record's
+links in the inspector and on its page, and adds **+ Relation** to a table's toolbar.
+
+- **Dialogs:** `RelationDialogs.tsx` holds create, settings and the record picker.
+- **Data:** `data/relationQueries.ts`. One change refreshes both sides, so a link made on a
+  course shows on the job at once.
+
 Hub-owned custom SQL tables with a stable primary key and text `HubID` column
 can be registered as `/schema/:tableName` Table Kit pages. New tables created
 in the Schema Builder receive server-managed `ID`, `HubID`, and required text

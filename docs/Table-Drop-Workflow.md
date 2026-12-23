@@ -36,6 +36,9 @@ POST /live-schema/tables/:tableName/drop
 Built-in migration tables and protected service tables are never eligible.
 Foreign-key references, Relation or Lookup definitions targeting the table,
 data owned by another Hub, and metadata owned by another Hub block deletion.
+A flexible relation (#700) from another table of the same Hub doesn't block: the preview
+counts it and its links, and the drop removes them. **Example:** dropping "Recipes" when
+"Meals" has a relation to it shows "1 relation from other tables" and keeps every meal.
 Stale attachment metadata whose owner record is missing also blocks deletion
 until that reference is repaired; the workflow never widens cleanup to
 unrelated owner IDs.
