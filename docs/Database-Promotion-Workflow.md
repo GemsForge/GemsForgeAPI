@@ -180,6 +180,51 @@ PRAGMA foreign_key_check;                                 -- no rows
 **Decided:** FIT and PROD each need a verified backup and the owner's approval, as for
 every migration. Rollback is the pre-migration backup; the migration is not undone in place.
 
+## Property types (#564)
+
+**What changes:** `AddPropertyTypesToColumnDefinitions` rebuilds the check rules of
+`TableColumnDefinitions` and adds the name, icon and date settings.
+`BackfillTableColumnDefinitions` then adds one row for each column of each hub's
+tables. No record, column name or saved view changes.
+
+**Order:** only a build that includes #564 knows these migrations. Start it on the
+environment's database, then open **Repository migrations** and run **Confirm backup and
+migrate**, before any other use. Until that finishes, records still save and views still
+load, but property types, names and icons can't be read or changed.
+
+**Check first:** if a view shows a column as Multi-select, the migration gives it options,
+and server-side sorting or grouping by it is then refused. List saved ones. The second
+query covers views the Console saved:
+
+```sql
+SELECT DISTINCT v."TableName", q."NodeType", q."ColumnName"
+FROM "ViewQueryConfigurations" q JOIN "TableViews" v ON v."ViewID" = q."ViewID"
+WHERE q."NodeType" IN ('Sort', 'RecordGroup');
+
+SELECT "TableName", json_extract("WorkspaceState", '$.groupBy') AS "GroupBy",
+       json_extract("WorkspaceState", '$.sort') AS "Sort"
+FROM "TableViews"
+WHERE json_valid("WorkspaceState")
+  AND (IFNULL("GroupBy", '') <> '' OR IFNULL("Sort", '') <> '');
+```
+
+**Example:** in a rehearsal on a copy of a 14-table database, the migration added 160
+rows, and running it again changed nothing.
+
+**Verify:**
+
+```sql
+SELECT "PropertyType", COUNT(*) FROM "TableColumnDefinitions" GROUP BY 1;
+-- One Title at most in each table: no rows
+SELECT "HubID", "TableName" FROM "TableColumnDefinitions"
+WHERE "PropertyType" = 'Title' GROUP BY 1, 2 HAVING COUNT(*) > 1;
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** restore the pre-migration backup before running an older build, which
+can't read the new types.
+
 ## Rollback and restore
 
 If preview, execution, or verification fails:

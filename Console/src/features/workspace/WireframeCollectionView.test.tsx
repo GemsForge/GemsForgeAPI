@@ -2,18 +2,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TamaguiProvider } from "tamagui";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import {
   matchesCollectionFilter,
   newestLegacyTablePresentation,
-  resolveColumnPropertyMetadata,
   WireframeCollectionView,
   type WireframeCollectionConfig,
 } from "./WireframeCollectionView";
+import { WireframeSchemaInspector } from "./WireframeSchemaInspector";
 
 vi.mock("../../data/workflowQueries", () => ({
-  useLiveSchemaQuery: () => ({ data: { tables: [] } }),
+  useLiveSchemaQuery: () => ({ data: { tables: mocks.schemaTables } }),
+  useTableColumnDefinitionsQuery: () => ({ data: mocks.definitions, isSuccess: true }),
+  useSaveTableColumnDefinitionMutation: () => ({ mutateAsync: mocks.saveDefinition, mutate: mocks.saveDefinition }),
   // These configs don't opt into server queries, so the real hook stays disabled: no data, no error.
   useSchemaPageQuery: () => ({ data: undefined, isError: false, error: null, isPending: true, isFetching: false }),
   useUploadImageMutation: () => ({ mutateAsync: vi.fn() }),
@@ -25,6 +27,9 @@ vi.mock("../../data/trashQueries", () => ({
 const mocks = vi.hoisted(() => ({
   saveWorkspaceState: vi.fn(),
   updateTable: vi.fn(),
+  saveDefinition: vi.fn(),
+  definitions: [] as import("../../types").TableColumnDefinition[],
+  schemaTables: [] as import("../../types").LiveSchemaTable[],
   savedViews: { List: null, Gallery: null, Table: null } as Record<string, unknown>,
   registryTables: [] as Array<{
     tableID: string;
@@ -55,26 +60,26 @@ vi.mock("../../data/presentationQueries", () => ({
   useDeleteRecordPresentationMutation: () => ({ mutateAsync: vi.fn() }),
 }));
 
-describe("WireframeCollectionView multi-select filters", () => {
-  it("uses API definitions first and keeps WorkspaceState metadata as a fallback", () => {
-    const workspace = resolveColumnPropertyMetadata(
-      { Tags: "Tags", Status: "Status" },
-      { Tags: ["old"], Status: ["Open"] },
-      [
-        {
-          id: "d1",
-          tableName: "Things",
-          columnName: "Tags",
-          propertyType: "MultiSelect",
-          options: [{ value: "Home", color: null }],
-        },
-      ],
-    );
-    expect(workspace.propertyTypes).toEqual({ Tags: "MultiSelect", Status: "Status" });
-    expect(workspace.propertySelectOptions).toEqual({ Tags: ["Home"], Status: ["Open"] });
-  });
+afterEach(() => {
+  mocks.definitions = [];
+  mocks.schemaTables = [];
+  mocks.saveDefinition.mockReset();
+});
 
+describe("WireframeCollectionView multi-select filters", () => {
   it("uses definition options and matches whole tags in a status filter", async () => {
+    mocks.definitions = [
+      {
+        id: "status-definition",
+        tableName: "Things",
+        columnName: "Status",
+        propertyType: "MultiSelect",
+        options: [
+          { value: "🏡 Home", color: "mint" },
+          { value: "💳 Credit", color: "gold" },
+        ],
+      },
+    ];
     const firstRecord = { id: "r1", status: "🏡 Home;💳 Credit" };
     const secondRecord = { id: "r2", status: "🏡 Homework" };
     expect(matchesCollectionFilter(firstRecord, "🏡 Home", "status", true, (record) => record.status)).toBe(true);
@@ -99,18 +104,6 @@ describe("WireframeCollectionView multi-select filters", () => {
       cardStatus: (record) => record.status,
       cardMeta: () => "",
       inspector: () => null,
-      columnDefinitions: [
-        {
-          id: "status-definition",
-          tableName: "Things",
-          columnName: "Status",
-          propertyType: "MultiSelect",
-          options: [
-            { value: "🏡 Home", color: "mint" },
-            { value: "💳 Credit", color: "gold" },
-          ],
-        },
-      ],
     };
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -124,7 +117,6 @@ describe("WireframeCollectionView multi-select filters", () => {
 
     const filterButton = screen.getByRole("button", { name: "Filter records" });
     expect(filterButton).toBeInTheDocument();
-    expect(config.columnDefinitions?.[0].options.map((option) => option.value)).toEqual(["🏡 Home", "💳 Credit"]);
     expect(
       config.records
         .filter((record) => matchesCollectionFilter(record, "🏡 Home", "status", true, config.cardStatus))
@@ -241,6 +233,104 @@ describe("WireframeCollectionView table title and icon", () => {
     renderView();
     expect(screen.getByRole("heading", { name: "Expense Tracker" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Page title")).not.toBeInTheDocument();
+  });
+});
+
+describe("WireframeCollectionView stored properties (#564)", () => {
+  const column = (name: string, dataType = "TEXT", primaryKey = false) => ({
+    name,
+    dataType,
+    nullable: true,
+    primaryKey,
+    defaultValue: null,
+  });
+  const save = vi.fn(async () => undefined);
+  const config: WireframeCollectionConfig<{ id: string; Due: string; Code: string }> = {
+    tableName: "Things",
+    title: "Things",
+    description: "Test records",
+    activeCollection: "Things",
+    records: [{ id: "r1", Due: "2026-12-01", Code: "7" }],
+    properties: (["Due", "Code"] as const).map((id) => ({
+      id,
+      label: id,
+      kind: "text",
+      getValue: (record) => ({ raw: record[id], display: record[id] }),
+      edit: { onSave: save },
+    })),
+    searchValues: (record) => [record.Code],
+    cardTitle: (record) => record.id,
+    cardSubtitle: () => "",
+    cardStatus: () => "",
+    cardMeta: () => "",
+    inspector: (record) => <WireframeSchemaInspector record={record} properties={config.properties ?? []} />,
+  };
+  const open = () => {
+    mocks.savedViews.Table = null;
+    mocks.schemaTables = [
+      { name: "Things", columns: [column("ID", "TEXT", true), column("Due"), column("Code")] },
+    ] as never;
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
+          <MemoryRouter>
+            <WireframeCollectionView config={config} />
+          </MemoryRouter>
+        </TamaguiProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /r1/ }));
+  };
+
+  it("shows the stored name and type beside the view, and saves a rename on the physical column", async () => {
+    mocks.definitions = [
+      {
+        id: "d1",
+        tableName: "Things",
+        columnName: "Due",
+        propertyType: "Date",
+        options: [],
+        displayName: "Deadline",
+        icon: "Favorite",
+      },
+    ];
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Deadline property" }));
+    expect(screen.getByRole("combobox", { name: "Primitive type" })).toHaveTextContent("Date");
+    expect(screen.getByRole("radio", { name: "Favorite" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.change(screen.getByRole("textbox", { name: "Property name" }), { target: { value: "Due by" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save property settings" }));
+    await waitFor(() =>
+      expect(mocks.saveDefinition).toHaveBeenCalledWith({
+        columnName: "Due",
+        input: { propertyType: "Date", options: [], displayName: "Due by" },
+      }),
+    );
+  });
+
+  it("saves a new type for a column without a definition", async () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Code property" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Primitive type" }));
+    fireEvent.keyDown(screen.getByRole("option", { name: "Currency" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Save property settings" }));
+    await waitFor(() =>
+      expect(mocks.saveDefinition).toHaveBeenCalledWith({
+        columnName: "Code",
+        input: { propertyType: "Number", displayFormat: "Currency", options: [] },
+      }),
+    );
+  });
+
+  it("keeps the editor open and says why when a save is refused", async () => {
+    mocks.saveDefinition.mockRejectedValue(new Error("Things already has a Title property."));
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Code property" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Primitive type" }));
+    fireEvent.keyDown(screen.getByRole("option", { name: "Title" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Save property settings" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Things already has a Title property.");
+    expect(screen.getByRole("dialog", { name: "Edit property" })).toBeInTheDocument();
   });
 });
 

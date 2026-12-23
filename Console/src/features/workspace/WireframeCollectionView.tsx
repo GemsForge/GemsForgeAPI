@@ -21,7 +21,12 @@ import {
 } from "lucide-react";
 import { AgGridReact } from "ag-grid-react";
 import { themeQuartz, type ColDef, type ColDefField, type ICellRendererParams } from "ag-grid-community";
-import { useLiveSchemaQuery, useSchemaPageQuery } from "../../data/workflowQueries";
+import {
+  useLiveSchemaQuery,
+  useSaveTableColumnDefinitionMutation,
+  useSchemaPageQuery,
+  useTableColumnDefinitionsQuery,
+} from "../../data/workflowQueries";
 import { useAppShell } from "./AppShell";
 import { useViewAddress } from "./viewAddress";
 import { WireframePageView } from "./WireframePageView";
@@ -54,11 +59,24 @@ import { formatAddress } from "../addresses/formatAddress";
 import { matchesMultiSelectOption } from "../../table-kit/multiSelect";
 import { inferWireframePropertyMetadata } from "./propertyMetadata";
 import { WireframeCover, WireframeCoverCardImage, type WireframeCover as WireframeCoverValue } from "./WireframeCover";
-import { WireframePropertyIconProvider, type WireframeDateConfiguration } from "./WireframePropertyEditor";
+import {
+  applyPropertyDefinition,
+  findPropertyDefinition,
+  PropertyDefinitionContext,
+  propertyColumnName,
+  propertySettingsInput,
+  type PropertyDefinitionSource,
+  toConsoleType,
+} from "./propertyDefinitions";
+import {
+  WireframePropertyIconProvider,
+  type SaveWireframeProperty,
+  type WireframeDateConfiguration,
+} from "./WireframePropertyEditor";
 import { WireframePropertySettingsDialog, type WireframePropertyDetails } from "./WireframePropertySettingsDialog";
 import { APIError, api } from "../../api";
 import { useUploadImageMutation } from "../../data/workflowQueries";
-import type { TableColumnDefinition } from "../../types";
+import type { TableColumnColor, TableColumnDefinition } from "../../types";
 import { useArchiveRecordMutation, useTrashEntriesQuery } from "../../data/trashQueries";
 import {
   useDeleteRecordPresentationMutation,
@@ -67,7 +85,7 @@ import {
   useSaveTableViewWorkspaceStateMutation,
   useTableViewsQuery,
 } from "../../data/presentationQueries";
-import { useRegistryTable, useUpdateTableMutation } from "../../data/tableRegistryQueries";
+import { physicalTableName, useRegistryTable, useUpdateTableMutation } from "../../data/tableRegistryQueries";
 import { useRecordBodyExcerptsQuery } from "../../data/recordBodyQueries";
 import { buildSchemaPageQuery } from "../schema/serverQuery";
 
@@ -131,34 +149,10 @@ export type WireframeCollectionConfig<T extends WireframeRecord> = {
   cover?: (record: T) => WireframeCoverValue | null | undefined;
   onCoverChange?: (record: T, cover: WireframeCoverValue | null) => Promise<void> | void;
   propertySettingsExtension?: (property: WireframePropertyDetails) => ReactNode;
-  columnDefinitions?: readonly TableColumnDefinition[];
-  onSaveColumnDefinition?: (
-    propertyID: string,
-    type: string,
-    options: string[],
-    colorToken: string,
-  ) => Promise<void> | void;
 };
 const cardColors = ["#e8b17d", "#a8d2cf", "#9dc9e0", "#e8b3b7"];
 
-export function resolveColumnPropertyMetadata(
-  workspaceTypes: Readonly<Record<string, string>>,
-  workspaceOptions: Readonly<Record<string, string[]>>,
-  definitions: readonly TableColumnDefinition[],
-) {
-  return {
-    propertyTypes: {
-      ...workspaceTypes,
-      ...Object.fromEntries(definitions.map((definition) => [definition.columnName, definition.propertyType])),
-    },
-    propertySelectOptions: {
-      ...workspaceOptions,
-      ...Object.fromEntries(
-        definitions.map((definition) => [definition.columnName, definition.options.map((option) => option.value)]),
-      ),
-    },
-  };
-}
+const noDefinitions: readonly TableColumnDefinition[] = [];
 
 /**
  * The newest `title` and `tableIcon` saved on a table's views before #710, field by field, with
@@ -205,11 +199,32 @@ export function matchesCollectionFilter<T extends WireframeRecord>(
 }
 
 export function WireframeCollectionView<T extends WireframeRecord>({
-  config,
+  config: ownConfig,
 }: {
   config: WireframeCollectionConfig<T>;
 }) {
   const schemaQuery = useLiveSchemaQuery();
+  const definitionTableName = physicalTableName(ownConfig.tableName ?? ownConfig.title);
+  const definitionsQuery = useTableColumnDefinitionsQuery(definitionTableName);
+  const saveDefinition = useSaveTableColumnDefinitionMutation(definitionTableName);
+  const columnDefinitions = definitionsQuery.data ?? noDefinitions;
+  const definitionSource = useMemo<PropertyDefinitionSource>(
+    () => ({
+      tableName: definitionTableName,
+      // Found through the Console alias. `schema` isn't, so an aliased page lists only its own properties.
+      columns: schemaQuery.data?.tables.find((table) => table.name === definitionTableName)?.columns ?? [],
+      definitions: columnDefinitions,
+    }),
+    [columnDefinitions, definitionTableName, schemaQuery.data],
+  );
+  // Every view and the inspector read each property with its stored name, icon and type (#564).
+  const config = useMemo<WireframeCollectionConfig<T>>(
+    () => ({
+      ...ownConfig,
+      properties: ownConfig.properties?.map((property) => applyPropertyDefinition(property, definitionSource)),
+    }),
+    [definitionSource, ownConfig],
+  );
   const location = useLocation();
   const navigate = useNavigate();
   const recordPageID = location.pathname.match(/\/record\/([^/]+)$/)?.[1];
@@ -223,10 +238,6 @@ export function WireframeCollectionView<T extends WireframeRecord>({
   const [propertyIcons, setPropertyIcons] = useState<Record<string, string>>({});
   const [propertyTypes, setPropertyTypes] = useState<Record<string, string>>({});
   const [propertySelectOptions, setPropertySelectOptions] = useState<Record<string, string[]>>({});
-  const resolvedMetadata = useMemo(
-    () => resolveColumnPropertyMetadata(propertyTypes, propertySelectOptions, config.columnDefinitions ?? []),
-    [config.columnDefinitions, propertySelectOptions, propertyTypes],
-  );
   const [dateConfigurations, setDateConfigurations] = useState<Record<string, WireframeDateConfiguration>>({});
   const [propertyConfigurations, setPropertyConfigurations] = useState<Record<string, TablePropertyConfiguration>>({});
   const [inspectorPropertyOrder, setInspectorPropertyOrder] = useState<string[]>();
@@ -250,6 +261,9 @@ export function WireframeCollectionView<T extends WireframeRecord>({
   const [inspectorWidth, setInspectorWidth] = useState(384);
   const inspectorResizeRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const [propertyDetails, setPropertyDetails] = useState<WireframePropertyDetails | null>(null);
+  const propertyDetailsOriginal = useRef<WireframePropertyDetails | null>(null);
+  const [propertySaveError, setPropertySaveError] = useState<string | null>(null);
+  const [propertyDetailsError, setPropertyDetailsError] = useState<string>();
   const propertyDetailsOpen = propertyDetails !== null;
   const propertyDetailsDialogRef = useRef<HTMLElement | null>(null);
   const propertyDetailsTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -277,7 +291,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
   const serverRequest = useMemo(() => {
     const filterColumn =
       (config.properties ?? []).find((property) => /status/i.test(property.id))?.sourceField ??
-      config.columnDefinitions?.find((definition) => /status/i.test(definition.columnName))?.columnName;
+      columnDefinitions.find((definition) => /status/i.test(definition.columnName))?.columnName;
     const sortColumn =
       sort === "title"
         ? (config.properties ?? []).find((property) => !property.primary)?.sourceField
@@ -296,7 +310,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
       limit: pageSize,
       offset: pageIndex * pageSize,
     });
-  }, [config.columnDefinitions, config.properties, direction, filter, groupBy, pageIndex, pageSize, query, sort]);
+  }, [columnDefinitions, config.properties, direction, filter, groupBy, pageIndex, pageSize, query, sort]);
   const serverQuery = useSchemaPageQuery(presentationTableName, serverRequest, config.supportsServerQuery === true);
   const serverFailureAllowsFallback =
     serverQuery.isError &&
@@ -497,7 +511,8 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     pageIndex,
     pageSize,
     propertyIcons,
-    ...(config.onSaveColumnDefinition ? {} : { propertyTypes, propertySelectOptions }),
+    propertyTypes,
+    propertySelectOptions,
     dateConfigurations,
     propertyConfigurations,
     ...(inspectorPropertyOrder ? { inspectorPropertyOrder } : {}),
@@ -606,17 +621,16 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     (config.properties ?? []).find((property) => /status/i.test(property.id))?.sourceField ??
     schema?.columns.find((column) => /status/i.test(column.name))?.name;
   const filterColumnID = statusColumnID;
-  const filterColumnIsMultiSelect =
-    config.columnDefinitions?.some(
-      (definition) => definition.columnName === filterColumnID && definition.propertyType === "MultiSelect",
-    ) ?? false;
+  const filterDefinition = useMemo(
+    () => (filterColumnID ? findPropertyDefinition({ id: filterColumnID }, definitionSource) : undefined),
+    [definitionSource, filterColumnID],
+  );
+  const filterColumnIsMultiSelect = filterDefinition?.propertyType === "MultiSelect";
   const statusFilterOptions = useMemo(() => {
     if (!filterColumnIsMultiSelect || !filterColumnID)
       return [...new Set(activeRecords.map((record) => config.cardStatus(record)))];
-    const definitionOptions = config.columnDefinitions
-      ?.find((definition) => definition.columnName === filterColumnID)
-      ?.options.map((option) => option.value);
-    if (definitionOptions) return definitionOptions;
+    const definitionOptions = filterDefinition?.options.map((option) => option.value);
+    if (definitionOptions?.length) return definitionOptions;
     return [
       ...new Set(
         activeRecords.flatMap((record) => {
@@ -630,10 +644,13 @@ export function WireframeCollectionView<T extends WireframeRecord>({
         }),
       ),
     ];
-  }, [activeRecords, config, filterColumnID, filterColumnIsMultiSelect]);
+  }, [activeRecords, config, filterColumnID, filterColumnIsMultiSelect, filterDefinition]);
   const schemaProperties = useMemo(
-    () => (schema ? createWireframeSchemaProperties<T>(schema.columns, activeRecords) : []),
-    [activeRecords, schema],
+    () =>
+      (schema ? createWireframeSchemaProperties<T>(schema.columns, activeRecords) : []).map((property) =>
+        applyPropertyDefinition(property, definitionSource),
+      ),
+    [activeRecords, definitionSource, schema],
   );
   const clientQueryEnabled = !usingServerQuery && clientFallbackAllowed;
   const matchingRecords = useMemo(
@@ -684,11 +701,24 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     return [...ids].map((id) => ({
       id,
       label:
-        config.properties?.find((property) => property.id === id || property.sourceField === id)?.label ??
-        propertyLabel(id),
+        [...(config.properties ?? []), ...schemaProperties].find(
+          (property) => property.id === id || property.sourceField === id,
+        )?.label ?? propertyLabel(id),
       defaultVisible: id !== "id",
     }));
-  }, [activeRecords, config, schema]);
+  }, [activeRecords, config, schema, schemaProperties]);
+  const columnHeadings = useMemo(
+    () =>
+      propertyOptions.map(({ id, label }) => ({
+        id,
+        label,
+        icon: findPropertyDefinition(
+          config.properties?.find((property) => property.id === id || property.sourceField === id) ?? { id },
+          definitionSource,
+        )?.icon,
+      })),
+    [config.properties, definitionSource, propertyOptions],
+  );
   const groupProperty = groupBy
     ? (config.properties?.find((property) => property.id === groupBy || property.sourceField === groupBy) ??
       schemaProperties.find((property) => property.id === groupBy || property.sourceField === groupBy))
@@ -832,21 +862,27 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     trigger: HTMLButtonElement,
   ) => {
     propertyDetailsTriggerRef.current = trigger;
-    const columnDefinition = config.columnDefinitions?.find((item) => item.columnName === details.id);
+    const columnDefinition = findPropertyDefinition({ id: details.id }, definitionSource);
+    const savedType = columnDefinition ? toConsoleType(columnDefinition) : propertyTypes[details.id];
     const metadata = inferWireframePropertyMetadata({
       label: details.label,
-      propertyType: columnDefinition?.propertyType ?? propertyTypes[details.id] ?? details.type,
+      propertyType: savedType ?? details.type,
       iconName: details.icon,
     });
-    setPropertyDetails({
+    const type = savedType ?? metadata.type;
+    setPropertyDetailsError(undefined);
+    const next: WireframePropertyDetails = {
       ...details,
-      type: columnDefinition?.propertyType ?? propertyTypes[details.id] ?? metadata.type,
-      icon: propertyIcons[details.id] ?? metadata.iconName,
+      type,
+      savedType: type,
+      icon: columnDefinition?.icon ?? propertyIcons[details.id] ?? metadata.iconName,
       kind: details.kind,
       selectOptions: columnDefinition?.options.map((option) => option.value) ?? propertySelectOptions[details.id] ?? [],
       statusText: details.value,
       colorToken: columnDefinition?.options.find((option) => option.color)?.color ?? "mint",
-    });
+    };
+    propertyDetailsOriginal.current = next;
+    setPropertyDetails(next);
   };
   useEffect(() => {
     if (!propertyDetailsOpen) return;
@@ -864,15 +900,63 @@ export function WireframeCollectionView<T extends WireframeRecord>({
       if (propertyDetailsTriggerRef.current?.isConnected) propertyDetailsTriggerRef.current.focus();
     };
   }, [propertyDetailsOpen]);
-  const savePropertyIcon = (propertyID: string, icon: string, type: string, selectOptions: string[]) => {
-    skipWorkspaceSaveOnce.current = false;
-    setPropertyIcons((current) => ({ ...current, [propertyID]: icon }));
-    if (!config.onSaveColumnDefinition) {
-      setPropertyTypes((current) => ({ ...current, [propertyID]: type }));
-      setPropertySelectOptions((current) => ({ ...current, [propertyID]: selectOptions }));
+  /** The physical column (or lookup) to save a property's settings on; undefined keeps them in the view. */
+  const definitionColumn = (propertyID: string) =>
+    propertyColumnName(
+      [...(config.properties ?? []), ...schemaProperties].find((property) => property.id === propertyID) ?? {
+        id: propertyID,
+      },
+      definitionSource,
+    );
+  const saveProperty = async (
+    propertyID: string,
+    edit: Parameters<SaveWireframeProperty>[1],
+    color?: TableColumnColor,
+  ) => {
+    const columnName = definitionColumn(propertyID);
+    if (columnName) {
+      // Without the stored definition, a save would drop its option colors.
+      if (!definitionsQuery.isSuccess)
+        throw new Error(
+          "This table's property settings couldn't be loaded, so nothing was saved. Reload and try again.",
+        );
+      const existing = columnDefinitions.find((definition) => definition.columnName === columnName);
+      await saveDefinition.mutateAsync({
+        columnName,
+        input: propertySettingsInput({ ...edit, options: edit.selectOptions, color }, existing),
+      });
+      return;
     }
+    if (edit.name !== undefined) throw new Error("This property has no column, so its name can't be changed.");
+    skipWorkspaceSaveOnce.current = false;
+    const { icon } = edit;
+    if (icon !== undefined) setPropertyIcons((current) => ({ ...current, [propertyID]: icon }));
+    setPropertyTypes((current) => ({ ...current, [propertyID]: edit.type }));
+    setPropertySelectOptions((current) => ({ ...current, [propertyID]: edit.selectOptions }));
   };
   const saveDateConfiguration = (propertyID: string, configuration: WireframeDateConfiguration) => {
+    const existing = columnDefinitions.find((definition) => definition.columnName === definitionColumn(propertyID));
+    if (existing && ["Date", "CreatedTime", "LastEditedTime"].includes(existing.propertyType)) {
+      setPropertySaveError(null);
+      saveDefinition.mutate(
+        {
+          columnName: existing.columnName,
+          input: {
+            propertyType: existing.propertyType,
+            options: [],
+            dateFormat: configuration.displayFormat,
+            includesTime: configuration.includeTime,
+          },
+        },
+        {
+          onError: (error) =>
+            setPropertySaveError(
+              `Couldn't save the date format: ${error instanceof Error ? error.message : String(error)}`,
+            ),
+        },
+      );
+      return;
+    }
     skipWorkspaceSaveOnce.current = false;
     const nextDateConfigurations = { ...dateConfigurations, [propertyID]: configuration };
     setDateConfigurations(nextDateConfigurations);
@@ -898,6 +982,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     onDetails: openPropertyDetails,
     propertyDetailsID: propertyDetails?.id ?? null,
     propertyIcons,
+    definitions: columnDefinitions,
     propertyOrder: inspectorPropertyOrder,
     onReorder: reorderInspectorProperties,
     draggedPropertyRef: draggedInspectorPropertyRef,
@@ -907,6 +992,25 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     setDropTargetID: setInspectorDropTargetID,
     announcement: inspectorSortAnnouncement,
   };
+  /** The record's properties, with their definitions and the ways to save them. The same beside a view and on the record page. */
+  const inspectorNode = selected ? (
+    <PropertyDefinitionContext.Provider value={definitionSource}>
+      <WireframePropertyIconProvider
+        onSave={saveProperty}
+        propertyTypes={propertyTypes}
+        propertySelectOptions={propertySelectOptions}
+        dateConfigurations={dateConfigurations}
+        onDateConfigurationChange={saveDateConfiguration}
+      >
+        {propertySaveError ? (
+          <p className="wireframe-system-error" role="alert">
+            {propertySaveError}
+          </p>
+        ) : null}
+        <WireframeInspector node={config.inspector(selected, schemaProperties)} options={inspectorRenderOptions} />
+      </WireframePropertyIconProvider>
+    </PropertyDefinitionContext.Provider>
+  ) : null;
   // The toolbar's and ⌘K's New record opens the same dialog as the view bar's button.
   const createRecordRef = useRef(config.onCreateRecord);
   useEffect(() => {
@@ -978,15 +1082,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
               }
             }}
           />
-          <WireframePropertyIconProvider
-            onSave={savePropertyIcon}
-            propertyTypes={resolvedMetadata.propertyTypes}
-            propertySelectOptions={resolvedMetadata.propertySelectOptions}
-            dateConfigurations={dateConfigurations}
-            onDateConfigurationChange={saveDateConfiguration}
-          >
-            <WireframeInspector node={config.inspector(selected, schemaProperties)} options={inspectorRenderOptions} />
-          </WireframePropertyIconProvider>
+          {inspectorNode}
         </WireframeRecordPageView>
       ) : (
         <WireframePageView
@@ -1192,6 +1288,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
                         records={group.records}
                         visiblePropertyIds={visiblePropertyIds}
                         properties={config.properties}
+                        headings={columnHeadings}
                         cardImage={config.cardImage}
                         onRecordSelect={setSelectedID}
                       />
@@ -1476,10 +1573,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
                   {config.cardTitle(selected)}
                 </GemSectionHeading>
               </div>
-              <WireframeInspector
-                node={config.inspector(selected, schemaProperties)}
-                options={inspectorRenderOptions}
-              />
+              {inspectorNode}
               {bodyExcerptsQuery.data?.find((item) => item.recordID === selected.id)?.excerpt ? (
                 <div className="wireframe-record-body-inspector">
                   <p>Page</p>
@@ -1503,21 +1597,29 @@ export function WireframeCollectionView<T extends WireframeRecord>({
           dialogRef={propertyDetailsDialogRef}
           onChange={setPropertyDetails}
           onClose={() => setPropertyDetails(null)}
+          saveError={propertyDetailsError}
           onSave={() => {
             void (async () => {
-              await config.onSaveColumnDefinition?.(
-                propertyDetails.id,
-                propertyDetails.type,
-                propertyDetails.selectOptions ?? [],
-                propertyDetails.colorToken,
-              );
-              savePropertyIcon(
-                propertyDetails.id,
-                propertyDetails.icon,
-                propertyDetails.type,
-                propertyDetails.selectOptions ?? [],
-              );
-              setPropertyDetails(null);
+              const original = propertyDetailsOriginal.current;
+              setPropertyDetailsError(undefined);
+              try {
+                await saveProperty(
+                  propertyDetails.id,
+                  {
+                    type: propertyDetails.type,
+                    typeChanged: propertyDetails.type !== original?.type,
+                    selectOptions: propertyDetails.selectOptions ?? [],
+                    ...(propertyDetails.label === original?.label ? {} : { name: propertyDetails.label }),
+                    ...(propertyDetails.icon === original?.icon ? {} : { icon: propertyDetails.icon }),
+                  },
+                  propertyDetails.colorToken === original?.colorToken
+                    ? undefined
+                    : (propertyDetails.colorToken as TableColumnColor),
+                );
+                setPropertyDetails(null);
+              } catch (error) {
+                setPropertyDetailsError(error instanceof Error ? error.message : "This property could not be saved.");
+              }
             })();
           }}
         >
@@ -1593,25 +1695,43 @@ function WireframeMvpList<T extends WireframeRecord>({
   );
 }
 
+/** A column heading with the icon picked for its property (#564). */
+function PropertyColumnHeading({ displayName, icon }: { displayName: string; icon: string }) {
+  return (
+    <span className="wireframe-column-heading">
+      <PropertyIcon name={icon} />
+      {displayName}
+    </span>
+  );
+}
+
 function WireframeAgGrid<T extends WireframeRecord>({
   records,
   visiblePropertyIds,
   properties = [],
+  headings,
   cardImage,
   onRecordSelect,
 }: {
   records: readonly T[];
   visiblePropertyIds: readonly string[];
   properties?: readonly RecordPropertyDefinition<T>[];
+  /** The name of every column, and the icon picked for it. */
+  headings: readonly { id: string; label: string; icon?: string | null }[];
   cardImage?: (record: T) => { src: string; alt: string } | undefined;
   onRecordSelect: (id: string) => void;
 }) {
   const fields = ["id", ...visiblePropertyIds.filter((field) => field !== "id")];
   const columns: ColDef<T>[] = fields.map((field) => {
     const property = properties.find((item) => item.id === field || item.sourceField === field);
+    const heading = headings.find((item) => item.id === field);
+    const headingIcon = heading?.icon;
     return {
       field: field as ColDefField<T>,
-      headerName: property?.label ?? propertyLabel(field),
+      headerName: property?.label ?? heading?.label ?? propertyLabel(field),
+      ...(headingIcon
+        ? { headerComponentParams: { innerHeaderComponent: PropertyColumnHeading, icon: headingIcon } }
+        : {}),
       flex: 1,
       // A column whose cells hold a control beside the value, such as Reveal (#686), needs room for both.
       minWidth: property && records.some((record) => property.getValue(record).action) ? 220 : 140,
@@ -1654,7 +1774,7 @@ function WireframeAgGrid<T extends WireframeRecord>({
         if (property) {
           const display = property.getValue(params.data).display;
           const value = property.getValue(params.data);
-          if ((property.kind === "url" || property.kind === "email" || property.kind === "relation") && value.href) {
+          if (["url", "email", "phone", "relation"].includes(property.kind ?? "") && value.href) {
             return (
               <a
                 className="primitive-value-link"
@@ -1880,6 +2000,7 @@ type InspectorRenderOptions = {
   ) => void;
   propertyDetailsID: string | null;
   propertyIcons: Readonly<Record<string, string>>;
+  definitions: readonly TableColumnDefinition[];
   propertyOrder?: readonly string[];
   onReorder: (order: string[], announcement: string) => void;
   draggedPropertyRef: React.MutableRefObject<string | null>;
@@ -1929,7 +2050,10 @@ function WireframeInspector({ node, options }: { node: ReactNode; options: Inspe
       kind: propertyKind,
       numberFormat: data["data-property-number-format"],
       propertyType: data["data-property-type"],
-      iconName: options.propertyIcons[propertyID] ?? data["data-property-icon"],
+      iconName:
+        options.definitions.find((definition) => definition.columnName === propertyID)?.icon ??
+        options.propertyIcons[propertyID] ??
+        data["data-property-icon"],
     });
     return {
       row,

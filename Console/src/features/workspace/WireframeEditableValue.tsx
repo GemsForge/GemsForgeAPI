@@ -5,6 +5,8 @@ import { GMultiSelectField, GemPrimitiveField } from "@gemsforge/ui-tamagui";
 import { GemCaption, GemStatusPill } from "@gemsforge/ui-tamagui";
 import type { GemDateFormat } from "@gemsforge/ui-tamagui";
 
+import { phoneHref } from "./propertyDefinitions";
+
 type EditableValueProps = {
   value: string;
   label?: string;
@@ -16,6 +18,7 @@ type EditableValueProps = {
     | "date"
     | "url"
     | "email"
+    | "phone"
     | "checkbox"
     | "relation"
     | "lookup"
@@ -64,6 +67,7 @@ export function WireframeEditableValue({
     kind === "date" ||
     kind === "url" ||
     kind === "email" ||
+    kind === "phone" ||
     kind === "checkbox"
       ? kind
       : "text";
@@ -250,11 +254,13 @@ export function WireframeEditableValue({
             </p>
           ) : null}
         </>
-      ) : !editing && (kind === "url" || kind === "email") && currentValue ? (
+      ) : !editing && (kind === "url" || kind === "email" || kind === "phone") && currentValue ? (
         <span className="wireframe-action-value">
           <a
             className="primitive-value-link"
-            href={kind === "email" ? `mailto:${currentValue}` : currentValue}
+            href={
+              kind === "email" ? `mailto:${currentValue}` : kind === "phone" ? phoneHref(currentValue) : currentValue
+            }
             target={kind === "url" ? "_blank" : undefined}
             rel={kind === "url" ? "noreferrer" : undefined}
             onClick={(event) => event.stopPropagation()}

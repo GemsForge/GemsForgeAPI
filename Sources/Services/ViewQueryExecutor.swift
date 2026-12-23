@@ -212,11 +212,14 @@ struct ViewQueryExecutor: Sendable {
             return isText && column.name != "HubID"
         }
         let primaryColumnNames = Set(table.columns.filter(\.primaryKey).map(\.name))
+        // Without any options yet, a MultiSelect column is still sorted, grouped and filtered as text (#564).
         let multiSelectColumns = Set(try await TableColumnDefinition.query(on: database)
+            .field(\.$columnName).field(\.$optionsJSON)
             .filter(\.$hubID == hubID)
             .filter(\.$tableName == tableName)
+            .filter(\.$propertyType == TableColumnPropertyType.multiSelect.rawValue)
             .all()
-            .filter { $0.propertyType == TableColumnPropertyType.multiSelect.rawValue }
+            .filter { try !$0.options().isEmpty }
             .map(\.columnName))
         for node in validated.nodes where node.nodeType == .condition || node.nodeType == .sort || node.nodeType == .recordGroup {
             guard let columnName = node.columnName else { continue }

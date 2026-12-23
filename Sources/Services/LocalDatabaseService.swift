@@ -67,7 +67,9 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "AddViewRevisionTwoFields",
             "AddWorkspaceTableReferences",
             "RegisterBuiltInWorkspaceTables",
-            "CreateLifeAreas"
+            "CreateLifeAreas",
+            "AddPropertyTypesToColumnDefinitions",
+            "BackfillTableColumnDefinitions"
         ]
     }
 
@@ -137,6 +139,9 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(WorkspaceSchemaMigrations.all)
             // Life areas (#699): additive, after the Tables registry it links to.
             app.migrations.add(CreateLifeAreas())
+            // Property types (#564): the wider definition table first, then a type for every column.
+            app.migrations.add(AddPropertyTypesToColumnDefinitions())
+            app.migrations.add(BackfillTableColumnDefinitions())
         }
     }
 }

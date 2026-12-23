@@ -58,6 +58,7 @@ export function useAttachmentWorkflow({ label, ownerType, ownerID, onAttach }: O
   }
   return {
     ...state,
+    perform,
     handleFile: (file: File) => perform(() => attach(file)),
     choose: (select: () => Promise<File | null>) =>
       perform(async () => {

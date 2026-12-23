@@ -88,7 +88,7 @@ struct NotionImportWriter: Sendable {
         let targets = try await NotionImportExecutionService.allocateTargets(
             for: snapshot, database: database, hubID: hubID, excluding: excluded
         )
-        let tableMap = try await prepareCustomTables(snapshot.dataSources, targets: targets, excluding: excluded)
+        let tableMap = try await prepareCustomTables(snapshot, targets: targets, excluding: excluded)
 
         let pageObjects = snapshot.pages.compactMap(\.objectValue)
             .filter { !NotionImportPreviewService.isDatabaseRow($0) }
@@ -381,10 +381,17 @@ struct NotionImportWriter: Sendable {
         }
         let properties = object["properties"]?.objectValue ?? [:]
         let importedNames = Self.normalizedPropertyNames(properties)
+        let earlierNames = Self.normalizedPropertyNames(properties, reserving: Self.earlierReservedNames)
         for (name, property) in properties {
             let rawType = property.objectValue?["type"]?.stringValue ?? "unknown"
             if rawType == "relation" || rawType == "rollup" { continue }
-            let key = Self.normalized(importedNames[name] ?? Self.normalizedColumn(name))
+            if rawType == "date", let split = Self.splitDate(name, property: property, properties: properties, columns: columns) {
+                values.merge(split) { _, new in new }
+                continue
+            }
+            let currentKey = Self.normalized(importedNames[name] ?? Self.normalizedColumn(name))
+            // Tables imported before #564 didn't reserve CreatedAt and UpdatedAt, so a name could differ.
+            let key = columns[currentKey] != nil ? currentKey : Self.normalized(earlierNames[name] ?? name)
             let scalar = Self.scalar(property, type: rawType)
             guard let scalar else { continue }
             if key == "duedate", case let .text(label) = scalar,
@@ -397,8 +404,8 @@ struct NotionImportWriter: Sendable {
             switch key {
             case "start": normalizedKey = "startdate"
             case "end": normalizedKey = "enddate"
-            case "createdtime": normalizedKey = "createdat"
-            case "lasteditedtime": normalizedKey = "updatedat"
+            case "createdtime" where columns[key] == nil: normalizedKey = "createdat"
+            case "lasteditedtime" where columns[key] == nil: normalizedKey = "updatedat"
             default: normalizedKey = key
             }
             guard let column = columns[normalizedKey], !schema.columns.first(where: { $0.name == column })!.primaryKey,
@@ -408,6 +415,12 @@ struct NotionImportWriter: Sendable {
                 values[column] = protected
             } else {
                 values[column] = scalar
+            }
+        }
+        // Every Notion page has both times, even when the database shows no property for them (#564).
+        if !HubOwnedCustomTablePolicy.migrationOwnedTables.contains(schema.name) {
+            for (key, field) in [("createdat", "created_time"), ("updatedat", "last_edited_time")] {
+                if let column = columns[key], values[column] == nil, let time = object[field]?.stringValue { values[column] = .text(time) }
             }
         }
         if schema.columns.contains(where: { $0.name == "NotionPage" }), let url = object["url"]?.stringValue {
@@ -539,7 +552,7 @@ struct NotionImportWriter: Sendable {
         let maximumBytes = LocalImageUploadConfiguration.fromEnvironment().maxBytes
         var unmapped: [String] = []
         for (propertyName, property) in fileProperties {
-            let column = schema.columns.first { Self.normalized($0.name) == Self.normalized(propertyName) }
+            let column = Self.column(for: propertyName, in: properties, schema: schema)
             let files = property.objectValue?["files"]?.arrayValue ?? []
             var fileIDs: [String] = []
             for file in files {
@@ -640,7 +653,7 @@ struct NotionImportWriter: Sendable {
                     let ids = property.objectValue?["relation"]?.arrayValue?.compactMap { $0.objectValue?["id"]?.stringValue } ?? []
                     guard ids.count == 1,
                           let targetReference = try await existingReference(ids[0], on: database),
-                          let column = rowSchema.columns.first(where: { Self.normalized($0.name) == Self.normalized(propertyName) }) else {
+                          let column = Self.column(for: propertyName, in: properties, schema: rowSchema) else {
                         unmapped.append("\(Self.title(object)): \(propertyName) relation needs review")
                         continue
                     }
@@ -651,7 +664,7 @@ struct NotionImportWriter: Sendable {
         return unmapped
     }
 
-    private func installPropertyMetadata(_ snapshot: NotionImportSnapshot, targets: [String: String]) async throws -> [String] {
+    func installPropertyMetadata(_ snapshot: NotionImportSnapshot, targets: [String: String]) async throws -> [String] {
         var unmapped: [String] = []
         let tablesBySourceID = Dictionary(uniqueKeysWithValues: snapshot.dataSources.compactMap { value -> (String, String)? in
             guard let object = value.objectValue,
@@ -670,7 +683,7 @@ struct NotionImportWriter: Sendable {
 
             for (propertyName, property) in rawProperties {
                 let type = property.objectValue?["type"]?.stringValue ?? "unknown"
-                guard let column = sourceSchema.columns.first(where: { Self.normalized($0.name) == Self.normalized(propertyName) }) else { continue }
+                guard let column = Self.column(for: propertyName, in: rawProperties, schema: sourceSchema) else { continue }
                 if let columnType: TableColumnPropertyType = switch type {
                     case "select": .select
                     case "multi_select": .multiSelect
@@ -682,11 +695,18 @@ struct NotionImportWriter: Sendable {
                         ?? optionContainer["groups"]?.arrayValue?.flatMap { $0.objectValue?["options"]?.arrayValue ?? [] }
                             .compactMap { $0.objectValue?["name"]?.stringValue }
                         ?? []
+                    let service = TableColumnDefinitionService(database: database, hubID: hubID)
+                    let existing = try await service.definition(tableName: tableName, columnName: column.name)
+                    // A different type means the owner changed it since the last import. A built-in table's
+                    // text columns got theirs from the backfill, so there only an option type counts.
+                    if let existing, let type = TableColumnPropertyType(rawValue: existing.propertyType), type != columnType,
+                       type.usesOptions || !HubOwnedCustomTablePolicy.migrationOwnedTables.contains(tableName) { continue }
+                    let colors = Dictionary((try? existing?.options())?.map { ($0.value, $0.color) } ?? [], uniquingKeysWith: { first, _ in first })
                     let request = TableColumnDefinitionRequest(
                         propertyType: columnType,
-                        options: options.map { TableColumnOption(value: $0, color: nil) }
+                        options: options.map { TableColumnOption(value: $0, color: colors[$0] ?? nil) }
                     )
-                    do { _ = try await TableColumnDefinitionService(database: database, hubID: hubID).save(tableName: tableName, columnName: column.name, input: request) }
+                    do { _ = try await service.save(tableName: tableName, columnName: column.name, input: request) }
                     catch { unmapped.append("\(sourceTitle): \(propertyName) options need review") }
                 }
             }
@@ -709,7 +729,7 @@ struct NotionImportWriter: Sendable {
                     let relation = property.objectValue?["relation"]?.objectValue ?? [:]
                     let targetID = relation["data_source_id"]?.stringValue ?? relation["database_id"]?.stringValue
                     guard let targetID, let targetTable = tablesBySourceID[targetID],
-                          let sourceColumn = sourceSchema.columns.first(where: { Self.normalized($0.name) == Self.normalized(name) }),
+                          let sourceColumn = Self.column(for: name, in: rawProperties, schema: sourceSchema),
                           let targetSchema = try? await schemaTable(targetTable),
                           let key = targetSchema.columns.first(where: \.primaryKey),
                           let display = Self.displayColumn(in: targetSchema) else {
@@ -740,11 +760,26 @@ struct NotionImportWriter: Sendable {
                         unmapped.append("\(sourceTitle): \(name) rollup requires its relation to be imported")
                         continue
                     }
+                    // The rolled-up property's own column, which a name alone can miss (Title, a split date).
+                    let targetSourceID = relations[relationName]?.objectValue?["relation"]?.objectValue
+                        .flatMap { $0["data_source_id"]?.stringValue ?? $0["database_id"]?.stringValue }
+                    let targetProperties = snapshot.dataSources.compactMap(\.objectValue)
+                        .first { $0["id"]?.stringValue == targetSourceID }?["properties"]?.objectValue ?? [:]
+                    var targetColumnName = Self.normalizedColumn(targetColumn)
+                    if let targetTable = targetSourceID.flatMap({ tablesBySourceID[$0] }), let targetSchema = try? await schemaTable(targetTable) {
+                        let targetType = targetProperties[targetColumn]?.objectValue?["type"]?.stringValue
+                        let candidate = targetType == "title"
+                            ? Self.displayColumn(in: targetSchema)?.name
+                            : Self.splitDateNames(targetProperties, names: Self.normalizedPropertyNames(targetProperties))[targetColumn]
+                                .flatMap { split in targetSchema.columns.first { $0.name == split.start }?.name }
+                                ?? Self.column(for: targetColumn, in: targetProperties, schema: targetSchema)?.name
+                        targetColumnName = candidate ?? targetColumnName
+                    }
                     requests.append(TablePropertyDefinitionRequest(
                         id: UUID().uuidString, name: name, kind: .lookup,
                         sourceColumnName: nil, targetTableName: nil,
                         targetKeyColumnName: nil, targetDisplayColumnName: nil,
-                        relationDefinitionID: relationID, targetColumnName: Self.normalizedColumn(targetColumn),
+                        relationDefinitionID: relationID, targetColumnName: targetColumnName,
                         filterByDefinitionID: nil, targetFilterColumnName: nil
                     ))
                 }
@@ -762,10 +797,11 @@ struct NotionImportWriter: Sendable {
             ?? columns["institutionname"] ?? columns["item"]
     }
 
-    private func prepareCustomTables(_ sources: [NotionJSONValue], targets: [String: String], excluding: Set<String>) async throws -> [String: LiveSchemaTableResponse] {
+    private func prepareCustomTables(_ snapshot: NotionImportSnapshot, targets: [String: String], excluding: Set<String>) async throws -> [String: LiveSchemaTableResponse] {
         guard let sqlDatabase = database as? SQLDatabase else { throw Abort(.internalServerError) }
-        let validator = TableBuilderContractService()
-        var definitions: [(String, String, ValidatedTableDefinition)] = []
+        let sources = snapshot.dataSources
+        let validator = TableBuilderContractService(columnLimit: TableBuilderContractService.maximumColumns * 2)
+        var definitions: [(sourceID: String, target: String, definition: ValidatedTableDefinition, properties: [String: NotionJSONValue])] = []
         let existingTables = try await LiveSchemaService(database: database).inspect().tables
         let existingNames = Set(existingTables.map { $0.name.lowercased() })
         var result: [String: LiveSchemaTableResponse] = [:]
@@ -781,15 +817,16 @@ struct NotionImportWriter: Sendable {
             } else {
                 guard !existingNames.contains(target.lowercased()) else { throw Abort(.conflict) }
                 let definition = try validator.validate(TableBuilderRequest(tableName: target, columns: Self.customColumns(from: object["properties"])))
-                definitions.append((sourceID, target, definition))
+                definitions.append((sourceID, target, definition, object["properties"]?.objectValue ?? [:]))
             }
         }
         // Every definition is validated before the first DDL or reference write.
-        for (_, target, definition) in definitions {
+        for (sourceID, target, definition, properties) in definitions {
             try await sqlDatabase.raw(SQLQueryString(UserTableCreationService.buildCreateTableSQL(for: definition))).run()
             let schema = try await LiveSchemaService(database: database).inspect()
             guard let table = schema.tables.first(where: { $0.name == target }) else { throw Abort(.internalServerError) }
             result[target] = table
+            try await defineColumns(of: table, properties: properties, rows: snapshot.rowsByDataSourceID[sourceID] ?? [])
             if let backupConfiguration {
                 try await LiveMigrationAuditService(database: database, databaseIdentity: backupConfiguration.databaseIdentity)
                     .record(migrationName: "notion-import-create-\(target)", result: "succeeded", backupFileName: backup.backupFileName)
@@ -804,6 +841,43 @@ struct NotionImportWriter: Sendable {
             try await saveReference(notionID: sourceID, tableName: target, recordID: "__table__", on: database)
         }
         return result
+    }
+
+    /// Stores a type, and the name it had in Notion, for every column of a table the import created (#564).
+    /// Options and relations are added once every row is in, by `installPropertyMetadata`.
+    func defineColumns(of table: LiveSchemaTableResponse, properties: [String: NotionJSONValue], rows: [NotionJSONValue]) async throws {
+        let imported = Dictionary(Self.importedColumns(properties).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        let titleName = properties.first { $0.value.objectValue?["type"]?.stringValue == "title" }?.key
+        let existing = Set(try await TableColumnDefinition.query(on: database)
+            .filter(\.$hubID == hubID).filter(\.$tableName == table.name).all().map(\.columnName))
+        for column in table.columns where !existing.contains(column.name) {
+            var definition = ColumnTypeInference.storedType(for: column, in: table.name)
+            var displayName: String?
+            var includesTime: Bool?
+            switch column.name {
+            case "Title": (definition, displayName) = (.init(.title), titleName)
+            case "CreatedAt": (definition, includesTime) = (.init(.createdTime), true)
+            case "UpdatedAt": (definition, includesTime) = (.init(.lastEditedTime), true)
+            default:
+                guard let source = imported[column.name] else { break }
+                definition = .init(source.type, source.numberFormat)
+                displayName = source.displayName
+                if source.type == .date {
+                    includesTime = rows.contains { row in
+                        let date = row.objectValue?["properties"]?.objectValue?[source.notionName]?.objectValue?["date"]?.objectValue
+                        return date?["start"]?.stringValue?.contains("T") == true || date?["end"]?.stringValue?.contains("T") == true
+                    }
+                }
+            }
+            let row = try TableColumnDefinition(
+                hubID: hubID, tableName: table.name, columnName: column.name, propertyType: definition.type, options: []
+            )
+            row.displayFormat = definition.numberFormat?.rawValue
+            let name = displayName?.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces).prefix(100)
+            if let name, !name.isEmpty, name != ColumnTypeInference.label(column.name) { row.displayName = String(name) }
+            row.includesTime = includesTime
+            try await row.create(on: database)
+        }
     }
 
     private static func title(_ object: [String: NotionJSONValue]) -> String {
@@ -841,24 +915,103 @@ struct NotionImportWriter: Sendable {
         properties.first(where: { ["parentcategory", "categoryname"].contains(normalized($0.key)) })?.value
     }
 
-    static func customColumns(from value: NotionJSONValue?) throws -> [TableBuilderColumnRequest] {
-        let properties = value?.objectValue ?? [:]
-        let normalizedNames = normalizedPropertyNames(properties)
-        var columns: [TableBuilderColumnRequest] = []
-        for (name, property) in properties.sorted(by: { $0.key < $1.key }) {
-            let type = property.objectValue?["type"]?.stringValue ?? "unknown"
-            if ["title", "rollup", "created_time", "last_edited_time", "people"].contains(type) { continue }
-            let column = normalizedNames[name] ?? normalizedColumn(name)
-            let storage = NotionImportValueMapper.propertyType(type).storage
-            let dataType: SQLiteColumnType = storage == .number ? .real
-                : (storage == .checkbox || type == "unique_id" ? .integer : .text)
-            columns.append(TableBuilderColumnRequest(name: column, dataType: dataType, nullable: true, defaultValue: nil, primaryKey: false, unique: false))
-        }
-        return columns.sorted { $0.name < $1.name }
+    /// One column the import creates, and the Notion property its values come from.
+    struct ImportedColumn: Equatable, Sendable {
+        let name: String
+        let notionName: String
+        let displayName: String
+        let dataType: SQLiteColumnType
+        let type: TableColumnPropertyType
+        var numberFormat: ColumnDisplayFormat? = nil
     }
 
-    private static func normalizedPropertyNames(_ properties: [String: NotionJSONValue]) -> [String: String] {
-        var used: Set<String> = ["id", "hubid", "title"]
+    static func customColumns(from value: NotionJSONValue?) throws -> [TableBuilderColumnRequest] {
+        (importedColumns(value?.objectValue ?? [:]).map { ($0.name, $0.dataType) } + [("CreatedAt", .text), ("UpdatedAt", .text)])
+            .sorted { $0.0 < $1.0 }
+            .map { TableBuilderColumnRequest(name: $0.0, dataType: $0.1, nullable: true, defaultValue: nil, primaryKey: false, unique: false) }
+    }
+
+    /// The columns for a data source's own properties. `Title`, `CreatedAt` and `UpdatedAt` are added to every table.
+    static func importedColumns(_ properties: [String: NotionJSONValue]) -> [ImportedColumn] {
+        let names = normalizedPropertyNames(properties)
+        let dates = splitDateNames(properties, names: names)
+        return properties.sorted(by: { $0.key < $1.key }).flatMap { name, property -> [ImportedColumn] in
+            let notionType = property.objectValue?["type"]?.stringValue ?? "unknown"
+            if ["title", "rollup", "created_time", "last_edited_time", "people"].contains(notionType) { return [] }
+            if let split = dates[name] {
+                return [
+                    ImportedColumn(name: split.start, notionName: name, displayName: "\(name) start", dataType: .text, type: .date),
+                    ImportedColumn(name: split.end, notionName: name, displayName: "\(name) end", dataType: .text, type: .date),
+                ]
+            }
+            let column = names[name] ?? normalizedColumn(name)
+            switch notionType {
+            case "number":
+                // Notion stores 25% as 0.25 and Gem Life as 25, so a percent stays a plain number.
+                let format = property.objectValue?["number"]?.objectValue?["format"]?.stringValue
+                return [ImportedColumn(name: column, notionName: name, displayName: name, dataType: .real, type: .number,
+                                       numberFormat: format == "dollar" ? .currency : nil)]
+            case "unique_id":
+                return [ImportedColumn(name: column, notionName: name, displayName: name, dataType: .integer, type: .number)]
+            case "checkbox":
+                return [ImportedColumn(name: column, notionName: name, displayName: name, dataType: .integer, type: .checkbox)]
+            default:
+                let types: [String: TableColumnPropertyType] = [
+                    "url": .url, "email": .email, "phone_number": .phone, "files": .files,
+                    "select": .select, "multi_select": .multiSelect, "status": .status,
+                ]
+                return [ImportedColumn(name: column, notionName: name, displayName: name, dataType: .text, type: types[notionType] ?? .text)]
+            }
+        }
+    }
+
+    /// The start and end columns of each date property, distinct from every other column.
+    private static func splitDateNames(_ properties: [String: NotionJSONValue], names: [String: String]) -> [String: (start: String, end: String)] {
+        let isDate = { (name: String) in properties[name]?.objectValue?["type"]?.stringValue == "date" }
+        var used = Set(names.filter { !isDate($0.key) }.values.map { $0.lowercased() }).union(reservedNames)
+        var result: [String: (start: String, end: String)] = [:]
+        for name in names.keys.sorted() where isDate(name) {
+            let base = String((names[name] ?? "Date").prefix(TableBuilderContractService.maximumIdentifierLength - 8))
+            result[name] = (normalizedColumn(base + "Start", used: &used), normalizedColumn(base + "End", used: &used))
+        }
+        return result
+    }
+
+    /// A date property's values for a table that has its split columns, or nil for one that keeps it in a single column.
+    private static func splitDate(
+        _ name: String, property: NotionJSONValue, properties: [String: NotionJSONValue], columns: [String: String]
+    ) -> [String: ImportScalar]? {
+        let names = normalizedPropertyNames(properties)
+        let splits = splitDateNames(properties, names: names)
+        guard let split = splits[name],
+              let start = columns[normalized(split.start)], let end = columns[normalized(split.end)] else { return nil }
+        // An earlier import of "Trip", "Trip Start" and "Trip End" has those names as single columns, not as Trip's range.
+        let isTaken = splits.contains { other, otherSplit in
+            other != name && [start, end].map(normalized).contains(normalized(names[other] ?? other))
+                && (columns[normalized(otherSplit.start)] == nil || columns[normalized(otherSplit.end)] == nil)
+        }
+        if isTaken, columns[normalized(names[name] ?? name)] != nil { return nil }
+        let date = property.objectValue?["date"]?.objectValue
+        return [
+            start: (date?["start"]?.stringValue).map(ImportScalar.text) ?? .null,
+            end: (date?["end"]?.stringValue).map(ImportScalar.text) ?? .null,
+        ]
+    }
+
+    /// The column that holds a Notion property, in a table this or an earlier import created, or in a built-in table.
+    private static func column(for name: String, in properties: [String: NotionJSONValue], schema: LiveSchemaTableResponse) -> LiveSchemaColumnResponse? {
+        let candidates = [normalizedPropertyNames(properties)[name], normalizedPropertyNames(properties, reserving: earlierReservedNames)[name], name]
+        for candidate in candidates.compactMap({ $0 }).map(normalized) {
+            if let column = schema.columns.first(where: { normalized($0.name) == candidate }) { return column }
+        }
+        return nil
+    }
+
+    private static let earlierReservedNames: Set<String> = ["id", "hubid", "title"]
+    private static let reservedNames = earlierReservedNames.union(["createdat", "updatedat"])
+
+    private static func normalizedPropertyNames(_ properties: [String: NotionJSONValue], reserving reserved: Set<String>? = nil) -> [String: String] {
+        var used = reserved ?? reservedNames
         return Dictionary(uniqueKeysWithValues: properties.keys.sorted().map { name in
             (name, normalizedColumn(name, used: &used))
         })

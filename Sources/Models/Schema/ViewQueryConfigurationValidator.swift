@@ -128,6 +128,7 @@ struct ViewQueryConfigurationValidator: Sendable {
         var definitions: [TableColumnDefinition] = []
         if let hubID, case .database(let database) = source {
             definitions = try await TableColumnDefinition.query(on: database)
+                .field(\.$columnName).field(\.$propertyType).field(\.$optionsJSON)
                 .filter(\.$hubID == hubID)
                 .filter(\.$tableName == tableName)
                 .all()
@@ -371,11 +372,12 @@ struct ViewQueryConfigurationValidator: Sendable {
             try requireNil(direction, field: "Direction", id: id)
             try validateCompatibility(id: id, column: column, op: comparisonOperator, valueType: valueType)
             if let definition = definitions.first(where: { $0.columnName == column.name }),
-               definition.propertyType == TableColumnPropertyType.multiSelect.rawValue {
+               definition.propertyType == TableColumnPropertyType.multiSelect.rawValue,
+               case let allowed = Set(try definition.options().map(\.value)), !allowed.isEmpty {
+                // Without any options yet, the column is still filtered as plain text (#564).
                 guard comparisonOperator == .contains || comparisonOperator == .notEquals || comparisonOperator == .in || comparisonOperator == .equals || comparisonOperator == .isNull || comparisonOperator == .isNotNull else {
                     throw ViewQueryConfigurationValidationError.incompatibleOperator(nodeID: id, columnName: column.name, comparisonOperator: comparisonOperator, declaredType: "MultiSelect")
                 }
-                let allowed = Set(try definition.options().map { $0.value })
                 guard operands.allSatisfy({ operand in
                     guard case .text(let value) = operand else { return false }
                     return allowed.contains(value)

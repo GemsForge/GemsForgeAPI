@@ -341,6 +341,6 @@ final class LifeAreaRouteTests: XCTestCase {
     func testGenericTableToolsCantReachLifeAreas() {
         XCTAssertTrue(HubOwnedCustomTablePolicy.protectedTables.contains("LifeAreas"))
         XCTAssertTrue(HubOwnedCustomTablePolicy.migrationOwnedTables.contains("LifeAreas"))
-        XCTAssertTrue(LocalDatabaseProfile.gemLifeDevelopment.migrationNames.last == "CreateLifeAreas")
+        XCTAssertTrue(LocalDatabaseProfile.gemLifeDevelopment.migrationNames.contains("CreateLifeAreas"))
     }
 }

@@ -133,6 +133,9 @@ export function inferWireframePropertyType(
   if (kind === "checkbox") return "Checkbox";
   if (kind === "date") return "Date";
   if (kind === "url") return "URL";
+  if (kind === "multiSelect") return "Multi-select";
+  if (kind === "phone") return "Phone";
+  if (kind === "files") return "Files";
   if (kind === "image") return "Image";
   if (kind === "media") return "Media";
   if (kind === "relation") return "Relation";
@@ -160,7 +163,17 @@ export function inferWireframePropertyType(
   return "Text";
 }
 
+/** Types whose icon has another name in the catalog. */
+const typeIcons: Readonly<Record<string, string>> = {
+  Title: "Name",
+  Files: "Attachment",
+  "Created time": "Clock",
+  "Last edited time": "Clock",
+};
+
 export function getPropertyIconDefinition(label: string, kind?: string, propertyType?: string): PropertyIconDefinition {
+  const typeIcon = propertyType && PROPERTY_ICON_LIBRARY.find((icon) => icon.name === typeIcons[propertyType]);
+  if (typeIcon) return typeIcon;
   const exactType =
     propertyType && PROPERTY_ICON_LIBRARY.find((icon) => icon.name.toLowerCase() === propertyType.toLowerCase());
   if (exactType) return exactType;

@@ -48,6 +48,9 @@ final class TableCSVImportTests: XCTestCase {
             app.databases.use(.sqlite(.memory), as: .sqlite)
             app.migrations.add(CreateHomeInventory())
             app.migrations.add(CreateCustomImportFixture())
+            app.migrations.add(CreateAuthenticationSchema())
+            app.migrations.add(CreateHubs())
+            app.migrations.add(CreateTableColumnDefinitions())
             try await app.autoMigrate()
         }) { app in
             try await test(app, TableCSVImportApprovals())

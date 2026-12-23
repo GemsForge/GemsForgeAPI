@@ -60,5 +60,6 @@ private func requireTableName(_ request: Request) throws -> String {
     guard let tableName = request.parameters.get("tableName"), !tableName.isEmpty else {
         throw Abort(.badRequest, reason: "A table name is required.")
     }
-    return tableName
+    // Older views call Transactions by its Console name.
+    return HubOwnedCustomTablePolicy.physicalTableName(for: tableName)
 }

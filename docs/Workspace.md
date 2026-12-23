@@ -16,7 +16,9 @@
 
 **Changed tables:** `TableViews` allows `Board`, `Calendar` and `Timeline` and gains `GroupByField` and `DateField`. `ViewQueryConfigurations` gains `FieldKey` and `SourceID`; `ViewColumnConfigurations` gains `FieldKey`. `TableColumnDefinitions` gains `TableID`, `DisplayFormat` (`Currency`, `Percent`, `URL`, `Email`, `Phone`) and the `Plain` property type. `TablePropertyDefinitions` and `RecordBodies` gain `TableID`.
 
-**Example:** a `Currency` field on `ExpenseTransaction.Amount` is a `TableColumnDefinitions` row with `PropertyType = 'Plain'` and `DisplayFormat = 'Currency'`; the stored number is unchanged.
+**Property types (#564):** `Plain` is replaced by the full type list in [Multi-Select properties](Multi-Select-Properties.md#property-types). `DisplayFormat` is now only `Currency` or `Percent`; URL, Email and Phone are types of their own.
+
+**Example:** a currency field on `Transactions.Total` is a `TableColumnDefinitions` row with `PropertyType = 'Number'` and `DisplayFormat = 'Currency'`; the stored number is unchanged.
 
 ## Migrations
 

@@ -3419,6 +3419,12 @@ dialog::backdrop {
   background: rgb(16 35 38 / 18%);
 }
 .wireframe-property-details {
+  /* The dialog sits outside the canvas, so it names the light palette itself. */
+  --ink: var(--gem-wireframe-heading);
+  --muted: var(--gem-wireframe-muted);
+  --panel-light: var(--gem-wireframe-surface-raised);
+  --mint: var(--gem-wireframe-action);
+  --fieldLabel: var(--gem-wireframe-accent);
   position: absolute;
   top: 4.5rem;
   right: min(25rem, 3vw);
@@ -3471,7 +3477,7 @@ dialog::backdrop {
 .wireframe-property-details strong {
   display: block;
   margin-bottom: 0.35rem;
-  color: var(--mint);
+  color: var(--ink);
 }
 .wireframe-property-details p {
   margin: 0;
@@ -7853,6 +7859,13 @@ html:has(.gem-studio) {
 }
 .gem-form label.gem-choice {
   display: inline-flex;
+}
+
+/* A column's name beside the icon picked for its property (#564). */
+.wireframe-column-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
 }
 
 /* A property's own control beside its value, such as the account number's Reveal button (#686). */
