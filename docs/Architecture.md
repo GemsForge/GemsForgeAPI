@@ -392,8 +392,8 @@ and each budget category can point to one.
 Flexible relations (#700) link any two records without adding a column. A relation is a
 `TablePropertyDefinitions` row with no source column; each link is a `RecordLinks` row.
 
-- `Sources/Models/Workspace/RecordLinkModels.swift` maps both, and
-  `Sources/Migrations/CreateRecordLinks.swift` adds them.
+- `Sources/Models/Workspace/FlexibleRelation.swift` and `RecordLinkModels.swift` map them,
+  and `Sources/Migrations/CreateRecordLinks.swift` adds them.
 - `Sources/Services/RecordLinkService.swift` owns the rules and reads both sides.
 - `Sources/Services/RecordLinkTriggers.swift` keeps a delete trigger on each hub-owned table,
   because record IDs can't be foreign keys here (see

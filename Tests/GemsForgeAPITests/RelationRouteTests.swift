@@ -83,7 +83,7 @@ private enum R {
             if let body { try request.content.encode(body) }
         }) { response async throws in
             XCTAssertEqual(response.status, status, "\(method) \(path): \(response.body.string)", file: file, line: line)
-            if response.status == status, Output.self != EmptyBody.self {
+            if response.status == status, (200..<300).contains(status.code), Output.self != EmptyBody.self {
                 output = try response.content.decode(Output.self)
             }
         }
@@ -337,7 +337,7 @@ final class RelationRouteTests: XCTestCase {
             XCTAssertEqual(afterTarget, 0)
 
             // A built-in table, through its own service.
-            try await AddressService(database: c.app.db, hubID: "hub-a").save(Address(id: "ADDR-A", city: "Testville", addressStatus: "Current"))
+            try await AddressService(database: c.app.db, hubID: "hub-a").save(Address(id: "ADDR-A", city: "Testville", addressStatus: "Active"))
             let places = try await R.send(c.app, .POST, "relations", token: c.a, body: RelationCreateRequest(
                 sourceTableID: try c.id("TestBooks"), targetTableID: try c.id("Addresses"), name: "Kept at"
             ), expect: .created, as: RelationResponse.self)!
