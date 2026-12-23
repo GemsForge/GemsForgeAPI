@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { TamaguiProvider } from "tamagui";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { WorkspaceView } from "./WorkspaceView";
@@ -189,6 +189,25 @@ describe("connected knowledge workspace", () => {
     expect(await screen.findByText(/No linked pages yet/)).toBeInTheDocument();
     expect(screen.getByText("Local sample · Markdown")).toBeInTheDocument();
     expect(screen.getByText("Sample table · local demo")).toBeInTheDocument();
+  });
+
+  it("opens the page manager inside the app when it is served under a base path", async () => {
+    workflow.query = { data: [], isLoading: false, error: null, refetch: vi.fn() };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TamaguiProvider config={tamaguiConfig} defaultTheme="dark">
+          <MemoryRouter basename="/app" initialEntries={["/app/workspace"]}>
+            <Routes>
+              <Route path="/workspace" element={<WorkspaceView onSuccess={vi.fn()} />} />
+              <Route path="/forgekeeper" element={<h1>ForgeKeeper</h1>} />
+            </Routes>
+          </MemoryRouter>
+        </TamaguiProvider>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open page manager" }));
+    expect(await screen.findByRole("heading", { name: "ForgeKeeper" })).toBeInTheDocument();
   });
 
   it("keeps empty, loading, and failure feedback distinct", async () => {

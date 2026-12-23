@@ -20,10 +20,19 @@ import { GemButton, GemCaption } from "@gemsforge/ui-tamagui";
 import { GemTextField } from "@gemsforge/ui-tamagui";
 import { GSelectField } from "@gemsforge/ui-tamagui";
 import type { GemDateFormat } from "@gemsforge/ui-tamagui";
+import type { RecordStorageType } from "../../table-kit/recordContracts";
 
-export const WireframePropertyIconContext = createContext<
-  ((propertyID: string, icon: string, type: string, selectOptions: string[]) => void) | null
->(null);
+/** What the property editor saves. `name` and `icon` are left out when they didn't change. */
+export type WireframePropertyEdit = {
+  name?: string;
+  icon?: string;
+  type: string;
+  typeChanged: boolean;
+  selectOptions: string[];
+};
+export type SaveWireframeProperty = (propertyID: string, edit: WireframePropertyEdit) => Promise<void> | void;
+
+export const WireframePropertyIconContext = createContext<SaveWireframeProperty | null>(null);
 export const WireframePropertyTypeContext = createContext<Readonly<Record<string, string>>>({});
 export const WireframePropertySelectOptionsContext = createContext<Readonly<Record<string, string[]>>>({});
 export type WireframeDateConfiguration = { displayFormat: GemDateFormat; includeTime: boolean };
@@ -64,7 +73,7 @@ export function WireframePropertyIconProvider({
   onDateConfigurationChange,
 }: {
   children: ReactNode;
-  onSave: (propertyID: string, icon: string, type: string, selectOptions: string[]) => void;
+  onSave: SaveWireframeProperty;
   propertyTypes: Readonly<Record<string, string>>;
   propertySelectOptions: Readonly<Record<string, string[]>>;
   dateConfigurations?: Readonly<Record<string, WireframeDateConfiguration>>;
@@ -93,6 +102,8 @@ export function WireframePropertyEditor({
   propertyType,
   iconName,
   propertyID,
+  storageType,
+  selectOptions,
 }: {
   label: string;
   value: string;
@@ -101,6 +112,9 @@ export function WireframePropertyEditor({
   propertyType?: string;
   iconName?: string;
   propertyID?: string;
+  storageType?: RecordStorageType;
+  /** The options its stored definition has; without one, those saved in the view. */
+  selectOptions?: readonly string[];
 }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(label);
@@ -108,8 +122,13 @@ export function WireframePropertyEditor({
   const [type, setType] = useState(metadata.type);
   const [icon, setIcon] = useState(metadata.iconName);
   const savedSelectOptions = useContext(WireframePropertySelectOptionsContext);
-  const [optionText, setOptionText] = useState("");
-  const savePropertyIcon = useContext(WireframePropertyIconContext);
+  const savedOptionText = formatSelectOptions(
+    selectOptions ?? (propertyID ? savedSelectOptions[propertyID] : undefined) ?? [],
+  );
+  const [optionText, setOptionText] = useState(savedOptionText);
+  const saveProperty = useContext(WireframePropertyIconContext);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
   const triggerRef = useRef<TamaguiElement>(null);
   const dialogRef = useRef<HTMLElement>(null);
 
@@ -117,8 +136,30 @@ export function WireframePropertyEditor({
     setName(label);
     setType(metadata.type);
     setIcon(metadata.iconName);
-    setOptionText((propertyID ? savedSelectOptions[propertyID] : undefined)?.join(", ") ?? "");
-  }, [label, metadata.type, metadata.iconName, propertyID, savedSelectOptions]);
+    setOptionText(savedOptionText);
+    setSaveError(undefined);
+    // `open` is a dependency so a draft closed without saving isn't there next time.
+  }, [label, metadata.type, metadata.iconName, savedOptionText, open]);
+  const isIdentity = isIdentityProperty(label);
+  const save = async () => {
+    setSaving(true);
+    setSaveError(undefined);
+    try {
+      if (propertyID)
+        await saveProperty?.(propertyID, {
+          ...(name.trim() === label ? {} : { name: name.trim() }),
+          ...(icon === metadata.iconName ? {} : { icon }),
+          type,
+          typeChanged: type !== metadata.type,
+          selectOptions: isSelectType(type) ? parseSelectOptions(optionText) : [],
+        });
+      setOpen(false);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "This property could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -202,7 +243,8 @@ export function WireframePropertyEditor({
                   <GemTextField
                     label="Property name"
                     value={name}
-                    readOnly={/^(id|item id|record id|primary key)$/i.test(label.trim())}
+                    readOnly={isIdentity}
+                    maxLength={100}
                     onChange={(event) => setName(event.currentTarget.value)}
                   />
                   <GSelectField
@@ -211,7 +253,7 @@ export function WireframePropertyEditor({
                     options={[
                       ...new Set([
                         ...WIREFRAME_PROPERTY_TYPES.filter((item) =>
-                          isWireframePropertyTypeAvailable(item, kind, type),
+                          isWireframePropertyTypeAvailable(item, kind, metadata.type, storageType, isIdentity),
                         ),
                         type,
                       ]),
@@ -225,7 +267,7 @@ export function WireframePropertyEditor({
                   {isSelectType(type) ? (
                     <>
                       <GemTextField
-                        label="Select options (comma-separated; semicolons are reserved)"
+                        label={SELECT_OPTIONS_LABEL}
                         value={optionText}
                         onChange={(event) => setOptionText(event.currentTarget.value)}
                         error={
@@ -234,7 +276,9 @@ export function WireframePropertyEditor({
                             : undefined
                         }
                       />
-                      {!optionText.includes(";") && !parseSelectOptions(optionText).length ? (
+                      {!optionText.includes(";") &&
+                      !canSavePropertyType(type, kind, optionText, metadata.type) &&
+                      !parseSelectOptions(optionText).length ? (
                         <GemCaption>Add at least one option before saving this type.</GemCaption>
                       ) : !optionText.includes(";") && type === "Select" && kind === "number" ? (
                         <GemCaption>Because this column stores numbers, each option must be numeric.</GemCaption>
@@ -245,18 +289,20 @@ export function WireframePropertyEditor({
                     <legend>Icon</legend>
                     <PropertyIconPicker value={icon} onChange={setIcon} />
                   </fieldset>
+                  {saveError ? (
+                    <p className="wireframe-value-save-error" role="alert">
+                      {saveError}
+                    </p>
+                  ) : null}
                   <div className="wireframe-property-details-actions">
                     <GemButton
                       type="button"
                       variant="outlined"
                       aria-label="Save property settings"
-                      disabled={!canSavePropertyType(type, kind, optionText)}
-                      onClick={() => {
-                        if (propertyID) savePropertyIcon?.(propertyID, icon, type, parseSelectOptions(optionText));
-                        setOpen(false);
-                      }}
+                      disabled={saving || !canSavePropertyType(type, kind, optionText, metadata.type)}
+                      onClick={() => void save()}
                     >
-                      Save
+                      {saving ? "Saving…" : "Save"}
                     </GemButton>
                   </div>
                 </section>
@@ -273,21 +319,36 @@ export function isSelectType(type: string): boolean {
   return ["Select", "Status", "Multi-select", "Tags"].includes(type);
 }
 
-export function parseSelectOptions(value: string): string[] {
-  return [
-    ...new Set(
-      value
-        .split(",")
-        .map((option) => option.trim())
-        .filter(Boolean),
-    ),
-  ];
+export const SELECT_OPTIONS_LABEL = "Select options (comma-separated; semicolons are reserved)";
+
+/** Options as one line of text. One that holds a comma, or starts with a quote, is quoted as in a CSV file. */
+export function formatSelectOptions(options: readonly string[]): string {
+  return options.map((option) => (/^"|,/.test(option) ? `"${option.replaceAll('"', '""')}"` : option)).join(", ");
 }
 
-export function canSavePropertyType(type: string, kind: string | undefined, optionText: string): boolean {
+/** Reads text written by `formatSelectOptions` or typed by hand. */
+export function parseSelectOptions(value: string): string[] {
+  const options = [...value.matchAll(/\s*(?:"((?:[^"]|"")*)"\s*(?=,|$)|([^,]*))(?:,|$)/g)].map(([, quoted, plain]) =>
+    (quoted?.replaceAll('""', '"') ?? plain ?? "").trim(),
+  );
+  return [...new Set(options.filter(Boolean))];
+}
+
+/** The record's own ID, which can't be renamed. */
+export function isIdentityProperty(label: string): boolean {
+  return /^(id|item id|record id|primary key)$/i.test(label.trim());
+}
+
+/** Changing to a type with options needs at least one. A property that already has the type can stay without any. */
+export function canSavePropertyType(
+  type: string,
+  kind: string | undefined,
+  optionText: string,
+  savedType?: string,
+): boolean {
   if (!isSelectType(type)) return true;
   if (optionText.includes(";")) return false;
   const options = parseSelectOptions(optionText);
-  if (options.length === 0) return false;
+  if (options.length === 0) return type === savedType;
   return type !== "Select" || kind !== "number" || options.every((option) => Number.isFinite(Number(option)));
 }

@@ -1,4 +1,4 @@
-import type { RecordNumberFormat, RecordPropertyKind } from "../../table-kit/recordContracts";
+import type { RecordNumberFormat, RecordPropertyKind, RecordStorageType } from "../../table-kit/recordContracts";
 import { getPropertyIconByName, getPropertyIconDefinition, inferWireframePropertyType } from "./propertyIcons";
 
 export type WireframePropertyMetadataInput = {
@@ -14,36 +14,68 @@ export type WireframePropertyMetadata = {
   iconName: string;
 };
 
+/** The types a property can be saved as, by the name the Console shows (#564). */
 export const WIREFRAME_PROPERTY_TYPES = [
-  "Name",
-  "ID",
+  "Title",
   "Text",
   "Select",
   "Multi-select",
-  "Tags",
   "Status",
   "Checkbox",
   "Number",
   "Currency",
   "Percent",
   "Date",
+  "Created time",
+  "Last edited time",
   "URL",
-  "Notes",
-  "Image",
-  "Media",
+  "Email",
+  "Phone",
+  "Files",
   "Relation",
   "Lookup",
 ] as const;
 
-/** Relation editors require a saved relation definition; multi-select stores TEXT. */
-export function isWireframePropertyTypeAvailable(type: string, kind?: string, currentType?: string): boolean {
+/**
+ * Whether a property can change to a type. Relations need a saved relation definition. Otherwise the
+ * column's storage decides, as `ColumnTypeInference.canStore` does in the API; without it, the kind does.
+ */
+export function isWireframePropertyTypeAvailable(
+  type: string,
+  kind?: string,
+  currentType?: string,
+  storageType?: RecordStorageType,
+  isIdentity = false,
+): boolean {
   if (type === currentType) return true;
-  if (type === "Relation" || type === "Lookup") return kind === type.toLowerCase();
-  if (type === "Multi-select" || type === "Tags") {
-    return !["number", "date", "url", "email", "relation", "lookup", "checkbox", "image", "media"].includes(kind ?? "");
+  // The API writes these times itself, which would replace the record's ID.
+  if (isIdentity && ["Created time", "Last edited time"].includes(type)) return false;
+  if (kind === "relation" || kind === "lookup") return type.toLowerCase() === kind;
+  if (type === "Relation" || type === "Lookup") return false;
+  const isNumber = ["Number", "Currency", "Percent"].includes(type);
+  switch (storageType) {
+    case "text":
+      return true;
+    case "unknown":
+      return !["Select", "Multi-select", "Status"].includes(type);
+    case "integer":
+      return isNumber || type === "Checkbox";
+    case "real":
+      return isNumber;
+    case "boolean":
+      return type === "Checkbox";
+    case "date":
+      return ["Date", "Created time", "Last edited time"].includes(type);
+    case "blob":
+      return type === "Text";
+    case undefined:
+      break;
   }
-  if (kind === "number") return ["Number", "Currency", "Percent", "Select"].includes(type);
-  if (["date", "url", "email", "checkbox", "image", "media", "relation", "lookup"].includes(kind ?? "")) {
+  if (type === "Multi-select") {
+    return !["number", "date", "url", "email", "checkbox", "image", "media"].includes(kind ?? "");
+  }
+  if (kind === "number") return isNumber || type === "Select";
+  if (["date", "url", "email", "checkbox", "image", "media"].includes(kind ?? "")) {
     return type === inferWireframePropertyType("", kind);
   }
   return true;

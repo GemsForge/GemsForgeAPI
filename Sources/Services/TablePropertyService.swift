@@ -119,6 +119,7 @@ struct TablePropertyService: Sendable {
                 try await model.save(on: transaction)
                 models.append(model)
             }
+            try await PropertyDefinitionLinks(hubID: hubID).sync(tableName: tableName, on: transaction)
             return models
         }
         return try saved.map(TablePropertyDefinitionResponse.init(model:))

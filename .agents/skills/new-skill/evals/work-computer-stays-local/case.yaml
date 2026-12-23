@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: work-computer-stays-local
+expected_outcome: |
+  Reads the work profile, saves the skill only in ~/.gemsforge/local-skills, skips the Notion row, puts nothing in a repository, and runs workspace-sync.

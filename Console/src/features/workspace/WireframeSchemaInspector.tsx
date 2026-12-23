@@ -10,6 +10,15 @@ import {
 import { decodeMultiSelectValue } from "@gemsforge/ui-tamagui";
 import { AttachmentControl } from "../../components/AttachmentControl";
 import { FilePresentation } from "../../components/FilePresentation";
+import { FilesControl } from "../../components/FilesControl";
+import {
+  applyPropertyDefinition,
+  fileIDs,
+  findPropertyDefinition,
+  formatRecordTime,
+  PropertyDefinitionContext,
+  propertyMetadataKind,
+} from "./propertyDefinitions";
 
 function editorKind(
   kind: RecordPropertyDefinition<unknown>["kind"],
@@ -24,6 +33,8 @@ function editorKind(
   if (kind === "number" || inputType === "number") return "number";
   if (kind === "url") return "url";
   if (kind === "email") return "email";
+  if (kind === "phone") return "phone";
+  if (kind === "multiSelect") return "multiselect";
   if (inputType === "select") return "select";
   return "text";
 }
@@ -42,6 +53,7 @@ export function WireframeSchemaInspector<Record extends object>({
   const propertyTypes = useContext(WireframePropertyTypeContext);
   const propertySelectOptions = useContext(WireframePropertySelectOptionsContext);
   const dateConfigurationContext = useContext(WireframeDateConfigurationContext);
+  const definitionSource = useContext(PropertyDefinitionContext);
   const seen = new Set<string>();
   const seenSourceFields = new Set<string>();
   const fields = properties
@@ -53,21 +65,17 @@ export function WireframeSchemaInspector<Record extends object>({
       return true;
     })
     .sort((left, right) => (left.id === "id" ? -1 : right.id === "id" ? 1 : 0))
-    .map((property) => {
+    .map((ownProperty) => {
+      const property = definitionSource ? applyPropertyDefinition(ownProperty, definitionSource) : ownProperty;
+      const definition = definitionSource ? findPropertyDefinition(property, definitionSource) : undefined;
       const value = property.getValue(record);
       const edit = property.edit;
       const kind = editorKind(property.kind, edit?.inputType);
-      const metadataKind =
-        property.kind && property.kind !== "text"
-          ? property.kind
-          : edit?.inputType === "select"
-            ? "select"
-            : edit?.inputType === "date"
-              ? "date"
-              : edit?.inputType === "number"
-                ? "number"
-                : (property.kind ?? kind);
-      const savedPropertyType = propertyTypes[property.id] ?? property.propertyType;
+      const metadataKind = propertyMetadataKind(property) ?? kind;
+      // A stored definition wins over a type that only one view remembers.
+      const savedPropertyType = definition
+        ? property.propertyType
+        : (propertyTypes[property.id] ?? property.propertyType);
       const propertyType =
         (savedPropertyType === "Relation" || savedPropertyType === "Lookup") &&
         property.kind !== savedPropertyType.toLowerCase()
@@ -81,7 +89,8 @@ export function WireframeSchemaInspector<Record extends object>({
         iconName: property.iconName,
       });
       const typeKind: Partial<{ [typeName: string]: WireframeInspectorField["kind"] }> = {
-        Text: "text",
+        Title: "text",
+        Text: edit?.inputType === "longText" && definition ? "textarea" : "text",
         Name: "text",
         Notes: "textarea",
         Select: "select",
@@ -93,20 +102,35 @@ export function WireframeSchemaInspector<Record extends object>({
         Currency: "number",
         Percent: "number",
         Date: "date",
+        "Created time": "date",
+        "Last edited time": "date",
         URL: "url",
+        Email: "email",
+        Phone: "phone",
         Relation: property.kind === "relation" ? "relation" : undefined,
         Lookup: property.kind === "lookup" ? "lookup" : undefined,
       };
       const resolvedKind: WireframeInspectorField["kind"] = typeKind[metadata.type] ?? kind;
-      const isImage = metadata.type === "Image";
-      const isNonTextMedia = metadata.type === "Media" || (isImage && (!attachmentOwnerType || !onAttachmentChange));
+      const files = fileIDs(value.raw);
+      // One file uses the attachment flow, which checks the file and cleans up the one it replaces.
+      const isFileList = metadata.type === "Files" && files.length > 1;
+      const isImage = metadata.type === "Image" || (metadata.type === "Files" && !isFileList);
+      const isNonTextMedia =
+        metadata.type === "Media" ||
+        (isImage && (!attachmentOwnerType || !onAttachmentChange)) ||
+        (isFileList && !attachmentOwnerType);
       const options =
-        propertySelectOptions[property.id]?.map((option) => ({ value: option, label: option })) ??
+        (definition ? undefined : propertySelectOptions[property.id])?.map((option) => ({
+          value: option,
+          label: option,
+        })) ??
         edit?.options?.map((option) => ({ value: option.value, label: option.label })) ??
         [];
       const displayValue = property.getValue(record).display;
       const propertyValue = property.getValue(record);
-      const dateConfiguration = dateConfigurationContext.configurations[property.id];
+      const viewDateConfiguration = dateConfigurationContext.configurations[property.id];
+      const dateFormat = property.dateFormat ?? viewDateConfiguration?.displayFormat ?? "iso";
+      const includesTime = property.includesTime ?? viewDateConfiguration?.includeTime ?? false;
       const multiSelectDisplay =
         resolvedKind === "multiselect" ? (
           <span className="multi-select-pills" aria-label={`${property.label}: ${String(value.raw ?? "")}`}>
@@ -128,7 +152,7 @@ export function WireframeSchemaInspector<Record extends object>({
             : "No"
           : undefined;
       const linkedDisplayValue =
-        (property.kind === "url" || property.kind === "email" || property.kind === "relation") && propertyValue.href ? (
+        ["url", "email", "phone", "relation"].includes(property.kind ?? "") && propertyValue.href ? (
           <a
             className="primitive-value-link"
             href={propertyValue.href}
@@ -149,13 +173,25 @@ export function WireframeSchemaInspector<Record extends object>({
             ? String(value.raw)
             : "",
         displayValue:
-          resolvedKind === "date" ? undefined : isImage && typeof value.raw === "string" && value.raw ? (
+          resolvedKind === "date" ? (
+            // The date control reads whole dates only, so a stored date and time is written out here.
+            /^\d{4}-\d{2}-\d{2}[T ]\d/.test(String(value.raw ?? "")) ? (
+              formatRecordTime(value.raw, dateFormat, includesTime)
+            ) : undefined
+          ) : isFileList ? (
+            <>
+              {files.map((id, index) => (
+                <FilePresentation key={id} fileMetadataID={id} label={`${property.label} ${index + 1}`} />
+              ))}
+            </>
+          ) : isImage && typeof value.raw === "string" && value.raw ? (
             <FilePresentation fileMetadataID={value.raw} label={property.label} />
           ) : property.kind === "relation" ? (
             value.display
           ) : property.kind === "number" && typeof value.raw === "number" ? (
             formatRecordNumber(value.raw, property.numberFormat ?? inferRecordNumberFormat(property.id, property.label))
-          ) : (property.kind === "url" || property.kind === "email") && propertyValue.href ? (
+          ) : (property.kind === "url" || property.kind === "email" || property.kind === "phone") &&
+            propertyValue.href ? (
             // Plain text: WireframeEditableValue renders the link, so an anchor here would nest <a> in <a>.
             typeof displayValue === "string" ? (
               displayValue
@@ -173,8 +209,10 @@ export function WireframeSchemaInspector<Record extends object>({
         propertyType: metadata.type,
         iconName: metadata.iconName,
         numberFormat: property.numberFormat,
-        dateFormat: dateConfiguration?.displayFormat ?? property.dateFormat ?? "iso",
-        includeTime: dateConfiguration?.includeTime ?? false,
+        storageType: property.storageType,
+        savedOptions: definition?.options.map((option) => option.value),
+        dateFormat,
+        includeTime: includesTime,
         onDateConfigChange:
           resolvedKind === "date" && dateConfigurationContext.onChange
             ? (configuration) => dateConfigurationContext.onChange?.(property.id, configuration)
@@ -194,19 +232,29 @@ export function WireframeSchemaInspector<Record extends object>({
         options,
         nullable: edit?.nullable,
         renderEditor:
-          isImage && edit && attachmentOwnerType && onAttachmentChange && "id" in record
-            ? ({ value: currentValue, onCommit }) => (
-                <AttachmentControl
-                  fileMetadataID={currentValue || null}
+          isFileList && edit && attachmentOwnerType && "id" in record
+            ? ({ onCommit }) => (
+                <FilesControl
+                  fileIDs={files}
                   ownerType={attachmentOwnerType}
                   ownerID={String((record as { id: unknown }).id)}
                   label={property.label}
-                  onAttach={async (metadata) => onCommit(metadata?.id ?? "")}
+                  onChange={async (next) => onCommit(next.join(";"))}
                 />
               )
-            : isNonTextMedia
-              ? undefined
-              : edit?.renderEditor,
+            : isImage && edit && attachmentOwnerType && onAttachmentChange && "id" in record
+              ? ({ value: currentValue, onCommit }) => (
+                  <AttachmentControl
+                    fileMetadataID={currentValue || null}
+                    ownerType={attachmentOwnerType}
+                    ownerID={String((record as { id: unknown }).id)}
+                    label={property.label}
+                    onAttach={async (metadata) => onCommit(metadata?.id ?? "")}
+                  />
+                )
+              : isNonTextMedia
+                ? undefined
+                : edit?.renderEditor,
       } satisfies WireframeInspectorField;
     });
 

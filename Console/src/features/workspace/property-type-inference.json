@@ -1,0 +1,19 @@
+[
+  { "name": "RecordID", "dataType": "TEXT", "type": "Text" },
+  { "name": "DueDate", "dataType": "TEXT", "type": "Date" },
+  { "name": "CreatedAt", "dataType": "TEXT", "type": "Date" },
+  { "name": "Opened", "dataType": "DATETIME", "type": "Date" },
+  { "name": "Amount", "dataType": "REAL", "type": "Number", "numberFormat": "Currency" },
+  { "name": "InterestRate", "dataType": "NUMERIC", "type": "Number", "numberFormat": "Percent" },
+  { "name": "Quantity", "dataType": "INTEGER", "type": "Number" },
+  { "name": "IsActive", "dataType": "BOOLEAN", "type": "Checkbox" },
+  { "name": "OrderStatus", "dataType": "TEXT", "type": "Status" },
+  { "name": "WebsiteURL", "dataType": "TEXT", "type": "URL" },
+  { "name": "ContactEmail", "dataType": "TEXT", "type": "Email" },
+  { "name": "AccountType", "dataType": "VARCHAR(40)", "type": "Select" },
+  { "name": "Tags", "dataType": "TEXT", "type": "MultiSelect" },
+  { "name": "SalePrice", "dataType": "TEXT", "type": "Number", "numberFormat": "Currency" },
+  { "name": "FirstName", "dataType": "TEXT", "type": "Text" },
+  { "name": "Notes", "dataType": "TEXT", "type": "Text" },
+  { "name": "Colour", "dataType": "", "type": "Text" }
+]

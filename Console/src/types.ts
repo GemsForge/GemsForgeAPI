@@ -360,6 +360,8 @@ export interface SchemaPageTable {
   name: string;
   columns: LiveSchemaColumn[];
   supportsServerQuery?: boolean;
+  /** Whether this table's records can be moved to Trash. */
+  supportsTrash?: boolean;
 }
 
 export interface SchemaPageTables {
@@ -444,7 +446,26 @@ export interface SchemaPageRecordCreation {
   recordID: string;
 }
 
-export type TableColumnPropertyType = "Select" | "MultiSelect" | "Status";
+/** The stored type of a property (#564). The API's `TableColumnPropertyType` is the source. */
+export type TableColumnPropertyType =
+  | "Title"
+  | "Text"
+  | "URL"
+  | "Email"
+  | "Phone"
+  | "Number"
+  | "Checkbox"
+  | "Date"
+  | "Select"
+  | "MultiSelect"
+  | "Status"
+  | "Files"
+  | "CreatedTime"
+  | "LastEditedTime"
+  | "Relation"
+  | "Rollup";
+export type TableColumnDisplayFormat = "Currency" | "Percent";
+export type TableColumnDateFormat = "iso" | "local" | "relative";
 export type TableColumnColor = "mint" | "gold" | "blue" | "green" | "purple" | "orange" | "red" | "gray";
 export interface TableColumnOption {
   value: string;
@@ -456,10 +477,23 @@ export interface TableColumnDefinition {
   columnName: string;
   propertyType: TableColumnPropertyType;
   options: TableColumnOption[];
+  displayFormat?: TableColumnDisplayFormat | null;
+  /** The name shown in every view. The physical column keeps its own name. */
+  displayName?: string | null;
+  icon?: string | null;
+  dateFormat?: TableColumnDateFormat | null;
+  includesTime?: boolean | null;
+  propertyDefinitionID?: string | null;
 }
+/** The name, icon and date fields keep their stored value when left out; an empty name or icon clears it. */
 export interface TableColumnDefinitionInput {
   propertyType: TableColumnPropertyType;
   options: TableColumnOption[];
+  displayFormat?: TableColumnDisplayFormat;
+  displayName?: string;
+  icon?: string;
+  dateFormat?: TableColumnDateFormat;
+  includesTime?: boolean;
   renames?: { from: string; to: string }[];
 }
 export interface TableColumnDefinitionWrite {
@@ -543,6 +577,21 @@ export interface LiveRepositoryMigrationExecution {
   backupFileName: string;
   backupSizeBytes: number;
   status: string;
+}
+
+/** A finished full backup (#579): folder names and counts, never a local path. */
+export interface DatabaseBackup {
+  folderName: string;
+  environment: string;
+  createdAt: string;
+  snapshotFileName: string;
+  snapshotSizeBytes: number;
+  snapshotSHA256: string;
+  tableCount: number;
+  rowCount: number;
+  prunedCount: number;
+  offsiteStatus: "copied" | "not-configured" | "failed";
+  warnings: string[];
 }
 
 export interface TableBuilderColumn {

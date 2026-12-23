@@ -1,8 +1,11 @@
 ---
 name: verify-ui
 description: Check your own UI work before saying it's done. Render it, screenshot it at desktop and phone widths, run an accessibility check, compare it with the design brief's never-list and the prototype or catalog story, record a short demo video of the change working, and report a checklist. Use after any change to a screen, component, style or theme.
+metadata:
+  layer: engine
+  plugin: ai-workspace-kit/verify-ui
 ---
-<!-- Managed by GemsForge/platform v0.22.0 (skills/verify-ui/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.25.0 (skills/verify-ui/SKILL.md). Edit it there, not here. -->
 
 # Verify UI work before reporting it
 

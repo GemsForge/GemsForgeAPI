@@ -21,8 +21,19 @@ if [[ -f "$repository_root/.env" ]]; then
   done < "$repository_root/.env"
 fi
 
-if [[ -z "${DATABASE_PATH:-}" ]]; then
-  echo "DATABASE_PATH is required. Export it before starting Gem Life." >&2
+# The API reads the path of the selected environment, so that is the one required here (#737).
+database_environment="$(printf '%s' "${GEMLIFE_ENVIRONMENT:-dev}" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+case "$database_environment" in
+  dev) database_path_key="DATABASE_PATH" ;;
+  fit) database_path_key="DATABASE_PATH_FIT" ;;
+  prod) database_path_key="DATABASE_PATH_PROD" ;;
+  *)
+    echo "GEMLIFE_ENVIRONMENT must be dev, fit or prod; received '${GEMLIFE_ENVIRONMENT:-}'." >&2
+    exit 1
+    ;;
+esac
+if [[ -z "${!database_path_key:-}" ]]; then
+  echo "${database_path_key} is required for the ${database_environment} database. Export it before starting Gem Life." >&2
   exit 1
 fi
 
@@ -36,6 +47,7 @@ port_lock_dir="${temp_root%/}/gemlife-api-port-allocation.lock"
 port_lock_owned=0
 api_pid=""
 console_pid=""
+host_pid=""
 
 acquire_port_lock() {
   local attempt
@@ -69,6 +81,28 @@ release_port_lock() {
   fi
 }
 
+# Asks a process to stop, and forces it after 10 seconds so a stuck one can't hang the shutdown (#737).
+# The tests shorten the limit with GEM_LIFE_STOP_TIMEOUT_SECONDS.
+stop_timeout_seconds="${GEM_LIFE_STOP_TIMEOUT_SECONDS:-10}"
+[[ "$stop_timeout_seconds" =~ ^[1-9][0-9]*$ ]] || stop_timeout_seconds=10
+
+stop_process() {
+  local pid="$1"
+  local checks=$((stop_timeout_seconds * 10))
+
+  kill "$pid" 2>/dev/null || return 0
+  while kill -0 "$pid" 2>/dev/null; do
+    if [[ "$checks" -le 0 ]]; then
+      say "Process $pid did not stop within ${stop_timeout_seconds}s; forcing it."
+      kill -KILL "$pid" 2>/dev/null || true
+      break
+    fi
+    checks=$((checks - 1))
+    sleep 0.1
+  done
+  wait "$pid" 2>/dev/null || true
+}
+
 stop_process_tree() {
   local pid="$1"
   local child
@@ -80,10 +114,7 @@ stop_process_tree() {
     stop_process_tree "$child"
   done
 
-  if kill -0 "$pid" 2>/dev/null; then
-    kill "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
-  fi
+  stop_process "$pid"
 }
 
 stop_port_listener() {
@@ -93,25 +124,46 @@ stop_port_listener() {
   listener_pid="$(lsof -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null || true)"
   for listener_pid in $listener_pid; do
     if [[ "$listener_pid" =~ ^[1-9][0-9]*$ ]]; then
+      # A listener found by port may belong to another process. Never force it to stop.
       kill "$listener_pid" 2>/dev/null || true
-      wait "$listener_pid" 2>/dev/null || true
     fi
   done
 }
 
+# Prints a status line. Once the terminal or pipe is gone (a closed tab, or a reader stopped by the same Ctrl-C), the
+# write fails; the rest of the output then goes to /dev/null so cleanup still runs to the end (#724).
+say() { printf "%s\n" "$*" 2>/dev/null || exec >/dev/null 2>&1; }
+
+# Stops everything this script started. Takes the exit status to use, or keeps the last command's.
 cleanup() {
   local exit_code=$?
-  trap - EXIT INT TERM
+  if [[ "$#" -gt 0 ]]; then exit_code="$1"; fi
+  # A failed step must not end the cleanup early, and further stop signals (or a closed pipe) can't cut it short.
+  set +e
+  trap '' INT TERM HUP PIPE
+  trap - EXIT
+
+  if [[ -n "$host_pid" ]]; then
+    say "Stopping GemLifeHost (pid $host_pid)…"
+    stop_process_tree "$host_pid"
+  fi
 
   if [[ -n "$console_pid" ]]; then
-    echo "Stopping Gem Life Console (pid $console_pid)…"
+    say "Stopping Gem Life Console (pid $console_pid)…"
     stop_process_tree "$console_pid"
   fi
 
   if [[ -n "$api_pid" ]]; then
-    echo "Stopping GemsForgeAPI (pid $api_pid)…"
+    say "Stopping GemsForgeAPI (pid $api_pid)…"
     stop_process_tree "$api_pid"
   fi
+
+  # A signal can arrive after a process starts and before its pid is saved: stop any that is still running (#737).
+  local leftover_pid
+  for leftover_pid in $(jobs -rp); do
+    say "Stopping leftover process (pid $leftover_pid)…"
+    stop_process_tree "$leftover_pid"
+  done
 
   if [[ -n "$api_port" ]]; then
     stop_port_listener "$api_port"
@@ -125,7 +177,11 @@ cleanup() {
   exit "$exit_code"
 }
 
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+# Exit as a shell would after each signal: 128 plus its number.
+trap 'cleanup 130' INT
+trap 'cleanup 143' TERM
+trap 'cleanup 129' HUP
 
 acquire_port_lock
 api_port="$(node "$repository_root/Scripts/select-api-port.mjs" "$api_host" "$requested_api_port")"
@@ -200,10 +256,18 @@ if [[ "${GEM_LIFE_PRODUCTION:-0}" != "1" ]]; then
 fi
 
 echo "Starting GemLifeHost…"
+# The host runs in the background and the script waits on it: bash runs a trap only once a foreground command ends,
+# but a wait returns as soon as a trapped signal arrives, so Ctrl-C stops everything at once (#724).
 if [[ "${GEM_LIFE_PRODUCTION:-0}" == "1" ]]; then
   echo "Stop the API and host with Ctrl-C."
-  "${binary_directory}/GemLifeHost"
+  "${binary_directory}/GemLifeHost" &
 else
   echo "Stop the API, Console and host with Ctrl-C."
-  swift run GemLifeHost
+  swift run GemLifeHost &
 fi
+host_pid=$!
+
+host_status=0
+wait "$host_pid" || host_status=$?
+host_pid=""
+exit "$host_status"

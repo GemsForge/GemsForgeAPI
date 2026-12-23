@@ -16,17 +16,48 @@ The Console is the React and TypeScript client for developing and verifying the 
 URL into component state. `AppShell` and its navigation remain mounted; only the
 active feature requests its records. Home is `/`; `/domains` lists domains and
 `/domains/:domainID` loads their pages. `/forgekeeper` shows roots, with children
-at `/forgekeeper/:pageID/children`. Life routes are `/education`, `/employment`,
-`/addresses`, and `/transactions` (`/expenses` redirects). Reference and developer
-routes are `/gemhues`, `/local-databases`, and `/schema-builder`.
+at `/forgekeeper/:pageID/children`. Developer routes are `/local-databases` and
+`/schema-builder`.
+
+**Page and view addresses (#668):** `/v/:viewId` opens a saved view of a table and
+`/p/:pageId` opens a workspace page. Every table uses the same two routes, so a new
+table needs no new route.
+
+- **Old addresses:** `/education`, `/employment`, `/addresses`, `/transactions`,
+  `/expenses`, `/gemhues` and `/schema/:tableName` redirect to the table's opening
+  view and keep the rest of the path, the query and the hash. Example:
+  `/education/record/EDU-1` becomes `/v/<view ID>/record/EDU-1`.
+- **A table with no saved view:** the redirect saves its first view once, a Gallery.
+  If views can't be read or saved, the table still opens at its old address.
+- **Changing layout:** moves to that layout's view address in place
+  (`features/workspace/viewAddress.ts`), so Back returns to the previous page.
+- **One source of addresses:** `features/workspace/workspaceTargets.ts` turns
+  tables, views and pages into paths, titles and icons for the sidebar, breadcrumb,
+  search and recent list.
+
+**Page editor (#701):** `/p/:pageId` writes with `packages/editor`.
+
+- **Boundary:** the package may import only Tiptap, React and its own files; a lint rule
+  checks it. `/editor-demo.html` runs it on the dev server without the API.
+- **Gem Life's side:** `features/workspace/gemLifeEditor.ts` loads, saves and uploads
+  through `api.ts`, and keeps each block's API ID and version. `workspace-shell.css` sets
+  the editor's colours and sizes from the Gem Life tokens.
+- **Unsaved words:** if a page closes before its last change could be saved, the words
+  stay in memory and come back when the page is opened again, until the app is
+  reloaded. The browser asks before leaving while any are left.
+
 Hub-owned custom SQL tables with a stable primary key and text `HubID` column
 can be registered as `/schema/:tableName` Table Kit pages. New tables created
 in the Schema Builder receive server-managed `ID`, `HubID`, and required text
 `Title` columns. Existing table schemas remain unchanged and their pages use
 the table's existing display property. New tables are registered after creation;
 existing tables are added from Live Schema.
-Hub-scoped `TableViews` metadata controls which pages appear in the shared
-sidebar.
+
+**Shell data (#668):** spaces, pages, sidebar pins and views come from `/spaces`,
+`/pages`, `/sidebar-pins` and `/views` through `data/workspaceQueries.ts`. The
+collapsed state, closed groups and recent items are per-device preferences in
+`localStorage` (`gemsforge:sidebar-*`); recent items hold page and view IDs, never record
+content.
 
 **Life areas (#699):** the sidebar groups tables by Domain and then by life area,
 read from `/domains`, `/life-areas` and the `/tables` registry
@@ -129,6 +160,7 @@ The implementation remains in the existing `GemsForgeAPI` repository:
 ```text
 Console/
 ├── packages/
+│   ├── editor/          private @gemsforge/editor workspace package
 │   └── ui/              private @gemsforge/ui-tamagui workspace package
 ├── src/
 │   ├── components/       Console-specific composition and legacy adapters

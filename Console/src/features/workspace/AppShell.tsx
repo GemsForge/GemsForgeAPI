@@ -1,26 +1,44 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentType,
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { useLocation } from "react-router-dom";
-import { WireframeLeftPane } from "./WireframeLeftPane";
-import { useWireframeNavigation } from "./WireframeAppHeader";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { parseBoolean, useStoredState } from "../../hooks/useStoredState";
+import { useCreateWorkspacePageMutation } from "../../data/workspaceQueries";
+import { LocalSessionProblem } from "../../components/LocalSession";
+import { CommandPalette } from "./CommandPalette";
+import { useFavouriteTarget } from "./useFavouriteTarget";
+import { WorkspaceSidebar } from "./WorkspaceSidebar";
+import { WorkspaceToolbar } from "./WorkspaceToolbar";
+import { pagePath, workspaceScreens } from "./workspaceTargets";
 
 type PaneIcon = ComponentType<{ size?: number; "aria-hidden"?: boolean | "true" | "false" }>;
 
-/** What the active page tells the persistent navigation pane about itself. */
+/** What the active page tells the sidebar and the toolbar about itself. */
 export interface AppShellPane {
   recordCount: number;
   activeCollection?: string;
   activeCollectionTitle?: string;
   activeCollectionIcon?: PaneIcon;
+  /** The breadcrumb's page name. Screens listed in `workspaceScreens` can leave it out. */
+  title?: string;
+  /** The life area before the title in the breadcrumb, with its hue. */
+  areaLabel?: string;
+  areaHue?: string;
+  /** Set while a full record page is open: the breadcrumb's last step. */
+  recordTitle?: string;
+  /** Opens the page's own New record dialog. Pass a stable function. */
+  onNewRecord?: () => void;
 }
 
 /** Layout modifiers the active page applies to the shared frame grid. */
@@ -39,39 +57,24 @@ const defaultState: AppShellState = { pane: { recordCount: 0, activeCollection: 
 
 const AppShellContext = createContext<((state: AppShellState) => void) | null>(null);
 
-const sameState = (left: AppShellState, right: AppShellState) =>
-  left.pane.recordCount === right.pane.recordCount &&
-  left.pane.activeCollection === right.pane.activeCollection &&
-  left.pane.activeCollectionTitle === right.pane.activeCollectionTitle &&
-  left.pane.activeCollectionIcon === right.pane.activeCollectionIcon &&
-  left.frame.inspector === right.frame.inspector &&
-  left.frame.inspectorWidth === right.frame.inspectorWidth &&
-  left.frame.schemaTable === right.frame.schemaTable;
+function sameFields<T extends object>(left: T, right: T) {
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]) as Set<keyof T>;
+  return [...keys].every((key) => left[key] === right[key]);
+}
 
 /**
  * Registers the active page's navigation context and frame layout with the
  * persistent app shell. Pages render only their content; the shell owns the
- * navigation pane, its collapse state, and the compact-width drawer.
+ * sidebar, the toolbar and search.
  */
 export function useAppShell(pane: AppShellPane, frame: AppShellFrame = {}) {
   const publish = useContext(AppShellContext);
-  const { recordCount, activeCollection = "", activeCollectionTitle, activeCollectionIcon } = pane;
-  const { inspector = "closed", inspectorWidth, schemaTable } = frame;
+  // Runs after every render: the shell ignores a state whose fields haven't changed.
   useLayoutEffect(() => {
-    publish?.({
-      pane: { recordCount, activeCollection, activeCollectionTitle, activeCollectionIcon },
-      frame: { inspector, inspectorWidth, schemaTable },
-    });
-  }, [
-    publish,
-    recordCount,
-    activeCollection,
-    activeCollectionTitle,
-    activeCollectionIcon,
-    inspector,
-    inspectorWidth,
-    schemaTable,
-  ]);
+    publish?.({ pane: { activeCollection: "", ...pane }, frame: { inspector: "closed", ...frame } });
+  });
+  // While the next screen loads, the toolbar must not keep this one's title or its New record action.
+  useLayoutEffect(() => () => publish?.(defaultState), [publish]);
 }
 
 const inspectorClassName = {
@@ -80,24 +83,113 @@ const inspectorClassName = {
   expanded: "has-inspector is-expanded",
 } as const;
 
+/** Below this width the sidebar opens as a sheet over the page. */
+const sheetQuery = "(max-width: 767px)";
+
 export function AppShell({ children }: { children: ReactNode }) {
-  const navigation = useWireframeNavigation();
   const { pathname } = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  const navigate = useNavigate();
+  const sheet = useMediaQuery(sheetQuery);
+  const [collapsed, setCollapsed] = useStoredState("gemsforge:sidebar-collapsed", false, parseBoolean);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [state, setState] = useState(defaultState);
+  const [shellError, setShellError] = useState<string | null>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const searchReturnFocus = useRef<HTMLElement | null>(null);
+  const createPage = useCreateWorkspacePageMutation();
+  const favourite = useFavouriteTarget(pathname, (error) =>
+    setShellError(`Couldn't change Favourites: ${error instanceof Error ? error.message : String(error)}`),
+  );
   const publish = useMemo(
-    () => (next: AppShellState) => setState((current) => (sameState(current, next) ? current : next)),
+    () => (next: AppShellState) =>
+      setState((current) =>
+        sameFields(current.pane, next.pane) && sameFields(current.frame, next.frame) ? current : next,
+      ),
     [],
   );
-  const mobileOpen = navigation?.open ?? false;
-  const setNavigationOpen = navigation?.setOpen;
-
-  useEffect(() => {
-    setNavigationOpen?.(false);
-  }, [pathname, setNavigationOpen]);
 
   const { pane, frame } = state;
-  const Icon = pane.activeCollectionIcon;
+  const sidebarOpen = sheet ? sheetOpen : !collapsed;
+  const sheetShown = sheet && sheetOpen;
+  const title =
+    pane.title ??
+    pane.activeCollectionTitle ??
+    workspaceScreens.find((screen) => screen.path === pathname)?.label ??
+    "Gem Life";
+
+  useEffect(() => {
+    document.title = `Gem Life · ${pane.recordTitle ?? title}`;
+  }, [pane.recordTitle, title]);
+
+  useEffect(() => {
+    setSheetOpen(false);
+    setShellError(null);
+  }, [pathname]);
+
+  const toggleSidebar = useCallback(() => {
+    if (sheet) setSheetOpen((open) => !open);
+    else setCollapsed((value) => !value);
+  }, [setCollapsed, sheet]);
+
+  const closeSheet = useCallback(() => {
+    setSheetOpen(false);
+    requestAnimationFrame(() => toggleRef.current?.focus());
+  }, []);
+
+  // The sheet covers the page like a dialog: focus moves in, Escape closes it, and the page behind is inert.
+  useEffect(() => {
+    if (!sheetShown) return;
+    sidebarRef.current?.querySelector<HTMLElement>("a, button")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeSheet();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [closeSheet, sheetShown]);
+
+  const openSearch = useCallback(() => {
+    // The sheet closes with its focused link, so focus goes back to the button that opened it.
+    const focused = sheetShown ? toggleRef.current : document.activeElement;
+    searchReturnFocus.current = focused instanceof HTMLElement ? focused : null;
+    setSheetOpen(false);
+    setSearchOpen(true);
+  }, [sheetShown]);
+  const closeSearch = useCallback((restoreFocus: boolean) => {
+    setSearchOpen(false);
+    if (restoreFocus) requestAnimationFrame(() => searchReturnFocus.current?.focus());
+  }, []);
+
+  const toggleFavourite = favourite?.toggle;
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.repeat) return;
+      const key = event.key.toLowerCase();
+      if (key === "k") {
+        event.preventDefault();
+        if (searchOpen) closeSearch(true);
+        else openSearch();
+      } else if (key === "d" && toggleFavourite) {
+        event.preventDefault();
+        toggleFavourite();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [closeSearch, openSearch, searchOpen, toggleFavourite]);
+
+  const newPage = useCallback(() => {
+    setShellError(null);
+    createPage.mutate(
+      { title: "Untitled" },
+      {
+        onSuccess: (page) => void navigate(pagePath(page.pageID)),
+        onError: (error) => setShellError(`Couldn't create the page: ${error.message}`),
+      },
+    );
+  }, [createPage, navigate]);
+
   const style =
     frame.inspectorWidth === undefined
       ? undefined
@@ -106,31 +198,62 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <AppShellContext.Provider value={publish}>
       <section
-        className={`wireframe-demo wireframe-standalone wireframe-app-shell ${inspectorClassName[frame.inspector ?? "closed"]}`}
+        className={`wireframe-demo wireframe-standalone wireframe-app-shell ${inspectorClassName[frame.inspector ?? "closed"]}${sidebarOpen ? "" : " is-sidebar-closed"}`}
         style={style}
         data-schema-table={frame.schemaTable}
       >
-        <div id="wireframe-navigation" className={mobileOpen ? "wireframe-mobile-nav is-open" : "wireframe-mobile-nav"}>
-          {mobileOpen ? (
-            <button
-              type="button"
-              className="wireframe-nav-backdrop"
-              aria-label="Close navigation"
-              onClick={() => navigation?.close()}
-            />
-          ) : null}
-          <WireframeLeftPane
-            recordCount={pane.recordCount}
-            activeCollection={pane.activeCollection}
-            activeCollectionTitle={pane.activeCollectionTitle}
-            activeCollectionIcon={Icon ? <Icon size={16} aria-hidden="true" /> : undefined}
-            collapsed={mobileOpen ? false : collapsed}
-            onToggleCollapsed={() => setCollapsed((value) => !value)}
-            onCloseNavigation={navigation ? navigation.close : undefined}
-            mobileDrawerOpen={mobileOpen}
+        {sheetShown ? (
+          <button
+            type="button"
+            className="workspace-sheet-backdrop"
+            aria-label="Close sidebar"
+            tabIndex={-1}
+            onClick={closeSheet}
           />
+        ) : null}
+        <WorkspaceSidebar
+          ref={sidebarRef}
+          open={sidebarOpen}
+          onClose={sheet ? closeSheet : undefined}
+          recordCount={pane.recordCount}
+          activeCollection={pane.activeCollection}
+          activeCollectionIcon={pane.activeCollectionIcon}
+        />
+        <div className="workspace-shell-content" inert={sheetShown}>
+          <WorkspaceToolbar
+            toggleRef={toggleRef}
+            sidebarOpen={sidebarOpen}
+            onToggleSidebar={toggleSidebar}
+            title={title}
+            areaLabel={pane.areaLabel}
+            areaHue={pane.areaHue}
+            recordTitle={pane.recordTitle}
+            collectionTitle={pane.activeCollectionTitle}
+            onSearch={openSearch}
+            onNewRecord={pane.onNewRecord}
+            onNewPage={newPage}
+            favourite={favourite}
+          />
+          <div className="workspace-shell-notices">
+            {shellError ? (
+              <p className="workspace-shell-notice" role="alert">
+                {shellError}
+              </p>
+            ) : null}
+            <LocalSessionProblem />
+          </div>
+          {children}
         </div>
-        {children}
+        {searchOpen ? (
+          <CommandPalette
+            onClose={closeSearch}
+            collectionTitle={pane.activeCollectionTitle}
+            onNewRecord={pane.onNewRecord}
+            onNewPage={newPage}
+            onToggleSidebar={toggleSidebar}
+            favourite={favourite}
+          />
+        ) : null}
       </section>
     </AppShellContext.Provider>
   );

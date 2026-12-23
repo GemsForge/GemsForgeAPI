@@ -14,7 +14,8 @@ Absolute paths never appear in API responses or browser requests.
 ## Upload and retrieval
 
 Configure `ASSET_DIRECTORY` and optionally `ASSET_MAX_BYTES`, then upload an
-image with `POST /file-uploads` as multipart form data. The response contains
+image with `POST /file-uploads` as multipart form data. A document (PDF, text,
+CSV, Word, Excel or zip) needs `fileKind` set to `file`. The response contains
 the generated metadata ID. Retrieve the bytes with:
 
 ```text
@@ -36,6 +37,7 @@ Owner records keep references rather than binary data:
 | Transactions | `Image` | `ExpenseTransaction` |
 | Education | `DocumentFileMetadataID` | `Education` |
 | Gem Hue image | `GemHueImages.FileMetadataID` | `GemHueImage` |
+| Page (Image and File blocks) | the block's `Props.fileId` | `Page` |
 
 The console uses the small owner-specific PATCH endpoints when replacing or
 removing an attachment:

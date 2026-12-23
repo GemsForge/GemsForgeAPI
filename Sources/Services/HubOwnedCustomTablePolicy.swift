@@ -71,6 +71,19 @@ enum HubOwnedCustomTablePolicy {
         return liveRecordTables.contains(table.name) || !hubColumn.nullable
     }
 
+    /// Product tables whose records can go to Trash. The other product tables are left out because
+    /// records depend on them (budget categories, logos) or their own workflow deletes them.
+    static let trashableProductTables: Set<String> = [
+        "Addresses", "Education", "Employment", "Transactions", "Services", "GemHues", "HomeInventory",
+    ]
+
+    /// Whether this table's records can be moved to Trash and permanently deleted from it:
+    /// a trashable product table, or a table the owner created.
+    static func supportsTrash(_ table: LiveSchemaTableResponse) -> Bool {
+        guard isEligible(table), table.columns.filter(\.primaryKey).count == 1 else { return false }
+        return trashableProductTables.contains(table.name) || !migrationOwnedTables.contains(table.name)
+    }
+
     static func isDropEligible(_ table: LiveSchemaTableResponse) -> Bool {
         guard isEligible(table),
               !migrationOwnedTables.contains(table.name),

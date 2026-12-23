@@ -35,6 +35,7 @@ enum TrashServiceError: Error {
     case alreadyArchived
     case entryNotFound
     case invalidStoredEntry
+    case recordInUse
     case databaseUnavailable
 }
 
@@ -57,7 +58,7 @@ struct TrashService: Sendable {
     }
 
     func archive(_ input: TrashEntryRequest) async throws -> TrashEntryResponse {
-        guard TrashRecordTable(rawValue: input.tableName) != nil else { throw TrashServiceError.invalidTable }
+        guard let table = try await trashableTable(input.tableName, on: database) else { throw TrashServiceError.invalidTable }
         let title = input.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !input.recordID.isEmpty,
               !title.isEmpty,
@@ -68,8 +69,13 @@ struct TrashService: Sendable {
               let snapshotID = snapshotRecordID(snapshot["id"]),
               snapshotID == input.recordID
         else { throw TrashServiceError.invalidRequest }
+        // "01" finds integer record 1, but the entry must hold the ID exactly as stored to delete it later.
+        if table.columns.contains(where: { $0.primaryKey && $0.dataType.uppercased().contains("INT") }),
+           Int64(input.recordID).map(String.init) != input.recordID {
+            throw Abort(.notFound, reason: "The record is unavailable in this Hub.")
+        }
 
-        try await validateOwnedHubRecord(
+        try await validatePresentationRecord(
             tableName: input.tableName,
             recordID: input.recordID,
             hubID: hubID,
@@ -156,11 +162,12 @@ struct TrashService: Sendable {
                 .filter(\.$hubID == hubID)
                 .filter(\.$id == entryID)
                 .first() else { throw TrashServiceError.entryNotFound }
-            guard let table = TrashRecordTable(rawValue: entry.tableName) else {
+            guard let table = try await trashableTable(entry.tableName, on: transaction),
+                  let primaryKey = table.columns.first(where: \.primaryKey) else {
                 throw TrashServiceError.invalidStoredEntry
             }
 
-            try await validateOwnedHubRecord(
+            try await validatePresentationRecord(
                 tableName: entry.tableName,
                 recordID: entry.recordID,
                 hubID: hubID,
@@ -168,16 +175,13 @@ struct TrashService: Sendable {
             )
 
             guard let sql = transaction as? SQLDatabase else { throw TrashServiceError.databaseUnavailable }
-            let columns = try await sql.raw("PRAGMA table_info(\(ident: table.physicalName))").all()
-            guard let primaryKeyColumn = try columns.first(where: {
-                try $0.decode(column: "pk", as: Int.self) > 0
-            }), let primaryKey = try? primaryKeyColumn.decode(column: "name", as: String.self) else {
-                throw TrashServiceError.invalidStoredEntry
+            do {
+                try await sql.raw(
+                    "DELETE FROM \(ident: table.name) WHERE CAST(\(ident: primaryKey.name) AS TEXT) = \(bind: entry.recordID) AND \(ident: "HubID") = \(bind: hubID)"
+                ).run()
+            } catch let error as any DatabaseError where error.isConstraintFailure {
+                throw TrashServiceError.recordInUse
             }
-
-            try await sql.raw(
-                "DELETE FROM \(ident: table.physicalName) WHERE CAST(\(ident: primaryKey) AS TEXT) = \(bind: entry.recordID) AND \(ident: "HubID") = \(bind: hubID)"
-            ).run()
             try await RecordPresentation.query(on: transaction)
                 .filter(\.$hubID == hubID)
                 .filter(\.$tableName == entry.tableName)
@@ -192,6 +196,15 @@ struct TrashService: Sendable {
         }
     }
 
+    /// The live table a saved name refers to, when its records can go to Trash. A table with a saved
+    /// alias is only accepted under that alias, so one record can't have two Trash entries.
+    private func trashableTable(_ savedName: String, on database: any Database) async throws -> LiveSchemaTableResponse? {
+        guard !HubOwnedCustomTablePolicy.savedTableNameAliases.values.contains(savedName) else { return nil }
+        let physicalName = HubOwnedCustomTablePolicy.physicalTableName(for: savedName)
+        return try await LiveSchemaService(database: database).inspect().tables
+            .first { $0.name == physicalName && HubOwnedCustomTablePolicy.supportsTrash($0) }
+    }
+
     private func find(tableName: String, recordID: String) async throws -> TrashEntry? {
         try await TrashEntry.query(on: database)
             .filter(\.$hubID == hubID)
@@ -204,21 +217,5 @@ struct TrashService: Sendable {
         if let value = value as? String { return value }
         if let value = value as? NSNumber { return value.stringValue }
         return nil
-    }
-}
-
-private enum TrashRecordTable: String {
-    case addresses = "Addresses"
-    case education = "Education"
-    case employment = "Employment"
-    case transactions = "ExpenseTransaction"
-    case services = "Services"
-    case gemHues = "GemHues"
-
-    var physicalName: String {
-        switch self {
-        case .transactions: "Transactions"
-        default: rawValue
-        }
     }
 }

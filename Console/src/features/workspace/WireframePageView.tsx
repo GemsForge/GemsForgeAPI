@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { GemTextField } from "@gemsforge/ui-tamagui";
-import { Link } from "react-router-dom";
 import { Text, XStack, YStack } from "tamagui";
 import {
   WireframeCount,
@@ -24,11 +23,9 @@ type WireframePageViewProps = {
   onTitleChange?: (value: string) => void;
   onDescriptionChange?: (value: string) => void;
   domainHue?: string;
-  domainLabel?: string;
-  metaItems?: ReadonlyArray<{ label: string; value: string }>;
-  showCoverBanner?: boolean;
 };
 
+/** A page's content column. Its head is one 40 px row: icon, title, description and record count (#668). */
 export function WireframePageView({
   title,
   description,
@@ -40,9 +37,6 @@ export function WireframePageView({
   onTitleChange,
   onDescriptionChange,
   domainHue,
-  domainLabel,
-  metaItems,
-  showCoverBanner = false,
   children,
 }: WireframePageViewProps) {
   const [editingTitle, setEditingTitle] = useState(false);
@@ -82,33 +76,14 @@ export function WireframePageView({
   return (
     <WireframeMain asChild>
       <main
-        className={domainHue && !showCoverBanner ? "wireframe-demo-main has-domain-bar" : "wireframe-demo-main"}
+        className={domainHue ? "wireframe-demo-main has-domain-bar" : "wireframe-demo-main"}
         aria-labelledby="wireframe-page-title"
         style={hueStyle}
       >
-        {showCoverBanner && (
-          <div className="wireframe-page-cover-banner" aria-hidden="true">
-            <div className="wireframe-page-cover-banner-gradient" />
-          </div>
-        )}
         <WireframeHeader asChild>
           <header className="wireframe-page-header">
-            {domainLabel && (
-              <nav className="wireframe-breadcrumb" aria-label="Breadcrumb">
-                <Link to="/">Home</Link>
-                <span aria-hidden="true">›</span>
-                <span
-                  className="wireframe-domain-pill-dot"
-                  aria-hidden="true"
-                  style={domainHue ? { background: domainHue } : undefined}
-                />
-                <span>{domainLabel}</span>
-                <span aria-hidden="true">›</span>
-                <span className="wireframe-breadcrumb-current">{title}</span>
-              </nav>
-            )}
             <WireframeTitleGroup className="wireframe-page-title-group">
-              {!showCoverBanner && <WireframeIcon>{tableIcon ?? <span aria-hidden="true">✦</span>}</WireframeIcon>}
+              <WireframeIcon>{tableIcon ?? <span aria-hidden="true">✦</span>}</WireframeIcon>
               <YStack minWidth={0} className="wireframe-page-copy">
                 {onTitleChange ? (
                   <div
@@ -191,23 +166,8 @@ export function WireframePageView({
                 ) : (
                   <WireframeDescription className="wireframe-page-description">{description}</WireframeDescription>
                 )}
-                {banner ? (
-                  <div className="wireframe-page-banner" role="note">
-                    {banner}
-                  </div>
-                ) : null}
               </YStack>
             </WireframeTitleGroup>
-            {metaItems && metaItems.length > 0 && (
-              <div className="wireframe-page-meta-row" role="list" aria-label="Page metadata">
-                {metaItems.map((item) => (
-                  <span key={item.label} className="wireframe-page-meta-item" role="listitem">
-                    <span className="wireframe-page-meta-label">{item.label}</span>
-                    <span className="wireframe-page-meta-value">{item.value}</span>
-                  </span>
-                ))}
-              </div>
-            )}
             {showCount ? (
               <XStack className="wireframe-page-count-group" alignItems="center" gap="$wireframeCard">
                 <WireframeCount>
@@ -217,6 +177,11 @@ export function WireframePageView({
             ) : null}
           </header>
         </WireframeHeader>
+        {banner ? (
+          <div className="wireframe-page-banner" role="note">
+            {banner}
+          </div>
+        ) : null}
         {children}
       </main>
     </WireframeMain>

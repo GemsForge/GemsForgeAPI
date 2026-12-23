@@ -12,7 +12,8 @@
   "schema_version": {
    "enum": [
     "1.0.0",
-    "1.1.0"
+    "1.1.0",
+    "1.2.0"
    ]
   },
   "updated_at": {
@@ -464,6 +465,112 @@
       "only-what-is-on-screen",
       "no"
      ]
+    }
+   }
+  },
+  "preferences": {
+   "type": "object",
+   "title": "Preferences",
+   "description": "How you like to plan, eat, spend time and receive help.",
+   "additionalProperties": false,
+   "properties": {
+    "schedule": {
+     "title": "When do you like to plan, work and rest?",
+     "description": "Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "food": {
+     "title": "What foods do you enjoy or choose to avoid?",
+     "description": "Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "activities": {
+     "title": "How do you like to move, learn and relax?",
+     "description": "Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "support": {
+     "title": "How do you like to be helped?",
+     "description": "Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "other": {
+     "title": "Any other preferences?",
+     "description": "Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    }
+   }
+  },
+  "constraints": {
+   "type": "object",
+   "title": "Constraints",
+   "description": "Limits a plan must respect.",
+   "additionalProperties": false,
+   "properties": {
+    "time": {
+     "title": "What time limits must a plan respect?",
+     "description": "Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "money": {
+     "title": "What spending limits must a plan respect?",
+     "description": "Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "food": {
+     "title": "What foods must a plan exclude?",
+     "description": "Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "health": {
+     "title": "What health limits must a plan respect?",
+     "description": "Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
+    },
+    "other": {
+     "title": "Any other limits?",
+     "description": "Privacy: private.",
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "uniqueItems": true
     }
    }
   }

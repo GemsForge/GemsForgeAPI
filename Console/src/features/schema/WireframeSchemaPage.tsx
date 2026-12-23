@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { decodeMultiSelectValue, GemButton, GStructuralField } from "@gemsforge/ui-tamagui";
 import type { TamaguiElement } from "tamagui";
-import { useLocation, useOutletContext, useParams } from "react-router-dom";
+import { useLocation, useOutletContext } from "react-router-dom";
 import {
   useSchemaPageRecordQuery,
   useSchemaPageRecordsQuery,
@@ -12,12 +12,12 @@ import {
   useTablePropertyDefinitionsQuery,
   useTablePropertyValuesBatchQuery,
   useRelatedRecordOptionsQuery,
-  useSaveTableColumnDefinitionMutation,
 } from "../../data/workflowQueries";
 import { createLiveSchemaProperties, type RecordPropertyDefinition } from "../../table-kit";
 import type { SchemaPageRecords } from "../../types";
 import { createSchemaRecordOptions } from "./SchemaRecordActions";
 import { WireframeCollectionView, type WireframeRecord } from "../workspace/WireframeCollectionView";
+import { applyPropertyDefinition } from "../workspace/propertyDefinitions";
 import { WireframeSchemaInspector } from "../workspace/WireframeSchemaInspector";
 import { TableDropDialog } from "./TableDropDialog";
 
@@ -75,9 +75,9 @@ function schemaRecords(data: SchemaPageRecords | undefined): SchemaRecord[] {
   }));
 }
 
-export function WireframeSchemaPage() {
+/** The screen for a table without its own Console screen, at `/v/:viewId` or its old `/schema/:tableName`. */
+export function WireframeSchemaPage({ tableName }: { tableName: string }) {
   const { onSuccess } = useOutletContext<{ onSuccess: (message: string) => void }>();
-  const { tableName = "" } = useParams();
   const [deletePreviewOpen, setDeletePreviewOpen] = useState(false);
   const deleteTableButtonRef = useRef<TamaguiElement>(null);
   const location = useLocation();
@@ -89,7 +89,6 @@ export function WireframeSchemaPage() {
   const patchRecord = usePatchSchemaPageRecordMutation(tableName);
   const definitions = useTableColumnDefinitionsQuery(tableName);
   const propertyDefinitions = useTablePropertyDefinitionsQuery(tableName);
-  const saveDefinition = useSaveTableColumnDefinitionMutation(tableName);
   const patchAttachment = usePatchSchemaPageAttachmentMutation(tableName);
   const patchSchemaRecord = patchRecord.mutateAsync;
   const table = result.data?.table ?? pages.data?.tables.find((candidate) => candidate.name === tableName);
@@ -126,7 +125,6 @@ export function WireframeSchemaPage() {
         }).filter((property) => property.id !== "HubID")
       : [];
     const columnProperties = base.map((property) => {
-      const definition = (definitions.data ?? []).find((item) => item.columnName === property.id);
       const relation = (propertyDefinitions.data ?? []).find(
         (item) => item.kind === "Relation" && item.sourceColumnName === property.id,
       );
@@ -175,30 +173,9 @@ export function WireframeSchemaPage() {
           },
         };
       }
-      return definition
-        ? {
-            ...property,
-            propertyType: definition.propertyType,
-            selectOptions: definition.options,
-            edit: property.edit
-              ? {
-                  ...property.edit,
-                  options: definition.options.map((option) => ({
-                    value: option.value,
-                    label: option.value,
-                    colorToken: option.color ?? undefined,
-                  })),
-                }
-              : undefined,
-            kind:
-              definition.propertyType === "MultiSelect"
-                ? ("multiSelect" as const)
-                : definition.propertyType === "Status"
-                  ? ("status" as const)
-                  : ("select" as const),
-          }
-        : property;
+      return property;
     });
+    const source = { tableName, columns: table?.columns ?? [], definitions: definitions.data ?? [] };
     return [
       ...columnProperties,
       ...(propertyDefinitions.data ?? [])
@@ -219,7 +196,7 @@ export function WireframeSchemaPage() {
               },
             }) satisfies RecordPropertyDefinition<SchemaRecord>,
         ),
-    ];
+    ].map((property: RecordPropertyDefinition<SchemaRecord>) => applyPropertyDefinition(property, source));
   }, [definitions.data, pagePropertyValues.data, patchSchemaRecord, propertyDefinitions.data, table, tableName]);
   const resolvedProperties = properties.length > 0 ? properties : [];
 
@@ -229,7 +206,10 @@ export function WireframeSchemaPage() {
   if (result.isError) return <p role="alert">This collection could not be loaded.</p>;
   if (!table) return <p role="alert">This collection is not available in the live database.</p>;
 
-  const titleProperty = resolvedProperties.find((property) => !property.primary) ?? resolvedProperties[0];
+  const titleProperty =
+    resolvedProperties.find((property) => property.propertyType === "Title") ??
+    resolvedProperties.find((property) => !property.primary) ??
+    resolvedProperties[0];
   const subtitleProperty = resolvedProperties.find((property) => property !== titleProperty && !property.primary);
   const statusProperty = resolvedProperties.find((property) => /status/i.test(property.id));
   const dateProperty = resolvedProperties.find((property) => property.kind === "date");
@@ -239,6 +219,7 @@ export function WireframeSchemaPage() {
       config={{
         tableName,
         supportsServerQuery: table.supportsServerQuery === true,
+        supportsTrash: table.supportsTrash === true,
         title: tableName,
         description: "Records from this collection in your live database.",
         ...(isLegacyServiceLogoAssets
@@ -281,21 +262,6 @@ export function WireframeSchemaPage() {
         ) : undefined,
         records,
         properties: resolvedProperties,
-        columnDefinitions: definitions.data ?? [],
-        onSaveColumnDefinition: async (propertyID, type, options, colorToken) => {
-          if (!["Select", "MultiSelect", "Status"].includes(type)) {
-            const { api } = await import("../../api");
-            await api.deleteTableColumnDefinition(tableName, propertyID);
-            return;
-          }
-          await saveDefinition.mutateAsync({
-            columnName: propertyID,
-            input: {
-              propertyType: type as "Select" | "MultiSelect" | "Status",
-              options: options.map((value) => ({ value, color: colorToken as import("../../types").TableColumnColor })),
-            },
-          });
-        },
         ...(isLegacyServiceLogoAssets
           ? {}
           : {

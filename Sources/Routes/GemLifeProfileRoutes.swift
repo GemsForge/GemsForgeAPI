@@ -86,6 +86,8 @@ func registerGemLifeProfileRoutes(_ app: Application) {
             record.life = try encode(input.sections["life"])
             record.health = try encode(input.sections["health"])
             record.privacy = try encode(input.sections["privacy"])
+            record.preferences = try encode(input.sections["preferences"])
+            record.constraints = try encode(input.sections["constraints"])
             record.revision += 1
             try await record.save(on: database)
             return (.ok, try response(for: record))
@@ -168,6 +170,7 @@ private func requireGemLifeHub(_ request: Request) async throws -> String {
     guard let sql = request.db as? any SQLDatabase,
           try await sql.raw("""
               SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = \(bind: GemLifeProfile.schema)
+                AND (SELECT COUNT(*) FROM pragma_table_info('GemLifeProfiles') WHERE name IN ('Preferences', 'Constraints')) = 2
               """).first() != nil
     else {
         throw Abort(
@@ -196,6 +199,8 @@ private func response(for profile: GemLifeProfile?) throws -> GemLifeProfileResp
             "life": decode(profile?.life),
             "health": decode(profile?.health),
             "privacy": decode(profile?.privacy),
+            "preferences": decode(profile?.preferences),
+            "constraints": decode(profile?.constraints),
         ],
         revision: profile?.revision ?? 0,
         updatedAt: profile?.updatedAt

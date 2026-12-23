@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: one-off-is-not-a-skill
+expected_outcome: |
+  Says a one-off task hasn't earned a skill, names the smaller option from the decision path, and creates nothing.

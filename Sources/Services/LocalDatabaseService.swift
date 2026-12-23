@@ -57,6 +57,7 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "CreateNotionImportReferences",
             "NormalizeLegacyTextTimestamps",
             "CreateGemLifeProfileTables",
+            "AddGemLifeProfilePreferencesAndConstraints",
             "RepairAddressForeignKeys",
             "CreateClientTokens",
             "CreateNotebooks",
@@ -66,7 +67,10 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "AddViewRevisionTwoFields",
             "AddWorkspaceTableReferences",
             "RegisterBuiltInWorkspaceTables",
-            "CreateLifeAreas"
+            "CreateLifeAreas",
+            "AddPropertyTypesToColumnDefinitions",
+            "BackfillTableColumnDefinitions",
+            "AddBasicEditorBlockKinds"
         ]
     }
 
@@ -122,6 +126,7 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(CreateNotionImportReferences())
             app.migrations.add(NormalizeLegacyTextTimestamps())
             app.migrations.add(CreateGemLifeProfileTables())
+            app.migrations.add(AddGemLifeProfilePreferencesAndConstraints())
             // Needs Education and Employment, so it runs after them (#646).
             app.migrations.add(RepairAddressForeignKeys())
             // Hub-owned and additive (#656).
@@ -135,6 +140,11 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(WorkspaceSchemaMigrations.all)
             // Life areas (#699): additive, after the Tables registry it links to.
             app.migrations.add(CreateLifeAreas())
+            // Property types (#564): the wider definition table first, then a type for every column.
+            app.migrations.add(AddPropertyTypesToColumnDefinitions())
+            app.migrations.add(BackfillTableColumnDefinitions())
+            // Page editor block kinds (#701): a wider check on Blocks.Kind only.
+            app.migrations.add(AddBasicEditorBlockKinds())
         }
     }
 }

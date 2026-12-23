@@ -73,11 +73,111 @@ final class GemLifeProfileRouteTests: XCTestCase {
         }
     }
 
+    /// New private sections round-trip and old schema versions remain writable.
+    func testPreferencesAndConstraintsRoundTripAndClear() async throws {
+        try await withProfileApp { app in
+            let token = try await seedSession(on: app.db, accountID: "account-a", hubID: "hub-a")
+            let sections: [String: ProfileSection] = [
+                "you": ["preferred_name": .text("Sample")],
+                "preferences": ["schedule": .list(["Plan on Sunday"]), "support": .list(["One suggestion"])],
+                "constraints": ["food": .list(["No peanuts"]), "time": .list(["After nine"])],
+            ]
+            let _: GemLifeProfileResponse = try await send(app, .PUT, "gem-profile", token,
+                GemLifeProfileRequest(schemaVersion: "1.2.0", sections: sections, baseRevision: 0))
+            let read: GemLifeProfileResponse = try await send(app, .GET, "gem-profile", token)
+            XCTAssertEqual(read.sections["preferences"], sections["preferences"])
+            XCTAssertEqual(read.sections["constraints"], sections["constraints"])
+            let cleared: GemLifeProfileResponse = try await send(app, .PUT, "gem-profile", token,
+                GemLifeProfileRequest(schemaVersion: "1.1.0", sections: ["you": sections["you"]!], baseRevision: 1))
+            XCTAssertEqual(cleared.sections["preferences"], [:])
+            XCTAssertEqual(cleared.sections["constraints"], [:])
+        }
+    }
+
+    /// The additive migration preserves an existing row and can remove only its own columns.
+    func testPreferencesMigrationPreservesExistingProfile() async throws {
+        try await withProfileApp(migrated: false) { app in
+            try await CreateGemLifeProfileTables().prepare(on: app.db)
+            try await AuthenticationAccount(id: "account-a").save(on: app.db)
+            try await Hub(id: "hub-a", accountID: "account-a").save(on: app.db)
+            let sql = try XCTUnwrap(app.db as? any SQLDatabase)
+            try await sql.raw("""
+                INSERT INTO "GemLifeProfiles" ("ProfileID", "HubID", "SchemaVersion", "You")
+                VALUES ('profile-a', 'hub-a', '1.0.0', '{"preferred_name":"Sample"}')
+                """).run()
+            let token = try await seedSessionForExistingHub(on: app.db)
+            try await expect(app, .GET, "gem-profile", token, status: .serviceUnavailable)
+            try await AddGemLifeProfilePreferencesAndConstraints().prepare(on: app.db)
+            let read: GemLifeProfileResponse = try await send(app, .GET, "gem-profile", token)
+            XCTAssertEqual(read.sections["you"], ["preferred_name": .text("Sample")])
+            XCTAssertEqual(read.sections["preferences"], [:])
+            XCTAssertEqual(read.sections["constraints"], [:])
+            try await AddGemLifeProfilePreferencesAndConstraints().revert(on: app.db)
+            let columns = try await LiveSchemaService(database: app.db).inspect().tables
+                .first { $0.name == "GemLifeProfiles" }?.columns.map(\.name) ?? []
+            XCTAssertFalse(columns.contains("Preferences"))
+            XCTAssertFalse(columns.contains("Constraints"))
+            XCTAssertTrue(columns.contains("You"))
+        }
+    }
+
+    /// Each event loop has its own connection. The one that rolls back has read the table before the
+    /// columns existed, which SQLite's DROP COLUMN reports as a missing column.
+    func testRollbackWorksOnAConnectionThatHasNotSeenTheNewColumns() async throws {
+        try await withProfileApp(migrated: false) { app in
+            try await CreateGemLifeProfileTables().prepare(on: app.db)
+            var loops = Array(app.eventLoopGroup.makeIterator()).makeIterator()
+            let first = try XCTUnwrap(loops.next())
+            guard let second = loops.next() else { throw XCTSkip("Needs two event loops.") }
+            let migrating = try XCTUnwrap(app.databases.database(.sqlite, logger: app.logger, on: first))
+            let rollingBack = try XCTUnwrap(app.databases.database(.sqlite, logger: app.logger, on: second))
+            _ = try await GemLifeProfile.query(on: rollingBack).field(\.$id).count()
+
+            try await AddGemLifeProfilePreferencesAndConstraints().prepare(on: migrating)
+            try await AddGemLifeProfilePreferencesAndConstraints().revert(on: rollingBack)
+            let columns = try await LiveSchemaService(database: app.db).inspect().tables
+                .first { $0.name == "GemLifeProfiles" }?.columns.map(\.name) ?? []
+            XCTAssertTrue(columns.contains("You"))
+            XCTAssertFalse(columns.contains("Preferences"))
+            XCTAssertFalse(columns.contains("Constraints"))
+        }
+    }
+
+    func testRollbackThatFailsPartwayChangesNothing() async throws {
+        try await withProfileApp(migrated: false) { app in
+            try await CreateGemLifeProfileTables().prepare(on: app.db)
+            try await AddGemLifeProfilePreferencesAndConstraints().prepare(on: app.db)
+            let sql = try XCTUnwrap(app.db as? any SQLDatabase)
+            // SQLite refuses to drop an indexed column, so the second drop fails.
+            try await sql.raw(#"CREATE INDEX "blocks_drop" ON "GemLifeProfiles" ("Preferences")"#).run()
+            do {
+                try await AddGemLifeProfilePreferencesAndConstraints().revert(on: app.db)
+                XCTFail("Expected the second drop to fail")
+            } catch {}
+            let columns = try await LiveSchemaService(database: app.db).inspect().tables
+                .first { $0.name == "GemLifeProfiles" }?.columns.map(\.name) ?? []
+            XCTAssertTrue(columns.contains("Preferences"))
+            XCTAssertTrue(columns.contains("Constraints"))
+        }
+    }
+
+    /// Creates a session for the synthetic pre-migration hub.
+    private func seedSessionForExistingHub(on database: any Database) async throws -> String {
+        let token = "gem-profile-existing"
+        let digest = SHA256.hash(data: Data(token.utf8)).map { String(format: "%02x", $0) }.joined()
+        try await AuthenticationSession(accountID: "account-a", tokenHash: digest,
+            expiresAt: Date().addingTimeInterval(3_600)).save(on: database)
+        return token
+    }
+
     func testAnswersOutsideTheSchemaAreRefusedWithoutRepeatingThem() async throws {
         try await withProfileApp { app in
             let token = try await self.seedSession(on: app.db, accountID: "account-a", hubID: "hub-a")
             let secret = "private-sample-answer"
             let bodies: [(String, HTTPStatus)] = [
+                (#"{"schemaVersion":"1.2.0","baseRevision":0,"sections":{"preferences":{"schedule":"\#(secret)"}}}"#, .unprocessableEntity),
+                (#"{"schemaVersion":"1.2.0","baseRevision":0,"sections":{"constraints":{"food":["x","x"]}}}"#, .unprocessableEntity),
+                (#"{"schemaVersion":"1.2.0","baseRevision":0,"sections":{"constraints":{"unknown":"x"}}}"#, .unprocessableEntity),
                 (#"{"schemaVersion":"1.0.0","baseRevision":0,"sections":{"look":{"skin_depth":"deep"}}}"#, .unprocessableEntity),
                 (#"{"schemaVersion":"1.0.0","baseRevision":0,"sections":{"\#(secret)":{}}}"#, .unprocessableEntity),
                 (#"{"schemaVersion":"1.0.0","baseRevision":0,"sections":{"you":{"\#(secret)":"x"}}}"#, .unprocessableEntity),
@@ -191,7 +291,10 @@ final class GemLifeProfileRouteTests: XCTestCase {
             app.migrations.add(CreateAuthenticationSchema())
             app.migrations.add(CreateHubs())
             app.migrations.add(MakeAuthenticationProviderAgnostic())
-            if migrated { app.migrations.add(CreateGemLifeProfileTables()) }
+            if migrated {
+                app.migrations.add(CreateGemLifeProfileTables())
+                app.migrations.add(AddGemLifeProfilePreferencesAndConstraints())
+            }
             try await app.autoMigrate()
             app.middleware.use(SessionAuthenticationMiddleware(operatorAccountID: "account-a"))
             registerGemLifeProfileRoutes(app)

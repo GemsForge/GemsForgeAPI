@@ -6,6 +6,15 @@ struct SchemaPageTableResponse: Content, Sendable {
     let name: String
     let columns: [LiveSchemaColumnResponse]
     let supportsServerQuery: Bool
+    /// Whether this table's records can be moved to Trash.
+    let supportsTrash: Bool
+
+    init(_ table: LiveSchemaTableResponse) {
+        name = table.name
+        columns = table.columns
+        supportsServerQuery = !HubOwnedCustomTablePolicy.liveRecordTables.contains(table.name)
+        supportsTrash = HubOwnedCustomTablePolicy.supportsTrash(table)
+    }
 }
 
 struct SchemaPageTablesResponse: Content, Sendable {
@@ -69,9 +78,9 @@ struct SchemaPageService: Sendable {
             .filter(\.$hubID == hubID).all().map(\.tableName))
         return SchemaPageTablesResponse(
             tables: eligibleTables.filter { registeredTables.contains($0.name) }
-                .map { SchemaPageTableResponse(name: $0.name, columns: $0.columns, supportsServerQuery: !HubOwnedCustomTablePolicy.liveRecordTables.contains($0.name)) },
+                .map(SchemaPageTableResponse.init),
             availableTables: eligibleTables.filter { !registeredTables.contains($0.name) }
-                .map { SchemaPageTableResponse(name: $0.name, columns: $0.columns, supportsServerQuery: !HubOwnedCustomTablePolicy.liveRecordTables.contains($0.name)) }
+                .map(SchemaPageTableResponse.init)
         )
     }
 
@@ -82,7 +91,7 @@ struct SchemaPageService: Sendable {
             throw SchemaPageError.tableUnavailable
         }
         try await registerPageIfNeeded(tableName: tableName)
-        return SchemaPageTableResponse(name: table.name, columns: table.columns, supportsServerQuery: !HubOwnedCustomTablePolicy.liveRecordTables.contains(table.name))
+        return SchemaPageTableResponse(table)
     }
 
     private func registerPageIfNeeded(tableName: String) async throws {
@@ -154,7 +163,7 @@ struct SchemaPageService: Sendable {
             return SensitiveFieldMask.maskRow(values, table: schemaTable.name)
         }
         return SchemaPageRecordsResponse(
-            table: SchemaPageTableResponse(name: schemaTable.name, columns: schemaTable.columns, supportsServerQuery: !HubOwnedCustomTablePolicy.liveRecordTables.contains(schemaTable.name)),
+            table: SchemaPageTableResponse(schemaTable),
             rows: rows,
             totalCount: totalCount,
             limit: limit,
@@ -203,7 +212,7 @@ struct SchemaPageService: Sendable {
         var values: [String: String?] = [:]
         for column in table.columns { values[column.name] = try row.decode(column: column.name, as: String?.self) }
         values = SensitiveFieldMask.maskRow(values, table: table.name)
-        return SchemaPageRecordResponse(table: SchemaPageTableResponse(name: table.name, columns: table.columns, supportsServerQuery: !HubOwnedCustomTablePolicy.liveRecordTables.contains(table.name)), row: values)
+        return SchemaPageRecordResponse(table: SchemaPageTableResponse(table), row: values)
     }
 
     /// Creates one row using the inspected table contract and assigns its Hub ownership on the server.
@@ -264,7 +273,7 @@ struct SchemaPageService: Sendable {
                 tableName: tableName,
                 createMissingOptions: createMissingOptions,
                 on: transaction
-            )
+            ).merging(self.timestampValues(tableName: tableName, columns: table.columns.filter { !$0.primaryKey }.map(\.name), creating: true, on: transaction)) { sent, _ in sent }
             for column in acceptedColumns {
                 if let value = writeValues[column.name] {
                     try Self.validate(value, for: column)
@@ -342,8 +351,13 @@ struct SchemaPageService: Sendable {
                 values,
                 tableName: tableName,
                 createMissingOptions: createMissingOptions,
-                on: transaction
-            )
+                on: transaction,
+                isCurrentValue: { columnName, text in
+                    var query = SQLQueryString("SELECT 1 FROM \(ident: tableName) WHERE \(ident: "HubID") = \(bind: self.hubID) AND \(ident: columnName) = \(bind: text) AND \(ident: primaryKey.name) = ")
+                    try Self.appendRecordID(recordID, column: primaryKey, to: &query)
+                    return try await transactionSQL.raw(query).first() != nil
+                }
+            ).merging(self.timestampValues(tableName: tableName, columns: table.columns.filter { !$0.primaryKey }.map(\.name), creating: false, on: transaction)) { _, now in now }
             for (name, value) in writeValues {
                 if let column = columnsByName[name] { try Self.validate(value, for: column) }
             }
@@ -427,6 +441,12 @@ struct SchemaPageService: Sendable {
             var update = SQLQueryString("UPDATE \(ident: tableName) SET \(ident: columnName) = ")
             if let normalizedID { update.appendInterpolation(bind: normalizedID) }
             else { update.appendInterpolation(unsafeRaw: "NULL") }
+            for (name, value) in try await self.timestampValues(tableName: tableName, columns: table.columns.filter { !$0.primaryKey }.map(\.name), creating: false, on: transaction) where name != columnName {
+                update.appendInterpolation(unsafeRaw: ", ")
+                update.appendInterpolation(ident: name)
+                update.appendInterpolation(unsafeRaw: " = ")
+                try Self.bind(value, to: &update)
+            }
             update.appendInterpolation(unsafeRaw: " WHERE ")
             update.appendInterpolation(ident: primaryKey.name)
             update.appendInterpolation(unsafeRaw: " = ")
@@ -498,7 +518,7 @@ struct SchemaPageService: Sendable {
         }
     }
 
-    private static func stringValue(_ value: PatchJSONValue) throws -> String {
+    static func stringValue(_ value: PatchJSONValue) throws -> String {
         switch value {
         case .null: return ""
         case .string(let text): return text
@@ -531,15 +551,34 @@ struct SchemaPageService: Sendable {
         }
     }
 
+    /// The current time for the table's Created time and Last edited time properties (#564). A create
+    /// keeps a time the client sends, so a CSV import can carry earlier ones; an update never does.
+    /// - Parameter tableColumns: the table's columns without its primary key, which is never replaced.
+    func timestampValues(tableName: String, columns tableColumns: [String], creating: Bool, on database: any Database) async throws -> [String: PatchJSONValue] {
+        var types = [TableColumnPropertyType.lastEditedTime.rawValue]
+        if creating { types.append(TableColumnPropertyType.createdTime.rawValue) }
+        let columns = try await TableColumnDefinition.query(on: database).field(\.$columnName)
+            .filter(\.$hubID == hubID).filter(\.$tableName == tableName)
+            .filter(\.$propertyType ~~ types).all().map(\.columnName)
+            .filter { tableColumns.contains($0) && $0 != "HubID" && !HubOwnedCustomTablePolicy.isWorkflowOwned(column: $0, in: tableName) }
+        let now = PatchJSONValue.string(ISO8601DateFormatter().string(from: Date()))
+        return Dictionary(columns.map { ($0, now) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// - Parameter isCurrentValue: whether the record already holds this text in this column. Such a value
+    ///   is always accepted, even when it can't be an option (#564).
     private func normalizedDefinedProperties(
         _ values: [String: PatchJSONValue],
         tableName: String,
         createMissingOptions: Bool,
-        on database: any Database
+        on database: any Database,
+        isCurrentValue: (_ columnName: String, _ text: String) async throws -> Bool = { _, _ in false }
     ) async throws -> [String: PatchJSONValue] {
         var result = values
         for (columnName, value) in values {
+            // Only the fields used here, so records can still be saved before the #564 migration has run.
             guard let definition = try await TableColumnDefinition.query(on: database)
+                .field(\.$id).field(\.$propertyType).field(\.$optionsJSON)
                 .filter(\.$hubID == hubID)
                 .filter(\.$tableName == tableName)
                 .filter(\.$columnName == columnName)
@@ -551,8 +590,9 @@ struct SchemaPageService: Sendable {
                 throw SchemaPageError.invalidPropertyValue(error.description)
             }
             switch propertyType {
-            case .plain:
-                // A display format only; the stored value is unchanged (#665).
+            case .title, .text, .url, .email, .phone, .number, .checkbox, .date, .files,
+                 .createdTime, .lastEditedTime, .relation, .rollup, .plain:
+                // These types change how a value is shown and edited, not what may be stored (#564).
                 continue
             case .multiSelect:
                 let incoming: [String]
@@ -569,10 +609,20 @@ struct SchemaPageService: Sendable {
                 var normalizedOptions = options
                 let known = Set(options.map { $0.value.precomposedStringWithCanonicalMapping })
                 let missing = tokens.filter { !known.contains($0.precomposedStringWithCanonicalMapping) }
-                guard missing.isEmpty || createMissingOptions else {
+                // Without any options yet, a value stays free text, as it was before the column had a type.
+                if !missing.isEmpty, !createMissingOptions, !options.isEmpty {
+                    // Older text can differ from its encoded form, as `red; blue` does.
+                    if case .string(let text) = value, try await isCurrentValue(columnName, text) { continue }
+                    let encoded = MultiSelectValueCodec.encode(incoming)
+                    if try await isCurrentValue(columnName, encoded) {
+                        result[columnName] = .string(encoded)
+                        continue
+                    }
+                }
+                guard missing.isEmpty || createMissingOptions || options.isEmpty else {
                     throw SchemaPageError.invalidPropertyValue("Unknown \(columnName) option(s): \(missing.joined(separator: ", ")).")
                 }
-                if !missing.isEmpty {
+                if !missing.isEmpty, createMissingOptions {
                     normalizedOptions.append(contentsOf: missing.map { TableColumnOption(value: $0, color: nil) })
                     do { normalizedOptions = try TableColumnDefinitionService.validateOptions(normalizedOptions) }
                     catch let error as TableColumnDefinitionError { throw SchemaPageError.invalidPropertyValue(error.description) }
@@ -583,15 +633,22 @@ struct SchemaPageService: Sendable {
                 tokens = tokens.sorted { (optionOrder[$0.precomposedStringWithCanonicalMapping] ?? Int.max) < (optionOrder[$1.precomposedStringWithCanonicalMapping] ?? Int.max) }
                 result[columnName] = .string(MultiSelectValueCodec.encode(tokens))
             case .select, .status:
+                // A column typed from how it already looked has no options, so any value it held before stays valid.
+                if options.isEmpty { continue }
                 if case .null = value {
                     result[columnName] = .null
                     continue
                 }
-                guard case .string(let input) = value else {
-                    throw SchemaPageError.invalidPropertyValue("\(columnName) must be one option or null.")
+                let input: String
+                switch value {
+                case .string(let text): input = text
+                // A Select picked for a number column has numeric options.
+                case .number: input = try Self.stringValue(value)
+                default: throw SchemaPageError.invalidPropertyValue("\(columnName) must be one option or null.")
                 }
                 let normalized = input.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
                 guard options.contains(where: { $0.value.precomposedStringWithCanonicalMapping == normalized }) else {
+                    if try await isCurrentValue(columnName, input) { continue }
                     throw SchemaPageError.invalidPropertyValue("Unknown \(columnName) option: \(normalized).")
                 }
                 result[columnName] = .string(normalized)

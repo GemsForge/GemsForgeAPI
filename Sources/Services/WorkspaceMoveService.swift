@@ -6,8 +6,8 @@ import SQLKit
 struct WorkspaceMoveHubReport: Codable, Sendable, Equatable {
     let hubID: String
     var tablesToRegister = 0
-    /// Registered tables whose title or icon would take the newer value saved on their views,
-    /// with the old and new values (#697, #710).
+    /// Registered tables whose title or icon would take the newer value saved on their views, or
+    /// whose title would take the built-in Console name, with the old and new values (#697, #710, #720).
     var tablesToRetitle: [WorkspaceTableRegistry.PresentationChange] = []
     var spacesToCreate = 0
     var pagesToCreate = 0
@@ -35,7 +35,8 @@ struct WorkspaceMoveReport: Codable, Sendable, Equatable {
 /// - every TableView gains one ViewSource for its table, including views saved under a table's
 ///   Console alias (`HubOwnedCustomTablePolicy.savedTableNameAliases`);
 /// - a registered table takes the title and icon saved on its views when they are newer than
-///   its registry row, or when the row is untouched (#697, #710).
+///   its registry row, or when the row is untouched (#697, #710);
+/// - a built-in table with no saved title that was never edited takes its Console name (#720, #738).
 ///
 /// It never changes or deletes the old tables, which stay read-only until the
 /// move is accepted. A row already moved is skipped, so it can run again. A dry run writes

@@ -178,8 +178,9 @@ final class WorkspaceSchemaTests: XCTestCase {
             let saved = try await service.save(tableName: "HomeInventory", columnName: "Notes", input: TableColumnDefinitionRequest(
                 propertyType: .plain, options: [], renames: nil, displayFormat: .url
             ))
-            XCTAssertEqual(saved.definition.propertyType, .plain)
-            XCTAssertEqual(saved.definition.displayFormat, .url)
+            // A Plain column is stored as the type its format names (#564).
+            XCTAssertEqual(saved.definition.propertyType, .url)
+            XCTAssertNil(saved.definition.displayFormat)
             do {
                 _ = try await service.save(tableName: "HomeInventory", columnName: "Notes", input: TableColumnDefinitionRequest(
                     propertyType: .plain, options: [TableColumnOption(value: "A")], renames: nil, displayFormat: .url
@@ -493,6 +494,113 @@ final class WorkspaceSchemaTests: XCTestCase {
 
             XCTAssertEqual(changes.map(\.physicalName), ["Addresses"])
             XCTAssertEqual(changes.first?.newTitle, "Homes")
+        }
+    }
+
+    /// Rows registered before #710 have generated titles. With no title saved on a view, the move
+    /// gives untouched built-in tables their Console names, once, and only when approved (#720).
+    func testMoveGivesUntouchedBuiltInTablesTheirConsoleNames() async throws {
+        try await W.withProfileDatabase { app, sql in
+            try await Self.registerTablesBeforeBuiltInTitles(on: app.db, sql)
+            func titles() async throws -> [String: String] {
+                let rows = try await WorkspaceTable.query(on: app.db).filter(\.$hubID == "hub-a").all()
+                return Dictionary(uniqueKeysWithValues: rows.map { ($0.physicalName, $0.title) })
+            }
+            let before = try await titles()
+            let expected: [WorkspaceTableRegistry.PresentationChange] = [
+                .init(physicalName: "Services", oldTitle: "Services", newTitle: "Service Catalog", oldIcon: nil, newIcon: nil),
+                .init(physicalName: "Transactions", oldTitle: "Transactions", newTitle: "Expense Tracker", oldIcon: nil, newIcon: nil),
+            ]
+
+            let preview = try await WorkspaceMoveService().run(on: app.db, dryRun: true)
+            XCTAssertEqual(preview.hubs.first?.tablesToRetitle, expected)
+            let afterPreview = try await titles()
+            XCTAssertEqual(afterPreview, before)
+
+            let applied = try await WorkspaceMoveService().run(on: app.db, dryRun: false)
+            XCTAssertEqual(applied.hubs.first?.tablesToRetitle, expected)
+            let afterApply = try await titles()
+            // Only the two built-in names change; every other table keeps its registry title.
+            XCTAssertEqual(afterApply, before.merging(["Services": "Service Catalog", "Transactions": "Expense Tracker"]) { $1 })
+
+            let again = try await WorkspaceMoveService().run(on: app.db, dryRun: true)
+            XCTAssertEqual(again.hubs.first?.tablesToRetitle, [])
+        }
+    }
+
+    func testCopyKeepsBuiltInTablesTheOwnerRenamedOrGaveAnIcon() async throws {
+        try await W.withProfileDatabase { app, sql in
+            try await Self.registerTablesBeforeBuiltInTitles(on: app.db, sql)
+            try await sql.raw(#"UPDATE "Tables" SET "Title" = 'Money' WHERE "PhysicalName" = 'Transactions'"#).run()
+            try await sql.raw(#"UPDATE "Tables" SET "Icon" = 'Wrench' WHERE "PhysicalName" = 'Services'"#).run()
+
+            let changes = try await WorkspaceTableRegistry(hubID: "hub-a").copyPresentation(on: app.db, write: true)
+
+            XCTAssertEqual(changes, [])
+        }
+    }
+
+    /// The owner can choose the generated name itself: the move must not take it for an old default (#738).
+    func testMoveKeepsAGeneratedNameTheOwnerChose() async throws {
+        try await W.withProfileDatabase { app, sql in
+            try await Self.registerTablesBeforeBuiltInTitles(on: app.db, sql)
+            // A rename can happen immediately after registration.
+            let created = Date().addingTimeInterval(-0.5)
+            try await sql.raw(#"UPDATE "Tables" SET "CreatedAt" = \#(bind: created), "UpdatedAt" = \#(bind: created), "Title" = 'Expense Tracker' WHERE "PhysicalName" = 'Transactions'"#).run()
+            let found = try await WorkspaceTable.query(on: app.db).filter(\.$physicalName == "Transactions").first()
+            let transactions = try XCTUnwrap(found)
+            // An older saved view must not replace the owner's later registry title.
+            let view = TableView(hubID: "hub-a", tableName: "ExpenseTransaction", name: "Table", viewType: .table, isDefault: true,
+                                 workspaceState: #"{"title":"Spending","titleSavedAt":"2000-01-01T00:00:00Z"}"#)
+            try await view.save(on: app.db)
+            // What `PATCH /tables/:id` does.
+            transactions.title = "Transactions"
+            try await transactions.save(on: app.db)
+
+            let preview = try await WorkspaceMoveService().run(on: app.db, dryRun: true)
+            XCTAssertEqual(preview.hubs.first?.tablesToRetitle.map(\.physicalName), ["Services"])
+            let applied = try await WorkspaceMoveService().run(on: app.db, dryRun: false)
+
+            XCTAssertEqual(applied.hubs.first?.tablesToRetitle.map(\.physicalName), ["Services"])
+            let kept = try await WorkspaceTable.query(on: app.db).filter(\.$physicalName == "Transactions").first()
+            XCTAssertEqual(kept?.title, "Transactions")
+        }
+    }
+
+    /// A title saved on a view wins, even one equal to the generated title; a view that saved
+    /// only an icon gives its icon and leaves the title to the built-in name (#720).
+    func testCopyPrefersASavedTitleToTheBuiltInNameAndCombinesItWithASavedIcon() async throws {
+        try await W.withProfileDatabase { app, sql in
+            try await Self.registerTablesBeforeBuiltInTitles(on: app.db, sql)
+            func view(_ tableName: String, _ state: String) async throws -> TableView {
+                let view = TableView(hubID: "hub-a", tableName: tableName, name: "Table", viewType: .table, isDefault: true, workspaceState: state)
+                try await view.save(on: app.db)
+                return view
+            }
+            let expenses = try await view("ExpenseTransaction", #"{"title":"Spending"}"#)
+            _ = try await view("Services", #"{"tableIcon":"Wrench"}"#)
+            let registry = WorkspaceTableRegistry(hubID: "hub-a")
+
+            let changes = try await registry.copyPresentation(on: app.db, write: false)
+            XCTAssertEqual(changes, [
+                .init(physicalName: "Services", oldTitle: "Services", newTitle: "Service Catalog", oldIcon: nil, newIcon: "Wrench"),
+                .init(physicalName: "Transactions", oldTitle: "Transactions", newTitle: "Spending", oldIcon: nil, newIcon: nil),
+            ])
+
+            expenses.workspaceState = #"{"title":"Transactions"}"#
+            try await expenses.save(on: app.db)
+            let keptGenerated = try await registry.copyPresentation(on: app.db, write: false)
+            XCTAssertEqual(keptGenerated.map(\.physicalName), ["Services"])
+        }
+    }
+
+    /// One hub whose built-in tables have the generated titles the registry gave before #710.
+    private static func registerTablesBeforeBuiltInTitles(on database: any Database, _ sql: any SQLDatabase) async throws {
+        try await AuthenticationAccount(id: "account-a").save(on: database)
+        try await Hub(id: "hub-a", accountID: "account-a").save(on: database)
+        try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: database)
+        for name in WorkspaceTableRegistry.builtInTitles.keys {
+            try await sql.raw(#"UPDATE "Tables" SET "Title" = \#(bind: WorkspaceTableRegistry.generatedTitle(for: name)) WHERE "PhysicalName" = \#(bind: name)"#).run()
         }
     }
 

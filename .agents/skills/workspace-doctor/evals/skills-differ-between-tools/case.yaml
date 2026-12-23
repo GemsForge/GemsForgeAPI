@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: skills-differ-between-tools
+expected_outcome: |
+  Runs the doctor, names any skill found in only one tool or with different copies, and suggests workspace-sync --write without running it.

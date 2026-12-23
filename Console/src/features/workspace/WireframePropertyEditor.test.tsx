@@ -2,7 +2,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { TamaguiProvider } from "tamagui";
 import { describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { WireframePropertyEditor, WireframePropertyIconProvider } from "./WireframePropertyEditor";
+import {
+  formatSelectOptions,
+  parseSelectOptions,
+  WireframePropertyEditor,
+  WireframePropertyIconProvider,
+} from "./WireframePropertyEditor";
 
 describe("WireframePropertyEditor metadata", () => {
   it("opens with the inferred currency type and dollar icon selected", () => {
@@ -63,7 +68,7 @@ describe("WireframePropertyEditor metadata", () => {
     expect(screen.getByRole("option", { name: "Relation" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Lookup" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save property settings" }));
-    expect(onSave).toHaveBeenCalledWith("category", expect.any(String), "Relation", []);
+    expect(onSave).toHaveBeenCalledWith("category", { type: "Relation", typeChanged: false, selectOptions: [] });
   });
 
   it("offers Lookup only for a lookup-configured property", () => {
@@ -111,7 +116,11 @@ describe("WireframePropertyEditor metadata", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Save property settings" }));
 
-    expect(onSave).toHaveBeenCalledWith("tags", expect.any(String), "Multi-select", ["home", "work", "travel"]);
+    expect(onSave).toHaveBeenCalledWith("tags", {
+      type: "Multi-select",
+      typeChanged: false,
+      selectOptions: ["home", "work", "travel"],
+    });
   });
 
   it("saves choices for a property changed to Select", () => {
@@ -136,6 +145,48 @@ describe("WireframePropertyEditor metadata", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Save property settings" }));
 
-    expect(onSave).toHaveBeenCalledWith("amount", expect.any(String), "Select", ["10", "20", "30"]);
+    expect(onSave).toHaveBeenCalledWith("amount", {
+      type: "Select",
+      typeChanged: true,
+      selectOptions: ["10", "20", "30"],
+    });
+  });
+
+  it("keeps options that contain a comma or quotes when only the name changes", async () => {
+    const onSave = vi.fn();
+    const options = ["Foo, Inc.", 'The "Big" one', '"Quoted", twice', "Bar"];
+    render(
+      <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
+        <WireframePropertyIconProvider onSave={onSave} propertyTypes={{}} propertySelectOptions={{}}>
+          <WireframePropertyEditor
+            label="Shop"
+            value="Bar"
+            kind="text"
+            propertyType="Select"
+            propertyID="shop"
+            selectOptions={options}
+          />
+        </WireframePropertyIconProvider>
+      </TamaguiProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit Shop property" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Property name" }), { target: { value: "Store" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save property settings" }));
+    expect(onSave).toHaveBeenCalledWith("shop", {
+      name: "Store",
+      type: "Select",
+      typeChanged: false,
+      selectOptions: options,
+    });
+  });
+
+  it.each([
+    ["10, 20,,10 ,", ["10", "20"]],
+    ['"Foo, Inc.", Bar', ["Foo, Inc.", "Bar"]],
+    ['"Unfinished, Bar', ['"Unfinished', "Bar"]],
+    ["", []],
+  ])("reads the options in %j", (text, options) => {
+    expect(parseSelectOptions(text)).toEqual(options);
+    expect(parseSelectOptions(formatSelectOptions(options))).toEqual(options);
   });
 });

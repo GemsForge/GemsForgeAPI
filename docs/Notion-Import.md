@@ -76,6 +76,11 @@ under that backup; no additional full database backup is made per table. The
 idempotency map is Hub-scoped and uses each
 Notion page ID to update the same GemLife record on a repeat run.
 
+**Property types (#564):** each imported column gets a stored type that matches its
+Notion property. New tables have `Title`, `CreatedAt` and `UpdatedAt`, and each Notion
+date becomes two columns that hold its range, for example `TripStart` and `TripEnd`. A table
+imported before #564 keeps its single date column on a repeat run.
+
 
 `NotionImportReferences` is available through the reviewed live-migration flow
 as `notion-import-references`. Apply it with the live database migration

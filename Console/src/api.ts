@@ -99,6 +99,77 @@ export interface WorkspaceTable {
   isBuiltIn: boolean;
 }
 
+/** The layouts a saved view can use. The Console draws Table, List and Gallery; the rest open as a table. */
+export type WorkspaceViewType = "Table" | "List" | "Gallery" | "Grid" | "Board" | "Calendar" | "Timeline";
+
+/** One saved view of a table (`GET /views`), addressed by ID at `/v/:viewId` (#668). */
+export interface WorkspaceViewSummary {
+  viewID: string;
+  tableName: string;
+  name: string;
+  viewType: WorkspaceViewType;
+  isDefault: boolean;
+  sortOrder: number;
+  workspaceState: string | null;
+  updatedAt: string | null;
+}
+
+/** A Space groups pages in the sidebar (`GET /spaces`); life areas group tables. */
+export interface WorkspaceSpace {
+  spaceID: string;
+  name: string;
+  icon: string | null;
+  hueToken: string | null;
+  parentSpaceID: string | null;
+  sortOrder: number;
+}
+
+/** A workspace page (`GET /pages`), addressed by ID at `/p/:pageId`. */
+export interface WorkspacePage {
+  pageID: string;
+  spaceID: string | null;
+  parentPageID: string | null;
+  title: string;
+  icon: string | null;
+  layout: "Document" | "Dashboard";
+  recordTableID: string | null;
+  recordID: string | null;
+  version: number;
+  updatedAt: string | null;
+}
+
+/** One block of a page. `content.text` holds the words of the writing blocks. */
+export interface WorkspaceBlock {
+  blockID: string;
+  parentBlockID: string | null;
+  kind: string;
+  content: Record<string, unknown>;
+  props: Record<string, unknown>;
+  viewID: string | null;
+  notebookID: string | null;
+  version: number;
+}
+
+/** What a block write sends. `""` as `parentBlockID` puts the block at the top level. */
+export interface WorkspaceBlockWrite {
+  kind?: string;
+  content?: Record<string, unknown>;
+  props?: Record<string, unknown>;
+  parentBlockID?: string;
+  viewID?: string;
+  notebookID?: string;
+  afterID?: string;
+  beforeID?: string;
+}
+
+export type SidebarPinTarget = { targetKind: "Space" | "Page" | "View"; targetID: string };
+
+/** One Favourite in the sidebar (`GET /sidebar-pins`). */
+export interface SidebarPin extends SidebarPinTarget {
+  pinID: string;
+  sortOrder: number;
+}
+
 export interface RecordBody {
   recordID: string;
   markdown: string;
@@ -242,7 +313,7 @@ export const api = {
   patchTable: (tableID: string, patch: Partial<Pick<WorkspaceTable, "title" | "icon" | "areaID">>) =>
     request<WorkspaceTable>(`/tables/${encodeURIComponent(tableID)}`, { method: "PATCH", body: JSON.stringify(patch) }),
   saveTableViewWorkspaceState: (tableName: string, viewType: SavedTableViewInput["viewType"], workspaceState: string) =>
-    request<SavedTableView["view"]>(
+    request<WorkspaceViewSummary>(
       `/table-views/${encodeURIComponent(tableName)}/${encodeURIComponent(viewType)}/workspace-state`,
       { method: "PUT", body: JSON.stringify({ workspaceState }) },
     ),
@@ -255,6 +326,44 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ columns }),
     }),
+  /** Every saved view of the hub. */
+  listViews: (signal?: AbortSignal) => request<WorkspaceViewSummary[]>("/views", { signal }),
+  listSpaces: (signal?: AbortSignal) => request<WorkspaceSpace[]>("/spaces", { signal }),
+  listWorkspacePages: (signal?: AbortSignal) => request<WorkspacePage[]>("/pages", { signal }),
+  createWorkspacePage: (payload: { title: string; spaceID?: string }) =>
+    request<WorkspacePage>("/pages", { method: "POST", body: JSON.stringify(payload) }),
+  /** `version` guards against overwriting a newer edit: a stale one answers 409. */
+  renameWorkspacePage: (pageID: string, title: string, version: number) =>
+    request<WorkspacePage>(`/pages/${encodeURIComponent(pageID)}`, {
+      method: "PATCH",
+      headers: { "If-Match": String(version) },
+      body: JSON.stringify({ title }),
+    }),
+  listPageBlocks: (pageID: string, signal?: AbortSignal) =>
+    request<WorkspaceBlock[]>(`/pages/${encodeURIComponent(pageID)}/blocks`, { signal }),
+  createPageBlock: (pageID: string, block: WorkspaceBlockWrite & { kind: string }) =>
+    request<WorkspaceBlock>(`/pages/${encodeURIComponent(pageID)}/blocks`, {
+      method: "POST",
+      body: JSON.stringify(block),
+    }),
+  /** `version` guards against overwriting a newer edit: a stale one answers 409. */
+  updateBlock: (blockID: string, changes: WorkspaceBlockWrite, version: number) =>
+    request<WorkspaceBlock>(`/blocks/${encodeURIComponent(blockID)}`, {
+      method: "PATCH",
+      headers: { "If-Match": String(version) },
+      body: JSON.stringify(changes),
+    }),
+  /** Deletes the block and the blocks nested in it. */
+  deleteBlock: (blockID: string, version: number) =>
+    request<null>(`/blocks/${encodeURIComponent(blockID)}`, {
+      method: "DELETE",
+      headers: { "If-Match": String(version) },
+    }),
+  listSidebarPins: (signal?: AbortSignal) => request<SidebarPin[]>("/sidebar-pins", { signal }),
+  createSidebarPin: (target: SidebarPinTarget) =>
+    request<SidebarPin>("/sidebar-pins", { method: "POST", body: JSON.stringify(target) }),
+  deleteSidebarPin: (pinID: string) =>
+    request<null>(`/sidebar-pins/${encodeURIComponent(pinID)}`, { method: "DELETE" }),
   listMerchants: (signal?: AbortSignal) => request<Merchant[]>("/merchants", { signal }),
   getHealth: async (signal?: AbortSignal) => {
     const response = await checkedFetch("/health", { signal });
@@ -467,6 +576,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ confirmationToken }),
     }),
+  createDatabaseBackup: () => request<import("./types").DatabaseBackup>("/live-database/backups", { method: "POST" }),
   getSchemaBuilderGuidance: (signal?: AbortSignal) =>
     request<SchemaBuilderGuidance>("/schema-builder/metadata", { signal }),
   getSchemaPageTables: (signal?: AbortSignal) => request<SchemaPageTables>("/schema-builder/tables", { signal }),

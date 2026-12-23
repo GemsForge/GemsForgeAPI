@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+
+# The owner's Gem Life commands (#579). See docs/Live-Database-Backups.md.
+#
+#   Scripts/gemlife backup [--environment dev|fit|prod]
+#       Write a verified snapshot and one CSV per table into a dated folder.
+#   Scripts/gemlife nightly-job --environment dev|fit|prod [--time HH:MM] [--install]
+#       Print the launchd job that runs the backup every night (default 03:00).
+#       Only --install saves it to ~/Library/LaunchAgents and loads it.
+set -Eeuo pipefail
+
+repository_root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd -P)"
+
+usage() {
+  sed -n '3,9s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
+  exit 2
+}
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+command_name="${1:-}"
+[[ $# -gt 0 ]] && shift
+environment=""
+time="03:00"
+install=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --environment) environment="${2:-}"; shift 2 || usage ;;
+    --time) time="${2:-}"; shift 2 || usage ;;
+    --install) install=1; shift ;;
+    *) usage ;;
+  esac
+  [[ -z "$environment" || "$environment" =~ ^(dev|fit|prod)$ ]] || fail "--environment must be dev, fit or prod."
+done
+
+# Read only the database settings from the ignored .env, without replacing explicit exports.
+load_database_settings() {
+  [[ -f "$repository_root/.env" ]] || return 0
+  local key value
+  while IFS='=' read -r key value || [[ -n "$key" ]]; do
+    key="${key#export }"
+    [[ "$key" =~ ^(GEMLIFE_ENVIRONMENT|DATABASE_PATH(_FIT|_PROD)?|LIVE_DATABASE_BACKUP_[A-Z_]+)$ ]] || continue
+    [[ -n "${!key+x}" ]] && continue
+    value="${value%$'\r'}"
+    if [[ "$value" == \"*\" || "$value" == \'*\' ]]; then value="${value:1:${#value}-2}"; fi
+    export "$key=$value"
+  done < "$repository_root/.env"
+}
+
+backup() {
+  [[ -z "$environment" ]] || export GEMLIFE_ENVIRONMENT="$environment"
+  load_database_settings
+  # Vapor also reads .env from the working directory, so run where the settings above came from.
+  cd "$repository_root"
+  local binary="${GEMLIFE_API_BINARY:-$repository_root/.build/release/GemsForgeAPI}"
+  if [[ -x "$binary" ]]; then exec "$binary" backup; fi
+  exec swift run GemsForgeAPI backup
+}
+
+nightly_job() {
+  [[ -n "$environment" ]] || fail "Name the database to back up: --environment dev, fit or prod."
+  [[ "$time" =~ ^([01][0-9]|2[0-3]):([0-5][0-9])$ ]] || fail "--time must be HH:MM, for example 03:00."
+  local hour=$((10#${BASH_REMATCH[1]})) minute=$((10#${BASH_REMATCH[2]}))
+  local label="com.gemsforge.gemlife.backup.$environment"
+  local log="$HOME/Library/Logs/GemLife/backup-$environment.log"
+  local job
+  job="$(plist "$label" "$log" "$hour" "$minute")"
+  if [[ $install -eq 0 ]]; then
+    printf '%s\n' "$job"
+    return
+  fi
+
+  # A job must outlive the checkout it points at, and needs a build that starts without a compiler.
+  [[ -d "$repository_root/.git" ]] || fail "Install the job from the main checkout, not a temporary worktree."
+  [[ -x "$repository_root/.build/release/GemsForgeAPI" ]] || fail "Build first: node Scripts/build-gem-life.mjs"
+  local target="$HOME/Library/LaunchAgents/$label.plist"
+  mkdir -p "$HOME/Library/LaunchAgents" "$(dirname "$log")"
+  printf '%s\n' "$job" > "$target"
+  plutil -lint "$target" >/dev/null
+  launchctl bootout "gui/$UID/$label" 2>/dev/null || true
+  launchctl bootstrap "gui/$UID" "$target"
+  echo "Installed $label: every night at $time. Log: $log"
+  echo "Run it once now: launchctl kickstart gui/$UID/$label"
+  echo "Remove it: launchctl bootout gui/$UID/$label && rm \"$target\""
+}
+
+xml() {
+  local text="${1//&/&amp;}"
+  text="${text//</&lt;}"
+  printf '%s' "${text//>/&gt;}"
+}
+
+# The job holds no database path or secret: the backup reads those from .env when it runs.
+plist() {
+  cat <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>$1</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>$(xml "$repository_root/Scripts/gemlife")</string>
+    <string>backup</string>
+    <string>--environment</string>
+    <string>$environment</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>$3</integer>
+    <key>Minute</key>
+    <integer>$4</integer>
+  </dict>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>StandardOutPath</key>
+  <string>$(xml "$2")</string>
+  <key>StandardErrorPath</key>
+  <string>$(xml "$2")</string>
+</dict>
+</plist>
+PLIST
+}
+
+case "$command_name" in
+  backup) backup ;;
+  nightly-job) nightly_job ;;
+  *) usage ;;
+esac

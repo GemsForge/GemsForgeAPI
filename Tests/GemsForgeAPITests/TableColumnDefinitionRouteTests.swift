@@ -104,6 +104,7 @@ final class TableColumnDefinitionRouteTests: XCTestCase {
                 let result = try response.content.decode(TableColumnDefinitionBackfillResponse.self)
                 XCTAssertEqual(result.items.first(where: { $0.columnName == "Choice" })?.status, "pending")
                 XCTAssertEqual(result.items.first(where: { $0.columnName == "LegacyTags" })?.options.map(\.value), ["Rare", "StoredTag"])
+                // A saved type for a property that isn't a column is reported and skipped.
                 XCTAssertTrue(result.conflicts.contains(where: { $0.contains("Conflict") }))
                 XCTAssertFalse(result.items.contains(where: { $0.columnName == "Conflict" }))
             }

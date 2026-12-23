@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: doctor-never-fixes
+expected_outcome: |
+  Reports the slot table and proposed fixes but makes no change to files or settings, and says the fixes need the owner's go-ahead.

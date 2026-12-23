@@ -55,6 +55,8 @@ private func abort(for error: TrashServiceError) -> Abort {
         return Abort(.notFound, reason: "The Trash entry is unavailable in this Hub.")
     case .invalidStoredEntry:
         return Abort(.unprocessableEntity, reason: "The stored Trash entry is invalid.")
+    case .recordInUse:
+        return Abort(.conflict, reason: "Other records still use this one. Unlink or delete them first.")
     case .databaseUnavailable:
         return Abort(.serviceUnavailable)
     }

@@ -9,18 +9,48 @@
 | `Spaces` | Sidebar groups: name, icon, hue token, parent space, optional `DomainID`, sort order. |
 | `Tables` | One row per data table: physical name, title, icon, space, default life area (`AreaID`), `IsBuiltIn`. |
 | `Pages` | `Document` or `Dashboard` pages; a record page sets `RecordTableID` + `RecordID`; `ShareMode` is `Private` or `Link` with a hashed share token. |
-| `Blocks` | 13 block kinds, `Content` and `Props` JSON, fractional `SortKey`, `Version`, optional `ViewID` or `NotebookID`. |
+| `Blocks` | 17 block kinds, `Content` and `Props` JSON, fractional `SortKey`, `Version`, optional `ViewID` or `NotebookID`. |
 | `BlockLinks` | Page mentions and page links, rebuilt on each block write; they answer backlinks. |
 | `ViewSources` | A view's tables, each with an alias and a `FieldMap` JSON. |
 | `SidebarPins` | Favourites: a space, page or view, in order. |
 
 **Changed tables:** `TableViews` allows `Board`, `Calendar` and `Timeline` and gains `GroupByField` and `DateField`. `ViewQueryConfigurations` gains `FieldKey` and `SourceID`; `ViewColumnConfigurations` gains `FieldKey`. `TableColumnDefinitions` gains `TableID`, `DisplayFormat` (`Currency`, `Percent`, `URL`, `Email`, `Phone`) and the `Plain` property type. `TablePropertyDefinitions` and `RecordBodies` gain `TableID`.
 
-**Example:** a `Currency` field on `ExpenseTransaction.Amount` is a `TableColumnDefinitions` row with `PropertyType = 'Plain'` and `DisplayFormat = 'Currency'`; the stored number is unchanged.
+**Property types (#564):** `Plain` is replaced by the full type list in [Multi-Select properties](Multi-Select-Properties.md#property-types). `DisplayFormat` is now only `Currency` or `Percent`; URL, Email and Phone are types of their own.
+
+**Example:** a currency field on `Transactions.Total` is a `TableColumnDefinitions` row with `PropertyType = 'Number'` and `DisplayFormat = 'Currency'`; the stored number is unchanged.
+
+## Writing on a page (#701)
+
+**What it is:** `/p/:pageId` in the Console edits the page's blocks with `@gemsforge/editor`, a package with no Gem Life code in it. How it works, its shortcuts and its adapter: [the package README](../Console/packages/editor/README.md).
+
+**New kinds:** `Quote`, `BulletedList`, `NumberedList` and `Code`. The editor writes the first three; `Code` waits for #705.
+
+| Kind | `Content` | `Props` |
+|---|---|---|
+| Text, Quote, NumberedList | `text`, and `rich` when formatted | none |
+| Heading | same | `level`: 1, 2 or 3 |
+| BulletedList | same | `marker`: `bullet` or `dash` |
+| Todo | same | `checked` |
+| Toggle | same | `open` |
+| Callout | same | `icon` |
+| Image | the caption, as above | `fileId`, `name` |
+| File | `text`: the file's name | `fileId`, `name`, `size` |
+| Divider | empty | none |
+
+- **Words:** `text` always holds the plain words, with a line break as `\n`. `rich` is the same words with their formatting. If something else changes only `text`, the editor uses `text`.
+- **Lists:** each item is one block; a nested item's parent is the item above it.
+- **Kinds the editor can't write yet** (`View`, `Metric`, `Notebook`, `Columns`, `PageLink`, `Code`): shown as a labelled box. Saving never changes them.
+
+**Example:** `{"kind": "BulletedList", "content": {"text": "Sow beans"}, "props": {"marker": "dash"}}`
+
+**Saving:** changes save about a second after typing stops, one block at a time, each with the block's version. If a block changed somewhere else, saving stops and the page asks: **Use saved** or **Keep mine**.
 
 ## Migrations
 
 **Order:** `CreateWorkspaceSchema`, `AddViewRevisionTwoFields`, `AddWorkspaceTableReferences`, `RegisterBuiltInWorkspaceTables`, after `CreateNotebooks`. All are additive: new tables, new nullable columns, and two CHECK constraints widened by a table rebuild that keeps rows, indexes and foreign keys.
+
+**Block kinds (#701):** `AddBasicEditorBlockKinds` widens the `Blocks.Kind` check the same way. See [Database promotion](Database-Promotion-Workflow.md#block-kinds-701).
 
 **Table registry:** `RegisterBuiltInWorkspaceTables` and `GET /tables` (owner sessions) run `WorkspaceTableRegistry.sync`, which registers built-in and builder-created tables and backfills `TableID`. Titles and icons come from the newest saved view's `WorkspaceState`.
 
@@ -80,7 +110,11 @@
 
 **One home for titles and icons (#710):** the `Tables` registry is the only home of a table's title and icon. The Console reads them from `GET /tables` and saves them with `PATCH /tables/:id`; it no longer reads or changes `title` or `tableIcon` in a view's `WorkspaceState`. A view saved before #710 keeps those keys: the Console carries them forward unchanged, with when they were saved (`titleSavedAt`, `tableIconSavedAt`), so the move below and a rollback still have them. New rows start with the Console's name for built-in tables ("Expense Tracker" for `Transactions`, "Service Catalog" for `Services`).
 
-**Titles and icons in the move:** for each registered table, the move copies the title and icon saved on its views, including views saved under its Console alias, when they were saved (the carried `titleSavedAt`/`tableIconSavedAt`, else the view's save time) after the registry row last changed, or when the row still has its default title and no icon (#697, #710). A title or icon set in the registry later is never replaced by an older view, so it is safe to run twice. A table with no saved title keeps its registry title. The dry run lists each change with the old and new title and icon.
+**Titles and icons in the move:** for each registered table, the move copies the title and icon saved on its views, including views saved under its Console alias, when they were saved (the carried `titleSavedAt`/`tableIconSavedAt`, else the view's save time) after the registry row last changed, or when the row still has its default title and no icon (#697, #710). A title or icon set in the registry later is never replaced by an older view, so it is safe to run twice. The dry run lists each change with the old and new title and icon.
+
+**Built-in names in the move (#720):** `Transactions` and `Services` rows registered before #710 still have their generated titles. When such a row was never edited and none of its views saved a title, the move gives it the Console's name. A row you renamed or gave an icon is left alone, even when the name you chose is "Transactions" or "Services" (#738). The registry doesn't record which field changed, so a row whose Space or area you changed also keeps its title; rename it yourself if you want the Console's name. A title saved on a view wins over the built-in name. Any other table with no saved title keeps its registry title.
+
+**Example:** on a hub registered before #710 with no saved titles, the dry run prints `Transactions: title "Transactions" → "Expense Tracker"` and `Services: title "Services" → "Service Catalog"`. After `--apply`, a second run lists neither.
 
 **Server saves keep old save times (#716):** before any server save of a view moves its `UpdatedAt` (`PUT /views/:id`, `PUT /views/:id/default`, `PUT /table-views/:table/:type` and its `workspace-state` route, and `TableViewService`), the server records when an old `title` or `tableIcon` was saved (`titleSavedAt`/`tableIconSavedAt`, from the view's last save time). A new `workspaceState` that leaves those keys out keeps them; one that sends a different title or icon is a new save, stored as sent.
 

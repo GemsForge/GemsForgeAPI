@@ -93,8 +93,10 @@ No PROD approval is valid without a successful FIT rehearsal.
   then PROD. It backs up first and prints the backup's SHA-256; PROD also needs
   `GEMLIFE_PROD_MIGRATION_ENABLED=true`. It also copies into the `Tables`
   registry the title and icon saved on a table's views when they are newer than
-  its registry row, or when the row is untouched (#697, #710), and lists each
-  change with the old and new values in the dry run. Run it with the #710
+  its registry row, or when the row is untouched (#697, #710). A built-in table
+  that was never edited and has no saved title takes its Console name, such as
+  "Expense Tracker" for `Transactions` (#720, #738). The dry run lists each
+  change with the old and new values. Run it with the #710
   Console release, so a title saved in between isn't lost. See
   [`Workspace.md`](Workspace.md).
 - **Table registry (#665):** outside that gate, the `RegisterBuiltInWorkspaceTables`
@@ -177,6 +179,76 @@ PRAGMA foreign_key_check;                                 -- no rows
 
 **Decided:** FIT and PROD each need a verified backup and the owner's approval, as for
 every migration. Rollback is the pre-migration backup; the migration is not undone in place.
+
+## Property types (#564)
+
+**What changes:** `AddPropertyTypesToColumnDefinitions` rebuilds the check rules of
+`TableColumnDefinitions` and adds the name, icon and date settings.
+`BackfillTableColumnDefinitions` then adds one row for each column of each hub's
+tables. No record, column name or saved view changes.
+
+**Order:** only a build that includes #564 knows these migrations. Start it on the
+environment's database, then open **Repository migrations** and run **Confirm backup and
+migrate**, before any other use. Until that finishes, records still save and views still
+load, but property types, names and icons can't be read or changed.
+
+**Check first:** if a view shows a column as Multi-select, the migration gives it options,
+and server-side sorting or grouping by it is then refused. List saved ones. The second
+query covers views the Console saved:
+
+```sql
+SELECT DISTINCT v."TableName", q."NodeType", q."ColumnName"
+FROM "ViewQueryConfigurations" q JOIN "TableViews" v ON v."ViewID" = q."ViewID"
+WHERE q."NodeType" IN ('Sort', 'RecordGroup');
+
+SELECT "TableName", json_extract("WorkspaceState", '$.groupBy') AS "GroupBy",
+       json_extract("WorkspaceState", '$.sort') AS "Sort"
+FROM "TableViews"
+WHERE json_valid("WorkspaceState")
+  AND (IFNULL("GroupBy", '') <> '' OR IFNULL("Sort", '') <> '');
+```
+
+**Example:** in a rehearsal on a copy of a 14-table database, the migration added 160
+rows, and running it again changed nothing.
+
+**Verify:**
+
+```sql
+SELECT "PropertyType", COUNT(*) FROM "TableColumnDefinitions" GROUP BY 1;
+-- One Title at most in each table: no rows
+SELECT "HubID", "TableName" FROM "TableColumnDefinitions"
+WHERE "PropertyType" = 'Title' GROUP BY 1, 2 HAVING COUNT(*) > 1;
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** restore the pre-migration backup before running an older build, which
+can't read the new types.
+
+## Block kinds (#701)
+
+**What changes:** `AddBasicEditorBlockKinds` rebuilds the `Blocks` check rule so it also
+accepts `Quote`, `BulletedList`, `NumberedList` and `Code`. Blocks, their nesting, links
+and indexes stay as they are.
+
+**Order:** start a build that includes #701 on the environment's database, then open
+**Repository migrations** and run **Confirm backup and migrate**. Until that finishes,
+pages open and the older kinds save, but a page with a quote or a list shows **Not saved**.
+
+**Example:** in a rehearsal on a copy of DEV, the migration ran with the #564 ones, the
+integrity and foreign key checks were clean, and a second run changed nothing.
+
+**Verify:**
+
+```sql
+SELECT "Kind", COUNT(*) FROM "Blocks" GROUP BY 1; -- same counts as before
+SELECT "sql" LIKE '%''NumberedList''%' FROM sqlite_master WHERE "name" = 'Blocks'; -- 1
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** restore the pre-migration backup before running an older build, which
+can't read the new kinds.
 
 ## Rollback and restore
 

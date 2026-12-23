@@ -1,0 +1,592 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import type { EditorAdapter } from "./adapter";
+import {
+  addBlockBelow,
+  blockChoices,
+  currentBlock,
+  deleteBlock,
+  moveBlock,
+  nestBlock,
+  setListMarker,
+  turnInto,
+  unnestBlock,
+  type BlockCommand,
+} from "./commands";
+import { safeLink, type EditorBlock } from "./model";
+import type { SaveStatus } from "./saver";
+import { PageSession, type SessionState, type SlashState } from "./session";
+
+interface MenuItem {
+  key: string;
+  label: string;
+  hint?: string;
+  run: () => void;
+}
+
+const formats = [
+  { mark: "bold", label: "Bold", sign: "B", keys: "⌘B" },
+  { mark: "italic", label: "Italic", sign: "I", keys: "⌘I" },
+  { mark: "underline", label: "Underline", sign: "U", keys: "⌘U" },
+  { mark: "strike", label: "Strikethrough", sign: "S", keys: "⌘⇧S" },
+  { mark: "code", label: "Inline code", sign: "<>", keys: "⌘E" },
+] as const;
+
+const statusText: Record<SaveStatus["state"], string> = {
+  idle: "",
+  unsaved: "Unsaved changes",
+  saving: "Saving…",
+  saved: "Saved",
+  conflict: "Not saved",
+  error: "Not saved",
+};
+
+export interface BlockEditorProps {
+  adapter: EditorAdapter;
+  /** Names the writing area for screen readers, such as "Page content". */
+  label: string;
+}
+
+/** A page of blocks. Pass a stable `adapter`; a new one opens its page. */
+export function BlockEditor({ adapter, label }: BlockEditorProps) {
+  const [attempt, setAttempt] = useState(0);
+  const [page, setPage] = useState<{ adapter: EditorAdapter; blocks: EditorBlock[] | null } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    adapter.load().then(
+      (blocks) => !cancelled && setPage({ adapter, blocks }),
+      () => !cancelled && setPage({ adapter, blocks: null }),
+    );
+    return () => {
+      cancelled = true;
+      // Coming back to this page must load it again: these blocks are old by then.
+      setPage(null);
+    };
+  }, [adapter, attempt]);
+
+  // A page loaded for an earlier adapter is never shown under this one.
+  const current = page?.adapter === adapter ? page : null;
+  if (!current) return <p role="status">Loading page…</p>;
+  if (!current.blocks)
+    return (
+      <div className="block-editor" role="alert">
+        <p>This page's text could not be loaded.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setPage(null);
+            setAttempt((count) => count + 1);
+          }}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  return <LoadedPage adapter={adapter} label={label} blocks={current.blocks} />;
+}
+
+function LoadedPage({ adapter, label, blocks }: BlockEditorProps & { blocks: EditorBlock[] }) {
+  const root = useRef<HTMLDivElement>(null);
+  const mount = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const [session, setSession] = useState<PageSession | null>(null);
+  const [state, setState] = useState<SessionState>({
+    status: { state: "idle" },
+    slash: null,
+    notice: null,
+    drop: null,
+  });
+  const [picking, setPicking] = useState<"Image" | "File">("Image");
+  const [choosing, setChoosing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [grip, setGrip] = useState<{ id: string; left: number; top: number } | null>(null);
+  const id = useId();
+
+  useEffect(() => {
+    const opened = new PageSession(
+      mount.current!,
+      adapter,
+      blocks,
+      { role: "textbox", "aria-multiline": "true", "aria-label": label, "aria-describedby": `${id}-help` },
+      setState,
+    );
+    setSession(opened);
+    setState(opened.state);
+    const beforeLeaving = (event: BeforeUnloadEvent) => {
+      if (!opened.hasUnsavedChanges) return;
+      void opened.save();
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", beforeLeaving);
+    return () => {
+      window.removeEventListener("beforeunload", beforeLeaving);
+      opened.close();
+    };
+  }, [adapter, blocks, id, label]);
+
+  const editor = session?.editor;
+  const block = editor ? currentBlock(editor.state) : null;
+  const marker = block?.node.type.name === "bulletedList" ? (block.node.attrs.marker as string) : null;
+  const action = (name: string, command: BlockCommand, hint?: string) => ({
+    key: name,
+    label: name,
+    hint,
+    disabled: !session?.can(command),
+    run: () => session?.run(command),
+  });
+  const blockActions = menuOpen
+    ? [
+        ...(marker
+          ? [
+              action(
+                marker === "dash" ? "Use bullets for this list" : "Use dashes for this list",
+                setListMarker(marker === "dash" ? "bullet" : "dash"),
+              ),
+            ]
+          : []),
+        action("Move up", moveBlock(-1), "⌥⇧↑"),
+        action("Move down", moveBlock(1), "⌥⇧↓"),
+        action("Nest", nestBlock, "Tab"),
+        action("Un-nest", unnestBlock, "⇧Tab"),
+        action("Delete", deleteBlock),
+        ...blockChoices.map(({ label: name, hint, choice }) => action(`Turn into ${name}`, turnInto(choice), hint)),
+      ]
+    : [];
+
+  const chooseVersion = async (version: "saved" | "mine") => {
+    setChoosing(true);
+    await session?.chooseVersion(version);
+    setChoosing(false);
+  };
+
+  const showGrip = (event: { clientY: number; target: EventTarget }) => {
+    const writing = mount.current?.firstElementChild;
+    const box = root.current?.getBoundingClientRect();
+    const target = event.target as Element;
+    if (!writing || !box || target.closest(".block-editor-grip")) return;
+    const inside = writing.getBoundingClientRect();
+    const under =
+      target.closest("[data-id]") ??
+      document.elementFromPoint(inside.left + inside.width / 2, event.clientY)?.closest("[data-id]");
+    if (!under || !writing.contains(under)) return;
+    const place = under.getBoundingClientRect();
+    setGrip({ id: under.getAttribute("data-id")!, left: place.left - box.left, top: place.top - box.top });
+  };
+
+  const { status, slash, notice, drop } = state;
+  return (
+    <div
+      className="block-editor"
+      ref={root}
+      onMouseMove={showGrip}
+      onMouseLeave={() => setGrip(null)}
+      onDragOverCapture={(event) => {
+        if (!session?.dragOver(event.clientX, event.clientY)) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onDropCapture={(event) => {
+        if (!session?.drop()) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setGrip(null);
+      }}
+    >
+      <div className="block-editor-head">
+        <div className="block-editor-bar" role="group" aria-label="Page tools">
+          <button type="button" onClick={() => session?.openBlockMenu()}>
+            <span aria-hidden="true">+</span> Add block
+          </button>
+          <ActionsMenu
+            id={id}
+            open={menuOpen}
+            onOpen={setMenuOpen}
+            disabled={!block}
+            items={blockActions}
+            onClosed={() => editor?.view.focus()}
+          />
+          <span className="block-editor-formats" role="group" aria-label="Text format">
+            {formats.map(({ mark, label: name, sign, keys }) => (
+              <button
+                key={mark}
+                type="button"
+                className={`is-${mark}`}
+                aria-label={name}
+                title={`${name} (${keys})`}
+                aria-pressed={editor?.isActive(mark) ?? false}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => editor?.chain().focus().toggleMark(mark).run()}
+              >
+                {sign}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-expanded={linkOpen}
+              aria-pressed={editor?.isActive("link") ?? false}
+              disabled={!editor || (editor.state.selection.empty && !editor.isActive("link"))}
+              onClick={() => setLinkOpen((open) => !open)}
+            >
+              Link
+            </button>
+          </span>
+          <span className="block-editor-status" role="status">
+            {notice && !notice.problem ? notice.text : statusText[status.state]}
+          </span>
+        </div>
+        {linkOpen && editor ? (
+          <LinkForm
+            current={String(editor.getAttributes("link").href ?? "")}
+            onSave={(href) => {
+              const chain = editor.chain().focus().extendMarkRange("link");
+              (href ? chain.setLink({ href }) : chain.unsetLink()).run();
+              setLinkOpen(false);
+            }}
+            onCancel={() => {
+              setLinkOpen(false);
+              editor.view.focus();
+            }}
+          />
+        ) : null}
+        {status.state === "conflict" ? (
+          <div className="block-editor-notice" role="alert">
+            <p>
+              This page has a different saved version, so your changes aren't saved yet. Keep mine replaces the saved
+              text with what you see here.
+            </p>
+            <button type="button" disabled={choosing} onClick={() => void chooseVersion("saved")}>
+              Use saved
+            </button>
+            <button type="button" disabled={choosing} onClick={() => void chooseVersion("mine")}>
+              Keep mine
+            </button>
+          </div>
+        ) : null}
+        {status.state === "error" ? (
+          <div className="block-editor-notice" role="alert">
+            <p>Your last changes aren't saved: {status.message}</p>
+            <button type="button" onClick={() => void session?.save()}>
+              Save again
+            </button>
+          </div>
+        ) : null}
+        {notice?.problem ? (
+          <div className="block-editor-notice" role="alert">
+            <p>{notice.text}</p>
+            <button type="button" onClick={() => session?.dismissNotice()}>
+              Dismiss
+            </button>
+          </div>
+        ) : null}
+      </div>
+      <p id={`${id}-help`} hidden>
+        Type a slash to add a block. Tab nests a block; press Escape, then Tab, to leave the page. Alt, Shift and an
+        arrow key move a block.
+      </p>
+      {/* A mouse shortcut: Add block does the same by keyboard, touch and screen reader. */}
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+      <div
+        className="block-editor-mount"
+        ref={mount}
+        onClick={(event) => {
+          if (event.target === mount.current) session?.writeBelow();
+        }}
+      />
+      {grip && session ? (
+        // A mouse shortcut too: Block actions does the same.
+        <span
+          className="block-editor-grip"
+          aria-hidden="true"
+          draggable
+          title="Drag to move. Click for actions."
+          style={{ left: grip.left, top: grip.top }}
+          onDragStart={(event) => session.startDrag(grip.id, event.dataTransfer)}
+          onDragEnd={() => session.endDrag()}
+          onClick={() => {
+            session.selectBlock(grip.id);
+            setMenuOpen(true);
+          }}
+        >
+          ⠿
+        </span>
+      ) : null}
+      {drop ? (
+        <div className="block-editor-drop" style={{ left: drop.left, top: drop.top, width: drop.width }} />
+      ) : null}
+      {session && slash ? (
+        <SlashMenu
+          key={slash.query}
+          id={id}
+          slash={slash}
+          session={session}
+          onPickFile={(kind) => {
+            setPicking(kind);
+            if (!picker.current) return;
+            picker.current.accept = kind === "Image" ? "image/*" : ".pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.zip";
+            picker.current.click();
+          }}
+        />
+      ) : null}
+      <input
+        ref={picker}
+        type="file"
+        hidden
+        aria-label="Choose a file"
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = "";
+          void session?.upload(files, picking);
+        }}
+      />
+    </div>
+  );
+}
+
+function SlashMenu({
+  id,
+  slash,
+  session,
+  onPickFile,
+}: {
+  id: string;
+  slash: SlashState;
+  session: PageSession;
+  onPickFile: (kind: "Image" | "File") => void;
+}) {
+  const [active, setActive] = useState(0);
+  const query = slash.query.toLowerCase();
+  const items = [
+    ...blockChoices.map(({ label, hint, words, choice }) => ({
+      label,
+      hint,
+      words,
+      run: () => {
+        session.clearSlash();
+        // On a line with words the new block goes below; an empty line becomes it.
+        session.run(addBlockBelow);
+        session.run(turnInto(choice));
+      },
+    })),
+    ...(["Image", "File"] as const).map((kind) => ({
+      label: kind,
+      hint: undefined,
+      words: kind === "Image" ? "picture photo upload" : "document pdf attachment upload",
+      run: () => {
+        session.clearSlash();
+        onPickFile(kind);
+      },
+    })),
+  ].filter((item) => `${item.label} ${item.words}`.toLowerCase().includes(query));
+  const count = items.length;
+
+  useEffect(() => {
+    return session.listenForMenuKeys((key) => {
+      if (count === 0) return false;
+      if (key === "ArrowDown" || key === "ArrowUp") {
+        setActive((active + (key === "ArrowDown" ? 1 : -1) + count) % count);
+        return true;
+      }
+      if (key !== "Enter" && key !== "Tab") return false;
+      items[active].run();
+      return true;
+    });
+  });
+
+  // The writing area keeps the focus while the menu is open, so it points at the active choice.
+  useEffect(() => {
+    if (count === 0) return;
+    const writing = session.editor.view.dom;
+    writing.setAttribute("aria-controls", `${id}-slash`);
+    writing.setAttribute("aria-activedescendant", `${id}-slash-${active}`);
+    document.getElementById(`${id}-slash-${active}`)?.scrollIntoView?.({ block: "nearest" });
+    return () => {
+      writing.removeAttribute("aria-controls");
+      writing.removeAttribute("aria-activedescendant");
+    };
+  }, [active, count, id, session]);
+
+  if (count === 0) return null;
+  return (
+    <div
+      id={`${id}-slash`}
+      className="block-editor-menu is-slash"
+      role="listbox"
+      aria-label="Blocks"
+      style={slashPlace(slash)}
+    >
+      {items.map((item, index) => (
+        // Keys go to the writing area, which passes them on.
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events
+        <div
+          key={item.label}
+          id={`${id}-slash-${index}`}
+          role="option"
+          tabIndex={-1}
+          aria-selected={index === active}
+          onMouseDown={(event) => event.preventDefault()}
+          onMouseMove={() => setActive(index)}
+          onClick={item.run}
+        >
+          <span>{item.label}</span>
+          {item.hint ? <kbd aria-hidden="true">{item.hint}</kbd> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Under the cursor, or above it when the window ends first. The menu is 15rem wide and up to 20rem tall. */
+function slashPlace({ left, top }: SlashState) {
+  const fits = top + 330 < window.innerHeight || top < 360;
+  return {
+    left: Math.max(8, Math.min(left, window.innerWidth - 256)),
+    ...(fits ? { top: top + 4 } : { bottom: window.innerHeight - top + 32 }),
+  };
+}
+
+function ActionsMenu({
+  id,
+  open,
+  onOpen,
+  disabled,
+  items,
+  onClosed,
+}: {
+  id: string;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  disabled: boolean;
+  items: (MenuItem & { disabled: boolean })[];
+  onClosed: () => void;
+}) {
+  const wrapper = useRef<HTMLSpanElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    list.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    const outside = (event: PointerEvent) => {
+      if (!wrapper.current?.contains(event.target as Node)) onOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [onOpen, open]);
+  const close = () => {
+    onOpen(false);
+    onClosed();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    const buttons = Array.from(list.current?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? []);
+    const at = buttons.indexOf(document.activeElement as HTMLElement);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: buttons.length - 1 }[event.key];
+    if (to !== undefined) {
+      event.preventDefault();
+      buttons[(to + buttons.length) % buttons.length]?.focus();
+    } else if (event.key === "Escape" || event.key === "Tab") {
+      event.preventDefault();
+      close();
+    }
+  };
+  return (
+    <span className="block-editor-actions" ref={wrapper}>
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? `${id}-actions` : undefined}
+        disabled={disabled}
+        onClick={() => onOpen(!open)}
+      >
+        Block actions
+      </button>
+      {open ? (
+        <div
+          id={`${id}-actions`}
+          ref={list}
+          role="menu"
+          tabIndex={-1}
+          aria-label="Block actions"
+          className="block-editor-menu"
+          onKeyDown={onKeyDown}
+        >
+          {items.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              disabled={item.disabled}
+              onClick={() => {
+                item.run();
+                close();
+              }}
+            >
+              <span>{item.label}</span>
+              {item.hint ? <kbd aria-hidden="true">{item.hint}</kbd> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </span>
+  );
+}
+
+function LinkForm({
+  current,
+  onSave,
+  onCancel,
+}: {
+  current: string;
+  onSave: (href: string | null) => void;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState(current);
+  const [problem, setProblem] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const id = useId();
+  useEffect(() => field.current?.focus(), []);
+  return (
+    <form
+      className="block-editor-link"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const typed = value.trim();
+        if (!typed) return onSave(null);
+        const href = safeLink(/^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`);
+        if (href) onSave(href);
+        else setProblem(true);
+      }}
+    >
+      <label htmlFor={`${id}-link`}>Link address</label>
+      <input
+        id={`${id}-link`}
+        ref={field}
+        type="text"
+        inputMode="url"
+        value={value}
+        aria-invalid={problem}
+        aria-describedby={problem ? `${id}-problem` : undefined}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onCancel();
+        }}
+        onChange={(event) => {
+          setValue(event.currentTarget.value);
+          setProblem(false);
+        }}
+      />
+      <button type="submit">Save link</button>
+      {current ? (
+        <button type="button" onClick={() => onSave(null)}>
+          Remove link
+        </button>
+      ) : null}
+      <button type="button" onClick={onCancel}>
+        Cancel
+      </button>
+      {problem ? (
+        <p id={`${id}-problem`} role="alert">
+          Use a web address (https) or an email link (mailto).
+        </p>
+      ) : null}
+    </form>
+  );
+}
