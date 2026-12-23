@@ -618,7 +618,7 @@
   --block-editor-accent: var(--gem-wireframe-action);
   --block-editor-danger: var(--danger);
   --block-editor-shadow: var(--gem-elevation-floating);
-  --block-editor-heading-font: var(--gem-font-family-serif);
+  --block-editor-heading-font: var(--gem-font-family);
   /* The type tokens in packages/ui (tamagui.config.ts). */
   --block-editor-heading-1-size: var(--f-size-5);
   --block-editor-heading-2-size: var(--f-size-4);

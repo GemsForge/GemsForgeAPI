@@ -49,17 +49,21 @@
   outline-offset: 1px;
 }
 
-.block-editor-bar {
+/* The tools and any message stay in sight on a long page. */
+.block-editor-head {
   position: sticky;
   z-index: 2;
   top: var(--block-editor-bar-top, 0);
+  background: var(--_surface);
+}
+
+.block-editor-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.15rem;
   border-bottom: 1px solid var(--_line);
   padding: 0.15rem 0;
-  background: var(--_surface);
 }
 
 .block-editor-formats {

@@ -190,91 +190,93 @@ function LoadedPage({ adapter, label, blocks }: BlockEditorProps & { blocks: Edi
         setGrip(null);
       }}
     >
-      <div className="block-editor-bar" role="group" aria-label="Page tools">
-        <button type="button" onClick={() => session?.openBlockMenu()}>
-          <span aria-hidden="true">+</span> Add block
-        </button>
-        <ActionsMenu
-          id={id}
-          open={menuOpen}
-          onOpen={setMenuOpen}
-          disabled={!block}
-          items={blockActions}
-          onClosed={() => editor?.view.focus()}
-        />
-        <span className="block-editor-formats" role="group" aria-label="Text format">
-          {formats.map(({ mark, label: name, sign, keys }) => (
+      <div className="block-editor-head">
+        <div className="block-editor-bar" role="group" aria-label="Page tools">
+          <button type="button" onClick={() => session?.openBlockMenu()}>
+            <span aria-hidden="true">+</span> Add block
+          </button>
+          <ActionsMenu
+            id={id}
+            open={menuOpen}
+            onOpen={setMenuOpen}
+            disabled={!block}
+            items={blockActions}
+            onClosed={() => editor?.view.focus()}
+          />
+          <span className="block-editor-formats" role="group" aria-label="Text format">
+            {formats.map(({ mark, label: name, sign, keys }) => (
+              <button
+                key={mark}
+                type="button"
+                className={`is-${mark}`}
+                aria-label={name}
+                title={`${name} (${keys})`}
+                aria-pressed={editor?.isActive(mark) ?? false}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => editor?.chain().focus().toggleMark(mark).run()}
+              >
+                {sign}
+              </button>
+            ))}
             <button
-              key={mark}
               type="button"
-              className={`is-${mark}`}
-              aria-label={name}
-              title={`${name} (${keys})`}
-              aria-pressed={editor?.isActive(mark) ?? false}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => editor?.chain().focus().toggleMark(mark).run()}
+              aria-expanded={linkOpen}
+              aria-pressed={editor?.isActive("link") ?? false}
+              disabled={!editor || (editor.state.selection.empty && !editor.isActive("link"))}
+              onClick={() => setLinkOpen((open) => !open)}
             >
-              {sign}
+              Link
             </button>
-          ))}
-          <button
-            type="button"
-            aria-expanded={linkOpen}
-            aria-pressed={editor?.isActive("link") ?? false}
-            disabled={!editor || (editor.state.selection.empty && !editor.isActive("link"))}
-            onClick={() => setLinkOpen((open) => !open)}
-          >
-            Link
-          </button>
-        </span>
-        <span className="block-editor-status" role="status">
-          {notice && !notice.problem ? notice.text : statusText[status.state]}
-        </span>
+          </span>
+          <span className="block-editor-status" role="status">
+            {notice && !notice.problem ? notice.text : statusText[status.state]}
+          </span>
+        </div>
+        {linkOpen && editor ? (
+          <LinkForm
+            current={String(editor.getAttributes("link").href ?? "")}
+            onSave={(href) => {
+              const chain = editor.chain().focus().extendMarkRange("link");
+              (href ? chain.setLink({ href }) : chain.unsetLink()).run();
+              setLinkOpen(false);
+            }}
+            onCancel={() => {
+              setLinkOpen(false);
+              editor.view.focus();
+            }}
+          />
+        ) : null}
+        {status.state === "conflict" ? (
+          <div className="block-editor-notice" role="alert">
+            <p>
+              This page has a different saved version, so your changes aren't saved yet. Keep mine replaces the whole
+              saved page with what you see here.
+            </p>
+            <button type="button" disabled={choosing} onClick={() => void chooseVersion("saved")}>
+              Use saved
+            </button>
+            <button type="button" disabled={choosing} onClick={() => void chooseVersion("mine")}>
+              Keep mine
+            </button>
+          </div>
+        ) : null}
+        {status.state === "error" ? (
+          <div className="block-editor-notice" role="alert">
+            <p>Your last changes aren't saved: {status.message}</p>
+            <button type="button" onClick={() => void session?.save()}>
+              Save again
+            </button>
+          </div>
+        ) : null}
+        {notice?.problem ? (
+          <div className="block-editor-notice" role="alert">
+            <p>{notice.text}</p>
+            <button type="button" onClick={() => session?.dismissNotice()}>
+              Dismiss
+            </button>
+          </div>
+        ) : null}
       </div>
-      {linkOpen && editor ? (
-        <LinkForm
-          current={String(editor.getAttributes("link").href ?? "")}
-          onSave={(href) => {
-            const chain = editor.chain().focus().extendMarkRange("link");
-            (href ? chain.setLink({ href }) : chain.unsetLink()).run();
-            setLinkOpen(false);
-          }}
-          onCancel={() => {
-            setLinkOpen(false);
-            editor.view.focus();
-          }}
-        />
-      ) : null}
-      {status.state === "conflict" ? (
-        <div className="block-editor-notice" role="alert">
-          <p>
-            This page has a different saved version, so your changes aren't saved yet. Keep mine replaces the whole
-            saved page with what you see here.
-          </p>
-          <button type="button" disabled={choosing} onClick={() => void chooseVersion("saved")}>
-            Use saved
-          </button>
-          <button type="button" disabled={choosing} onClick={() => void chooseVersion("mine")}>
-            Keep mine
-          </button>
-        </div>
-      ) : null}
-      {status.state === "error" ? (
-        <div className="block-editor-notice" role="alert">
-          <p>Your last changes aren't saved: {status.message}</p>
-          <button type="button" onClick={() => void session?.save()}>
-            Save again
-          </button>
-        </div>
-      ) : null}
-      {notice?.problem ? (
-        <div className="block-editor-notice" role="alert">
-          <p>{notice.text}</p>
-          <button type="button" onClick={() => session?.dismissNotice()}>
-            Dismiss
-          </button>
-        </div>
-      ) : null}
       <p id={`${id}-help`} hidden>
         Type a slash to add a block. Tab nests a block; press Escape, then Tab, to leave the page. Alt, Shift and an
         arrow key move a block.
