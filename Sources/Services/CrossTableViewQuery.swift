@@ -14,7 +14,8 @@ struct ViewRowsResponse: Content, Sendable, Equatable {
     let dateField: String?
     let fields: [ViewFieldResponse]
     let sources: [ViewRowSource]
-    /// The groups in the whole result with their counts, up to 50. Empty for a view without a group field.
+    /// The groups in the whole result with their counts, up to 50: a list's options in the owner's order,
+    /// then other values by name, then rows without one. Empty for a view without a group field.
     let groups: [ViewRowGroup]
     let rows: [ViewRow]
     /// Every row that matches the view, the search, the group and the dates asked for.
@@ -197,9 +198,13 @@ struct CrossTableViewQuery: Sendable {
             query.appendInterpolation(unsafeRaw: " SELECT g, COUNT(*) AS n FROM base WHERE 1 = 1")
             appendDays(request.from, request.to, to: &query)
             query.appendInterpolation(unsafeRaw: " GROUP BY g ORDER BY g IS NULL, g LIMIT \(Self.maximumGroups)")
-            groups = try await sql.raw(query).all().map {
+            let found: [(value: String?, total: Int)] = try await sql.raw(query).all().map {
                 (try $0.decode(column: "g", as: String?.self), try $0.decode(column: "n", as: Int.self))
             }
+            // Listed options first; the rest keep the order the query gave them.
+            let options = plan.fields.first { $0.key == plan.groupKey }?.options.map(\.value) ?? []
+            groups = options.compactMap { option in found.first { $0.value == option } }
+                + found.filter { group in group.value.map { !options.contains($0) } ?? true }
         }
 
         // Source order and the record's key end every sort, so rows that tie keep one place across pages.

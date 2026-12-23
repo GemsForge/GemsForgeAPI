@@ -261,6 +261,23 @@ final class CrossTableViewTests: XCTestCase {
         }
     }
 
+    func testGroupsFollowTheOrderOfTheFieldsOptions() async throws {
+        try await withFixture { f in
+            func order(_ values: [String]) async throws -> [String?] {
+                try await TableColumnDefinition.query(on: f.app.db).filter(\.$tableName == "Tasks").delete()
+                try await TableColumnDefinition(hubID: "hub-a", tableName: "Tasks", columnName: "Status", propertyType: .status,
+                                                options: values.map { TableColumnOption(value: $0, color: .gray) }).create(on: f.app.db)
+                let view = try await f.view(.board)
+                try await f.save(view, group: "Status")
+                return try await f.rows(view, "?perGroup=5")!.groups.map(\.value)
+            }
+            let first = try await order(["Open", "Done"])
+            XCTAssertEqual(first, ["Open", "Done", nil])
+            let second = try await order(["Done"])
+            XCTAssertEqual(second, ["Done", "Open", nil], "A value that isn't an option comes after the options.")
+        }
+    }
+
     func testCalendarAndTimelinePlaceRowsByDay() async throws {
         try await withFixture { f in
             let view = try await f.view(.calendar)
