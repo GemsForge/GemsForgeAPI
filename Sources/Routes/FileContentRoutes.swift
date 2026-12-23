@@ -51,8 +51,14 @@ func streamFileMetadataContent(
     let mediaType = mediaTypeParts.count == 2
         ? HTTPMediaType(type: mediaTypeParts[0], subType: mediaTypeParts[1])
         : nil
-    return try await request.fileio.asyncStreamFile(
+    let response = try await request.fileio.asyncStreamFile(
         at: requestedURL.path,
         mediaType: mediaType
     )
+    // A document is saved, never opened as a page of this site (#701). Images still show in place.
+    if mediaType?.type.lowercased() != "image" {
+        response.headers.contentDisposition = .init(.attachment, filename: metadata.fileName)
+        response.headers.replaceOrAdd(name: .xContentTypeOptions, value: "nosniff")
+    }
+    return response
 }
