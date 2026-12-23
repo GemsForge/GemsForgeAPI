@@ -273,7 +273,7 @@ struct SchemaPageService: Sendable {
                 tableName: tableName,
                 createMissingOptions: createMissingOptions,
                 on: transaction
-            ).merging(self.timestampValues(tableName: tableName, columns: table.columns.map(\.name), creating: true, on: transaction)) { sent, _ in sent }
+            ).merging(self.timestampValues(tableName: tableName, columns: table.columns.filter { !$0.primaryKey }.map(\.name), creating: true, on: transaction)) { sent, _ in sent }
             for column in acceptedColumns {
                 if let value = writeValues[column.name] {
                     try Self.validate(value, for: column)
@@ -357,7 +357,7 @@ struct SchemaPageService: Sendable {
                     try Self.appendRecordID(recordID, column: primaryKey, to: &query)
                     return try await transactionSQL.raw(query).first() != nil
                 }
-            ).merging(self.timestampValues(tableName: tableName, columns: table.columns.map(\.name), creating: false, on: transaction)) { _, now in now }
+            ).merging(self.timestampValues(tableName: tableName, columns: table.columns.filter { !$0.primaryKey }.map(\.name), creating: false, on: transaction)) { _, now in now }
             for (name, value) in writeValues {
                 if let column = columnsByName[name] { try Self.validate(value, for: column) }
             }
@@ -441,7 +441,7 @@ struct SchemaPageService: Sendable {
             var update = SQLQueryString("UPDATE \(ident: tableName) SET \(ident: columnName) = ")
             if let normalizedID { update.appendInterpolation(bind: normalizedID) }
             else { update.appendInterpolation(unsafeRaw: "NULL") }
-            for (name, value) in try await self.timestampValues(tableName: tableName, columns: table.columns.map(\.name), creating: false, on: transaction) where name != columnName {
+            for (name, value) in try await self.timestampValues(tableName: tableName, columns: table.columns.filter { !$0.primaryKey }.map(\.name), creating: false, on: transaction) where name != columnName {
                 update.appendInterpolation(unsafeRaw: ", ")
                 update.appendInterpolation(ident: name)
                 update.appendInterpolation(unsafeRaw: " = ")
@@ -553,13 +553,14 @@ struct SchemaPageService: Sendable {
 
     /// The current time for the table's Created time and Last edited time properties (#564). A create
     /// keeps a time the client sends, so a CSV import can carry earlier ones; an update never does.
+    /// - Parameter tableColumns: the table's columns without its primary key, which is never replaced.
     func timestampValues(tableName: String, columns tableColumns: [String], creating: Bool, on database: any Database) async throws -> [String: PatchJSONValue] {
         var types = [TableColumnPropertyType.lastEditedTime.rawValue]
         if creating { types.append(TableColumnPropertyType.createdTime.rawValue) }
         let columns = try await TableColumnDefinition.query(on: database).field(\.$columnName)
             .filter(\.$hubID == hubID).filter(\.$tableName == tableName)
             .filter(\.$propertyType ~~ types).all().map(\.columnName)
-            .filter(tableColumns.contains)
+            .filter { tableColumns.contains($0) && $0 != "HubID" && !HubOwnedCustomTablePolicy.isWorkflowOwned(column: $0, in: tableName) }
         let now = PatchJSONValue.string(ISO8601DateFormatter().string(from: Date()))
         return Dictionary(columns.map { ($0, now) }, uniquingKeysWith: { first, _ in first })
     }
@@ -609,10 +610,14 @@ struct SchemaPageService: Sendable {
                 let known = Set(options.map { $0.value.precomposedStringWithCanonicalMapping })
                 let missing = tokens.filter { !known.contains($0.precomposedStringWithCanonicalMapping) }
                 // Without any options yet, a value stays free text, as it was before the column had a type.
-                if !missing.isEmpty, !createMissingOptions, !options.isEmpty,
-                   try await isCurrentValue(columnName, MultiSelectValueCodec.encode(incoming)) {
-                    result[columnName] = .string(MultiSelectValueCodec.encode(incoming))
-                    continue
+                if !missing.isEmpty, !createMissingOptions, !options.isEmpty {
+                    // Older text can differ from its encoded form, as `red; blue` does.
+                    if case .string(let text) = value, try await isCurrentValue(columnName, text) { continue }
+                    let encoded = MultiSelectValueCodec.encode(incoming)
+                    if try await isCurrentValue(columnName, encoded) {
+                        result[columnName] = .string(encoded)
+                        continue
+                    }
                 }
                 guard missing.isEmpty || createMissingOptions || options.isEmpty else {
                     throw SchemaPageError.invalidPropertyValue("Unknown \(columnName) option(s): \(missing.joined(separator: ", ")).")

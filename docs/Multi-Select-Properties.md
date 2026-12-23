@@ -50,7 +50,8 @@ Select, MultiSelect, Status, Files, CreatedTime, LastEditedTime, Relation and Ro
 **Rules:** a type the column's storage can't hold is refused, for example Select on an
 integer column. A Select, MultiSelect or Status column with no options accepts any
 value, and a MultiSelect one is sorted, grouped and filtered as text. Created and last
-edited times are set by the API, and the Console shows them read-only. A table has at
+edited times are set by the API, and the Console shows them read-only. They are refused on
+an ID, a linked column, or one that holds text that isn't a date, because they'd replace it. A table has at
 most one Title. Relation and Rollup are set by saving the relation or lookup.
 
 **Example:** `PUT /table-column-definitions/Trips/Contact` with

@@ -69,7 +69,7 @@ struct TableColumnDefinitionService: Sendable {
         } catch let error as SQLiteSchemaReferenceValidationError {
             throw TableColumnDefinitionError.invalidColumn(error.description)
         }
-        try await validateType(requested.type, column: column, tableName: tableName, relation: link)
+        try await validateType(requested.type, column: column, table: table, relation: link)
         let normalizedOptions = try Self.validateOptions(input.options)
         let renames = try Self.validateRenames(input.renames ?? [], existing: try await definition(tableName: tableName, columnName: columnName)?.options() ?? [], updated: normalizedOptions)
 
@@ -149,10 +149,14 @@ struct TableColumnDefinitionService: Sendable {
     private func validateType(
         _ type: TableColumnPropertyType,
         column: LiveSchemaColumnResponse,
-        tableName: String,
+        table: LiveSchemaTableResponse,
         relation: TablePropertyDefinition?
     ) async throws {
+        let tableName = table.name
         let current = try await definition(tableName: tableName, columnName: column.name)
+        if type == .createdTime || type == .lastEditedTime, current?.propertyType != type.rawValue {
+            try await validateTimestampColumn(column, in: table, type: type)
+        }
         if relation != nil || type == .relation || type == .rollup {
             // A column that had options before its relation was saved keeps them until its type changes.
             if relation != nil, current?.propertyType == type.rawValue { return }
@@ -180,6 +184,26 @@ struct TableColumnDefinitionService: Sendable {
             || ColumnTypeInference.storedType(for: column, in: tableName).type == type
         else {
             throw TableColumnDefinitionError.invalidColumn("\"\(column.name)\" stores \(column.dataType) values, so it can't be a \(type.rawValue) property.")
+        }
+    }
+
+    /// The API writes these times itself, over whatever the column holds. So a column that identifies or links
+    /// the record can't have one, and neither can one that holds text that isn't a date.
+    private func validateTimestampColumn(
+        _ column: LiveSchemaColumnResponse, in table: LiveSchemaTableResponse, type: TableColumnPropertyType
+    ) async throws {
+        guard !column.primaryKey, column.name != "HubID",
+              !HubOwnedCustomTablePolicy.isWorkflowOwned(column: column.name, in: table.name),
+              !table.foreignKeys.contains(where: { $0.column == column.name }) else {
+            throw TableColumnDefinitionError.invalidColumn("\"\(column.name)\" identifies or links the record, so it can't be a \(type.rawValue) property.")
+        }
+        guard let sql = database as? SQLDatabase, table.columns.contains(where: { $0.name == "HubID" }) else { return }
+        let other = try await sql.raw("""
+            SELECT 1 FROM \(ident: table.name) WHERE \(ident: "HubID") = \(bind: hubID) AND typeof(\(ident: column.name)) = 'text'
+            AND trim(\(ident: column.name)) <> '' AND \(ident: column.name) NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]*' LIMIT 1
+            """).first()
+        guard other == nil else {
+            throw TableColumnDefinitionError.invalidColumn("\"\(column.name)\" holds values that aren't dates, and a \(type.rawValue) property would replace them.")
         }
     }
 

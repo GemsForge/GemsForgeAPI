@@ -243,7 +243,7 @@ actor TableCSVImportApprovals {
                 }
                 // Created time and Last edited time columns that the file doesn't fill (#564).
                 let times = try await SchemaPageService(database: transaction, hubID: hubID)
-                    .timestampValues(tableName: approval.table, columns: current.table.columns.map(\.name), creating: true, on: transaction)
+                    .timestampValues(tableName: approval.table, columns: current.table.columns.filter { !$0.primaryKey }.map(\.name), creating: true, on: transaction)
                     .filter { !approval.columns.contains($0.key) }
                 for row in approval.rows {
                     var values = row

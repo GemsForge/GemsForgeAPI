@@ -253,7 +253,7 @@ export function WireframePropertyEditor({
                     options={[
                       ...new Set([
                         ...WIREFRAME_PROPERTY_TYPES.filter((item) =>
-                          isWireframePropertyTypeAvailable(item, kind, metadata.type, storageType),
+                          isWireframePropertyTypeAvailable(item, kind, metadata.type, storageType, isIdentity),
                         ),
                         type,
                       ]),

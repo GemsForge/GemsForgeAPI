@@ -985,9 +985,12 @@ struct NotionImportWriter: Sendable {
         let splits = splitDateNames(properties, names: names)
         guard let split = splits[name],
               let start = columns[normalized(split.start)], let end = columns[normalized(split.end)] else { return nil }
-        // An earlier import of "Trip", "Trip Start" and "Trip End" has those names as single columns.
-        if columns[normalized(names[name] ?? name)] != nil,
-           !splits.values.allSatisfy({ columns[normalized($0.start)] != nil && columns[normalized($0.end)] != nil }) { return nil }
+        // An earlier import of "Trip", "Trip Start" and "Trip End" has those names as single columns, not as Trip's range.
+        let isTaken = splits.contains { other, otherSplit in
+            other != name && [start, end].map(normalized).contains(normalized(names[other] ?? other))
+                && (columns[normalized(otherSplit.start)] == nil || columns[normalized(otherSplit.end)] == nil)
+        }
+        if isTaken, columns[normalized(names[name] ?? name)] != nil { return nil }
         let date = property.objectValue?["date"]?.objectValue
         return [
             start: (date?["start"]?.stringValue).map(ImportScalar.text) ?? .null,

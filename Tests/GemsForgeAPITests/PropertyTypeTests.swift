@@ -236,6 +236,36 @@ final class PropertyTypeTests: XCTestCase {
         }
     }
 
+    func testATimeTypeNeverReplacesARecordsIDLinksOrText() async throws {
+        try await Self.withHub { app, sql in
+            let service = TableColumnDefinitionService(database: app.db, hubID: "hub-a")
+            try await sql.raw(#"INSERT INTO "Gear" ("ID", "HubID", "Title", "Notes", "BoughtDate") VALUES ('g1', 'hub-a', 'Tent', 'Keep me', '2026-01-02')"#).run()
+            for column in ["ID", "HubID", "Notes"] {
+                for type in [TableColumnPropertyType.createdTime, .lastEditedTime] {
+                    await Self.assertRefused { try await service.save(tableName: "Gear", columnName: column, input: .init(propertyType: type, options: [])) }
+                }
+            }
+            _ = try await service.save(tableName: "Gear", columnName: "BoughtDate", input: .init(propertyType: .lastEditedTime, options: []))
+            // Even a row written some other way can't make an edit touch the ID or the hub.
+            for column in ["ID", "HubID"] {
+                try await TableColumnDefinition(hubID: "hub-a", tableName: "Gear", columnName: column, propertyType: .lastEditedTime, options: []).create(on: app.db)
+            }
+            try await SchemaPageService(database: app.db, hubID: "hub-a").updateRecord(tableName: "Gear", recordID: "g1", values: ["Title": .string("Big tent")])
+            let row = try await sql.raw(#"SELECT "Title" FROM "Gear" WHERE "ID" = 'g1' AND "HubID" = 'hub-a' AND "Notes" = 'Keep me'"#).first()
+            XCTAssertEqual(try row?.decode(column: "Title", as: String.self), "Big tent")
+        }
+    }
+
+    func testATagValueInItsOlderSpacingStaysValid() async throws {
+        try await Self.withHub { app, sql in
+            _ = try await TableColumnDefinitionService(database: app.db, hubID: "hub-a").save(
+                tableName: "Gear", columnName: "Notes", input: .init(propertyType: .multiSelect, options: [TableColumnOption(value: "green", color: nil)])
+            )
+            try await sql.raw(#"INSERT INTO "Gear" ("ID", "HubID", "Title", "Notes") VALUES ('g1', 'hub-a', 'Tent', 'red; blue')"#).run()
+            try await SchemaPageService(database: app.db, hubID: "hub-a").updateRecord(tableName: "Gear", recordID: "g1", values: ["Notes": .string("red; blue")])
+        }
+    }
+
     // MARK: - After the backfill
 
     /// `Tags` is inferred as MultiSelect. Without options it must query as the text column it was.
@@ -478,6 +508,15 @@ final class PropertyTypeTests: XCTestCase {
         XCTAssertEqual(values["TripStart"], .text("2026-06-01"))
         XCTAssertEqual(values["TripEnd"], .text("2026-07-01"))
         XCTAssertEqual(values["CreatedTime"], .text("https://example.com"))
+        // A table this build imported keeps its split columns when Notion gets another date property later.
+        var later = dates
+        later["Trip End"] = nil
+        later["Paid"] = date("2026-08-01")
+        let current = NotionImportWriter.mappedValues(
+            ["properties": .object(later)], schema: table(["TripStart", "TripEnd", "TripStartStart", "TripStartEnd"])
+        )
+        XCTAssertEqual(current["TripStart"], .text("2026-05-01"))
+        XCTAssertEqual(current["TripStartStart"], .text("2026-06-01"))
         XCTAssertEqual(values["CreatedAt"], .text("2026-01-02T03:04:00.000Z"))
     }
 

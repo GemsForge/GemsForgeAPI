@@ -45,8 +45,11 @@ export function isWireframePropertyTypeAvailable(
   kind?: string,
   currentType?: string,
   storageType?: RecordStorageType,
+  isIdentity = false,
 ): boolean {
   if (type === currentType) return true;
+  // The API writes these times itself, which would replace the record's ID.
+  if (isIdentity && ["Created time", "Last edited time"].includes(type)) return false;
   if (kind === "relation" || kind === "lookup") return type.toLowerCase() === kind;
   if (type === "Relation" || type === "Lookup") return false;
   const isNumber = ["Number", "Currency", "Percent"].includes(type);

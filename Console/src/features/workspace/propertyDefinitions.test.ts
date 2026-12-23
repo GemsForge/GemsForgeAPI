@@ -186,6 +186,10 @@ describe("saving property settings", () => {
     expect(offered("integer")).toEqual(["Number", "Checkbox"]);
     expect(offered("real")).toEqual(["Number"]);
     expect(offered("date")).toEqual(["Date"]);
+    // The API would write the time over the record's ID.
+    const offersTime = (isIdentity: boolean) =>
+      isWireframePropertyTypeAvailable("Last edited time", "text", "Text", "text", isIdentity);
+    expect([offersTime(false), offersTime(true)]).toEqual([true, false]);
   });
 
   it("dials only a phone number's own characters", () => {

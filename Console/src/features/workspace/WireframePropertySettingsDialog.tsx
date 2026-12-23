@@ -120,6 +120,7 @@ export function WireframePropertySettingsDialog({
                     property.kind,
                     property.savedType ?? property.type,
                     property.storageType,
+                    isIdentityProperty(property.label),
                   ),
                 ),
                 property.type,
