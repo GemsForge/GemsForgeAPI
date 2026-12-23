@@ -94,12 +94,7 @@ func registerTableViewRoutes(_ app: Application) {
               let viewType = TableViewType(rawValue: viewTypeValue)
         else { throw Abort(.badRequest, reason: "A valid table name and view type are required.") }
 
-        guard let view = try await TableView.query(on: request.db)
-            .filter(\.$hubID == hubID)
-            .filter(\.$tableName == tableName)
-            .filter(\.$viewType == viewType.rawValue)
-            .sort(\.$isDefault, .descending).sort(\.$sortOrder).sort(\.$createdAt)
-            .first()
+        guard let view = try await tablesOwnView(hubID: hubID, tableName: tableName, viewType: viewType, on: request.db)
         else { throw Abort(.notFound) }
 
         guard let viewID = view.id else { throw Abort(.internalServerError) }
@@ -153,12 +148,7 @@ func registerTableViewRoutes(_ app: Application) {
 
         let input = try request.content.decode(TableViewWorkspaceStateRequest.self)
         try await validateWorkspaceSelection(input.workspaceState, tableName: tableName, hubID: hubID, database: request.db)
-        let view = try await TableView.query(on: request.db)
-            .filter(\.$hubID == hubID)
-            .filter(\.$tableName == tableName)
-            .filter(\.$viewType == viewType.rawValue)
-            .sort(\.$isDefault, .descending).sort(\.$sortOrder).sort(\.$createdAt)
-            .first()
+        let view = try await tablesOwnView(hubID: hubID, tableName: tableName, viewType: viewType, on: request.db)
 
         let savedView: TableView
         if let view {
@@ -310,6 +300,22 @@ private func tableHasDefaultView(hubID: String, tableName: String, on database: 
         .first() != nil
 }
 
+/// The view the table-and-type routes read and save: the table's default of that type, or its first.
+/// A view that reads shared fields is skipped (#667). Those routes replace a view's filters and state
+/// without knowing about its sources, so a table's autosave would otherwise empty it.
+private func tablesOwnView(
+    hubID: String, tableName: String, viewType: TableViewType, on database: any Database
+) async throws -> TableView? {
+    let views = try await TableView.query(on: database)
+        .filter(\.$hubID == hubID)
+        .filter(\.$tableName == tableName)
+        .filter(\.$viewType == viewType.rawValue)
+        .sort(\.$isDefault, .descending).sort(\.$sortOrder).sort(\.$createdAt)
+        .all()
+    let shared = try await viewsReadingSharedFields(among: views.compactMap(\.id), on: database)
+    return views.first { !shared.contains($0.id ?? "") }
+}
+
 /// Returns the saved view of this type, or a new unsaved one that becomes the
 /// default only when the table has no default view yet.
 private func existingOrNewTableView(
@@ -319,12 +325,7 @@ private func existingOrNewTableView(
     name: String,
     on database: any Database
 ) async throws -> TableView {
-    if let view = try await TableView.query(on: database)
-        .filter(\.$hubID == hubID)
-        .filter(\.$tableName == tableName)
-        .filter(\.$viewType == viewType.rawValue)
-        .sort(\.$isDefault, .descending).sort(\.$sortOrder).sort(\.$createdAt)
-        .first() {
+    if let view = try await tablesOwnView(hubID: hubID, tableName: tableName, viewType: viewType, on: database) {
         return view
     }
     let hasDefaultView = try await tableHasDefaultView(hubID: hubID, tableName: tableName, on: database)

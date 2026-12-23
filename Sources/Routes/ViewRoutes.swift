@@ -31,11 +31,13 @@ struct WorkspaceViewResponse: Content, Sendable {
 }
 
 /// Adds a view to a table. A table may have several views of one type; the first view of a
-/// table becomes its default.
+/// table becomes its default. `configuration` sets the view up in the same save (#667); its name
+/// and layout win over the ones here.
 struct ViewCreateRequest: Content, Sendable {
     let tableName: String
     let viewType: TableViewType
     let name: String
+    var configuration: ViewUpdateRequest? = nil
 }
 
 /// Replaces a view's configuration. `viewType` changes its layout; `groupByField` and
@@ -77,7 +79,13 @@ func registerViewRoutes(_ app: Application) {
         if let tableName = request.query[String.self, at: "tableName"] {
             query = query.filter(\.$tableName == tableName)
         }
-        return try await query.sort(\.$tableName).sort(\.$sortOrder).sort(\.$createdAt).all().map(TableViewResponse.init(model:))
+        let rows = try await query.sort(\.$tableName).sort(\.$sortOrder).sort(\.$createdAt).all()
+        let shared = try await viewsReadingSharedFields(among: rows.compactMap(\.id), on: request.db)
+        return try rows.map { row in
+            var view = try TableViewResponse(model: row)
+            view.readsSharedFields = shared.contains(view.viewID)
+            return view
+        }
     }
 
     views.post { request async throws -> Response in
@@ -110,6 +118,9 @@ func registerViewRoutes(_ app: Application) {
                 .first() {
                 try await ViewSource(viewID: try view.requireID(), tableID: try table.requireID(), alias: input.tableName).create(on: database)
             }
+            if let configuration = input.configuration {
+                return try await updateView(view, configuration, hubID: hubID, on: database)
+            }
             return try await workspaceViewResponse(view, on: database)
         }
         let response = Response(status: .created)
@@ -127,34 +138,9 @@ func registerViewRoutes(_ app: Application) {
         let hubID = try request.requireAuthenticatedHubID()
         let id = try WorkspaceRules.requireParameter(request, "viewID")
         let input = try request.content.decode(ViewUpdateRequest.self)
-        let name = try WorkspaceRules.requireText(input.name, label: "Name", maxLength: 120)
         return try await request.db.transaction { database in
             let view = try await WorkspaceRules.view(id, hubID: hubID, on: database)
-            if let workspaceState = input.workspaceState {
-                try await validateWorkspaceSelection(workspaceState, tableName: view.tableName, hubID: hubID, database: database)
-            }
-            if let sources = input.sources { _ = try await saveViewSources(sources, of: view, hubID: hubID, on: database) }
-            if let viewType = input.viewType { view.viewType = viewType.rawValue }
-            let readsSharedFields = try await viewReadsSharedFields(view, on: database)
-            for (keyPath, value, label) in [(\TableView.groupByField, input.groupByField, "Group by field"), (\TableView.dateField, input.dateField, "Date field")] {
-                guard case .some(let column) = try WorkspaceRules.optionalText(value, label: label, maxLength: 128) else { continue }
-                if let column, readsSharedFields {
-                    try await CrossTableViewQuery(database: database, hubID: hubID)
-                        .validateField(column, isDate: keyPath == \TableView.dateField, view: view)
-                } else if let column {
-                    do {
-                        _ = try await LiveSchemaReferenceValidator(database: database).validateColumn(named: column, inTable: view.tableName)
-                    } catch let error as SQLiteSchemaReferenceValidationError {
-                        throw Abort(.badRequest, reason: error.description)
-                    }
-                }
-                view[keyPath: keyPath] = column
-            }
-            _ = try await saveTableViewConfiguration(
-                view, name: name, columns: input.columns, queries: input.queries,
-                workspaceState: input.workspaceState, hubID: hubID, on: database
-            )
-            return try await workspaceViewResponse(view, on: database)
+            return try await updateView(view, input, hubID: hubID, on: database)
         }
     }
 
@@ -216,6 +202,37 @@ func registerViewRoutes(_ app: Application) {
     registerViewRowRoutes(views)
 }
 
+/// Replaces a view's configuration. Sources and layout are saved first: they decide which fields
+/// the group, date, filters and sorts may name.
+private func updateView(_ view: TableView, _ input: ViewUpdateRequest, hubID: String, on database: any Database) async throws -> WorkspaceViewResponse {
+    let name = try WorkspaceRules.requireText(input.name, label: "Name", maxLength: 120)
+    if let workspaceState = input.workspaceState {
+        try await validateWorkspaceSelection(workspaceState, tableName: view.tableName, hubID: hubID, database: database)
+    }
+    if let sources = input.sources { _ = try await saveViewSources(sources, of: view, hubID: hubID, on: database) }
+    if let viewType = input.viewType { view.viewType = viewType.rawValue }
+    let readsSharedFields = try await viewReadsSharedFields(view, on: database)
+    for (keyPath, value, label) in [(\TableView.groupByField, input.groupByField, "Group by field"), (\TableView.dateField, input.dateField, "Date field")] {
+        guard case .some(let column) = try WorkspaceRules.optionalText(value, label: label, maxLength: 128) else { continue }
+        if let column, readsSharedFields {
+            try await CrossTableViewQuery(database: database, hubID: hubID)
+                .validateField(column, isDate: keyPath == \TableView.dateField, view: view)
+        } else if let column {
+            do {
+                _ = try await LiveSchemaReferenceValidator(database: database).validateColumn(named: column, inTable: view.tableName)
+            } catch let error as SQLiteSchemaReferenceValidationError {
+                throw Abort(.badRequest, reason: error.description)
+            }
+        }
+        view[keyPath: keyPath] = column
+    }
+    _ = try await saveTableViewConfiguration(
+        view, name: name, columns: input.columns, queries: input.queries,
+        workspaceState: input.workspaceState, hubID: hubID, on: database
+    )
+    return try await workspaceViewResponse(view, on: database)
+}
+
 /// Replaces the tables a view reads. A source keeps its ID while its alias stays, so query nodes that name it keep it.
 private func saveViewSources(_ sources: [ViewSourceRequest], of view: TableView, hubID: String, on database: any Database) async throws -> [ViewSource] {
     guard !sources.isEmpty, sources.count <= 20 else {
@@ -258,12 +275,22 @@ private func saveViewSources(_ sources: [ViewSourceRequest], of view: TableView,
 /// Whether the view names its fields by shared keys: it reads several tables, or its one source has a field map.
 func viewReadsSharedFields(_ view: TableView, on database: any Database) async throws -> Bool {
     guard let viewID = view.id else { return false }
-    let sources = try await ViewSource.query(on: database).filter(\.$viewID == viewID).all()
-    return try sources.count > 1 || sources.contains { try !ViewSourceResponse($0).fieldMap.isEmpty }
+    return try await !viewsReadingSharedFields(among: [viewID], on: database).isEmpty
+}
+
+/// The views among these that name their fields by shared keys.
+func viewsReadingSharedFields(among viewIDs: [String], on database: any Database) async throws -> Set<String> {
+    guard !viewIDs.isEmpty else { return [] }
+    let sources = try await ViewSource.query(on: database).filter(\.$viewID ~~ viewIDs).all()
+    return Set(try Dictionary(grouping: sources, by: \.viewID).filter { _, sources in
+        try sources.count > 1 || sources.contains { try !ViewSourceResponse($0).fieldMap.isEmpty }
+    }.keys)
 }
 
 private func workspaceViewResponse(_ view: TableView, on database: any Database) async throws -> WorkspaceViewResponse {
     let saved = try await savedTableViewResponse(view, on: database)
     let sources = try await ViewSource.query(on: database).filter(\.$viewID == view.requireID()).sort(\.$sortOrder).all()
-    return WorkspaceViewResponse(view: saved.view, columns: saved.columns, queries: saved.queries, sources: try sources.map(ViewSourceResponse.init))
+    var summary = saved.view
+    summary.readsSharedFields = try await viewReadsSharedFields(view, on: database)
+    return WorkspaceViewResponse(view: summary, columns: saved.columns, queries: saved.queries, sources: try sources.map(ViewSourceResponse.init))
 }

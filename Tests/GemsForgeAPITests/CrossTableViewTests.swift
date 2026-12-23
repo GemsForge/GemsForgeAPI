@@ -387,6 +387,48 @@ final class CrossTableViewTests: XCTestCase {
         }
     }
 
+    func testANewViewIsSetUpInOneSaveOrNotAtAll() async throws {
+        try await withFixture { f in
+            func create(_ queries: [SavedTableQueryRequest], expect: HTTPStatus) async throws -> WorkspaceViewResponse? {
+                let body = ViewCreateRequest(
+                    tableName: "Tasks", viewType: .table, name: "V",
+                    configuration: ViewUpdateRequest(name: "By state", viewType: .board, columns: [], queries: queries, groupByField: "state", sources: f.both)
+                )
+                guard expect == .created else {
+                    _ = try await R.send(f.app, .POST, "views", token: f.owner, body: body, expect: expect)
+                    return nil
+                }
+                return try await R.send(f.app, .POST, "views", token: f.owner, body: body, expect: expect, as: WorkspaceViewResponse.self)
+            }
+            _ = try await create([Self.root(), Self.sort("nope")], expect: .badRequest)
+            let count = try await TableView.query(on: f.app.db).count()
+            XCTAssertEqual(count, 0, "A refused view isn't left behind.")
+            let made = try await create([Self.root(), Self.sort("due")], expect: .created)!
+            XCTAssertEqual(made.view.name, "By state")
+            XCTAssertEqual(made.view.viewType, .board)
+            XCTAssertEqual(made.view.readsSharedFields, true)
+            XCTAssertEqual(made.sources.map(\.alias), ["Tasks", "Trips"])
+        }
+    }
+
+    func testATablesOwnSavesNeverTouchAViewThatReadsSharedFields() async throws {
+        try await withFixture { f in
+            let view = try await f.view()
+            try await f.save(view, sources: f.both, queries: [Self.root(), Self.sort("due")])
+            let list = try await R.send(f.app, .GET, "views?tableName=Tasks", token: f.owner, expect: .ok, as: [TableViewResponse].self)!
+            XCTAssertEqual(list.map(\.readsSharedFields), [true])
+            _ = try await R.send(f.app, .GET, "table-views/Tasks/Table", token: f.owner, expect: .notFound)
+            // The table's autosave gets a view of its own instead.
+            let own = try await R.send(f.app, .PUT, "table-views/Tasks/Table/workspace-state", token: f.owner,
+                                       body: TableViewWorkspaceStateRequest(workspaceState: "{}"), expect: .ok, as: TableViewResponse.self)!
+            XCTAssertNotEqual(own.viewID, view)
+            let kept = try await R.send(f.app, .GET, "views/\(view)", token: f.owner, expect: .ok, as: WorkspaceViewResponse.self)!
+            XCTAssertEqual(kept.queries.count, 2)
+            XCTAssertEqual(kept.sources.count, 2)
+            XCTAssertNil(kept.view.workspaceState)
+        }
+    }
+
     func testAReadOnlyAppRunsTheSameSavedViewButCannotChangeIt() async throws {
         try await withFixture { f in
             registerClientTokenRoutes(f.app)
