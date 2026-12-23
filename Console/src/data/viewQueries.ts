@@ -86,11 +86,13 @@ export function useSaveViewMutation() {
   });
 }
 
-export function useDeleteViewMutation() {
+/** `onDeleted` runs before the view leaves the list, since its own screen closes with it. */
+export function useDeleteViewMutation(onDeleted?: () => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (viewID: string) => api.deleteView(viewID),
     onSuccess: async (_result, viewID) => {
+      onDeleted?.();
       client.setQueryData<WorkspaceViewSummary[]>(workspaceQueryKeys.views, (views) =>
         views?.filter((view) => view.viewID !== viewID),
       );

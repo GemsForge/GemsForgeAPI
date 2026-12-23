@@ -310,7 +310,9 @@ describe("Saved views", () => {
       fireEvent.click(await screen.findByRole("button", { name: "View settings" }, lazyScreen));
       fireEvent.click(await screen.findByRole("button", { name: "Delete view" }, lazyScreen));
       expect(remove).not.toHaveBeenCalled();
-      fireEvent.click(await screen.findByRole("button", { name: "Delete the view" }));
+      const confirm = await screen.findByRole("button", { name: "Delete the view" });
+      expect(confirm.closest('[tabindex="-1"]')).toHaveFocus();
+      fireEvent.click(confirm);
       await waitFor(() => expect(address()).toBe("/v/V-table"));
       expect(remove).toHaveBeenCalledWith("V-board");
     },

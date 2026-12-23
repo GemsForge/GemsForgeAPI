@@ -1316,6 +1316,11 @@
   }
 
   .table-kit-more,
+  .view-settings-row > :not(.view-settings-remove) {
+    min-width: 120px;
+    flex-basis: 120px;
+  }
+
   .view-settings-remove {
     min-width: 44px;
     min-height: 44px;

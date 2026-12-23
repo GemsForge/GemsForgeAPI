@@ -1,5 +1,6 @@
-import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
+import type { TamaguiElement } from "tamagui";
 import { GSelectField, GemButton, GemTextField } from "@gemsforge/ui-tamagui";
 import type { WorkspaceTable, WorkspaceViewDetail, WorkspaceViewSummary, WorkspaceViewType } from "../../api";
 import { findRegistryTable, useTablesQuery } from "../../data/tableRegistryQueries";
@@ -172,9 +173,12 @@ function DeleteView({
   onKeep: () => void;
   onDeleted?: () => void;
 }) {
-  const remove = useDeleteViewMutation();
+  const remove = useDeleteViewMutation(onDeleted);
+  const question = useRef<HTMLDivElement>(null);
+  // The button that asked is gone, so the question takes the focus.
+  useEffect(() => question.current?.focus(), []);
   return (
-    <div className="relation-dialog-step">
+    <div ref={question} className="relation-dialog-step" tabIndex={-1}>
       <p>
         Delete the view <strong>{view.name}</strong>? Its settings go; no record is deleted.
       </p>
@@ -183,11 +187,7 @@ function DeleteView({
         <GemButton type="button" variant="outlined" tone="secondary" onClick={onKeep}>
           Keep the view
         </GemButton>
-        <GemButton
-          type="button"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate(view.viewID, { onSuccess: () => onDeleted?.() })}
-        >
+        <GemButton type="button" disabled={remove.isPending} onClick={() => remove.mutate(view.viewID)}>
           {remove.isPending ? "Deleting…" : "Delete the view"}
         </GemButton>
       </div>
@@ -249,6 +249,7 @@ function SettingsForm({
   const [problem, setProblem] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const deleteButton = useRef<TamaguiElement>(null);
   const { tables, fields } = settings;
   const isShared = tables.length > 1;
   const isSaving = save.isPending;
@@ -315,7 +316,16 @@ function SettingsForm({
   const available = registry.filter((table) => !tables.some((item) => item.tableID === table.tableID));
 
   if (isDeleting && saved)
-    return <DeleteView view={saved.view} onKeep={() => setIsDeleting(false)} onDeleted={onDeleted} />;
+    return (
+      <DeleteView
+        view={saved.view}
+        onKeep={() => {
+          setIsDeleting(false);
+          requestAnimationFrame(() => deleteButton.current?.focus());
+        }}
+        onDeleted={onDeleted}
+      />
+    );
 
   return (
     <form className="relation-dialog-step" onSubmit={submit} noValidate>
@@ -615,7 +625,13 @@ function SettingsForm({
       {save.error ? <Problem>Couldn't save the view: {save.error.message}</Problem> : null}
       <div className="wireframe-property-details-actions relation-settings-actions">
         {saved && !saved.view.isDefault ? (
-          <GemButton type="button" variant="quiet" tone="secondary" onClick={() => setIsDeleting(true)}>
+          <GemButton
+            ref={deleteButton}
+            type="button"
+            variant="quiet"
+            tone="secondary"
+            onClick={() => setIsDeleting(true)}
+          >
             Delete view
           </GemButton>
         ) : (

@@ -473,7 +473,7 @@ export function RecordList<Record>({
             />
             {record.id !== effectiveRecords[effectiveRecords.length - 1]?.id && (
               <Separator
-                role="presentation"
+                aria-hidden
                 className="table-kit-list-separator"
                 vertical={false}
                 borderColor="$gemLine"
