@@ -404,8 +404,8 @@ struct NotionImportWriter: Sendable {
             switch key {
             case "start": normalizedKey = "startdate"
             case "end": normalizedKey = "enddate"
-            case "createdtime": normalizedKey = "createdat"
-            case "lasteditedtime": normalizedKey = "updatedat"
+            case "createdtime" where columns[key] == nil: normalizedKey = "createdat"
+            case "lasteditedtime" where columns[key] == nil: normalizedKey = "updatedat"
             default: normalizedKey = key
             }
             guard let column = columns[normalizedKey], !schema.columns.first(where: { $0.name == column })!.primaryKey,
@@ -664,7 +664,7 @@ struct NotionImportWriter: Sendable {
         return unmapped
     }
 
-    private func installPropertyMetadata(_ snapshot: NotionImportSnapshot, targets: [String: String]) async throws -> [String] {
+    func installPropertyMetadata(_ snapshot: NotionImportSnapshot, targets: [String: String]) async throws -> [String] {
         var unmapped: [String] = []
         let tablesBySourceID = Dictionary(uniqueKeysWithValues: snapshot.dataSources.compactMap { value -> (String, String)? in
             guard let object = value.objectValue,
@@ -697,9 +697,10 @@ struct NotionImportWriter: Sendable {
                         ?? []
                     let service = TableColumnDefinitionService(database: database, hubID: hubID)
                     let existing = try await service.definition(tableName: tableName, columnName: column.name)
-                    // A different option type means the owner changed it since the last import.
-                    if let existing, let type = TableColumnPropertyType(rawValue: existing.propertyType),
-                       type.usesOptions, type != columnType { continue }
+                    // A different type means the owner changed it since the last import. A built-in table's
+                    // text columns got theirs from the backfill, so there only an option type counts.
+                    if let existing, let type = TableColumnPropertyType(rawValue: existing.propertyType), type != columnType,
+                       type.usesOptions || !HubOwnedCustomTablePolicy.migrationOwnedTables.contains(tableName) { continue }
                     let colors = Dictionary((try? existing?.options())?.map { ($0.value, $0.color) } ?? [], uniquingKeysWith: { first, _ in first })
                     let request = TableColumnDefinitionRequest(
                         propertyType: columnType,
@@ -980,8 +981,13 @@ struct NotionImportWriter: Sendable {
     private static func splitDate(
         _ name: String, property: NotionJSONValue, properties: [String: NotionJSONValue], columns: [String: String]
     ) -> [String: ImportScalar]? {
-        guard let split = splitDateNames(properties, names: normalizedPropertyNames(properties))[name],
+        let names = normalizedPropertyNames(properties)
+        let splits = splitDateNames(properties, names: names)
+        guard let split = splits[name],
               let start = columns[normalized(split.start)], let end = columns[normalized(split.end)] else { return nil }
+        // An earlier import of "Trip", "Trip Start" and "Trip End" has those names as single columns.
+        if columns[normalized(names[name] ?? name)] != nil,
+           !splits.values.allSatisfy({ columns[normalized($0.start)] != nil && columns[normalized($0.end)] != nil }) { return nil }
         let date = property.objectValue?["date"]?.objectValue
         return [
             start: (date?["start"]?.stringValue).map(ImportScalar.text) ?? .null,

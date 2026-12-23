@@ -62,9 +62,17 @@ struct BackfillTableColumnDefinitions: AsyncMigration {
 
         let tables = try await LiveSchemaService(database: database).inspect().tables
             .filter(HubOwnedCustomTablePolicy.isEligible)
-        for hubID in try await Hub.query(on: database).all(\.$id) {
+        let hubIDs = try await Hub.query(on: database).all(\.$id)
+        for hubID in hubIDs {
             let service = TableColumnDefinitionBackfillService(database: database, hubID: hubID)
-            for table in tables { try await service.apply(to: table) }
+            for table in tables {
+                // Rows for a hub that doesn't use another hub's own table would block deleting it.
+                if hubIDs.count > 1, !HubOwnedCustomTablePolicy.migrationOwnedTables.contains(table.name),
+                   try await !service.usesTable(table.name) { continue }
+                for conflict in try await service.apply(to: table) {
+                    database.logger.warning("Property type backfill of \(table.name): \(conflict)")
+                }
+            }
             // Fills TableID on the new rows.
             try await WorkspaceTableRegistry(hubID: hubID).sync(on: database)
         }

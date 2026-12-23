@@ -40,15 +40,30 @@ struct TableColumnDefinitionBackfillService: Sendable {
         guard let table = try await liveTable(tableName) else {
             return .init(items: [], conflicts: ["Table \(tableName) is not present in the live schema."])
         }
-        try await apply(to: table)
-        return try await plan(for: table, on: database).response
+        let conflicts = try await apply(to: table)
+        return .init(items: try await plan(for: table, on: database).response.items, conflicts: conflicts)
     }
 
-    func apply(to table: LiveSchemaTableResponse) async throws {
+    /// Whether this hub has a record, view or definition for the table.
+    func usesTable(_ tableName: String) async throws -> Bool {
+        guard let sql = database as? SQLDatabase else { return false }
+        if try await sql.raw("SELECT 1 FROM \(ident: tableName) WHERE \(ident: "HubID") = \(bind: hubID) LIMIT 1").first() != nil { return true }
+        for metadata in [TableView.schema, TableColumnDefinition.schema, TablePropertyDefinition.schema] {
+            let row = try await sql.raw("SELECT 1 FROM \(ident: metadata) WHERE \(ident: "HubID") = \(bind: hubID) AND \(ident: "TableName") = \(bind: tableName) LIMIT 1").first()
+            if row != nil { return true }
+        }
+        return false
+    }
+
+    /// Returns what it had to skip, by column. The messages never hold a stored value.
+    @discardableResult
+    func apply(to table: LiveSchemaTableResponse) async throws -> [String] {
         try await database.transaction { transaction in
             try await moveAliasRows(to: table.name, on: transaction)
             try await PropertyDefinitionLinks(hubID: hubID).sync(tableName: table.name, overwriting: false, on: transaction)
-            for change in try await plan(for: table, on: transaction).changes { try await change.save(on: transaction) }
+            let plan = try await plan(for: table, on: transaction)
+            for change in plan.changes { try await change.save(on: transaction) }
+            return plan.response.conflicts
         }
     }
 
@@ -109,9 +124,11 @@ struct TableColumnDefinitionBackfillService: Sendable {
                 if ColumnTypeInference.canStore(picked.type, in: column) || (picked.type == .select && !column.hasTextAffinity) {
                     result = picked
                     if picked.type.usesOptions {
-                        options = try await self.options(
+                        let found = try await self.options(
                             for: column, in: table.name, type: picked.type, saved: saved.options[column.name] ?? [], on: database
                         )
+                        options = found.options
+                        if let conflict = found.conflict { saved.conflicts.append(conflict) }
                     }
                 } else {
                     saved.conflicts.append("\(column.name) stores \(column.dataType) values, so its saved \(picked.type.rawValue) type was skipped.")
@@ -207,23 +224,38 @@ struct TableColumnDefinitionBackfillService: Sendable {
         return saved
     }
 
-    /// The options saved in views, then every value the column holds, so no stored value stops being valid.
-    /// A value that can't be an option (too long, or the same as another apart from case) is left out.
+    /// The options saved in views, then every value the column holds. A value that can't be an option (too
+    /// long, or the same as another apart from case) is left out and reported; its record can still keep it.
+    /// A column that holds account numbers or secrets gets none, so they aren't copied into its definition.
     private func options(
         for column: LiveSchemaColumnResponse, in tableName: String, type: TableColumnPropertyType, saved: [String], on database: any Database
-    ) async throws -> [TableColumnOption] {
+    ) async throws -> (options: [TableColumnOption], conflict: String?) {
+        guard BackupCSVRedaction.rule(for: column.name) == .keep else {
+            return ([], "\(column.name) holds protected values, so they weren't copied into options.")
+        }
         var values = saved
         if let sql = database as? SQLDatabase {
-            let rows = try await sql.raw("SELECT DISTINCT CAST(\(ident: column.name) AS TEXT) AS \(ident: "value") FROM \(ident: tableName) WHERE \(ident: "HubID") = \(bind: hubID)").all()
+            let rows = try await sql.raw("SELECT DISTINCT CAST(\(ident: column.name) AS TEXT) AS \(ident: "value"), typeof(\(ident: column.name)) = 'real' AS \(ident: "isReal"), CAST(\(ident: column.name) AS REAL) AS \(ident: "number") FROM \(ident: tableName) WHERE \(ident: "HubID") = \(bind: hubID)").all()
             for row in rows {
-                guard let raw = try row.decode(column: "value", as: String?.self) else { continue }
+                guard var raw = try row.decode(column: "value", as: String?.self) else { continue }
+                // A record write sends 4, where SQLite's own text for a REAL column is 4.0.
+                if try row.decode(column: "isReal", as: Bool.self) {
+                    raw = try SchemaPageService.stringValue(.number(row.decode(column: "number", as: Double.self)))
+                }
                 values.append(contentsOf: type == .multiSelect ? MultiSelectValueCodec.decode(raw) : [raw])
             }
         }
         var options: [TableColumnOption] = []
+        var known = Set<String>()
+        var skipped = 0
         for value in values {
-            if let valid = try? TableColumnDefinitionService.validateOptions(options + [TableColumnOption(value: value, color: nil)]) { options = valid }
+            let key = value.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
+            guard !key.isEmpty, !known.contains(key) else { continue }
+            if let valid = try? TableColumnDefinitionService.validateOptions(options + [TableColumnOption(value: value, color: nil)]) {
+                options = valid
+                known.insert(key)
+            } else { skipped += 1 }
         }
-        return options
+        return (options, skipped == 0 ? nil : "\(skipped) of \(column.name)'s values can't be options. Records that hold them keep them.")
     }
 }

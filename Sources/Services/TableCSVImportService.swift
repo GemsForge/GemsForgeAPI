@@ -241,12 +241,17 @@ actor TableCSVImportApprovals {
                 guard let sql = transaction as? SQLDatabase else {
                     throw TableCSVImportError.unavailableDatabase
                 }
+                // Created time and Last edited time columns that the file doesn't fill (#564).
+                let times = try await SchemaPageService(database: transaction, hubID: hubID)
+                    .timestampValues(tableName: approval.table, columns: current.table.columns.map(\.name), creating: true, on: transaction)
+                    .filter { !approval.columns.contains($0.key) }
                 for row in approval.rows {
                     var values = row
+                    for case (let name, .string(let time)) in times { values[name] = time }
                     let generatedTextPrimaryKey = Self.serverGeneratedPrimaryKey(in: current.table.columns)
                         .flatMap { $0.dataType.uppercased().trimmingCharacters(in: .whitespacesAndNewlines) == "INTEGER" ? nil : $0.name }
                     if let generatedTextPrimaryKey { values[generatedTextPrimaryKey] = UUID().uuidString }
-                    let columns = approval.columns + (generatedTextPrimaryKey.map { [$0] } ?? [])
+                    let columns = approval.columns + times.keys.sorted() + (generatedTextPrimaryKey.map { [$0] } ?? [])
                     var query = SQLQueryString("INSERT INTO \(ident: approval.table) (")
                     for (index, column) in columns.enumerated() {
                         if index > 0 { query.appendInterpolation(unsafeRaw: ", ") }

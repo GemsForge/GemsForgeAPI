@@ -1,14 +1,16 @@
-import type { ReactNode, Ref } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { GSelectField, GemButton, GemCaption, GemTextField } from "@gemsforge/ui-tamagui";
 import { SizableText, Theme } from "tamagui";
 import { PropertyIcon, PropertyIconPicker } from "./PropertyIconPicker";
 import {
   canSavePropertyType,
+  formatSelectOptions,
   isIdentityProperty,
   isSelectType,
   keepDialogTabFocus,
   parseSelectOptions,
+  SELECT_OPTIONS_LABEL,
 } from "./WireframePropertyEditor";
 import type { RecordStorageType } from "../../table-kit/recordContracts";
 import { isWireframePropertyTypeAvailable, WIREFRAME_PROPERTY_TYPES } from "./propertyMetadata";
@@ -45,6 +47,11 @@ export function WireframePropertySettingsDialog({
   saveError?: string;
   children?: ReactNode;
 }) {
+  const savedOptionText = formatSelectOptions(property.selectOptions ?? []);
+  const [typedOptionText, setTypedOptionText] = useState(savedOptionText);
+  // Keep what was typed, such as a trailing comma, for as long as it means the same options.
+  const optionText =
+    formatSelectOptions(parseSelectOptions(typedOptionText)) === savedOptionText ? typedOptionText : savedOptionText;
   return createPortal(
     <Theme name="light">
       <div
@@ -124,11 +131,12 @@ export function WireframePropertySettingsDialog({
           {isSelectType(property.type) ? (
             <>
               <GemTextField
-                label="Select options (comma-separated; semicolons are reserved)"
-                value={(property.selectOptions ?? []).join(", ")}
-                onChange={(event) =>
-                  onChange({ ...property, selectOptions: parseSelectOptions(event.currentTarget.value) })
-                }
+                label={SELECT_OPTIONS_LABEL}
+                value={optionText}
+                onChange={(event) => {
+                  setTypedOptionText(event.currentTarget.value);
+                  onChange({ ...property, selectOptions: parseSelectOptions(event.currentTarget.value) });
+                }}
               />
               {!property.selectOptions?.length && property.type === property.savedType ? null : !property.selectOptions
                   ?.length ? (
@@ -180,14 +188,7 @@ export function WireframePropertySettingsDialog({
             <GemButton
               type="button"
               aria-label="Save property settings"
-              disabled={
-                !canSavePropertyType(
-                  property.type,
-                  property.kind,
-                  (property.selectOptions ?? []).join(","),
-                  property.savedType,
-                )
-              }
+              disabled={!canSavePropertyType(property.type, property.kind, optionText, property.savedType)}
               onClick={onSave}
             >
               Save

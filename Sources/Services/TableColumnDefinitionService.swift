@@ -93,7 +93,7 @@ struct TableColumnDefinitionService: Sendable {
                 )
             }
             model.displayFormat = requested.format?.rawValue
-            model.propertyDefinitionID = requested.type == .relation ? link?.id : nil
+            model.propertyDefinitionID = link?.id
             if let displayName { model.displayName = displayName.isEmpty ? nil : displayName }
             if let icon { model.icon = icon.isEmpty ? nil : icon }
             if [.date, .createdTime, .lastEditedTime].contains(requested.type) {
@@ -152,7 +152,10 @@ struct TableColumnDefinitionService: Sendable {
         tableName: String,
         relation: TablePropertyDefinition?
     ) async throws {
+        let current = try await definition(tableName: tableName, columnName: column.name)
         if relation != nil || type == .relation || type == .rollup {
+            // A column that had options before its relation was saved keeps them until its type changes.
+            if relation != nil, current?.propertyType == type.rawValue { return }
             guard relation != nil else {
                 throw TableColumnDefinitionError.invalidColumn("\"\(column.name)\" has no saved relation or lookup, so it can't be a \(type.rawValue) property.")
             }
@@ -161,7 +164,6 @@ struct TableColumnDefinitionService: Sendable {
             }
             return
         }
-        let current = try await definition(tableName: tableName, columnName: column.name)
         if type == .title, current?.propertyType != type.rawValue {
             let title = try await TableColumnDefinition.query(on: database)
                 .filter(\.$hubID == hubID).filter(\.$tableName == tableName)

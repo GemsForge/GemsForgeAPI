@@ -122,8 +122,9 @@ export function WireframePropertyEditor({
   const [type, setType] = useState(metadata.type);
   const [icon, setIcon] = useState(metadata.iconName);
   const savedSelectOptions = useContext(WireframePropertySelectOptionsContext);
-  const savedOptionText =
-    (selectOptions ?? (propertyID ? savedSelectOptions[propertyID] : undefined))?.join(", ") ?? "";
+  const savedOptionText = formatSelectOptions(
+    selectOptions ?? (propertyID ? savedSelectOptions[propertyID] : undefined) ?? [],
+  );
   const [optionText, setOptionText] = useState(savedOptionText);
   const saveProperty = useContext(WireframePropertyIconContext);
   const [saving, setSaving] = useState(false);
@@ -266,7 +267,7 @@ export function WireframePropertyEditor({
                   {isSelectType(type) ? (
                     <>
                       <GemTextField
-                        label="Select options (comma-separated; semicolons are reserved)"
+                        label={SELECT_OPTIONS_LABEL}
                         value={optionText}
                         onChange={(event) => setOptionText(event.currentTarget.value)}
                         error={
@@ -318,15 +319,19 @@ export function isSelectType(type: string): boolean {
   return ["Select", "Status", "Multi-select", "Tags"].includes(type);
 }
 
+export const SELECT_OPTIONS_LABEL = "Select options (comma-separated; semicolons are reserved)";
+
+/** Options as one line of text. One that holds a comma, or starts with a quote, is quoted as in a CSV file. */
+export function formatSelectOptions(options: readonly string[]): string {
+  return options.map((option) => (/^"|,/.test(option) ? `"${option.replaceAll('"', '""')}"` : option)).join(", ");
+}
+
+/** Reads text written by `formatSelectOptions` or typed by hand. */
 export function parseSelectOptions(value: string): string[] {
-  return [
-    ...new Set(
-      value
-        .split(",")
-        .map((option) => option.trim())
-        .filter(Boolean),
-    ),
-  ];
+  const options = [...value.matchAll(/\s*(?:"((?:[^"]|"")*)"\s*(?=,|$)|([^,]*))(?:,|$)/g)].map(([, quoted, plain]) =>
+    (quoted?.replaceAll('""', '"') ?? plain ?? "").trim(),
+  );
+  return [...new Set(options.filter(Boolean))];
 }
 
 /** The record's own ID, which can't be renamed. */

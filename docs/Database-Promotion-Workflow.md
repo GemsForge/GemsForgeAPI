@@ -189,7 +189,17 @@ tables. No record, column name or saved view changes.
 
 **Order:** only a build that includes #564 knows these migrations. Start it on the
 environment's database, then open **Repository migrations** and run **Confirm backup and
-migrate**. Until that finishes, property settings can't load in the new build.
+migrate**, before any other use. Until that finishes, records still save and views still
+load, but property types, names and icons can't be read or changed.
+
+**Check first:** if a view shows a column as Multi-select, the migration gives it options,
+and server-side sorting or grouping by it is then refused. List saved ones:
+
+```sql
+SELECT DISTINCT v."TableName", q."NodeType", q."ColumnName"
+FROM "ViewQueryConfigurations" q JOIN "TableViews" v ON v."ViewID" = q."ViewID"
+WHERE q."NodeType" IN ('Sort', 'RecordGroup');
+```
 
 **Example:** in a rehearsal on a copy of a 14-table database, the migration added 160
 rows, and running it again changed nothing.

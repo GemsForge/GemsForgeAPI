@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createLiveSchemaProperties, type RecordPropertyDefinition } from "../../table-kit";
 import type { TableColumnDefinition } from "../../types";
 import cases from "./property-type-inference.json";
@@ -130,6 +130,10 @@ describe("stored property types", () => {
     expect(property.getValue({ CreatedAt: "2026-12-01T10:30:00" }).display).toMatch(/Dec 1, 2026, 10:30/);
     expect(formatRecordTime("2026-12-01T10:30:00", "iso", false)).toBe("2026-12-01");
     expect(formatRecordTime("not a date", "iso")).toBe("not a date");
+    // West of UTC, midnight UTC is the day before.
+    vi.stubEnv("TZ", "America/New_York");
+    expect(formatRecordTime("2026-05-01", "iso")).toBe("2026-05-01");
+    vi.unstubAllEnvs();
   });
 
   it("finds columns behind the built-in pages' own property names", () => {

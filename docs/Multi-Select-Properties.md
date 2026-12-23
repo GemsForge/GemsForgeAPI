@@ -49,8 +49,9 @@ Select, MultiSelect, Status, Files, CreatedTime, LastEditedTime, Relation and Ro
 
 **Rules:** a type the column's storage can't hold is refused, for example Select on an
 integer column. A Select, MultiSelect or Status column with no options accepts any
-value. Created and last edited times are set by the API and can't be edited. A table
-has at most one Title. Relation and Rollup are set by saving the relation or lookup.
+value, and a MultiSelect one is sorted, grouped and filtered as text. Created and last
+edited times are set by the API, and the Console shows them read-only. A table has at
+most one Title. Relation and Rollup are set by saving the relation or lookup.
 
 **Example:** `PUT /table-column-definitions/Trips/Contact` with
 `{"propertyType": "Phone", "options": [], "displayName": "Phone"}` shows a call link
@@ -65,6 +66,15 @@ silently converted or used to overwrite saved definitions.
 
 **Migration (#564):** `BackfillTableColumnDefinitions` runs the backfill below for every
 table of every hub. A type or icon picked in a view is used, the newest view first.
+With several hubs, a hub gets rows for a custom table only if it uses that table.
+
+**Values that can't be options:** the backfill leaves out a value over 100 characters, or
+one that differs from another only by case, and reports the column. A record that holds
+such a value can still be saved with it. Columns for account numbers or secrets get no
+options, so those values aren't copied.
+
+**Example:** `Foo, Inc.` and `foo, inc.` become one option, and both records stay valid.
+In the Console's option list, an option with a comma is quoted: `"Foo, Inc.", Bar`.
 
 An authenticated operator can review a table's legacy metadata with
 `GET /table-column-definitions/:tableName/backfill/preview`. The response lists

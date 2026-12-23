@@ -236,6 +236,144 @@ final class PropertyTypeTests: XCTestCase {
         }
     }
 
+    // MARK: - After the backfill
+
+    /// `Tags` is inferred as MultiSelect. Without options it must query as the text column it was.
+    func testATagsColumnStillSortsGroupsAndFiltersAfterTheBackfill() async throws {
+        try await Self.withHub { app, sql in
+            try await sql.raw(#"ALTER TABLE "Gear" ADD COLUMN "Tags" TEXT"#).run()
+            try await sql.raw(#"INSERT INTO "Gear" ("ID", "HubID", "Title", "Tags") VALUES ('g1', 'hub-a', 'Tent', 'blue;red'), ('g2', 'hub-a', 'Stove', 'amber')"#).run()
+            try await BackfillTableColumnDefinitions().prepare(on: app.db)
+            let rows = try await Self.definitions("Gear", on: app.db)
+            XCTAssertEqual(rows["Tags"]?.propertyType, .multiSelect)
+            let sorted = try await Self.query([Self.node("sort", .sort, "Tags", direction: .ascending)], on: app.db)
+            XCTAssertEqual(sorted, ["g2", "g1"])
+            let grouped = try await Self.query([Self.node("group", .recordGroup, "Tags")], on: app.db)
+            XCTAssertEqual(Set(grouped), ["g1", "g2"])
+            let found = try await Self.query([Self.node("filter", .condition, "Tags", contains: "red")], on: app.db)
+            XCTAssertEqual(found, ["g1"])
+        }
+    }
+
+    func testFiltersAndSortsKeepWorkingAfterARename() async throws {
+        try await Self.withHub { app, sql in
+            try await sql.raw(#"INSERT INTO "Gear" ("ID", "HubID", "Title", "Notes") VALUES ('g1', 'hub-a', 'Tent', 'b'), ('g2', 'hub-a', 'Stove', 'a')"#).run()
+            _ = try await TableColumnDefinitionService(database: app.db, hubID: "hub-a")
+                .save(tableName: "Gear", columnName: "Notes", input: .init(propertyType: .text, options: [], displayName: "Remarks"))
+            let sorted = try await Self.query([Self.node("sort", .sort, "Notes", direction: .ascending)], on: app.db)
+            XCTAssertEqual(sorted, ["g2", "g1"])
+            let found = try await Self.query([Self.node("filter", .condition, "Notes", contains: "b")], on: app.db)
+            XCTAssertEqual(found, ["g1"])
+        }
+    }
+
+    func testBackfillGivesAHubNoRowsForAnotherHubsOwnTable() async throws {
+        try await Self.withHub { app, sql in
+            func otherRows(_ table: String) async throws -> Int {
+                try await TableColumnDefinitionService(database: app.db, hubID: "hub-b").definitions(tableName: table).count
+            }
+            try await BackfillTableColumnDefinitions().prepare(on: app.db)
+            let gear = try await otherRows("Gear"), transactions = try await otherRows("Transactions")
+            XCTAssertEqual(gear, 0)
+            XCTAssertGreaterThan(transactions, 0)
+            let preview = try await TableDropWorkflowService(backupConfiguration: nil).preview(tableName: "Gear", hubID: "hub-a", using: app.db)
+            XCTAssertEqual(preview.blockingReferences.map(\.kind), [])
+            // A hub with a record in the table does get its rows.
+            try await sql.raw(#"INSERT INTO "Gear" ("ID", "HubID", "Title") VALUES ('b1', 'hub-b', 'Rope')"#).run()
+            try await BackfillTableColumnDefinitions().prepare(on: app.db)
+            let used = try await otherRows("Gear")
+            XCTAssertGreaterThan(used, 0)
+        }
+    }
+
+    func testValuesARecordAlreadyHoldsStayValidForOptionsMadeFromThem() async throws {
+        try await Self.withHub { app, sql in
+            try await sql.raw(#"INSERT INTO "Gear" ("ID", "HubID", "Title", "Price", "Notes") VALUES ('g1', 'hub-a', 'Tent', 4, 'Foo, Inc.'), ('g2', 'hub-a', 'Stove', 5.5, 'foo, inc.')"#).run()
+            try await Self.view("Board", at: "2026-01-01", #"{"propertyTypes":{"price":"Select","notes":"Select"}}"#, on: app.db, sql: sql)
+            let result = try await TableColumnDefinitionBackfillService(database: app.db, hubID: "hub-a").apply(tableName: "Gear")
+            XCTAssertEqual(result.conflicts.count, 1)
+            XCTAssertFalse(result.conflicts.joined().localizedCaseInsensitiveContains("foo"), "A conflict never quotes a stored value.")
+            let rows = try await Self.definitions("Gear", on: app.db)
+            XCTAssertEqual(Set(rows["Price"]?.options.map(\.value) ?? []), ["4", "5.5"])
+            XCTAssertEqual(rows["Notes"]?.options.count, 1)
+            let pages = SchemaPageService(database: app.db, hubID: "hub-a")
+            for (id, note) in [("g1", "Foo, Inc."), ("g2", "foo, inc.")] {
+                try await pages.updateRecord(tableName: "Gear", recordID: id, values: ["Price": .number(4), "Notes": .string(note)])
+            }
+            do {
+                try await pages.updateRecord(tableName: "Gear", recordID: "g1", values: ["Notes": .string("Something else")])
+                XCTFail("An unknown option was accepted.")
+            } catch is SchemaPageError {}
+        }
+    }
+
+    func testBackfillDoesNotCopyProtectedValuesIntoOptions() async throws {
+        try await Self.withHub { app, sql in
+            try await sql.raw(#"ALTER TABLE "Gear" ADD COLUMN "AccountNumber" TEXT"#).run()
+            try await sql.raw(#"INSERT INTO "Gear" ("ID", "HubID", "AccountNumber") VALUES ('g1', 'hub-a', '000-SAMPLE-1')"#).run()
+            try await Self.view("Board", at: "2026-01-01", #"{"propertyTypes":{"accountNumber":"Select"}}"#, on: app.db, sql: sql)
+            let result = try await TableColumnDefinitionBackfillService(database: app.db, hubID: "hub-a").apply(tableName: "Gear")
+            XCTAssertEqual(result.conflicts.count, 1)
+            let rows = try await Self.definitions("Gear", on: app.db)
+            XCTAssertEqual(rows["AccountNumber"]?.options, [])
+        }
+    }
+
+    func testAnOptionColumnWithARelationCanStillBeRenamed() async throws {
+        try await Self.withHub { app, _ in
+            let service = TableColumnDefinitionService(database: app.db, hubID: "hub-a")
+            let options = [TableColumnOption(value: "m1", color: .blue)]
+            _ = try await service.save(tableName: "Gear", columnName: "MakerID", input: .init(propertyType: .select, options: options))
+            try await TablePropertyDefinition(hubID: "hub-a", tableName: "Gear", definition: TablePropertyDefinitionRequest(
+                id: "rel-1", name: "Maker", kind: .relation, sourceColumnName: "MakerID", targetTableName: "Makers",
+                targetKeyColumnName: "ID", targetDisplayColumnName: "Title"
+            ), id: "rel-1", sortOrder: 0).create(on: app.db)
+            try await BackfillTableColumnDefinitions().prepare(on: app.db)
+            let saved = try await service.save(tableName: "Gear", columnName: "MakerID", input: .init(propertyType: .select, options: options, displayName: "Brand"))
+            XCTAssertEqual(saved.definition.displayName, "Brand")
+            XCTAssertEqual(saved.definition.options, options)
+            XCTAssertEqual(saved.definition.propertyDefinitionID, "rel-1")
+        }
+    }
+
+    /// The new build runs before the migration does; records must still save and views still load (#564).
+    func testRecordsAndQueriesWorkOnATableTheMigrationHasNotWidened() async throws {
+        try await Self.withHub { app, sql in
+            _ = try await TableColumnDefinitionService(database: app.db, hubID: "hub-a").save(
+                tableName: "Gear", columnName: "Stage", input: .init(propertyType: .select, options: [TableColumnOption(value: "New", color: nil)])
+            )
+            for column in ["DisplayName", "Icon", "DateFormat", "IncludesTime"] {
+                try await sql.raw(#"ALTER TABLE "TableColumnDefinitions" RENAME COLUMN \#(ident: column) TO \#(ident: "Hidden" + column)"#).run()
+            }
+            let pages = SchemaPageService(database: app.db, hubID: "hub-a")
+            let id = try await pages.createRecord(tableName: "Gear", values: ["Title": .string("Tent"), "Stage": .string("New")]).recordID
+            try await pages.updateRecord(tableName: "Gear", recordID: id, values: ["Title": .string("Big tent")])
+            let found = try await Self.query([Self.node("filter", .condition, "Title", contains: "Big")], on: app.db)
+            XCTAssertEqual(found, [id])
+            do {
+                try await pages.updateRecord(tableName: "Gear", recordID: id, values: ["Stage": .string("Unknown")])
+                XCTFail("Options are still checked.")
+            } catch is SchemaPageError {}
+        }
+    }
+
+    func testCSVImportFillsCreatedAndLastEditedTimes() async throws {
+        try await Self.withHub { app, sql in
+            let service = TableColumnDefinitionService(database: app.db, hubID: "hub-a")
+            _ = try await service.save(tableName: "Gear", columnName: "Notes", input: .init(propertyType: .createdTime, options: []))
+            _ = try await service.save(tableName: "Gear", columnName: "Link", input: .init(propertyType: .lastEditedTime, options: []))
+            let approvals = TableCSVImportApprovals()
+            let preview = try await approvals.preview(
+                TableCSVImportPreviewRequest(table: "Gear", csv: "Title,Notes\nTent,2025-01-01", mapping: ["Title": "Title", "Notes": "Notes"]),
+                database: app.db, hubID: "hub-a"
+            )
+            _ = try await approvals.commit(token: try XCTUnwrap(preview.confirmationToken), database: app.db, hubID: "hub-a")
+            let row = try await sql.raw(#"SELECT "Notes", "Link" FROM "Gear" WHERE "Title" = 'Tent'"#).first()
+            XCTAssertEqual(try row?.decode(column: "Notes", as: String.self), "2025-01-01")
+            XCTAssertNotNil(try row?.decode(column: "Link", as: String?.self))
+        }
+    }
+
     // MARK: - Notion import
 
     private static var notionProperties: [String: NotionJSONValue] {
@@ -300,7 +438,71 @@ final class PropertyTypeTests: XCTestCase {
         XCTAssertEqual(NotionImportWriter.mappedValues(page, schema: table)["Trip"], .text("2026-05-01/2026-05-09"))
     }
 
+    func testReimportKeepsATypeTheOwnerChanged() async throws {
+        try await Self.withHub { app, _ in
+            let service = TableColumnDefinitionService(database: app.db, hubID: "hub-a")
+            _ = try await service.save(tableName: "Gear", columnName: "Notes", input: .init(propertyType: .text, options: []))
+            _ = try await service.save(tableName: "Gear", columnName: "Stage", input: .init(propertyType: .select, options: [TableColumnOption(value: "New", color: .blue)]))
+            func select(_ names: [String]) -> NotionJSONValue {
+                .object(["type": .string("select"), "select": .object(["options": .array(names.map { .object(["name": .string($0)]) })])])
+            }
+            let source: NotionJSONValue = .object([
+                "id": .string("source"), "title": .array([.object(["plain_text": .string("Gear")])]),
+                "properties": .object(["Notes": select(["a"]), "Stage": select(["New", "Used"])]),
+            ])
+            let writer = NotionImportWriter(
+                api: try NotionAPIClient(client: app.client, token: "test-token"), database: app.db, hubID: "hub-a",
+                backup: .init(backupFileName: "test", backupSizeBytes: 0, status: "test"), backupConfiguration: nil
+            )
+            _ = try await writer.installPropertyMetadata(.init(pages: [], dataSources: [source], rowsByDataSourceID: [:]), targets: ["source": "Gear"])
+            let rows = try await Self.definitions("Gear", on: app.db)
+            XCTAssertEqual(rows["Notes"]?.propertyType, .text)
+            XCTAssertEqual(rows["Stage"]?.options, [TableColumnOption(value: "New", color: .blue), TableColumnOption(value: "Used", color: nil)])
+        }
+    }
+
+    func testReimportLeavesSeparateStartAndEndColumnsOfAnEarlierImportAlone() {
+        func table(_ columns: [String]) -> LiveSchemaTableResponse {
+            LiveSchemaTableResponse(name: "OldTrips", columns: (["ID", "HubID", "Title"] + columns).map {
+                LiveSchemaColumnResponse(name: $0, dataType: "TEXT", nullable: true, primaryKey: $0 == "ID", defaultValue: nil)
+            }, foreignKeys: [], indexes: [])
+        }
+        func date(_ start: String) -> NotionJSONValue { .object(["type": .string("date"), "date": .object(["start": .string(start)])]) }
+        let dates: [String: NotionJSONValue] = [
+            "Trip": date("2026-05-01"), "Trip Start": date("2026-06-01"), "Trip End": date("2026-07-01"),
+            "Created time": .object(["type": .string("url"), "url": .string("https://example.com")]),
+        ]
+        let page: [String: NotionJSONValue] = ["created_time": .string("2026-01-02T03:04:00.000Z"), "properties": .object(dates)]
+        let values = NotionImportWriter.mappedValues(page, schema: table(["Trip", "TripStart", "TripEnd", "CreatedTime", "CreatedAt"]))
+        XCTAssertEqual(values["Trip"], .text("2026-05-01"))
+        XCTAssertEqual(values["TripStart"], .text("2026-06-01"))
+        XCTAssertEqual(values["TripEnd"], .text("2026-07-01"))
+        XCTAssertEqual(values["CreatedTime"], .text("https://example.com"))
+        XCTAssertEqual(values["CreatedAt"], .text("2026-01-02T03:04:00.000Z"))
+    }
+
     // MARK: - Helpers
+
+    private static func node(
+        _ id: String, _ type: ViewQueryNodeType, _ column: String, direction: ViewQuerySortDirection? = nil, contains text: String? = nil
+    ) -> SchemaPageQueryNode {
+        SchemaPageQueryNode(
+            id: id, parentQueryID: type == .condition ? "root" : nil, nodeType: type, columnName: column,
+            comparisonOperator: text == nil ? nil : .contains, valueType: text == nil ? nil : .text, value: text,
+            booleanOperator: nil, direction: direction, sortOrder: 0
+        )
+    }
+
+    /// The IDs of hub-a's matching Gear records, in order.
+    private static func query(_ nodes: [SchemaPageQueryNode], on database: any Database) async throws -> [String] {
+        let root = SchemaPageQueryNode(
+            id: "root", parentQueryID: nil, nodeType: .group, columnName: nil, comparisonOperator: nil, valueType: nil, value: nil,
+            booleanOperator: .and, direction: nil, sortOrder: 0
+        )
+        return try await ViewQueryExecutor(database: database, hubID: "hub-a").execute(
+            tableName: "Gear", request: SchemaPageQueryRequest(viewID: nil, nodes: [root] + nodes, search: nil, limit: 50, offset: 0)
+        ).records.compactMap { $0.row["ID"] ?? nil }
+    }
 
     private static func withHub(_ body: @escaping @Sendable (Application, any SQLDatabase) async throws -> Void) async throws {
         try await W.withProfileDatabase { app, sql in
