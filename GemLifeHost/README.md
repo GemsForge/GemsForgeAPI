@@ -58,6 +58,26 @@ revalidated. The app's own files load without a session, because the sign-in pag
 is one of them; every API route still needs one. Missing assets return 404;
 missing bundles return an actionable 503. Traversal/symlink escapes outside the
 bundle are rejected. Never point the assets setting at a personal-data folder.
+
+### Your own Gem
+
+**Setting:** `GEM_LIFE_AVATAR_DIRECTORY` names a local folder with your avatar. Its
+files replace the placeholder's under `gem-life/avatar/`, in the packaged app and
+in the dev Console. Leave it empty to keep the placeholder.
+
+**In the folder:** `avatar.json` (see `schemas/gem-life/avatar.schema.json`), one
+`.glb` and one still image per outfit, with no subfolders. Paths inside
+`avatar.json` keep the `gem-life/avatar/` prefix.
+
+**Example:** `GEM_LIFE_AVATAR_DIRECTORY=/Users/sample/GemLife/avatar` in `.env`, then
+relaunch. New files show on the next reload, with no rebuild.
+
+**Keep it private:** put the folder outside this repository, and keep nothing else
+in it. Like the app's own files, the avatar loads without a session, so anyone who
+can reach the API can fetch it. The API listens on this Mac only by default.
+
+### Content policy
+
 Content policy allows only same-origin scripts/connections, scoped previews and `blob:` reads,
 which the 3D viewer needs for textures packed inside a GLB.
 Rebuild to change the bundle; do not overwrite shipped hashed files in place.

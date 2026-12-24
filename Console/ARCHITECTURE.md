@@ -111,7 +111,10 @@ Paths in the manifest are relative to the app's base path. To add an outfit, put
 its GLB and still in the folder and add an entry, with no code change. The
 still shows while loading, without WebGL and on load errors. Auto-spin follows
 the manifest and is always off under reduced motion. Rooms stay rendered images
-(owner decision, 16 Dec 2026). The shipped files are CC0 placeholders.
+(owner decision, 16 Dec 2026). The shipped files are CC0 placeholders. The owner's
+own avatar lives in a local folder named by `GEM_LIFE_AVATAR_DIRECTORY` (#763), whose
+files the API and `vite/localAvatar.ts` serve in place of the shipped ones. A room
+that names an outfit the avatar doesn't have shows its default outfit.
 
 Beside the avatar are five of the survey's sections (#632). Their questions come
 from `schemas/gem-life/profile/questions.json` at build time, so the survey and the

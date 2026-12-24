@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { localAvatarPlugin } from "./vite/localAvatar";
 
 const apiPortFile = resolve(dirname(fileURLToPath(import.meta.url)), "../.build/gemlife-api-port");
 
@@ -34,7 +35,8 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    plugins: [react()],
+    // The owner's own avatar stays in a local folder, outside Git and the build (#763).
+    plugins: [react(), localAvatarPlugin(env.GEM_LIFE_AVATAR_DIRECTORY)],
     define: {
       "process.env.NODE_ENV": JSON.stringify(mode),
       "process.env.TAMAGUI_TARGET": JSON.stringify("web"),

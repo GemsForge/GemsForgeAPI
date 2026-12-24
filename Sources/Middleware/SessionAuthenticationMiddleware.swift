@@ -118,7 +118,8 @@ struct SessionAuthenticationMiddleware: AsyncMiddleware {
     }
 
     /// Reads of the built Console under `/app`. `registerGemLifeAssetRoutes` owns that prefix
-    /// and serves only the packaged build folder, which holds no Hub data.
+    /// and serves only the packaged build folder and the optional local avatar folder (#763),
+    /// neither of which holds Hub data.
     static func isPackagedConsoleRead(method: HTTPMethod, path: String) -> Bool {
         (method == .GET || method == .HEAD) && (path == "/app" || path.hasPrefix("/app/"))
     }
