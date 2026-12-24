@@ -3,8 +3,9 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
+import type { AppBlockChanges, AppBlockHost, AppBlocks } from "./appBlocks";
 import { defaultCalloutIcon } from "./convert";
-import { newBlockID } from "./model";
+import { newBlockID, type EditorBlock } from "./model";
 
 const calloutIcons = [
   ["💡", "Idea"],
@@ -442,6 +443,83 @@ const UnknownBlock = Node.create({
   },
 });
 
+export interface AppBlockOptions {
+  app?: AppBlocks;
+  host?: AppBlockHost;
+}
+
+/** The app's blocks shown since it opened, so one that is cut or copied can be pasted whole. */
+const shownAppBlocks = new Map<string, unknown>();
+
+/** A block the app draws. The editor holds its data whole and gives React the element to draw it in. */
+const AppBlock = Node.create<AppBlockOptions>({
+  name: "appBlock",
+  group: "block",
+  atom: true,
+  addOptions: () => ({}),
+  addAttributes: () => ({ ...idAttribute, block: { default: null, rendered: false } }),
+  parseHTML: () => [
+    {
+      tag: 'div[data-kind="App"]',
+      getAttrs: (element) => {
+        const block = shownAppBlocks.get(element.getAttribute("data-id") ?? "");
+        return block ? { block } : false;
+      },
+    },
+  ],
+  renderHTML({ node, HTMLAttributes }) {
+    const { id, block } = node.attrs as { id: string | null; block: EditorBlock };
+    if (id) shownAppBlocks.set(id, block);
+    return ["div", mergeAttributes(HTMLAttributes, { "data-kind": "App" }), this.options.app?.text(block) ?? ""];
+  },
+  addNodeView() {
+    const { app, host } = this.options;
+    if (!app || !host) return null;
+    return ({ node, getPos, editor }) => {
+      const dom = document.createElement("div");
+      dom.dataset.kind = "App";
+      dom.contentEditable = "false";
+      const read = (current: ProseMirrorNode): EditorBlock => ({
+        ...(current.attrs.block as EditorBlock),
+        id: String(current.attrs.id ?? ""),
+        parentID: null,
+      });
+      const mark = (block: EditorBlock) => {
+        dom.dataset.id = block.id;
+        dom.dataset.size = app.size(block);
+      };
+      const change = (changes: AppBlockChanges) => {
+        const pos = getPos();
+        const current = pos === undefined ? null : editor.state.doc.nodeAt(pos);
+        if (pos === undefined || current?.type !== node.type || !editor.isEditable) return;
+        const block = { ...(current.attrs.block as EditorBlock), ...changes };
+        editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "block", block));
+      };
+      const first = read(node);
+      mark(first);
+      const key = host.add({ element: dom, block: first, change });
+      return {
+        dom,
+        update: (next) => {
+          if (next.type !== node.type) return false;
+          const block = read(next);
+          mark(block);
+          host.update(key, block);
+          return true;
+        },
+        // Its buttons, links and fields work as they do anywhere else; a click beside them selects the block.
+        stopEvent: (event) =>
+          event.target instanceof Element &&
+          event.target !== dom &&
+          event.target.closest("a, button, input, select, textarea, [tabindex]") !== null &&
+          !/^drag|drop/.test(event.type),
+        ignoreMutation: () => true,
+        destroy: () => host.remove(key),
+      };
+    };
+  },
+});
+
 /** Gives every block an ID, and a new one to a copy. */
 const BlockIDs = Extension.create({
   name: "blockIDs",
@@ -491,7 +569,7 @@ const Hint = Extension.create({
   },
 });
 
-export function editorExtensions(files: FileOptions) {
+export function editorExtensions(files: FileOptions, app: AppBlockOptions = {}) {
   return [
     StarterKit.configure({
       paragraph: false,
@@ -531,6 +609,7 @@ export function editorExtensions(files: FileOptions) {
     Image.configure(files),
     File.configure(files),
     UnknownBlock,
+    AppBlock.configure(app),
     BlockIDs,
     Hint,
   ];

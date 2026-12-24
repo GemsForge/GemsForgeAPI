@@ -104,12 +104,17 @@ function inlineToContent(nodes: readonly JSONContent[]): Record<string, unknown>
   return cleaned.some((node) => node.marks) ? { text, rich: JSON.parse(JSON.stringify(cleaned)) as unknown } : { text };
 }
 
+/** Whether the app draws the block itself (`AppBlocks`). */
+export type IsAppBlock = (block: EditorBlock) => boolean;
+const noAppBlocks: IsAppBlock = () => false;
+
 function descendants(block: EditorBlock, groups: Map<string | null, EditorBlock[]>): EditorBlock[] {
   return (groups.get(block.id) ?? []).flatMap((child) => [child, ...descendants(child, groups)]);
 }
 
 /** Whether the editor can only show the block, with everything inside it, and not edit it. */
-const isLocked = (block: EditorBlock) => !isKnownKind(block.kind) || contentToInline(block.content) === null;
+const lockedUnless = (isAppBlock: IsAppBlock) => (block: EditorBlock) =>
+  !isAppBlock(block) && (!isKnownKind(block.kind) || contentToInline(block.content) === null);
 
 /**
  * This page's blocks for replacing a page saved elsewhere, without losing what the editor can't write:
@@ -120,7 +125,9 @@ export function keepLockedBlocks(
   mine: readonly EditorBlock[],
   base: readonly EditorBlock[],
   saved: readonly EditorBlock[],
+  isAppBlock: IsAppBlock = noAppBlocks,
 ): EditorBlock[] {
+  const isLocked = lockedUnless(isAppBlock);
   const known = new Set(base.map((block) => block.id));
   const groups = childrenByParent(saved);
   let result = [...mine];
@@ -177,9 +184,14 @@ export function keepLockedBlocks(
 }
 
 /** Turns a page's blocks into the editor's document. */
-export function blocksToDoc(blocks: readonly EditorBlock[]): JSONContent {
+export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlock = noAppBlocks): JSONContent {
   const groups = childrenByParent(blocks);
   const toNodes = (block: EditorBlock): JSONContent[] => {
+    if (isAppBlock(block)) {
+      const { kind, content, props, extra } = block;
+      const node = { type: "appBlock", attrs: { id: block.id, block: { kind, content, props, extra } } };
+      return [node, ...(groups.get(block.id) ?? []).flatMap(toNodes)];
+    }
     const inline = isKnownKind(block.kind) ? contentToInline(block.content) : null;
     if (!isKnownKind(block.kind) || inline === null) {
       // Kept whole, with everything inside it, and handed back unchanged.
@@ -217,6 +229,10 @@ export function docToBlocks(doc: JSONContent, previous: ReadonlyMap<string, Edit
         ids.set(block.id, id === first.id ? block.id : `${id}:${block.id}`);
         blocks.push({ ...block, id: ids.get(block.id)!, parentID: ids.get(block.parentID ?? "") ?? id });
       }
+      return;
+    }
+    if (node.type === "appBlock") {
+      blocks.push({ ...(node.attrs?.block as EditorBlock), id, parentID });
       return;
     }
     const kind = kindOfNode.get(node.type ?? "");

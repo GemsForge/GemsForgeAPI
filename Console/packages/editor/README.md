@@ -37,6 +37,24 @@ const adapter = createMemoryAdapter([
 
 **Example:** `{ type: "move", id: "b", place: { parentID: null, afterID: "a" } }`
 
+## The app's own blocks
+
+**What it is:** an app can add blocks that it draws itself, such as a dashboard card. The editor places, moves, copies, deletes and saves them, and never reads what is inside.
+
+**How:** pass `appBlocks`, a stable object with five parts.
+
+| Part                    | Does                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| `matches(block)`        | Says whether a saved block is the app's. Any other unknown kind stays locked.               |
+| `choices`               | What the slash menu offers after the editor's own blocks.                                   |
+| `render(block, change)` | Draws the block. `change({ props })` saves new settings, and undo brings the old ones back. |
+| `size(block)`           | `S`, `M` or `L`: how wide it is on a grid page.                                             |
+| `text(block)`           | The words that stand for it where it can't be drawn.                                        |
+
+**Grid pages:** `layout="grid"` lays the page on 12 columns, 6 on a tablet and 1 on a phone, by the page's own width. An `S` block takes 3 of 12, `M` 6 and `L` all of them; everything else takes the full width.
+
+**Example:** the Console's dashboard cards are in `src/features/dashboard-cards/cardBlocks.tsx`.
+
 ## Shortcuts
 
 | Type or press                          | Does                              |
@@ -73,6 +91,7 @@ const adapter = createMemoryAdapter([
 | File              | Holds                                          |
 | ----------------- | ---------------------------------------------- |
 | `model.ts`        | The block type and its kinds                   |
+| `appBlocks.ts`    | Blocks the app draws itself                    |
 | `convert.ts`      | Blocks to a Tiptap document, and back          |
 | `sync.ts`         | The steps between two versions of a page       |
 | `saver.ts`        | When to save, retry or stop                    |

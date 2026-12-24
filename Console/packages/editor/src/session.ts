@@ -1,6 +1,7 @@
 import { Editor, Extension } from "@tiptap/core";
 import { EditorState, NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorAdapter } from "./adapter";
+import { AppBlockHost, type AppBlocks } from "./appBlocks";
 import {
   addBlockBelow,
   BlockKeys,
@@ -10,7 +11,7 @@ import {
   type BlockCommand,
   type DropSide,
 } from "./commands";
-import { blocksToDoc, docToBlocks, keepLockedBlocks } from "./convert";
+import { blocksToDoc, docToBlocks, keepLockedBlocks, type IsAppBlock } from "./convert";
 import { safeLink, stableJSON, type EditorBlock } from "./model";
 import { BlockSaver, type SaveStatus } from "./saver";
 import { editorExtensions } from "./schema";
@@ -78,6 +79,9 @@ const blockUnder = (page: Element, x: number, y: number) => {
 /** One open page: the writing area, its saving and its uploads. React only draws around it. */
 export class PageSession {
   readonly editor: Editor;
+  /** Where the app's own blocks are on the page now. */
+  readonly appBlocks = new AppBlockHost();
+  private readonly isAppBlock: IsAppBlock;
   state: SessionState = { status: { state: "idle" }, slash: null, notice: null, drop: null };
   private readonly saver: BlockSaver;
   private previous: ReadonlyMap<string, EditorBlock>;
@@ -94,7 +98,9 @@ export class PageSession {
     saved: EditorBlock[],
     attributes: Record<string, string>,
     private readonly onChange: (state: SessionState) => void,
+    app?: AppBlocks,
   ) {
+    this.isAppBlock = (block) => app?.matches(block) ?? false;
     const draft = adapter.takeDraft?.();
     this.fromDraft = draft !== undefined;
     const shown = draft ?? saved;
@@ -102,11 +108,11 @@ export class PageSession {
     this.editor = new Editor({
       element,
       extensions: [
-        ...editorExtensions({ readFile: (fileID) => adapter.readFile(fileID) }),
+        ...editorExtensions({ readFile: (fileID) => adapter.readFile(fileID) }, { app, host: this.appBlocks }),
         BlockKeys,
         Extension.create({ name: "pageEvents", priority: 1000, addProseMirrorPlugins: () => [this.events()] }),
       ],
-      content: blocksToDoc(shown),
+      content: blocksToDoc(shown, this.isAppBlock),
       editorProps: { attributes: { ...attributes, class: "block-editor-page" } },
     });
     this.saver = new BlockSaver(
@@ -260,7 +266,7 @@ export class PageSession {
       if (this.closed) return;
       if (version === "mine") {
         const mine = docToBlocks(this.editor.getJSON(), this.previous);
-        const kept = keepLockedBlocks(mine, this.fromDraft ? [] : this.saver.lastSaved, saved);
+        const kept = keepLockedBlocks(mine, this.fromDraft ? [] : this.saver.lastSaved, saved, this.isAppBlock);
         if (stableJSON(kept) !== stableJSON(mine)) this.showBlocks(kept);
         this.fromDraft = false;
         return await this.saver.keepMine(saved);
@@ -276,7 +282,7 @@ export class PageSession {
 
   /** Shows other blocks and forgets the undo steps, which would bring back the version not chosen. */
   private showBlocks(blocks: EditorBlock[]) {
-    this.editor.commands.setContent(blocksToDoc(blocks), { emitUpdate: false });
+    this.editor.commands.setContent(blocksToDoc(blocks, this.isAppBlock), { emitUpdate: false });
     const { doc, selection, plugins } = this.editor.state;
     this.editor.view.updateState(EditorState.create({ doc, selection, plugins }));
   }
@@ -302,7 +308,13 @@ export class PageSession {
     const side = before ? "before" : words && (hasVisibleBlocks || x > row.left + 32) ? "inside" : "after";
     if (!moveBlockTo(this.dragged!, id, side)(this.editor.state)) return null;
     const left = side === "inside" ? row.left + 16 : over.getBoundingClientRect().left;
-    return { id, side, left, top: before ? row.top - 2 : row.bottom + 1, width: box.right - left };
+    return {
+      id,
+      side,
+      left,
+      top: before ? row.top - 2 : row.bottom + 1,
+      width: over.getBoundingClientRect().right - left,
+    };
   }
 
   private findSlash(): SlashState | null {

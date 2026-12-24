@@ -11,7 +11,7 @@ export interface Placement {
 export type SaveStep =
   | { type: "create"; block: EditorBlock; place: Placement }
   | { type: "move"; id: string; place: Placement }
-  | { type: "update"; id: string; changes: Partial<Pick<EditorBlock, "kind" | "content" | "props">> }
+  | { type: "update"; id: string; changes: Partial<Pick<EditorBlock, "kind" | "content" | "props" | "extra">> }
   /** Deletes the block and every block still nested in it. */
   | { type: "delete"; id: string };
 
@@ -101,6 +101,11 @@ export function saveSteps(saved: readonly EditorBlock[], next: readonly EditorBl
     if (old.kind !== block.kind) changes.kind = block.kind;
     if (stableJSON(old.content) !== stableJSON(block.content)) changes.content = block.content;
     if (stableJSON(old.props) !== stableJSON(block.props)) changes.props = block.props;
+    // Only the fields this page set count: a saved block can carry more of them than a new one does.
+    const extra = Object.entries(block.extra ?? {}).filter(
+      ([key, value]) => stableJSON(old.extra?.[key] ?? null) !== stableJSON(value ?? null),
+    );
+    if (extra.length > 0) changes.extra = Object.fromEntries(extra);
     if (Object.keys(changes).length > 0) steps.push({ type: "update", id: block.id, changes });
   }
 
@@ -116,7 +121,11 @@ export function saveSteps(saved: readonly EditorBlock[], next: readonly EditorBl
 /** `blocks` after one step, in reading order. */
 export function applyStep(blocks: readonly EditorBlock[], step: SaveStep): EditorBlock[] {
   if (step.type === "update")
-    return blocks.map((block) => (block.id === step.id ? { ...block, ...step.changes } : block));
+    return blocks.map((block) => {
+      if (block.id !== step.id) return block;
+      const { extra, ...changes } = step.changes;
+      return { ...block, ...changes, ...(extra ? { extra: { ...block.extra, ...extra } } : {}) };
+    });
   if (step.type === "delete") {
     const removed = new Set([step.id]);
     for (const block of inReadingOrder(blocks))
