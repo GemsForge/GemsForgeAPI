@@ -4,7 +4,7 @@ description: Runs a story's database changes one environment at a time, DEV then
 metadata:
   layer: engine
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/promote-database/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/promote-database/SKILL.md). Edit it there, not here. -->
 
 # Promote the database
 

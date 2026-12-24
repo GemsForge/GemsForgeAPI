@@ -5,7 +5,7 @@ metadata:
   layer: engine
   plugin: ai-workspace-kit/design-brief
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/design-brief/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/design-brief/SKILL.md). Edit it there, not here. -->
 
 # Design brief by reaction
 

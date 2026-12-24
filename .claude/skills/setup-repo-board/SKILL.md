@@ -5,7 +5,7 @@ metadata:
   layer: engine
   plugin: ai-workspace-kit/setup-repo-board
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/setup-repo-board/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/setup-repo-board/SKILL.md). Edit it there, not here. -->
 
 # Set up a repository's board
 

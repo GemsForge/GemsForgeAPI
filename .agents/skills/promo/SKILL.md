@@ -5,7 +5,7 @@ metadata:
   layer: brand
   plugin: gemsforge-promo/gemsforge-promo
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/promo/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/promo/SKILL.md). Edit it there, not here. -->
 
 # GemsForge feature promo
 

@@ -4,7 +4,7 @@ description: Save, create, apply, run with and delete API tokens through the mac
 metadata:
   layer: core
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/keychain-tokens/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/keychain-tokens/SKILL.md). Edit it there, not here. -->
 
 # Keychain tokens
 

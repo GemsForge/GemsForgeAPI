@@ -4,7 +4,7 @@ description: Release a change to the Apps Script bound to any Google file (a She
 metadata:
   layer: brand
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/apps-script-release/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/apps-script-release/SKILL.md). Edit it there, not here. -->
 
 # Apps Script release
 

@@ -7,13 +7,17 @@
 //   title      a `%% title:` line (in .md, a bold line just above the block also counts)
 //   caption    a `%% caption:` line (in .md, a line starting **Caption:** just below the block also counts)
 //   theme      a %%{init}%% line with "theme":"base", so GitHub and Notion render the brand theme
-//   palette    every hex colour is one of the brand palette or the two highlight colours
+//   palette    every hex colour is one of the brand palette or the two highlight colours;
+//              sage and gold only in the `auto` and `check` colour-meaning classes
+//   meanings   the colour-meaning classes (do, auto, read, check) are never mixed with key, done or todo
 //   size       12 boxes at most (timelines: 12 events at most); split bigger diagrams
 //   labels     each line of a box label is 6 words or fewer, and a box has 3 lines at most
 //   highlights one `done` and one `todo` box at most per diagram (per subgraph when there are subgraphs)
 import { readFileSync } from "node:fs";
 
 export const PALETTE = ["#365e3c", "#1f2a22", "#5f6b66", "#f4f4f2", "#ffffff", "#fff", "#e3ede4", "#fdf3c4"];
+/** Colours allowed only in their own colour-meaning class (theme/meanings.mmd). */
+export const MEANING_COLOURS = { auto: "#c5d6c6", check: "#f0c46a" };
 const MAX_BOXES = 12;
 const MAX_WORDS = 6;
 const MAX_LINES = 3;
@@ -85,9 +89,17 @@ export function checkDiagram({ src, before, after }) {
   if (!hasMeta("title") && !/\*\*[^*]+\*\*/.test(before)) problems.push("title: add a `%% title:` line (or a bold title just above the block)");
   if (!hasMeta("caption") && !/^\*\*Caption:\*\*/i.test(after.trim())) problems.push("caption: add a `%% caption:` line (or a **Caption:** line just below the block)");
   if (!/%%\{\s*init:[\s\S]*"theme"\s*:\s*"base"/.test(src)) problems.push('theme: start with the %%{init}%% line from theme/init.mmd ("theme":"base")');
-  for (const hex of src.match(/#[0-9a-fA-F]{3,8}\b/g) || []) {
-    if (!PALETTE.includes(hex.toLowerCase())) problems.push(`palette: ${hex} is not a GemsForge colour`);
+  for (const line of src.split("\n")) {
+    const own = MEANING_COLOURS[line.match(/^\s*classDef\s+(\w+)\s/)?.[1]];
+    for (const hex of line.match(/#[0-9a-fA-F]{3,8}\b/g) || []) {
+      const h = hex.toLowerCase();
+      if (PALETTE.includes(h) || h === own) continue;
+      const cls = Object.keys(MEANING_COLOURS).find((k) => MEANING_COLOURS[k] === h);
+      problems.push(cls ? `palette: ${hex} is only for \`classDef ${cls}\` (theme/meanings.mmd)` : `palette: ${hex} is not a GemsForge colour`);
+    }
   }
+  const uses = (names) => new RegExp(`:::(${names})\\b|^\\s*class\\s+.*\\s(${names})\\s*;?\\s*$`, "m").test(body);
+  if (uses("do|auto|read|check") && uses("key|done|todo")) problems.push("meanings: use do/auto/read/check or key/done/todo, not both in one diagram");
   // Named, rgb() and hsl() colours in style, classDef and linkStyle lines are off palette too.
   for (const m of body.matchAll(/(?<![\w-])(?:fill|stroke|color|background(?:-color)?)\s*:\s*(rgba?\([^)]*\)|hsla?\([^)]*\)|[A-Za-z]+)/g)) {
     if (!/^(none|transparent|inherit|currentcolor)$/i.test(m[1])) problems.push(`palette: ${m[1]} is not a GemsForge colour; use a hex from the brand table`);
