@@ -74,6 +74,9 @@ final class GemLifeAssetRouteTests: XCTestCase {
         try Data("private".utf8).write(to: local.appendingPathComponent(".hidden.json"))
         try Data("private".utf8).write(to: parent.appendingPathComponent("outside.json"))
         try FileManager.default.createSymbolicLink(at: local.appendingPathComponent("escape.json"), withDestinationURL: parent.appendingPathComponent("outside.json"))
+        try FileManager.default.createSymbolicLink(at: local.appendingPathComponent("hidden-alias.json"), withDestinationURL: local.appendingPathComponent(".hidden.json"))
+        try FileManager.default.createSymbolicLink(at: local.appendingPathComponent("typed-alias.json"), withDestinationURL: local.appendingPathComponent("notes.txt"))
+        try FileManager.default.createSymbolicLink(at: local.appendingPathComponent("typed-alias.txt"), withDestinationURL: local.appendingPathComponent("avatar.json"))
 
         try await withApp(configure: { app in registerGemLifeAssetRoutes(app, directory: bundle.path, avatarDirectory: local.path) }) { app in
             try await app.test(.GET, "app/gem-life/avatar/avatar.json") { response in
@@ -88,7 +91,7 @@ final class GemLifeAssetRouteTests: XCTestCase {
             try await app.test(.GET, "app/gem-life/avatar/cardigan.png") { response in
                 XCTAssertEqual(response.body.string, "placeholder")
             }
-            for path in ["notes.txt", ".hidden.json", "escape.json", "%2e%2e/outside.json", "missing.glb"] {
+            for path in ["notes.txt", ".hidden.json", "escape.json", "hidden-alias.json", "typed-alias.json", "typed-alias.txt", "%2e%2e/outside.json", "missing.glb"] {
                 try await app.test(.GET, "app/gem-life/avatar/\(path)") { response in XCTAssertEqual(response.status, .notFound) }
             }
         }

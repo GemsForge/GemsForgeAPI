@@ -1,6 +1,6 @@
 import { createReadStream, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, extname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import type { Plugin } from "vite";
 
 /** File types an avatar folder may serve. Keep in step with `localAvatarFile` in GemLifeAssetRoutes.swift. */
@@ -25,7 +25,13 @@ export function localAvatarFile(name: string, directory: string | undefined): st
   try {
     const root = realpathSync(directory.trim().replace(/^~(?=\/|$)/, homedir()));
     const file = realpathSync(join(root, name));
-    return dirname(file) === root && statSync(file).isFile() ? file : undefined;
+    // A visible alias must not expose a hidden file or a different file type.
+    return dirname(file) === root &&
+      !basename(file).startsWith(".") &&
+      extname(file).toLowerCase() === extname(name).toLowerCase() &&
+      statSync(file).isFile()
+      ? file
+      : undefined;
   } catch {
     return undefined;
   }

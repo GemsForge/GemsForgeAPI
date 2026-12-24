@@ -17,6 +17,9 @@ beforeAll(() => {
   }
   writeFileSync(join(parent, "outside.json"), "outside");
   symlinkSync(join(parent, "outside.json"), join(folder, "escape.json"));
+  symlinkSync(join(folder, ".hidden.json"), join(folder, "hidden-alias.json"));
+  symlinkSync(join(folder, "notes.txt"), join(folder, "typed-alias.json"));
+  symlinkSync(join(folder, "avatar.json"), join(folder, "typed-alias.txt"));
 });
 
 afterAll(() => rmSync(parent, { recursive: true, force: true }));
@@ -34,8 +37,17 @@ describe("localAvatarFile", () => {
     expect(localAvatarFile("missing.glb", folder)).toBeUndefined();
   });
 
-  it.each(["../outside.json", "escape.json", "notes.txt", ".hidden.json", "nested.png", "", "a\\b.json", "a\0.json"])(
-    "never serves %j",
-    (name) => expect(localAvatarFile(name, folder)).toBeUndefined(),
-  );
+  it.each([
+    "../outside.json",
+    "escape.json",
+    "notes.txt",
+    ".hidden.json",
+    "nested.png",
+    "",
+    "a\\b.json",
+    "a\0.json",
+    "hidden-alias.json",
+    "typed-alias.json",
+    "typed-alias.txt",
+  ])("never serves %j", (name) => expect(localAvatarFile(name, folder)).toBeUndefined());
 });

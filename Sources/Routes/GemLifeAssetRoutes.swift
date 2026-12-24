@@ -58,7 +58,9 @@ func localAvatarFile(_ name: String, in directory: String?) -> URL? {
         .resolvingSymlinksInPath().standardizedFileURL
     let file = root.appendingPathComponent(name).resolvingSymlinksInPath().standardizedFileURL
     var isDirectory: ObjCBool = false
-    guard file.deletingLastPathComponent().path == root.path,
+    // A visible alias must not expose a hidden file or a different file type.
+    guard file.deletingLastPathComponent().path == root.path, !file.lastPathComponent.hasPrefix("."),
+          file.pathExtension.lowercased() == URL(fileURLWithPath: name).pathExtension.lowercased(),
           ["json", "glb", "png", "jpg", "jpeg", "webp"].contains(file.pathExtension.lowercased()),
           FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory), !isDirectory.boolValue else { return nil }
     return file
