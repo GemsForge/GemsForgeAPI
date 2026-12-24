@@ -139,6 +139,25 @@
 
 **Why no foreign key on record IDs:** see [Database relationship integrity](Database-Relationship-Integrity.md#flexible-record-links-700). **Running the migration:** see [Database promotion](Database-Promotion-Workflow.md#flexible-record-links-700).
 
+## Schema map (#673)
+
+**What it is:** `GET /schema-map` returns the signed-in hub's tables, their fields and their links in one answer. The Console's Databases map draws it. It only reads, and it needs no migration.
+
+| Link kind | Means |
+|---|---|
+| `Relation` | A Relation property, whether it reads a column or keeps its links in rows (#700). |
+| `Database` | A column holding another table's record IDs, with no Relation property on it. |
+| `File` | A column holding a file's ID. It has no target table. |
+
+**Rules:**
+- **Tables:** only tables in the hub's registry that still exist. System tables, and links to them, are left out.
+- **One line per column:** a column with a Relation property is listed as that relation only.
+- **Known links without a foreign key:** a transaction's category and subcategory count as `Database` links, as they do in views across tables (#667).
+- **Fields:** every column except `HubID`, plus flexible relations and lookups, which have no column.
+- **Access:** client tokens can't read it.
+
+**Example:** `Quotes.ContractorID` references `Contractors`, so it is a `Database` link. Once it gets a Relation property named *Contractor*, the same column is listed once, as a `Relation`.
+
 ## Moving existing data
 
 **Command:** `GemsForgeAPI workspace-move` copies `Domains` into `Spaces`, `ForgeKeeper` rows into `Pages` (description as a Text block), and gives each view a `ViewSource`. It never changes the old tables and is safe to run twice.

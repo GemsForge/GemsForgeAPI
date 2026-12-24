@@ -104,6 +104,15 @@ func registerWorkspaceRoutes(_ app: Application) {
     registerPageRoutes(app)
     registerBlockRoutes(app)
     registerViewRoutes(app)
+    registerSchemaMapRoute(app)
+}
+
+/// The hub's tables, fields and links in one answer, for the Databases map (#673). Client tokens can't
+/// read it: it isn't one of the `workspace:read` routes.
+private func registerSchemaMapRoute(_ app: Application) {
+    app.get("schema-map") { request async throws -> SchemaMapResponse in
+        try await SchemaMapService(database: request.db, hubID: try request.requireAuthenticatedHubID()).map()
+    }
 }
 
 private func registerSpaceRoutes(_ app: Application) {

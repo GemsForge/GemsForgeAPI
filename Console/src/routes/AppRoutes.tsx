@@ -107,6 +107,9 @@ const WireframeDomainsPage = lazy(() =>
 const LifeAreasView = lazy(() =>
   import("../features/life-areas/LifeAreasView").then((module) => ({ default: module.LifeAreasView })),
 );
+const DatabasesMapView = lazy(() =>
+  import("../features/databases-map/DatabasesMapView").then((module) => ({ default: module.DatabasesMapView })),
+);
 const WireframeForgeKeeperPage = lazy(() =>
   import("../features/workspace/WireframeMvpWorkflowPages").then((module) => ({
     default: module.WireframeForgeKeeperPage,
@@ -482,6 +485,7 @@ export function AppRoutes() {
           <Route path="workspace" element={<Workspace />} />
           <Route path="domains" element={<WireframeDomainsPage />} />
           <Route path="life-areas" element={<LifeAreasView />} />
+          <Route path="databases-map" element={<DatabasesMapView />} />
           <Route path="domains/:domainID" element={<DomainPagesRedirect />} />
           <Route path="forgekeeper" element={<WireframeForgeKeeperPage kind="roots" />} />
           <Route path="forgekeeper/domain/:domainID" element={<WireframeForgeKeeperPage kind="domain" />} />

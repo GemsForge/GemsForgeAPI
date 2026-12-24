@@ -124,7 +124,15 @@ function PageRows({
     ));
 }
 
-const moreScreens = new Set(["/", "/my-space", "/workspace", "/domains", "/life-areas", "/forgekeeper"]);
+const moreScreens = new Set([
+  "/",
+  "/my-space",
+  "/workspace",
+  "/domains",
+  "/life-areas",
+  "/databases-map",
+  "/forgekeeper",
+]);
 
 type WorkspaceSidebarProps = {
   ref?: Ref<HTMLElement>;

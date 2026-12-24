@@ -275,6 +275,70 @@ export interface RelationPreview {
   status: string;
 }
 
+export interface SchemaMapField {
+  /** The column, or the definition's ID for a flexible relation or a lookup, which have no column. */
+  key: string;
+  name: string;
+  columnName?: string | null;
+  type: TableColumnPropertyType;
+  dataType?: string | null;
+  isKey: boolean;
+  isRequired: boolean;
+}
+
+export interface SchemaMapTable {
+  tableID: string;
+  physicalName: string;
+  title: string;
+  icon?: string | null;
+  spaceID?: string | null;
+  areaID?: string | null;
+  isBuiltIn: boolean;
+  /** Only tables the owner created take new fields. */
+  canAddFields: boolean;
+  fields: SchemaMapField[];
+}
+
+/** A Relation shows in views; a Database link is only a column of IDs; a File link holds a file's ID and has no target table. */
+export interface SchemaMapLink {
+  id: string;
+  kind: "Relation" | "Database" | "File";
+  name: string;
+  sourceTableID: string;
+  targetTableID?: string | null;
+  columnName?: string | null;
+}
+
+/** The hub's tables, fields and links (`GET /schema-map`, #673). */
+export interface SchemaMap {
+  tables: SchemaMapTable[];
+  links: SchemaMapLink[];
+}
+
+export interface TableFieldInput {
+  tableID: string;
+  name: string;
+  propertyType: TableColumnPropertyType;
+}
+
+export interface TableFieldPreview extends TableFieldInput {
+  tableTitle: string;
+  columnName: string;
+  dataType: string;
+  warnings: string[];
+  confirmationToken: string;
+  expiresAt: string;
+  status: string;
+}
+
+export interface TableFieldCreation {
+  tableID: string;
+  columnName: string;
+  backupFileName: string;
+  backupSizeBytes: number;
+  status: string;
+}
+
 export interface RelationRemoval {
   relationID: string;
   name: string;

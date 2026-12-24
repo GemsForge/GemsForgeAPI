@@ -210,7 +210,7 @@ struct ViewFieldResolver: Sendable {
     }
 
     /// Built-in columns that hold another table's record IDs without a foreign key to say so.
-    private static let builtInReferences: [String: [String: ViewSourceTable.Reference]] = [
+    static let builtInReferences: [String: [String: ViewSourceTable.Reference]] = [
         "Transactions": [
             "CategoryID": .init(table: "BudgetCategories", key: "CategoryID", title: "Category"),
             "SubcategoryID": .init(table: "BudgetSubcategories", key: "SubcategoryID", title: "Subcategory"),
