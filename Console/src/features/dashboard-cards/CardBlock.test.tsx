@@ -86,6 +86,17 @@ beforeEach(() => {
   // jsdom has no layout to scroll.
   Element.prototype.scrollIntoView = () => undefined;
   rows = [row("1", "To do"), row("2", "Blocked"), row("3", "Done")];
+  vi.spyOn(api, "listTables").mockResolvedValue([
+    {
+      tableID: "T1",
+      physicalName: "Projects",
+      title: "Home projects",
+      icon: null,
+      spaceID: null,
+      areaID: null,
+      isBuiltIn: false,
+    },
+  ]);
   vi.spyOn(api, "listViews").mockResolvedValue([view("V1", "Open projects"), view("V2", "Trips")]);
   vi.spyOn(api, "listViewRows").mockImplementation(async (_viewID, { limit, offset }) => answer(limit, offset));
   vi.spyOn(api, "getViewSummary").mockResolvedValue({ value: 30, total: 120, rowCount: 3 });
@@ -123,7 +134,7 @@ describe("CardBlock", () => {
       target: { value: "Which projects are stuck?" },
     });
     fireEvent.click(within(dialog).getByRole("combobox", { name: /View to read/ }));
-    fireEvent.keyDown(await screen.findByRole("option", { name: /Open projects/ }), { key: "Enter" });
+    fireEvent.keyDown(await screen.findByRole("option", { name: "Open projects (Home projects)" }), { key: "Enter" });
     expect(await within(dialog).findByRole("combobox", { name: /Status/ })).toHaveTextContent("Automatic: Status");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save card" }));
     expect(await screen.findByText("1 of 3 is stuck, and 1 is done.")).toBeInTheDocument();

@@ -20,6 +20,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { cardDefinition } from "./cardDefinitions";
+import { mostUrgentFirst } from "./cardStatus";
 import type {
   CardBody,
   CardContent,
@@ -60,6 +61,17 @@ const toneIcons: Record<Tone, Icon> = {
 /** How many records fit. A widget has a fixed height; a page card can be taller. */
 const pageLimits: Record<CardSize, number> = { S: 3, M: 5, L: 12 };
 const widgetLimits: Record<CardSize, number> = { S: 2, M: 3, L: 7 };
+/** Cards whose records take more than a line or two. */
+const tallWidgetLimits: Partial<Record<CardKind, Record<CardSize, number>>> = {
+  Countdown: { S: 1, M: 2, L: 6 },
+  Lanes: { S: 2, M: 2, L: 6 },
+  Meter: { S: 1, M: 2, L: 4 },
+  QandA: { S: 2, M: 2, L: 6 },
+};
+const limitOf = (kind: CardKind, size: CardSize, isWidget: boolean) => {
+  if (isWidget) return (tallWidgetLimits[kind] ?? widgetLimits)[size];
+  return kind === "Meter" && size === "S" ? 1 : pageLimits[size];
+};
 
 export type RenderLink = (href: string, children: ReactNode) => ReactNode;
 const plainLink: RenderLink = (href, children) => <a href={href}>{children}</a>;
@@ -170,12 +182,11 @@ function MeterBar({ meter }: { meter: CardMeter }) {
   );
 }
 
-function Meters({ body, size, limit, link, isWidget }: Shown & { body: Extract<CardBody, { kind: "Meter" }> }) {
-  const shown = size === "S" ? 1 : isWidget ? { M: 2, L: 4 }[size] : limit;
+function Meters({ body, limit, link }: Shown & { body: Extract<CardBody, { kind: "Meter" }> }) {
   return (
     <>
       <ul className="dash-meters">
-        {body.meters.slice(0, shown).map((meter) => (
+        {body.meters.slice(0, limit).map((meter) => (
           <li key={meter.id}>
             <span className="dash-meter-head">
               <Title item={meter} link={link} />
@@ -192,7 +203,7 @@ function Meters({ body, size, limit, link, isWidget }: Shown & { body: Extract<C
           </li>
         ))}
       </ul>
-      <More count={body.meters.length - shown} />
+      <More count={body.meters.length - limit} />
     </>
   );
 }
@@ -245,7 +256,7 @@ function Matrix({ body, size, limit, link, isWidget }: Shown & { body: Extract<C
   const isNarrow = size === "S";
   // A place that is gone from the records falls back to what the card shows first.
   const picked = body.places.includes(place) ? place : isNarrow ? body.places[0] : "";
-  const places = picked ? [picked] : isWidget ? body.places.slice(0, 2) : body.places;
+  const places = picked ? [picked] : isWidget ? body.places.slice(0, 3) : body.places;
   return (
     <>
       {!isWidget && body.places.length > 1 ? (
@@ -327,7 +338,9 @@ function Bars({ body, limit, link }: Shown & { body: Extract<CardBody, { kind: "
 
 function StackedBar({ body, size, isWidget }: Shown & { body: Extract<CardBody, { kind: "StackedBar" }> }) {
   const total = body.segments.reduce((sum, segment) => sum + segment.count, 0);
-  const keys = isWidget ? body.segments.slice(0, size === "L" ? 6 : 3) : body.segments;
+  // Where only some of the key fits, what went wrong is what stays.
+  const kept = isWidget ? mostUrgentFirst(body.segments).slice(0, { S: 3, M: 4, L: 6 }[size]) : body.segments;
+  const keys = body.segments.filter((segment) => kept.includes(segment));
   return (
     <>
       <div className="dash-stack" aria-hidden="true">
@@ -587,7 +600,7 @@ export function DashboardCard({
   const id = useId();
   const CardIcon = cardIcons[kind];
   const { empty } = cardDefinition(kind);
-  const limit = (isWidget ? widgetLimits : pageLimits)[size];
+  const limit = limitOf(kind, size, isWidget);
   return (
     <section
       className={`dash-card${isWidget ? " is-widget" : ""}`}

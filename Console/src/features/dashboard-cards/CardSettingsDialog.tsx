@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { GSelectField, GemButton, GemTextField } from "@gemsforge/ui-tamagui";
 import type { ViewField, WorkspaceViewSummary } from "../../api";
+import { useTablesQuery } from "../../data/tableRegistryQueries";
 import { useViewFieldsQuery } from "../../data/viewQueries";
 import { useViewsQuery } from "../../data/workspaceQueries";
 import { DialogCheckbox, WorkspaceDialog } from "../workspace/WorkspaceDialog";
@@ -26,8 +27,18 @@ const none = "none";
 const keyOf = (key: string) => `field:${key}`;
 const keyFrom = (value: string) => value.replace(/^field:/, "");
 
-const viewOptions = (views: readonly WorkspaceViewSummary[] | undefined) =>
-  (views ?? []).map((view) => ({ value: view.viewID, label: `${view.name || "Untitled view"} (${view.tableName})` }));
+/** Every saved view, with its table's title as the sidebar shows it: many tables have a view called Gallery. */
+function useViewOptions() {
+  const views = useViewsQuery().data ?? [];
+  const tables = useTablesQuery().data;
+  return views.map((view) => {
+    const table = tables?.find((item) => item.physicalName === view.tableName);
+    return {
+      value: view.viewID,
+      label: `${view.name || "Untitled view"} (${table?.title ?? view.tableName})`,
+    };
+  });
+}
 
 function RoleField({
   role,
@@ -78,6 +89,7 @@ export function CardSettingsDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const definition = cardDefinition(settings.kind);
   const views = useViewsQuery();
+  const viewOptions = useViewOptions();
   const isTileRow = settings.kind === "TileRow";
   const isKnownView = views.data?.some((view) => view.viewID === settings.viewID) ?? false;
   const fields = useViewFieldsQuery(!isTileRow && isKnownView ? settings.viewID : null);
@@ -128,7 +140,7 @@ export function CardSettingsDialog({
               id="card-view"
               label="View to read"
               value={isKnownView ? (settings.viewID ?? "") : ""}
-              options={viewOptions(views.data)}
+              options={viewOptions}
               // Another view has other fields, so the choices start again.
               onChange={(viewID) => change(viewID === settings.viewID ? {} : { viewID, fields: {} })}
               wireframe
@@ -268,6 +280,7 @@ function TileFields({
   onChange: (patch: Partial<TileSettings>) => void;
   onRemove: () => void;
 }) {
+  const viewOptions = useViewOptions();
   const isKnownView = views?.some((view) => view.viewID === tile.viewID) ?? false;
   const fields = useViewFieldsQuery(isKnownView && tile.function !== "count" ? tile.viewID : null).data ?? [];
   const usable = fields.filter((field) =>
@@ -307,7 +320,7 @@ function TileFields({
           id={`tile-view-${tile.id}`}
           label="View to read"
           value={isKnownView ? tile.viewID : ""}
-          options={viewOptions(views)}
+          options={viewOptions}
           onChange={(viewID) => onChange(viewID === tile.viewID ? {} : { viewID, field: "", equals: "" })}
           wireframe
         />

@@ -202,7 +202,8 @@
   padding: 1px 8px 1px 6px;
   font-size: 12.5px;
   line-height: 1.4;
-  overflow-wrap: anywhere;
+  /* Not `anywhere`, which lets a narrow table column squeeze a word in two. */
+  overflow-wrap: break-word;
 }
 
 .dash-status svg {
@@ -683,7 +684,7 @@
   overflow: hidden;
   width: 364px;
   height: 170px;
-  gap: 6px;
+  gap: 5px;
   border-radius: 20px;
   font-size: 13px;
 }
@@ -706,4 +707,118 @@
 
 .is-widget .dash-head h2 svg {
   display: none;
+}
+
+/* A widget can't scroll or grow, so each record keeps to its own line and says a little less. */
+.is-widget .dash-body {
+  gap: 4px;
+}
+
+.is-widget .dash-title {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-widget .dash-scroll {
+  overflow: hidden;
+}
+
+.is-widget .dash-scroll .dash-table {
+  table-layout: fixed;
+}
+
+/* The status keeps its whole word; a long name gives way. */
+.is-widget .dash-body > .dash-table tbody th {
+  width: 100%;
+  max-width: 0;
+}
+
+.is-widget .dash-table :is(th, td) {
+  overflow: hidden;
+  padding-block: 1.5px;
+  white-space: nowrap;
+}
+
+.is-widget .dash-bars {
+  gap: 6px;
+}
+
+.is-widget .dash-table tbody th {
+  min-width: 0;
+}
+
+.is-widget .dash-table .dash-title {
+  display: block;
+}
+
+.is-widget .dash-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+}
+
+.is-widget .dash-tiles :is(dt, dd) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-widget .dash-tiles dd {
+  font-size: 16px;
+}
+
+.is-widget[data-size="L"] .dash-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.is-widget[data-size="L"] .dash-tiles dd {
+  font-size: 22px;
+}
+
+.is-widget .dash-countdown {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+}
+
+.is-widget .dash-answers {
+  gap: 6px;
+}
+
+.is-widget .dash-answers > div {
+  min-width: 0;
+}
+
+.is-widget .dash-answers :is(dt, dd) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.is-widget:not([data-size="L"]) :is(.dash-needs, .dash-countdown, .dash-meters) .dash-note {
+  display: none;
+}
+
+/* The status moves up beside the name, so two meters fit. */
+.is-widget[data-size="M"] .dash-meters > li {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  column-gap: 8px;
+}
+
+.is-widget[data-size="M"] :is(.dash-meter-head, .dash-meter-foot) {
+  display: contents;
+}
+
+.is-widget[data-size="M"] .dash-meters .dash-status {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.is-widget[data-size="M"] .dash-meters strong {
+  grid-row: 1;
+  grid-column: 3;
+}
+
+.is-widget[data-size="M"] .dash-meter-track {
+  grid-row: 2;
+  grid-column: 1 / -1;
 }

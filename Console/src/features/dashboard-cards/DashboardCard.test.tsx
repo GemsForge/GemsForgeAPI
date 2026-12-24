@@ -99,4 +99,16 @@ describe("DashboardCard", () => {
     expect(screen.queryByText(/Source:/)).not.toBeInTheDocument();
     expect(screen.getByText(cardSamples.Freshness.finding)).toHaveClass("sr-only");
   });
+
+  it("keeps what went wrong when a widget has no room for the whole key", () => {
+    render(<DashboardCard kind="StackedBar" question="?" size="S" content={cardSamples.StackedBar} isWidget />);
+    expect(screen.getByText("Failed")).toBeInTheDocument();
+    expect(screen.queryByText("Passed")).not.toBeInTheDocument();
+  });
+
+  it("shows fewer records in a widget where each one is tall, and says how many are left", () => {
+    render(<DashboardCard kind="Countdown" question="?" size="S" content={cardSamples.Countdown} isWidget />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("And 2 more")).toBeInTheDocument();
+  });
 });

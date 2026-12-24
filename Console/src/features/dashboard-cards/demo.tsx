@@ -8,7 +8,11 @@ import type { CardSize } from "./cardTypes";
 import { DashboardCard } from "./DashboardCard";
 
 const sizes: readonly CardSize[] = ["S", "M", "L"];
-const columns: Record<CardSize, string> = { S: "span 3", M: "span 6", L: "span 12" };
+const widths: Record<CardSize, string> = {
+  S: "max(min(100%, 260px), calc(25% - 9px))",
+  M: "max(min(100%, 360px), calc(50% - 6px))",
+  L: "100%",
+};
 
 function Demo() {
   const [isEmpty, setIsEmpty] = useState(false);
@@ -26,17 +30,9 @@ function Demo() {
         </label>
       </p>
       {cardDefinitions.map(({ kind, question }) => (
-        <div
-          key={kind}
-          id={kind}
-          style={
-            isWidget
-              ? { display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 24 }
-              : { display: "grid", gridTemplateColumns: "repeat(12, minmax(0, 1fr))", gap: 12, marginBottom: 24 }
-          }
-        >
+        <div key={kind} id={kind} style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
           {sizes.map((size) => (
-            <div key={size} style={isWidget ? undefined : { gridColumn: columns[size] }}>
+            <div key={size} style={isWidget ? undefined : { width: widths[size] }}>
               <DashboardCard
                 kind={kind}
                 question={question}
