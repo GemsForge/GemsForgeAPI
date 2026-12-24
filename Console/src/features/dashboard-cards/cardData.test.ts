@@ -247,6 +247,11 @@ describe("Bars", () => {
   ];
   const fields = [number("Hours"), field("Room", { canGroup: true })];
 
+  it("says when every bar is level, instead of naming a highest and a lowest", () => {
+    const level = [row("A", { Hours: "2" }), row("B", { Hours: "2" })];
+    expect(build("Bars", fields, level)?.finding).toBe("All 2 are level, at 2.");
+  });
+
   it("compares records, highest first, without those that have no number", () => {
     const card = build("Bars", fields, rows);
     expect(card?.body.bars.map(({ title, value }) => [title, value])).toEqual([

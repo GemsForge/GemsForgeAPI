@@ -246,7 +246,9 @@ const bars: Build = ({ rows }, { valueField, labelField }) => {
     finding:
       sorted.length === 1
         ? `${top.title} is the only one, at ${top.text}.`
-        : `${top.title} is highest at ${top.text}, and ${last.title} is lowest at ${last.text}.`,
+        : top.value === last.value
+          ? `All ${sorted.length} are level, at ${top.text}.`
+          : `${top.title} is highest at ${top.text}, and ${last.title} is lowest at ${last.text}.`,
     body: { kind: "Bars", bars: sorted },
   };
 };
