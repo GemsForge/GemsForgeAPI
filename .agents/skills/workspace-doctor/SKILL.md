@@ -4,7 +4,7 @@ description: Audit this computer's AI workspace against the 11-slot schema and r
 metadata:
   layer: core
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/workspace-doctor/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/workspace-doctor/SKILL.md). Edit it there, not here. -->
 
 # Workspace doctor
 

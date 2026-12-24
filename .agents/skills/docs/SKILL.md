@@ -5,7 +5,7 @@ metadata:
   layer: brand
   plugin: ai-workspace-kit/docs
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/docs/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/docs/SKILL.md). Edit it there, not here. -->
 
 # GemsForge docs
 
@@ -25,11 +25,29 @@ metadata:
 ## 2. Load the style
 
 **Read BRAND once per session** and apply it; don't restate it in the document.
-- **Colours:** signature greens only: `#1f2a22`, `#365e3c`, `#5f6b66`, `#f4f4f2`, white.
+- **Colours:** signature greens (`#1f2a22`, `#365e3c`, `#5f6b66`, `#f4f4f2`, white), plus sage and gold in documents, only with the meanings in **Colour meanings** below.
 - **Fonts:** Georgia headings. Body Comfortaa in Google Docs and Sheets (owner decision, 12 Dec 2026); Avenir Next on websites, apps and PDFs.
 - **Audience:** GemsForge correspondence uses GemsForge branding. A client's work shown for review gets a GemsForge frame (`templates/preview-frame.html`). A client's own deliverable uses only the client's brand.
 - **Voice:** first person, plain words, short paragraphs, the next step stated clearly.
 - **Scannable:** follow `standards/scannability.md`: bold labels, short paragraphs, summary first, flowchart for any process of 3+ steps.
+
+### Colour meanings
+
+**Decided (24 Dec 2026, owner):** in a GemsForge document each colour has one meaning. BRAND, "Color meanings in documents", is the source.
+
+| Colour | Word | Use it for |
+|---|---|---|
+| **Forest green** `#365e3c`, white text | Do | What the reader types or clicks: steps, "What to do" columns, boxes to fill in |
+| **Sage** `#c5d6c6`, dark text | Automatic | What fills itself in: calculated columns and boxes |
+| **Deep green-black** `#1f2a22`, white text | Read | Results and facts: "What you see" columns, plain reference tables |
+| **Gold** `#f0c46a`, dark text | Check | Stop and look first: warning boxes, filled pale gold `#fdf6e0` with a gold left bar |
+
+- **When to use them:** guides, how-tos and any document that tells the reader what to do. A short note can keep the template's green headers.
+- **Key:** put a small key with the four words near the top.
+- **Word beside it:** never let colour carry the meaning alone.
+- **Table headers:** each header cell takes its column's colour instead of all green.
+- **No meaning:** off-white `#f4f4f2` panels, and small headings, which stay forest green as the brand colour.
+- **Not for:** email, the website, dashboards (they keep their status colours) or a client's own deliverable.
 
 ## 3. Draft
 
@@ -49,7 +67,7 @@ metadata:
 | **Short answer** | A grey `#f4f4f2` one-cell box, 482.4 pt wide, comes first |
 | **Headings and body** | H1 numbered, Georgia 16 bold; H2 Georgia 12.5 bold green; body Comfortaa 10 set on every run (the Normal style still says Verdana) |
 | **Bullets** | Every bullet starts with a bold lead phrase |
-| **Tables** | Equal fixed columns totalling 482.4 pt; green header row with white Georgia bold; white and `#f4f4f2` rows alternating; first column bold |
+| **Tables** | Equal fixed columns totalling 482.4 pt; green header row with white Georgia bold (or **Colour meanings** headers, step 2); white and `#f4f4f2` rows alternating; first column bold |
 | **Emphasis** | Bold for key terms, numbers, decisions; green highlight `#e3ede4` = decided, yellow `#fdf3c4` = to do, one each per section; italic for titles and quotes; underline only on links; Roboto Mono for files and IDs |
 | **Placeholders** | None left, including header, footer and the emphasis key |
 

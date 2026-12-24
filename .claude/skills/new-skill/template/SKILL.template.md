@@ -4,7 +4,7 @@ description: <What it does, in one sentence.> Use when <the words or situations 
 metadata:
   layer: <core | general | engine | brand>
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/new-skill/template/SKILL.template.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/new-skill/template/SKILL.template.md). Edit it there, not here. -->
 
 # <Skill title>
 

@@ -4,7 +4,7 @@ description: Close a working session on the personal computer - list the decisio
 metadata:
   layer: brand
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/session-wrap/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/session-wrap/SKILL.md). Edit it there, not here. -->
 
 # Session wrap
 
