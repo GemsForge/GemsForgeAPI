@@ -75,6 +75,7 @@ const schema: SchemaMap = {
     mapTable("T-shelves", "Shelves", { spaceID: "s2" }),
     mapTable("T-notes", "Notes", { canAddFields: false, isBuiltIn: true }),
   ],
+  // The API leaves out what a link doesn't have, rather than sending null.
   links: [
     { id: "R1", kind: "Relation", name: "Borrowed by", sourceTableID: "T-books", targetTableID: "T-readers" },
     {
@@ -85,7 +86,7 @@ const schema: SchemaMap = {
       targetTableID: "T-shelves",
       columnName: "ShelfID",
     },
-    { id: "F1", kind: "File", name: "Cover", sourceTableID: "T-books", targetTableID: null, columnName: "CoverID" },
+    { id: "F1", kind: "File", name: "Cover", sourceTableID: "T-books", columnName: "CoverID" },
   ],
 };
 const registry: WorkspaceTable[] = schema.tables.map((table) => ({
@@ -146,6 +147,9 @@ describe("DatabasesMapView", () => {
     fireEvent.click(screen.getByRole("button", { name: "File links" }));
     expect(screen.getByRole("button", { name: "File links" })).toHaveAttribute("aria-pressed", "true");
     expect(lines(container, "File")).toHaveLength(1);
+    expect(lines(container, "File")[0]).not.toHaveAttribute("data-selected");
+    fireEvent.click(box(/^Books\s*,/));
+    expect(lines(container, "File")[0]).toHaveAttribute("data-selected");
     expect(screen.getByText("Not a table")).toBeInTheDocument();
   });
 

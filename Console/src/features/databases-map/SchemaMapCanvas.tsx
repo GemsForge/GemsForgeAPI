@@ -121,7 +121,8 @@ export function SchemaMapCanvas({
               d={path}
               data-kind={link.kind}
               className={link.kind === "Relation" ? "databases-map-line is-relation" : "databases-map-line is-database"}
-              data-selected={link.sourceTableID === selectedID || link.targetTableID === selectedID || undefined}
+              // A file link has no target table, which must not match having no table selected.
+              data-selected={(selectedID && [link.sourceTableID, link.targetTableID].includes(selectedID)) || undefined}
               markerEnd={`url(#${markerID})`}
             />
           ))}
