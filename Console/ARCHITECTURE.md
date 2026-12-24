@@ -59,6 +59,18 @@ and Gallery keep their screen. `drawsFromRows` in `workspaceTargets.ts` decides.
   stay in memory and come back when the page is opened again, until the app is
   reloaded. The browser asks before leaving while any are left.
 
+**Dashboard cards (#674):** `features/dashboard-cards/` draws the 13 cards of the dashboard
+formula. The card reference is in [UI_STANDARDS.md](UI_STANDARDS.md#dashboard-cards).
+
+- **Storage:** a card is a `Metric` block. `props.card` names its kind, `props` holds its
+  question, size and fields, and the block's `viewID` is the view it reads.
+- **In the editor:** `cardBlocks.tsx` hands the cards to the page editor through its
+  `appBlocks` prop, so the editor package knows nothing about Gem Life.
+- **Data:** `cardData.ts` turns a view's rows into a card without React. `data/viewQueries.ts`
+  reads up to 1,000 rows, and asks the API for a tile's totals.
+- **Drawing:** `DashboardCard.tsx` only draws, so the widget host (#677) can use it at its own
+  sizes. `/cards-demo.html` shows every card on the dev server without the API.
+
 **Flexible relations (#700):** `features/workspace/RecordRelations.tsx` shows a record's
 links in the inspector and on its page, and adds **+ Relation** to a table's toolbar.
 

@@ -1,5 +1,12 @@
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ViewRowsQuery, type WorkspaceViewSummary, type WorkspaceViewWrite } from "../api";
+import {
+  api,
+  type ViewRow,
+  type ViewRowsQuery,
+  type ViewSummaryQuery,
+  type WorkspaceViewSummary,
+  type WorkspaceViewWrite,
+} from "../api";
 import { cacheSavedView, workspaceQueryKeys } from "./workspaceQueries";
 
 /** One saved view: its settings, its fields and its records (#667). */
@@ -48,6 +55,52 @@ export function useViewRowsQuery(viewID: string, query: ViewRowsQuery & { limit:
     },
     placeholderData: (previous) => previous,
     refetchOnMount: "always",
+  });
+}
+
+/** The most records a dashboard card reads. */
+export const CARD_ROWS_LIMIT = 1000;
+
+/** Every record of a view, up to `CARD_ROWS_LIMIT`. Cards that show the same view share one answer. */
+export function useCardRowsQuery(viewID: string | null) {
+  return useQuery({
+    queryKey: [...viewQueryKeys.rows(viewID ?? ""), "card"],
+    queryFn: async ({ signal }) => {
+      const page = (offset: number) => api.listViewRows(viewID!, { limit: VIEW_ROWS_LIMIT, offset }, signal);
+      const first = await page(0);
+      const offsets: number[] = [];
+      for (let offset = VIEW_ROWS_LIMIT; offset < Math.min(first.total, CARD_ROWS_LIMIT); offset += VIEW_ROWS_LIMIT)
+        offsets.push(offset);
+      const rows = new Map<string, ViewRow>();
+      // A record that moves between pages while they load is still counted once.
+      for (const answer of [first, ...(await Promise.all(offsets.map(page)))])
+        for (const row of answer.rows) rows.set(`${row.sourceID ?? row.tableName}:${row.recordID}`, row);
+      return { ...first, rows: [...rows.values()] };
+    },
+    enabled: viewID !== null,
+    refetchOnMount: "always",
+  });
+}
+
+/** The fields a view offers, without its records. */
+export function useViewFieldsQuery(viewID: string | null) {
+  return useQuery({
+    queryKey: [...viewQueryKeys.rows(viewID ?? ""), "fields"],
+    queryFn: async ({ signal }) => (await api.listViewRows(viewID!, { limit: 1 }, signal)).fields,
+    enabled: viewID !== null,
+    refetchOnMount: "always",
+  });
+}
+
+/** One number for each question, worked out by the API over every record. A null question isn't asked. */
+export function useViewSummaries(questions: ReadonlyArray<{ viewID: string; query: ViewSummaryQuery } | null>) {
+  return useQueries({
+    queries: questions.map((question) => ({
+      queryKey: [...viewQueryKeys.rows(question?.viewID ?? ""), "summary", question?.query],
+      queryFn: ({ signal }: { signal: AbortSignal }) => api.getViewSummary(question!.viewID, question!.query, signal),
+      enabled: question !== null,
+      refetchOnMount: "always" as const,
+    })),
   });
 }
 

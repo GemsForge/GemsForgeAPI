@@ -102,6 +102,16 @@ describe("pageEditorAdapter", () => {
     expect(rows.find((item) => item.blockID === "S1")).toMatchObject({ version: 2, content: { text: "More" } });
   });
 
+  it("saves the view a block shows, and clears it", async () => {
+    const saved = await adapter.load();
+    const [first, ...rest] = saved;
+    const shown = [{ ...first, extra: { ...first.extra, viewID: "V1" } }, ...rest];
+    const current = await save(saved, shown);
+    expect(rows.find((item) => item.blockID === "A")).toMatchObject({ viewID: "V1", content: { text: "A" } });
+    await save(current, saved);
+    expect(api.updateBlock).toHaveBeenLastCalledWith("A", { viewID: "" }, 2);
+  });
+
   it("reports a conflict when the block changed or went somewhere else", async () => {
     const saved = await adapter.load();
     rows = rows.map((item) => (item.blockID === "B" ? { ...item, version: 2 } : item));

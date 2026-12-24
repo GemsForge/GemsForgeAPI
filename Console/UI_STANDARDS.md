@@ -104,6 +104,57 @@ create another table-specific layout. AttachmentControl/FilePresentation own
 feature behavior and compose the data layer rather than becoming generic
 visual primitives.
 
+## Dashboard cards
+
+A card answers one question from one saved view. Type `/` on a page and choose a card, or its
+question, under Dashboard. The formula picks the card from the question; if no row fits, use a
+Status table.
+
+| Question                         | Card         | Reads from the view                           | When empty                  |
+| -------------------------------- | ------------ | --------------------------------------------- | --------------------------- |
+| What needs me?                   | Needs you    | Status and reason, both optional              | Nothing needs you right now |
+| Which moved, which are stuck?    | Status table | Status, and the fields the view shows         | Nothing here yet            |
+| What are the key numbers?        | Tile row     | 1 to 6 tiles: a count, a sum or used of total | No numbers chosen yet       |
+| Am I near a limit?               | Meter        | Used and limit, two numbers                   | No limits tracked           |
+| What happened lately?            | Recap        | Status                                        | Nothing to recap            |
+| How long until it's due?         | Countdown    | Due date, status optional                     | Nothing due                 |
+| What happens when today?         | Day timeline | A date with a time                            | Nothing scheduled today     |
+| How do these compare?            | Bars         | A number, or a count, per record or per group | No data for this period     |
+| How much passes or fails?        | Stacked bar  | Status, reason optional                       | Nothing checked yet         |
+| What do we have, and is it on?   | Matrix       | Place, status optional                        | Nothing active              |
+| Where is each thing in the flow? | Lanes        | A field whose options are the steps           | No lanes                    |
+| What are my standing questions?  | Q and A      | Answer, source link optional                  | No questions yet            |
+| How fresh is this?               | Freshness    | A last changed date                           | Not refreshed yet           |
+
+**Four parts, always in this order:** the question as the heading, a one-line finding, the card,
+and its source, which links to the view.
+
+- **Numbers:** every number comes from the view. The finding is worked out from the same rows and
+  can't be typed. _Example:_ "1 of 3 is stuck, and 1 is done."
+- **More than 1,000 records:** a card reads the first 1,000 and says so at its foot. Tiles are
+  totalled by the API, so they have no such limit.
+- **Status:** an icon and the record's own word, never colour alone. `cardStatus.ts` maps words to
+  four tones; an unknown word takes its option's colour. _Example:_ "Waiting" is a watch tone.
+- **Blocked first:** Needs you and Status table always put blocked records on top. Within a
+  status, the view's own order is kept.
+- **Done is left out:** Needs you and Countdown don't list records whose status means done.
+- **Dates:** day first, with AM or PM. _Example:_ 18 Dec 2026, 9:30 AM.
+- **Thresholds:** a meter is near its limit from 85%. A countdown is due soon from 7 days. A
+  record is fresh for 1 day and stale after 7.
+
+**Sizes:** a page with the Dashboard layout is a 12-column grid, 6 columns on a tablet and 1 on a
+phone. A Document page stacks its cards.
+
+| Size | Of 12 columns | Of 6 columns | On a phone | Widget size |
+| ---- | ------------- | ------------ | ---------- | ----------- |
+| S    | 3             | 3            | Full width | 170 × 170   |
+| M    | 6             | 6            | Full width | 364 × 170   |
+| L    | 12            | 6            | Full width | 364 × 380   |
+
+**To add a card kind:** add it to `cardTypes.ts`, describe it in `cardDefinitions.ts`, turn rows
+into its content in `cardData.ts`, draw it in `DashboardCard.tsx`, and add a sample to
+`cardSamples.ts` so the demo page and the tests cover it.
+
 ## State and data rules
 
 Use simple component state for an open dialog or selected ID. Use custom hooks

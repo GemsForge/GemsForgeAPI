@@ -26,6 +26,15 @@ const opening = (content: Record<string, unknown> | undefined) =>
     .trim()
     .slice(0, 40);
 
+/** The records a block points at, as the API takes them. An empty ID clears one that was set. */
+const links = (extra: Record<string, unknown> | undefined) =>
+  Object.fromEntries(
+    (["viewID", "notebookID"] as const).flatMap((key) => {
+      const value = extra?.[key];
+      return value === undefined ? [] : [[key, typeof value === "string" ? value : ""]];
+    }),
+  ) as Pick<WorkspaceBlockWrite, "viewID" | "notebookID">;
+
 /**
  * Connects the block editor to a Gem Life page. The API names each new block itself, so this keeps
  * the editor's ID beside the API's, along with the version every change must name.
@@ -127,7 +136,10 @@ class PageEditorAdapter implements EditorAdapter {
   }
 
   private write(step: Exclude<SaveStep, { type: "delete" }>): WorkspaceBlockWrite {
-    if (step.type === "update") return step.changes;
+    if (step.type === "update") {
+      const { extra, ...changes } = step.changes;
+      return { ...changes, ...links(extra) };
+    }
     const { parentID, afterID, beforeID } = step.place;
     const place = {
       parentBlockID: parentID === null ? "" : this.serverID(parentID),
@@ -203,6 +215,8 @@ class PageEditorAdapter implements EditorAdapter {
       (sent.kind === undefined || sent.kind === row.kind) &&
       (sent.content === undefined || stableJSON(sent.content) === stableJSON(row.content)) &&
       (sent.props === undefined || stableJSON(sent.props) === stableJSON(row.props)) &&
+      (sent.viewID === undefined || (sent.viewID || null) === row.viewID) &&
+      (sent.notebookID === undefined || (sent.notebookID || null) === row.notebookID) &&
       (sent.parentBlockID === undefined || (sent.parentBlockID || null) === row.parentBlockID);
     if (step.type === "create" && !this.versions.has(step.block.id)) {
       const known = new Set([...this.versions.keys()].map((id) => this.serverID(id)));

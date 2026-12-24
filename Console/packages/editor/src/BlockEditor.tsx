@@ -1,6 +1,9 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import type { EditorAdapter } from "./adapter";
+import type { AppBlocks } from "./appBlocks";
 import {
+  addAppBlock,
   addBlockBelow,
   blockChoices,
   currentBlock,
@@ -44,27 +47,31 @@ export interface BlockEditorProps {
   adapter: EditorAdapter;
   /** Names the writing area for screen readers, such as "Page content". */
   label: string;
+  /** Blocks the app draws itself. Keep the object stable, like the adapter. */
+  appBlocks?: AppBlocks;
+  /** `grid` lays the page's blocks on 12, 6 or 1 columns, as its width allows. */
+  layout?: "document" | "grid";
 }
 
 /** A page of blocks. Pass a stable `adapter`; a new one opens its page. */
-export function BlockEditor({ adapter, label }: BlockEditorProps) {
+export function BlockEditor({ adapter, ...page }: BlockEditorProps) {
   const [attempt, setAttempt] = useState(0);
-  const [page, setPage] = useState<{ adapter: EditorAdapter; blocks: EditorBlock[] | null } | null>(null);
+  const [loaded, setLoaded] = useState<{ adapter: EditorAdapter; blocks: EditorBlock[] | null } | null>(null);
   useEffect(() => {
     let cancelled = false;
     adapter.load().then(
-      (blocks) => !cancelled && setPage({ adapter, blocks }),
-      () => !cancelled && setPage({ adapter, blocks: null }),
+      (blocks) => !cancelled && setLoaded({ adapter, blocks }),
+      () => !cancelled && setLoaded({ adapter, blocks: null }),
     );
     return () => {
       cancelled = true;
       // Coming back to this page must load it again: these blocks are old by then.
-      setPage(null);
+      setLoaded(null);
     };
   }, [adapter, attempt]);
 
   // A page loaded for an earlier adapter is never shown under this one.
-  const current = page?.adapter === adapter ? page : null;
+  const current = loaded?.adapter === adapter ? loaded : null;
   if (!current) return <p role="status">Loading page…</p>;
   if (!current.blocks)
     return (
@@ -73,7 +80,7 @@ export function BlockEditor({ adapter, label }: BlockEditorProps) {
         <button
           type="button"
           onClick={() => {
-            setPage(null);
+            setLoaded(null);
             setAttempt((count) => count + 1);
           }}
         >
@@ -81,10 +88,28 @@ export function BlockEditor({ adapter, label }: BlockEditorProps) {
         </button>
       </div>
     );
-  return <LoadedPage adapter={adapter} label={label} blocks={current.blocks} />;
+  return <LoadedPage {...page} adapter={adapter} blocks={current.blocks} />;
 }
 
-function LoadedPage({ adapter, label, blocks }: BlockEditorProps & { blocks: EditorBlock[] }) {
+const noBlocks: never[] = [];
+const noChanges = () => () => undefined;
+
+/** Draws the app's blocks in the elements the editor made for them. */
+function AppBlockViews({ app, session }: { app: AppBlocks; session: PageSession | null }) {
+  const host = session?.appBlocks;
+  const shown = useSyncExternalStore(host?.subscribe ?? noChanges, host?.current ?? (() => noBlocks));
+  return shown.map(({ key, element, block, change }) => (
+    <Fragment key={key}>{createPortal(app.render(block, change), element)}</Fragment>
+  ));
+}
+
+function LoadedPage({
+  adapter,
+  label,
+  blocks,
+  appBlocks,
+  layout = "document",
+}: BlockEditorProps & { blocks: EditorBlock[] }) {
   const root = useRef<HTMLDivElement>(null);
   const mount = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -109,6 +134,7 @@ function LoadedPage({ adapter, label, blocks }: BlockEditorProps & { blocks: Edi
       blocks,
       { role: "textbox", "aria-multiline": "true", "aria-label": label, "aria-describedby": `${id}-help` },
       setState,
+      appBlocks,
     );
     setSession(opened);
     setState(opened.state);
@@ -122,7 +148,7 @@ function LoadedPage({ adapter, label, blocks }: BlockEditorProps & { blocks: Edi
       window.removeEventListener("beforeunload", beforeLeaving);
       opened.close();
     };
-  }, [adapter, blocks, id, label]);
+  }, [adapter, appBlocks, blocks, id, label]);
 
   const editor = session?.editor;
   const block = editor ? currentBlock(editor.state) : null;
@@ -176,7 +202,7 @@ function LoadedPage({ adapter, label, blocks }: BlockEditorProps & { blocks: Edi
   const { status, slash, notice, drop } = state;
   return (
     <div
-      className="block-editor"
+      className={`block-editor is-${layout}`}
       ref={root}
       onMouseMove={showGrip}
       onMouseLeave={() => setGrip(null)}
@@ -292,6 +318,7 @@ function LoadedPage({ adapter, label, blocks }: BlockEditorProps & { blocks: Edi
           if (event.target === mount.current) session?.writeBelow();
         }}
       />
+      {appBlocks ? <AppBlockViews app={appBlocks} session={session} /> : null}
       {grip && session ? (
         // A mouse shortcut too: Block actions does the same.
         <span
@@ -319,6 +346,7 @@ function LoadedPage({ adapter, label, blocks }: BlockEditorProps & { blocks: Edi
           id={id}
           slash={slash}
           session={session}
+          app={appBlocks}
           onPickFile={(kind) => {
             setPicking(kind);
             if (!picker.current) return;
@@ -346,11 +374,13 @@ function SlashMenu({
   id,
   slash,
   session,
+  app,
   onPickFile,
 }: {
   id: string;
   slash: SlashState;
   session: PageSession;
+  app?: AppBlocks;
   onPickFile: (kind: "Image" | "File") => void;
 }) {
   const [active, setActive] = useState(0);
@@ -374,6 +404,15 @@ function SlashMenu({
       run: () => {
         session.clearSlash();
         onPickFile(kind);
+      },
+    })),
+    ...(app?.choices ?? []).map(({ label, words, block }) => ({
+      label,
+      hint: undefined,
+      words,
+      run: () => {
+        session.clearSlash();
+        session.run(addAppBlock(block));
       },
     })),
   ].filter((item) => `${item.label} ${item.words}`.toLowerCase().includes(query));

@@ -8,15 +8,22 @@ import {
   useRenameWorkspacePageMutation,
   useSpacesQuery,
   useViewsQuery,
+  useWorkspacePageLayoutMutation,
   useWorkspacePagesQuery,
 } from "../../data/workspaceQueries";
 import { useTablesQuery } from "../../data/tableRegistryQueries";
+import { cardBlocks } from "../dashboard-cards/cardBlocks";
 import { useAppShell } from "./AppShell";
 import { pageEditorAdapter } from "./gemLifeEditor";
 import { lifeAreaHue } from "./lifeAreaGroups";
 import { getPropertyIconByName } from "./propertyIcons";
 import { WireframePageView } from "./WireframePageView";
 import { openingView, pagePath, viewPath } from "./workspaceTargets";
+
+const layouts = [
+  { value: "Document", label: "Document" },
+  { value: "Dashboard", label: "Dashboard" },
+] as const;
 
 /** A workspace page at `/p/:pageId`: its title, blocks and child pages. */
 export function WorkspacePageView({ page }: { page: WorkspacePage }) {
@@ -26,6 +33,7 @@ export function WorkspacePageView({ page }: { page: WorkspacePage }) {
   const views = useViewsQuery().data;
   const editor = pageEditorAdapter(useQueryClient(), page.pageID);
   const rename = useRenameWorkspacePageMutation();
+  const layout = useWorkspacePageLayoutMutation();
   const children = pages.filter((item) => item.parentPageID === page.pageID);
   const table = tables?.find((item) => item.tableID === page.recordTableID);
   const tableView = table ? openingView(views, table.physicalName) : undefined;
@@ -53,6 +61,11 @@ export function WorkspacePageView({ page }: { page: WorkspacePage }) {
           Couldn't rename the page: {rename.error.message}
         </p>
       ) : null}
+      {layout.isError ? (
+        <p className="wireframe-system-error" role="alert">
+          Couldn't change the layout: {layout.error.message}
+        </p>
+      ) : null}
       {tableView && page.recordID ? (
         <p className="workspace-page-note">
           <Link to={`${viewPath(tableView.viewID)}/record/${encodeURIComponent(page.recordID)}`}>
@@ -60,8 +73,28 @@ export function WorkspacePageView({ page }: { page: WorkspacePage }) {
           </Link>
         </p>
       ) : null}
-      <div className="workspace-page-editor">
-        <BlockEditor adapter={editor} label="Page content" />
+      <div className="workspace-page-layout" role="group" aria-label="Page layout">
+        {layouts.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={page.layout === value}
+            disabled={layout.isPending}
+            onClick={() => {
+              if (page.layout !== value) layout.mutate({ page, layout: value });
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className={`workspace-page-editor${page.layout === "Dashboard" ? " is-dashboard" : ""}`}>
+        <BlockEditor
+          adapter={editor}
+          label="Page content"
+          appBlocks={cardBlocks}
+          layout={page.layout === "Dashboard" ? "grid" : "document"}
+        />
       </div>
       {children.length > 0 ? (
         <nav className="workspace-page-children" aria-label="Pages inside this page">

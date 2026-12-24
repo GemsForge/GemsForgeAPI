@@ -1,6 +1,7 @@
 import { Extension, InputRule } from "@tiptap/core";
 import { Fragment, type Node as ProseMirrorNode, type ResolvedPos } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import type { AppBlockChoice } from "./appBlocks";
 import { containerKinds, defaultCalloutIcon, nodeNames } from "./convert";
 import type { KnownBlockKind } from "./model";
 
@@ -264,6 +265,27 @@ export const addBlockBelow: BlockCommand = (state, dispatch) => {
   }
   return true;
 };
+
+/** Puts one of the app's blocks after the current one, or in place of it when it is an empty line. */
+export const addAppBlock =
+  ({ content = {}, ...block }: AppBlockChoice["block"]): BlockCommand =>
+  (state, dispatch) => {
+    const current = currentBlock(state);
+    if (!current) return false;
+    const { node, pos } = current;
+    const end = pos + node.nodeSize;
+    const empty = node.type.name === "paragraph" && node.content.size === 0;
+    if (dispatch) {
+      const at = empty ? pos : end;
+      const transaction = state.tr.replaceWith(
+        at,
+        end,
+        state.schema.nodes.appBlock.create({ block: { ...block, content } }),
+      );
+      dispatch(transaction.setSelection(NodeSelection.create(transaction.doc, at)).scrollIntoView());
+    }
+    return true;
+  };
 
 /** Switches the whole run of bulleted items around this one between bullets and dashes. */
 export const setListMarker =
