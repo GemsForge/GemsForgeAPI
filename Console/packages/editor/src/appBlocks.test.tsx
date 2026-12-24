@@ -73,6 +73,10 @@ describe("blocks the app draws", () => {
     const adapter = createMemoryAdapter([text("First")]);
     const { unmount } = render(<BlockEditor adapter={adapter} label="Page content" appBlocks={cards} layout="grid" />);
     await screen.findByRole("textbox", { name: "Page content" });
+    // The writing area is on the page a moment before React has drawn the tools that work on it.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Block actions" })).toHaveProperty("disabled", false),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Add block" }));
     const menu = await screen.findByRole("listbox", { name: "Blocks" });
     expect(within(menu).getAllByRole("option")).toHaveLength(15);

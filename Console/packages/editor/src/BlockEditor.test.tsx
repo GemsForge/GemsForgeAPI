@@ -18,6 +18,8 @@ async function open(blocks: EditorBlock[]) {
   const adapter = createMemoryAdapter(blocks);
   const view = render(<BlockEditor adapter={adapter} label="Page content" />);
   const page = await screen.findByRole("textbox", { name: "Page content" });
+  // The writing area is on the page a moment before React has drawn the tools that work on it.
+  await waitFor(() => expect(screen.getByRole("button", { name: "Block actions" })).toHaveProperty("disabled", false));
   return { adapter, page, ...view };
 }
 
