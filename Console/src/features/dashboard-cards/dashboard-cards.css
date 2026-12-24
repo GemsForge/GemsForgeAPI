@@ -1,0 +1,709 @@
+/*
+ * Dashboard cards (#674). They follow the workspace's own light theme and its font. A card reads its own
+ * width, so the same card works on 12, 6 or 1 columns and in a widget.
+ */
+.dash-card {
+  --dash-ok: color-mix(in srgb, var(--gem-area-peridot) 70%, var(--gem-wireframe-text));
+  --dash-watch: var(--gem-wireframe-action);
+  --dash-bad: var(--gem-area-garnet);
+  --dash-neutral: var(--gem-wireframe-field-border);
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--gem-wireframe-border-strong);
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: var(--gem-wireframe-surface);
+  color: var(--gem-wireframe-text);
+  container-type: inline-size;
+  font-family: var(--gem-font-family);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.dash-card :is(h2, h3, p, ul, ol, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+
+.dash-card :is(ul, ol) {
+  list-style: none;
+}
+
+.dash-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dash-head h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--gem-wireframe-heading);
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.dash-head h2 svg {
+  flex: none;
+  color: var(--gem-wireframe-action);
+  transform: translateY(2px);
+}
+
+.dash-card :is(.dash-finding, .dash-note, .dash-more, .dash-empty) {
+  color: var(--gem-wireframe-muted);
+  font-size: 13px;
+}
+
+.dash-body {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  align-content: start;
+  gap: 8px;
+}
+
+.dash-card h3 {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.dash-card a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--gem-wireframe-field-border);
+  text-underline-offset: 2px;
+}
+
+.dash-card a:hover {
+  text-decoration-color: currentColor;
+}
+
+.dash-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dash-card :is(strong, .dash-count, time, td) {
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-source {
+  color: var(--gem-wireframe-muted);
+  font-size: 12px;
+}
+
+.dash-warning {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.dash-warning svg {
+  flex: none;
+  color: var(--dash-watch);
+  transform: translateY(2px);
+}
+
+.dash-ask {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  color: var(--gem-wireframe-muted);
+  font-size: 13px;
+}
+
+/* ── Controls ─────────────────────────────────────────────────────────── */
+
+.dash-card :is(.dash-button, .dash-settings) {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  border: 1px solid var(--gem-wireframe-field-border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  background: var(--gem-wireframe-surface);
+  color: var(--gem-wireframe-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.dash-card .dash-settings {
+  width: 28px;
+  min-height: 28px;
+  flex: none;
+  justify-content: center;
+  border-color: transparent;
+  padding: 0;
+  color: var(--gem-wireframe-muted);
+}
+
+.dash-card :is(.dash-button, .dash-settings):hover:not(:disabled) {
+  background: var(--gem-wireframe-surface-raised);
+}
+
+.dash-card :is(a, button, select, .dash-scroll):focus-visible {
+  outline: 2px solid var(--gem-wireframe-action);
+  outline-offset: 2px;
+}
+
+.dash-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.dash-picker select {
+  min-width: 0;
+  min-height: 32px;
+  flex: 0 1 14rem;
+  border: 1px solid var(--gem-wireframe-field-border);
+  border-radius: 6px;
+  padding: 2px 8px;
+  background: var(--gem-wireframe-surface);
+  color: inherit;
+  font: inherit;
+}
+
+@media (pointer: coarse) {
+  .dash-card :is(.dash-button, .dash-picker select) {
+    min-height: 44px;
+  }
+
+  .dash-card .dash-settings {
+    width: 44px;
+    min-height: 44px;
+    margin: -8px -8px -8px 0;
+  }
+}
+
+/* ── Status ───────────────────────────────────────────────────────────── */
+
+.dash-status {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 1px 8px 1px 6px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.dash-status svg {
+  flex: none;
+}
+
+.dash-status[data-tone="ok"] {
+  background: var(--gem-wireframe-surface-raised);
+}
+.dash-status[data-tone="ok"] svg {
+  color: var(--dash-ok);
+}
+.dash-status[data-tone="watch"] {
+  background: color-mix(in srgb, var(--gem-wireframe-action-soft) 55%, var(--gem-wireframe-surface));
+}
+.dash-status[data-tone="watch"] svg {
+  color: var(--gem-wireframe-action-dark);
+}
+.dash-status[data-tone="bad"] {
+  background: color-mix(in srgb, var(--dash-bad) 18%, var(--gem-wireframe-surface));
+}
+.dash-status[data-tone="bad"] svg {
+  color: var(--dash-bad);
+}
+.dash-status[data-tone="neutral"] {
+  border-color: var(--gem-wireframe-border-strong);
+  background: var(--gem-wireframe-sidebar);
+}
+
+/* ── Cards ────────────────────────────────────────────────────────────── */
+
+.dash-needs {
+  display: grid;
+  gap: 8px;
+  counter-reset: dash-need;
+}
+
+.dash-needs > li {
+  display: flex;
+  position: relative;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding-inline-start: 24px;
+  counter-increment: dash-need;
+}
+
+.dash-needs > li::before {
+  position: absolute;
+  inset-inline-start: 0;
+  color: var(--gem-wireframe-action);
+  content: counter(dash-need) ".";
+  font-weight: 650;
+}
+
+.dash-needs .dash-note {
+  flex-basis: 100%;
+}
+
+.dash-recap {
+  display: grid;
+  gap: 12px;
+}
+
+.dash-recap ul {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+@container (min-width: 26rem) {
+  .dash-recap {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.dash-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 8px;
+}
+
+.dash-tiles > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--gem-wireframe-sidebar);
+}
+
+.dash-tiles dt {
+  color: var(--gem-wireframe-muted);
+  font-size: 13px;
+}
+
+.dash-tiles dd {
+  display: grid;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.dash-tiles .dash-note {
+  font-weight: 400;
+}
+
+.dash-meters {
+  display: grid;
+  gap: 12px;
+}
+
+.dash-meters > li {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.dash-meter-head,
+.dash-meter-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.dash-meter-foot {
+  justify-content: flex-start;
+}
+
+.dash-meter-track,
+.dash-bar {
+  display: block;
+  overflow: hidden;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--gem-wireframe-border);
+}
+
+.dash-meter-track > span,
+.dash-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--dash-ok);
+}
+
+.dash-meter-track > [data-tone="watch"] {
+  background: var(--dash-watch);
+}
+.dash-meter-track > [data-tone="bad"] {
+  background: var(--dash-bad);
+}
+
+.dash-scroll {
+  overflow-x: auto;
+}
+
+.dash-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.dash-table :is(th, td) {
+  border-bottom: 1px solid var(--gem-wireframe-border);
+  padding: 6px 10px 6px 0;
+  text-align: start;
+  vertical-align: baseline;
+}
+
+.dash-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.dash-table thead th {
+  color: var(--gem-wireframe-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dash-table tbody th {
+  font-weight: 650;
+}
+
+/* Three columns at most where there is little room: the name, the status and the first field. */
+@container (max-width: 31.99rem) {
+  .dash-body > .dash-table tr > :nth-child(n + 4) {
+    display: none;
+  }
+}
+
+.dash-scroll .dash-table :is(th, td) {
+  white-space: nowrap;
+}
+
+.dash-scroll .dash-table tbody th {
+  min-width: 7rem;
+  white-space: normal;
+}
+
+.dash-bars {
+  display: grid;
+  gap: 8px;
+}
+
+.dash-bars > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 10px;
+}
+
+.dash-bars .dash-bar {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+@container (min-width: 26rem) {
+  .dash-bars > li {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) minmax(3.5rem, auto);
+  }
+  .dash-bars .dash-bar {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .dash-bars strong {
+    text-align: end;
+  }
+}
+
+.dash-stack {
+  display: flex;
+  height: 14px;
+  gap: 2px;
+}
+
+.dash-stack > span {
+  min-width: 3px;
+  flex-basis: 0;
+  background: var(--dash-neutral);
+}
+
+.dash-stack > :first-child {
+  border-start-start-radius: 4px;
+  border-end-start-radius: 4px;
+}
+.dash-stack > :last-child {
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+}
+.dash-stack > [data-tone="ok"] {
+  background: var(--dash-ok);
+}
+.dash-stack > [data-tone="watch"] {
+  background: var(--dash-watch);
+}
+.dash-stack > [data-tone="bad"] {
+  background: var(--dash-bad);
+}
+
+.dash-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.dash-reasons {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.dash-lanes {
+  display: grid;
+  gap: 10px;
+}
+
+.dash-lanes > li {
+  display: grid;
+  gap: 4px 12px;
+}
+
+.dash-lanes ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  font-size: 12.5px;
+}
+
+.dash-lanes ol > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--gem-wireframe-muted);
+}
+
+.dash-lanes ol > li:not(:last-child)::after {
+  margin-inline: 2px 7px;
+  content: "→" / "";
+}
+
+.dash-lanes [data-state="now"] {
+  color: var(--gem-wireframe-text);
+  font-weight: 650;
+}
+
+.dash-lanes [data-state="now"] svg,
+.dash-lanes [data-state="done"] svg {
+  color: var(--dash-ok);
+}
+
+/* Where the whole flow doesn't fit, the marks stay and only the step it is at keeps its name. */
+@container (max-width: 25.99rem) {
+  .dash-lanes [data-state]:not([data-state="now"]) .dash-step {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dash-lanes ol > li:not(:last-child)::after {
+    margin-inline: 0 5px;
+    content: "";
+  }
+}
+
+@container (min-width: 44rem) {
+  .dash-lanes > li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    align-items: baseline;
+  }
+}
+
+.dash-answers {
+  display: grid;
+  gap: 10px;
+}
+
+.dash-answers dt {
+  font-weight: 650;
+}
+
+.dash-answer-link {
+  margin-inline-start: 8px;
+  font-size: 13px;
+}
+
+.dash-strip {
+  display: none;
+  position: relative;
+  height: 40px;
+  margin-inline: 18px;
+}
+
+@container (min-width: 26rem) {
+  .dash-strip {
+    display: block;
+  }
+}
+
+.dash-strip::before {
+  position: absolute;
+  inset: 12px 0 auto;
+  height: 2px;
+  background: var(--gem-wireframe-border-strong);
+  content: "";
+}
+
+.dash-strip > span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.dash-strip-hour {
+  top: 22px;
+  color: var(--gem-wireframe-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.dash-strip-dot {
+  top: 7px;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--gem-wireframe-surface);
+  border-radius: 50%;
+  background: var(--dash-ok);
+}
+
+.dash-strip-dot[data-passed="true"] {
+  background: var(--dash-neutral);
+}
+
+.dash-strip-now {
+  top: 0;
+  width: 2px;
+  height: 26px;
+  background: var(--dash-bad);
+}
+
+.dash-day {
+  display: grid;
+  gap: 6px;
+}
+
+.dash-day > li {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: 8px;
+}
+
+.dash-day :is(time, .dash-all-day) {
+  color: var(--gem-wireframe-muted);
+  font-size: 13px;
+}
+
+.dash-day .dash-now,
+.dash-day .dash-now time {
+  color: var(--dash-bad);
+  font-weight: 650;
+}
+
+.dash-day .dash-now {
+  border-top: 2px solid currentColor;
+  padding-top: 2px;
+  font-size: 13px;
+}
+
+.dash-countdown {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: 8px;
+}
+
+.dash-countdown > li {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--gem-wireframe-sidebar);
+}
+
+.dash-countdown strong {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.dash-countdown-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.dash-fresh {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.dash-fresh strong {
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+/* ── Widgets ──────────────────────────────────────────────────────────── */
+
+.dash-card.is-widget {
+  overflow: hidden;
+  width: 364px;
+  height: 170px;
+  gap: 6px;
+  border-radius: 20px;
+  font-size: 13px;
+}
+
+.dash-card.is-widget[data-size="S"] {
+  width: 170px;
+}
+
+.dash-card.is-widget[data-size="L"] {
+  height: 380px;
+}
+
+.is-widget .dash-head h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  font-size: 13px;
+}
+
+.is-widget .dash-head h2 svg {
+  display: none;
+}
