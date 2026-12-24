@@ -233,6 +233,7 @@ flowchart TB
 - **Grid in the prototype:** "What needs me?" spans 5 columns beside the tile row and budget (7); the day timeline spans 7 beside the course status table (5).
 - **Each section:** a question as its heading, one finding line, one card and its source.
 - **Sources:** every number shows `counted`, `you-logged`, `measured` or `your-target`.
+- **Built in #674:** the 13 cards, their settings, and a Document or Dashboard switch above the blocks. Dragging a corner to resize comes with #703.
 - **Share:** the toolbar's Share button stays off until hosting exists (#581).
 
 ## 5. Doc page built from blocks
