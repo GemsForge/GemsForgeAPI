@@ -203,6 +203,13 @@ private func registerWorkspaceTableRoutes(_ app: Application) {
         return try WorkspaceTableResponse(try await WorkspaceRules.table(try WorkspaceRules.requireParameter(request, "tableID"), hubID: hubID, on: request.db))
     }
 
+    /// The table's fields and what a view can do with each, for choosing them in a view's settings (#667).
+    tables.get(":tableID", "fields") { request async throws -> [ViewFieldResponse] in
+        let hubID = try request.requireAuthenticatedHubID()
+        let table = try await WorkspaceRules.table(try WorkspaceRules.requireParameter(request, "tableID"), hubID: hubID, on: request.db)
+        return try await ViewFieldResolver(database: request.db, hubID: hubID).fields(of: table)
+    }
+
     tables.patch(":tableID") { request async throws -> WorkspaceTableResponse in
         let hubID = try request.requireAuthenticatedHubID()
         let table = try await WorkspaceRules.table(try WorkspaceRules.requireParameter(request, "tableID"), hubID: hubID, on: request.db)

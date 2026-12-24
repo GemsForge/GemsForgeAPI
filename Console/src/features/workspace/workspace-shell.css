@@ -765,6 +765,610 @@
 /* ── Widths ────────────────────────────────────────────────────────────── */
 
 /* The inspector covers the page beside the sidebar as a dialog (see compactInspector). */
+/* ── Saved views drawn from the API's rows (#667) ──────────────────────── */
+
+.saved-view-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--gem-wireframe-border);
+}
+
+.saved-view-dates {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.saved-view-dates h3 {
+  margin: 0 6px;
+  color: var(--gem-wireframe-heading);
+  font-size: 14px;
+}
+
+.saved-view-search {
+  width: 220px;
+  margin-left: auto;
+}
+
+.saved-view-search .create-form-field {
+  margin: 0;
+}
+
+.saved-view-notices,
+.saved-view-note,
+.saved-view-message {
+  margin: 8px 0;
+  color: var(--gem-wireframe-muted);
+  font-size: 13px;
+}
+
+.saved-view-notices {
+  padding-left: 18px;
+}
+
+.saved-view-message {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.saved-view-message p {
+  margin: 0;
+}
+
+.saved-view-content[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+/* The shared table and list are drawn for the dark theme unless a page says otherwise. */
+.saved-view-content .table-kit-record-grid {
+  --ag-background-color: var(--gem-wireframe-surface);
+  --ag-foreground-color: var(--gem-wireframe-text);
+  --ag-header-background-color: var(--gem-wireframe-sidebar);
+  --ag-header-foreground-color: var(--gem-wireframe-muted);
+  --ag-border-color: var(--gem-wireframe-border);
+  --ag-row-border-color: var(--gem-wireframe-border);
+  --ag-odd-row-background-color: var(--gem-wireframe-surface);
+  --ag-row-hover-color: var(--gem-wireframe-surface-raised);
+
+  border: 0;
+}
+
+.saved-view-content [role="region"]:has(> * .table-kit-record-grid) {
+  border-color: var(--gem-wireframe-border-strong);
+}
+
+.saved-view-content .table-kit-record-grid .ag-header-cell-label,
+.saved-view-content .table-kit-list-row-properties * {
+  color: var(--gem-wireframe-muted);
+}
+
+.saved-view-content .table-kit-list-row-properties .multi-select-pill {
+  color: var(--gem-wireframe-text);
+}
+
+.table-kit-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.table-kit-record-link {
+  color: var(--gem-wireframe-heading);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.table-kit-record-link:hover {
+  text-decoration: underline;
+}
+
+.table-kit-more {
+  min-height: 36px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--gem-wireframe-field-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--gem-wireframe-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.table-kit-more:hover {
+  background: var(--gem-wireframe-surface-raised);
+}
+
+.saved-view-toolbar :focus-visible,
+.saved-view-content :focus-visible,
+.saved-view-message :focus-visible,
+.view-settings :focus-visible {
+  outline: 2px solid var(--gem-wireframe-action);
+  outline-offset: 2px;
+}
+
+.table-kit-board {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 2px 2px 12px;
+  overflow-x: auto;
+}
+
+.table-kit-board-column {
+  box-sizing: border-box;
+  width: 264px;
+  flex: 0 0 auto;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--gem-wireframe-sidebar);
+}
+
+.table-kit-board-column h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--gem-wireframe-heading);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.table-kit-board-column h3 small,
+.table-kit-timeline-lane h3 small {
+  color: var(--gem-wireframe-muted);
+  font-weight: 400;
+}
+
+.table-kit-board-column ul,
+.table-kit-cards {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.table-kit-cards {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.table-kit-board-column [role="alert"] {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.table-kit-card {
+  position: relative;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gem-wireframe-border-strong);
+  border-radius: 8px;
+  background: var(--gem-wireframe-canvas);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* The whole card opens its record; links inside it stay on top. */
+.table-kit-card .table-kit-record-link::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  content: "";
+}
+
+.table-kit-card:hover {
+  border-color: var(--gem-wireframe-field-border);
+}
+
+.table-kit-card-source {
+  display: block;
+  margin-top: 2px;
+  color: var(--gem-wireframe-muted);
+  font-size: 12px;
+}
+
+.table-kit-card dl {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+}
+
+.table-kit-card dl > div {
+  display: grid;
+  grid-template-columns: minmax(60px, 2fr) 3fr;
+  gap: 8px;
+}
+
+.table-kit-card dt {
+  color: var(--gem-wireframe-muted);
+  font-size: 12px;
+}
+
+.table-kit-card dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.table-kit-card dd a {
+  position: relative;
+  z-index: 1;
+}
+
+.table-kit-calendar {
+  border: 1px solid var(--gem-wireframe-border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.table-kit-calendar-weekdays,
+.table-kit-calendar > ol {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.table-kit-calendar-weekdays {
+  background: var(--gem-wireframe-sidebar);
+  color: var(--gem-wireframe-muted);
+  font-size: 12px;
+}
+
+.table-kit-calendar-weekdays span {
+  padding: 6px 8px;
+}
+
+.table-kit-calendar > ol > li {
+  min-height: 104px;
+  padding: 6px;
+  border-top: 1px solid var(--gem-wireframe-border);
+  border-left: 1px solid var(--gem-wireframe-border);
+}
+
+.table-kit-calendar > ol > li:nth-child(7n + 1) {
+  border-left: 0;
+}
+
+.table-kit-calendar > ol > li.is-outside {
+  background: var(--gem-wireframe-sidebar);
+}
+
+.table-kit-calendar time {
+  color: var(--gem-wireframe-muted);
+  font-size: 12px;
+}
+
+.table-kit-calendar-number {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 0;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.table-kit-calendar .is-today .table-kit-calendar-number {
+  background: var(--gem-wireframe-action);
+  color: var(--gem-wireframe-canvas);
+  font-weight: 700;
+}
+
+.table-kit-calendar li ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.table-kit-chip {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  border-left: 3px solid var(--gem-wireframe-action);
+  border-radius: 4px;
+  background: var(--gem-wireframe-surface-raised);
+  font-size: 12px;
+}
+
+.table-kit-chip .table-kit-record-link {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 4px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-kit-chip.is-pulled-left {
+  border-right: 3px solid var(--gem-wireframe-action);
+  border-left: 0;
+}
+
+.table-kit-chip time {
+  flex: 0 0 auto;
+  color: var(--gem-wireframe-muted);
+}
+
+@media (min-width: 768px) {
+  .table-kit-calendar-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table-kit-timeline {
+    --timeline-day: minmax(40px, 1fr);
+
+    border: 1px solid var(--gem-wireframe-border-strong);
+    border-radius: 8px;
+    overflow-x: auto;
+  }
+
+  .table-kit-timeline-days,
+  .table-kit-timeline-lane ol {
+    display: grid;
+    min-width: calc(var(--timeline-days) * 40px);
+    grid-template-columns: repeat(var(--timeline-days), var(--timeline-day));
+  }
+
+  .table-kit-timeline .table-kit-chip {
+    grid-column: var(--chip-column);
+    grid-row: var(--chip-row);
+  }
+
+  /* The dates are the columns, so a name doesn't repeat its own. */
+  .table-kit-timeline .table-kit-chip time {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table-kit-timeline-lane ol.has-today {
+    background: linear-gradient(var(--gem-wireframe-gold-light), var(--gem-wireframe-gold-light)) no-repeat;
+    background-position: calc(var(--timeline-today) / (var(--timeline-days) - 1) * 100%) 0;
+    background-size: calc(100% / var(--timeline-days)) 100%;
+  }
+}
+
+.table-kit-timeline-days {
+  background: var(--gem-wireframe-sidebar);
+  color: var(--gem-wireframe-muted);
+  font-size: 12px;
+}
+
+.table-kit-timeline-days span {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 4px 0;
+  border-left: 1px solid var(--gem-wireframe-border);
+  text-align: center;
+}
+
+.table-kit-timeline-days .is-today {
+  color: var(--gem-wireframe-heading);
+  font-weight: 700;
+}
+
+.table-kit-timeline-lane h3 {
+  position: sticky;
+  left: 0;
+  width: fit-content;
+  margin: 0;
+  padding: 8px 10px 0;
+  color: var(--gem-wireframe-heading);
+  font-size: 13px;
+}
+
+.table-kit-timeline-lane + .table-kit-timeline-lane {
+  border-top: 1px solid var(--gem-wireframe-border);
+}
+
+.table-kit-timeline-lane ol {
+  gap: 4px 0;
+  min-height: 12px;
+  margin: 0;
+  padding: 6px 0 10px;
+  list-style: none;
+}
+
+/* View settings: one column of sections, with paired fields where there is room. */
+.wireframe-property-details.view-settings {
+  width: min(720px, calc(100vw - 24px));
+  max-width: none;
+}
+
+.view-settings-section {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--gem-wireframe-border);
+}
+
+.view-settings-section legend {
+  float: left;
+  padding: 0;
+  color: var(--gem-wireframe-heading);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.view-settings-section > * {
+  clear: both;
+  justify-self: stretch;
+}
+
+.view-settings-section > span .tm-button {
+  justify-self: start;
+}
+
+.view-settings-section p {
+  margin: 0;
+}
+
+.view-settings-pair,
+.view-settings-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.view-settings-checks {
+  gap: 0 10px;
+}
+
+.view-settings-rows {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.view-settings-rows li,
+.view-settings-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.view-settings-rows li {
+  min-height: 36px;
+}
+
+.view-settings-field {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--gem-wireframe-border-strong);
+  border-radius: 8px;
+}
+
+.view-settings-field-head > :first-child {
+  flex: 1 1 auto;
+}
+
+.view-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.view-settings-row > :not(.view-settings-remove) {
+  min-width: 140px;
+  flex: 1 1 140px;
+}
+
+.view-settings-remove {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--gem-wireframe-text);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.view-settings-remove:hover {
+  background: var(--gem-wireframe-surface-raised);
+}
+
+.view-settings-save {
+  display: inline-flex;
+  gap: 8px;
+}
+
+@media (max-width: 767px) {
+  .saved-view-dates {
+    flex: 1 0 100%;
+  }
+
+  .saved-view-search {
+    width: auto;
+    flex: 1 1 160px;
+    margin-left: 0;
+  }
+
+  .table-kit-more,
+  .view-settings-row > :not(.view-settings-remove) {
+    min-width: 120px;
+    flex-basis: 120px;
+  }
+
+  .view-settings-remove {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Seven columns don't fit: the days that hold records read as a list. */
+  .table-kit-calendar-weekdays,
+  .table-kit-calendar-number,
+  .table-kit-calendar > ol > li.is-empty,
+  .table-kit-timeline-days {
+    display: none;
+  }
+
+  .table-kit-calendar > ol {
+    display: block;
+  }
+
+  .table-kit-calendar > ol > li {
+    min-height: 0;
+    padding: 10px;
+    border-left: 0;
+  }
+
+  .table-kit-calendar time {
+    color: var(--gem-wireframe-heading);
+    font-size: 13px;
+  }
+
+  .table-kit-chip .table-kit-record-link {
+    padding: 12px 0;
+    white-space: normal;
+  }
+
+  .table-kit-chip.is-pulled-left {
+    border-right: 0;
+    border-left: 3px solid var(--gem-wireframe-action);
+  }
+
+  .table-kit-timeline-lane ol {
+    display: grid;
+    padding: 6px 10px 10px;
+  }
+
+  .table-kit-timeline-lane:has(ol:empty) ol {
+    min-height: 0;
+  }
+}
+
 @media (max-width: 1100px) {
   .wireframe-app-shell.wireframe-demo.wireframe-standalone.has-inspector:not(.is-expanded) {
     grid-template-columns: var(--workspace-sidebar-width) minmax(0, 1fr);

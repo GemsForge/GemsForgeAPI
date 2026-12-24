@@ -50,6 +50,10 @@ import type {
   TableColumnDefinitionInput,
   TableColumnDefinitionWrite,
   TableColumnDefinitionBackfill,
+  TableColumnDateFormat,
+  TableColumnDisplayFormat,
+  TableColumnOption,
+  TableColumnPropertyType,
   RelatedRecordOption,
   TablePropertyValue,
   LocalDatabaseCapabilities,
@@ -109,7 +113,7 @@ export interface WorkspaceTable {
   isBuiltIn: boolean;
 }
 
-/** The layouts a saved view can use. The Console draws Table, List and Gallery; the rest open as a table. */
+/** The layouts a saved view can use. A Grid view opens as a table. */
 export type WorkspaceViewType = "Table" | "List" | "Gallery" | "Grid" | "Board" | "Calendar" | "Timeline";
 
 /** One saved view of a table (`GET /views`), addressed by ID at `/v/:viewId` (#668). */
@@ -122,6 +126,119 @@ export interface WorkspaceViewSummary {
   sortOrder: number;
   workspaceState: string | null;
   updatedAt: string | null;
+  /**
+   * The view names its fields by shared keys: it reads several tables, or was set up in View settings
+   * (#667). Only the `/views` routes send it.
+   */
+  readsSharedFields?: boolean;
+}
+
+/** One field a view can show, filter, sort, group or place records by (#667). */
+export interface ViewField {
+  key: string;
+  name: string;
+  type: TableColumnPropertyType;
+  displayFormat?: TableColumnDisplayFormat | null;
+  dateFormat?: TableColumnDateFormat | null;
+  includesTime?: boolean | null;
+  options: TableColumnOption[];
+  /** The value a condition takes. Without one, a field can only be empty or not empty. */
+  filterValueType?: ViewQueryValueType | null;
+  isMultiSelect: boolean;
+  canFilter: boolean;
+  canSort: boolean;
+  canGroup: boolean;
+  isDate: boolean;
+  isNumber: boolean;
+  isVisible: boolean;
+  /** The records to choose from when the field holds another table's IDs. */
+  choices?: Array<{ value: string; label: string }> | null;
+}
+
+export type ViewQueryValueType = "Text" | "Integer" | "Decimal" | "Boolean" | "Date" | "DateTime" | "Null";
+
+/** One node of a view's saved filter and sorts. Conditions and sorts name a `fieldKey` or a column. */
+export interface ViewQueryNode {
+  id: string;
+  parentQueryID?: string | null;
+  nodeType: "Group" | "Condition" | "Sort" | "RecordGroup";
+  columnName?: string | null;
+  fieldKey?: string | null;
+  sourceID?: string | null;
+  comparisonOperator?: string | null;
+  valueType?: ViewQueryValueType | null;
+  value?: string | null;
+  booleanOperator?: "AND" | "OR" | null;
+  direction?: "Ascending" | "Descending" | null;
+  sortOrder: number;
+}
+
+/** A view with its configuration and the tables it reads (`GET /views/:viewID`). */
+export interface WorkspaceViewDetail {
+  view: WorkspaceViewSummary & { groupByField?: string | null; dateField?: string | null };
+  columns: Array<{ columnName: string; fieldKey?: string | null; isVisible: boolean; sortOrder: number }>;
+  queries: Array<Omit<ViewQueryNode, "id"> & { viewQueryID: string }>;
+  sources: Array<{ sourceID: string; tableID: string; alias: string; fieldMap: Record<string, string> }>;
+}
+
+/** Replaces a view's configuration. `""` clears the group or date field. */
+export interface WorkspaceViewWrite {
+  name: string;
+  viewType: WorkspaceViewType;
+  columns: Array<{ columnName: string; fieldKey: string; isVisible: boolean; sortOrder: number }>;
+  queries: ViewQueryNode[];
+  groupByField: string;
+  dateField: string;
+  sources: Array<{ tableID: string; alias: string; fieldMap: Record<string, string> }>;
+}
+
+/** One record in a view. `labels` holds the titles that stand for other records' IDs. */
+export interface ViewRow {
+  tableName: string;
+  recordID: string;
+  sourceID?: string | null;
+  title?: string | null;
+  fields: Record<string, string | null>;
+  labels: Record<string, string>;
+  group?: string | null;
+  /** The day the record sits on, `YYYY-MM-DD`. */
+  date?: string | null;
+}
+
+/** A page of a view's records from every table it reads (`GET /views/:viewID/rows`). */
+export interface ViewRows {
+  viewID: string;
+  viewType: WorkspaceViewType;
+  groupByField?: string | null;
+  dateField?: string | null;
+  fields: ViewField[];
+  sources: Array<{
+    sourceID?: string | null;
+    tableID?: string | null;
+    tableName: string;
+    title: string;
+    total: number;
+  }>;
+  groups: Array<{ value?: string | null; label?: string | null; total: number }>;
+  rows: ViewRow[];
+  total: number;
+  /** Records the date field leaves out because it is empty. */
+  undated: number;
+  limit: number;
+  offset: number;
+  /** What the view could not do, such as filter by a field that is gone. */
+  notices: string[];
+}
+
+/** `group: ""` reads the records without a value. `from` and `to` are days, both included. */
+export interface ViewRowsQuery {
+  limit?: number;
+  offset?: number;
+  search?: string;
+  group?: string;
+  perGroup?: number;
+  from?: string;
+  to?: string;
 }
 
 /** A Space groups pages in the sidebar (`GET /spaces`); life areas group tables. */
@@ -338,6 +455,26 @@ export const api = {
     }),
   /** Every saved view of the hub. */
   listViews: (signal?: AbortSignal) => request<WorkspaceViewSummary[]>("/views", { signal }),
+  getView: (viewID: string, signal?: AbortSignal) =>
+    request<WorkspaceViewDetail>(`/views/${encodeURIComponent(viewID)}`, { signal }),
+  createView: (tableName: string, configuration: WorkspaceViewWrite) =>
+    request<WorkspaceViewDetail>("/views", {
+      method: "POST",
+      body: JSON.stringify({ tableName, name: configuration.name, viewType: configuration.viewType, configuration }),
+    }),
+  updateView: (viewID: string, configuration: WorkspaceViewWrite) =>
+    request<WorkspaceViewDetail>(`/views/${encodeURIComponent(viewID)}`, {
+      method: "PUT",
+      body: JSON.stringify(configuration),
+    }),
+  deleteView: (viewID: string) => request<null>(`/views/${encodeURIComponent(viewID)}`, { method: "DELETE" }),
+  listViewRows: (viewID: string, query: ViewRowsQuery, signal?: AbortSignal) => {
+    const parameters = new URLSearchParams();
+    for (const [name, value] of Object.entries(query)) if (value !== undefined) parameters.set(name, String(value));
+    return request<ViewRows>(`/views/${encodeURIComponent(viewID)}/rows?${parameters}`, { signal });
+  },
+  listTableFields: (tableID: string, signal?: AbortSignal) =>
+    request<ViewField[]>(`/tables/${encodeURIComponent(tableID)}/fields`, { signal }),
   listSpaces: (signal?: AbortSignal) => request<WorkspaceSpace[]>("/spaces", { signal }),
   listWorkspacePages: (signal?: AbortSignal) => request<WorkspacePage[]>("/pages", { signal }),
   createWorkspacePage: (payload: { title: string; spaceID?: string }) =>

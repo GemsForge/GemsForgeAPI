@@ -1,5 +1,7 @@
 import {
   createContext,
+  lazy,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -14,13 +16,18 @@ import {
 import { useLocation, useNavigate } from "react-router-dom";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { parseBoolean, useStoredState } from "../../hooks/useStoredState";
-import { useCreateWorkspacePageMutation } from "../../data/workspaceQueries";
+import { findRegistryTable, useTablesQuery } from "../../data/tableRegistryQueries";
+import { useCreateWorkspacePageMutation, useViewsQuery } from "../../data/workspaceQueries";
 import { LocalSessionProblem } from "../../components/LocalSession";
 import { CommandPalette } from "./CommandPalette";
 import { useFavouriteTarget } from "./useFavouriteTarget";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { WorkspaceToolbar } from "./WorkspaceToolbar";
-import { pagePath, workspaceScreens } from "./workspaceTargets";
+import { pagePath, targetFromPath, viewPath, workspaceScreens } from "./workspaceTargets";
+
+const ViewSettingsDialog = lazy(() =>
+  import("./ViewSettingsDialog").then((module) => ({ default: module.ViewSettingsDialog })),
+);
 
 type PaneIcon = ComponentType<{ size?: number; "aria-hidden"?: boolean | "true" | "false" }>;
 
@@ -77,6 +84,15 @@ export function useAppShell(pane: AppShellPane, frame: AppShellFrame = {}) {
   useLayoutEffect(() => () => publish?.(defaultState), [publish]);
 }
 
+/** The table of the view that is open, where a new view starts. */
+function useOpenTableID(pathname: string) {
+  const views = useViewsQuery().data;
+  const tables = useTablesQuery().data;
+  const target = targetFromPath(pathname);
+  const view = target?.targetKind === "View" ? views?.find((item) => item.viewID === target.targetID) : undefined;
+  return view ? findRegistryTable(tables, view.tableName)?.tableID : undefined;
+}
+
 const inspectorClassName = {
   closed: "inspector-closed",
   open: "has-inspector",
@@ -95,6 +111,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [state, setState] = useState(defaultState);
   const [shellError, setShellError] = useState<string | null>(null);
+  const [isAddingView, setIsAddingView] = useState(false);
+  const openedTable = useOpenTableID(pathname);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const searchReturnFocus = useRef<HTMLElement | null>(null);
@@ -190,6 +208,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }, [createPage, navigate]);
 
+  const newView = useCallback(() => setIsAddingView(true), []);
+
   const style =
     frame.inspectorWidth === undefined
       ? undefined
@@ -232,6 +252,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             onSearch={openSearch}
             onNewRecord={pane.onNewRecord}
             onNewPage={newPage}
+            onNewView={newView}
             favourite={favourite}
           />
           <div className="workspace-shell-notices">
@@ -250,9 +271,24 @@ export function AppShell({ children }: { children: ReactNode }) {
             collectionTitle={pane.activeCollectionTitle}
             onNewRecord={pane.onNewRecord}
             onNewPage={newPage}
+            onNewView={newView}
             onToggleSidebar={toggleSidebar}
             favourite={favourite}
           />
+        ) : null}
+        {isAddingView ? (
+          <Suspense fallback={null}>
+            <ViewSettingsDialog
+              tableID={openedTable}
+              // The menu or search that opened it is gone by the time it closes.
+              fallbackFocus={() => document.getElementById("main-content")}
+              onClose={() => setIsAddingView(false)}
+              onSaved={(view) => {
+                setIsAddingView(false);
+                void navigate(viewPath(view.viewID));
+              }}
+            />
+          </Suspense>
         ) : null}
       </section>
     </AppShellContext.Provider>

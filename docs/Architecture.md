@@ -374,8 +374,19 @@ sessions and to client tokens with the `workspace:read` scope.
 - `Tests/GemsForgeAPITests/WorkspaceSchemaTests.swift` and
   `WorkspaceRouteTests.swift` verify the schema, the move and hub isolation.
 
+Saved views across one or many tables (#667) answer from one engine:
+
+- `Sources/Services/CrossTableViewFields.swift` lists the fields a table offers and
+  merges them across a view's sources.
+- `Sources/Services/CrossTableViewQuery.swift` builds and runs the bound query, with
+  groups, dates, paging and summaries.
+- `Sources/Routes/ViewRowRoutes.swift` exposes `/views/:viewID/rows`, `/summary` and
+  `/tables/:tableID/fields`.
+- `Tests/GemsForgeAPITests/CrossTableViewTests.swift` verifies them.
+
 See [`Workspace.md`](Workspace.md) for tables, routes and the `workspace-move`
-command.
+command, and [`View-Query-Execution.md`](View-Query-Execution.md#saved-view-rows-667)
+for the rows route.
 
 Life areas (#699) sit between Domains and records: Domain → Area → Record. Each
 area belongs to one Domain, each registered table has an optional default area,

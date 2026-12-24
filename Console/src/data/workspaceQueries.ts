@@ -28,13 +28,16 @@ export function useSidebarPinsQuery() {
   return useQuery({ queryKey: workspaceQueryKeys.pins, queryFn: ({ signal }) => api.listSidebarPins(signal) });
 }
 
-/** Puts a just-saved view into the loaded list of views, so its address works without another request. */
+/**
+ * Puts a just-saved view into the loaded list of views, so its address works without another request.
+ * A table's autosave doesn't say whether the view reads shared fields, so what was known stays.
+ */
 export function cacheSavedView(client: QueryClient, view: WorkspaceViewSummary | null | undefined) {
   if (!view?.viewID) return;
   client.setQueryData<WorkspaceViewSummary[]>(workspaceQueryKeys.views, (current) =>
     current
       ? current.some((item) => item.viewID === view.viewID)
-        ? current.map((item) => (item.viewID === view.viewID ? view : item))
+        ? current.map((item) => (item.viewID === view.viewID ? { ...item, ...view } : item))
         : [...current, view]
       : current,
   );

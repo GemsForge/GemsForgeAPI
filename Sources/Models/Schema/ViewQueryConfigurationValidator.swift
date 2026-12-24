@@ -200,6 +200,7 @@ struct ViewQueryConfigurationValidator: Sendable {
                 booleanOperator: booleanOperator,
                 direction: direction,
                 column: column,
+                tableName: tableName,
                 definitions: definitions
             )
             parsed.append(ParsedNode(
@@ -353,6 +354,7 @@ struct ViewQueryConfigurationValidator: Sendable {
         booleanOperator: ViewQueryBooleanOperator?,
         direction: ViewQuerySortDirection?,
         column: LiveSchemaColumnResponse?,
+        tableName: String,
         definitions: [TableColumnDefinition]
     ) throws -> [ViewQueryValue] {
         switch nodeType {
@@ -370,8 +372,12 @@ struct ViewQueryConfigurationValidator: Sendable {
             let operands = try decodeOperands(node, id: id, op: comparisonOperator, valueType: valueType)
             try requireNil(booleanOperator, field: "BooleanOperator", id: id)
             try requireNil(direction, field: "Direction", id: id)
-            try validateCompatibility(id: id, column: column, op: comparisonOperator, valueType: valueType)
-            if let definition = definitions.first(where: { $0.columnName == column.name }),
+            let definition = definitions.first { $0.columnName == column.name }
+            let isTextDate = valueType == .date && isDate(column, definition: definition, tableName: tableName)
+            if !isTextDate || !comparisonOperator.comparesDays {
+                try validateCompatibility(id: id, column: column, op: comparisonOperator, valueType: valueType)
+            }
+            if let definition,
                definition.propertyType == TableColumnPropertyType.multiSelect.rawValue,
                case let allowed = Set(try definition.options().map(\.value)), !allowed.isEmpty {
                 // Without any options yet, the column is still filtered as plain text (#564).
@@ -449,6 +455,15 @@ struct ViewQueryConfigurationValidator: Sendable {
         }
     }
 
+    /// Whether a text column holds dates: its stored type says so, or its name does when it has none.
+    /// Its days can then be compared and ordered like those of a DATE column (#667).
+    private func isDate(_ column: LiveSchemaColumnResponse, definition: TableColumnDefinition?, tableName: String) -> Bool {
+        guard SQLiteLiveColumnKind(dataType: column.dataType) == .text else { return false }
+        let type = definition.map { TableColumnPropertyType(rawValue: $0.propertyType) }
+            ?? ColumnTypeInference.storedType(for: column, in: tableName).type
+        return type == .date || type == .createdTime || type == .lastEditedTime
+    }
+
     private func validateCompatibility(
         id: String,
         column: LiveSchemaColumnResponse,
@@ -508,6 +523,16 @@ struct ViewQueryConfigurationValidator: Sendable {
 
     private func invalidValue(_ id: String, _ reason: String) -> ViewQueryConfigurationValidationError {
         .invalidValue(nodeID: id, reason: reason)
+    }
+}
+
+private extension ViewQueryComparisonOperator {
+    /// Operators that work on whole days, for dates kept as text.
+    var comparesDays: Bool {
+        switch self {
+        case .equals, .notEquals, .greaterThan, .greaterThanOrEqual, .lessThan, .lessThanOrEqual, .between, .in: return true
+        case .contains, .startsWith, .endsWith, .isNull, .isNotNull: return false
+        }
     }
 }
 

@@ -1,12 +1,20 @@
 import { useEffect, useId, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
-import { FileText, Network, PanelLeft, Plus, Search, Rows3, Star, Table2 } from "lucide-react";
+import { Eye, FileText, Network, PanelLeft, Plus, Search, Rows3, Star, Table2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { shortcutLabel } from "./WorkspaceToolbar";
 import type { FavouriteTarget } from "./useFavouriteTarget";
 import { useBuiltInRecords, useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import { useForgeKeeperLinks } from "./WireframePageLinks";
 import { areaForTable, useLifeAreaCatalog } from "./lifeAreaGroups";
-import { builtInCollections, collectionPath, collectionTitle, pagePath, workspaceScreens } from "./workspaceTargets";
+import {
+  builtInCollections,
+  collectionPath,
+  collectionTitle,
+  drawsFromRows,
+  pagePath,
+  viewPath,
+  workspaceScreens,
+} from "./workspaceTargets";
 
 type PaletteItem = {
   id: string;
@@ -29,6 +37,7 @@ type CommandPaletteProps = {
   collectionTitle?: string;
   onNewRecord?: () => void;
   onNewPage: () => void;
+  onNewView: () => void;
   onToggleSidebar: () => void;
   favourite?: FavouriteTarget;
 };
@@ -39,6 +48,7 @@ export function CommandPalette({
   collectionTitle: openCollection,
   onNewRecord,
   onNewPage,
+  onNewView,
   onToggleSidebar,
   favourite,
 }: CommandPaletteProps) {
@@ -68,6 +78,14 @@ export function CommandPalette({
       text: `${collectionTitle(entry.tableName, tables)} ${entry.label} ${areaForTable(entry.tableName, catalog)?.name ?? ""}`,
       icon: Table2,
       run: open(collectionPath(entry, views)),
+      movesFocus: true,
+    })),
+    ...(views ?? []).filter(drawsFromRows).map((view) => ({
+      id: `view-${view.viewID}`,
+      label: view.name,
+      hint: `${view.viewType} · ${collectionTitle(view.tableName, tables)}`,
+      icon: Eye,
+      run: open(viewPath(view.viewID)),
       movesFocus: true,
     })),
     ...pages.map((page) => ({
@@ -122,6 +140,7 @@ export function CommandPalette({
         ]
       : []),
     { id: "new-page", label: "New page", icon: Plus, run: onNewPage, movesFocus: true },
+    { id: "new-view", label: "New view", icon: Plus, run: onNewView, movesFocus: true },
     { id: "new-table", label: "New table", icon: Plus, run: open("/new-table"), movesFocus: true },
     ...(favourite
       ? [

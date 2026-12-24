@@ -188,6 +188,23 @@ browser tooltip when the compact card truncates it. The labeled Card size
 control supports small, medium, and large card layouts, while the bounded
 property region can scroll without changing the gallery or toolbar width.
 
+## Board, Calendar, Timeline and cards
+
+`layouts.tsx` draws records by group and by day. Each takes `LayoutRecord`s (title,
+address, day, facts) and reports `onOpen`; the consumer owns loading, dates and
+addresses.
+
+- **`RecordBoard`:** one column for each value, with a count and "Show more".
+- **`RecordCalendar`:** one month. Below 768px only days with records show.
+- **`RecordTimeline`:** a row of days with one lane for each value.
+- **`RecordCards`:** cards without covers. `RecordGallery` is for records with images.
+
+`calendarDays.ts` does the day arithmetic in UTC, so a time zone never moves a day.
+
+```tsx
+<RecordCalendar label="Trips" month="2026-12-01" today={today()} records={records} onOpen={open} />
+```
+
 ## Record contracts
 
 `recordContracts.ts` defines the domain-neutral boundary used by future record

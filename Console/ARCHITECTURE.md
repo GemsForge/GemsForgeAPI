@@ -35,6 +35,19 @@ table needs no new route.
   tables, views and pages into paths, titles and icons for the sidebar, breadcrumb,
   search and recent list.
 
+**Saved views (#667):** a Board, Calendar or Timeline, and every view set up in View
+settings, opens in `features/workspace/SavedViewScreen.tsx`. A table's own Table, List
+and Gallery keep their screen. `drawsFromRows` in `workspaceTargets.ts` decides.
+
+- **Data:** `data/viewQueries.ts` reads `/views/:viewID/rows`, a page at a time.
+- **Settings:** `ViewSettingsDialog.tsx` creates, changes and deletes a view.
+  `viewSettings.ts` holds the rules without React: matching columns, filters, and
+  reading and writing the saved configuration.
+- **Drawing:** `table-kit/layouts.tsx` draws Board, Calendar, Timeline and cards.
+- **Address:** the month and the search are in the query
+  (`/v/<view ID>?day=2027-01-01`), so Back from a record returns to the same place.
+- **Records:** open at their own table's address, never under the view's.
+
 **Page editor (#701):** `/p/:pageId` writes with `packages/editor`.
 
 - **Boundary:** the package may import only Tiptap, React and its own files; a lint rule
