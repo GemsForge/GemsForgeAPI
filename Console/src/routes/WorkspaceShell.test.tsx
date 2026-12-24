@@ -234,6 +234,36 @@ describe("Addresses", () => {
     },
   );
 
+  it("switches a page between a document and a dashboard grid, and keeps its blocks", async () => {
+    let stored = plan;
+    vi.mocked(api.listWorkspacePages).mockImplementation(async () => [stored]);
+    const change = vi.spyOn(api, "setWorkspacePageLayout").mockImplementation(async (_, layout, version) => {
+      stored = { ...plan, layout, version: version + 1 };
+      return stored;
+    });
+    open("/p/P1");
+    expect(await screen.findByText("Sow the beans in May.", undefined, lazyScreen)).toBeInTheDocument();
+    const layout = within(screen.getByRole("group", { name: "Page layout" }));
+    expect(layout.getByRole("button", { name: "Document" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(layout.getByRole("button", { name: "Document" }));
+    expect(change).not.toHaveBeenCalled();
+
+    fireEvent.click(layout.getByRole("button", { name: "Dashboard" }));
+    await waitFor(() =>
+      expect(layout.getByRole("button", { name: "Dashboard" })).toHaveAttribute("aria-pressed", "true"),
+    );
+    expect(change.mock.calls).toEqual([["P1", "Dashboard", 4]]);
+    expect(screen.getByText("Sow the beans in May.")).toBeInTheDocument();
+  });
+
+  it("says so when the layout can't be changed", async () => {
+    vi.spyOn(api, "setWorkspacePageLayout").mockRejectedValue(new Error("offline"));
+    open("/p/P1");
+    fireEvent.click(await screen.findByRole("button", { name: "Dashboard" }, lazyScreen));
+    expect(await screen.findByText("Couldn't change the layout: offline")).toHaveAttribute("role", "alert");
+    expect(screen.getByRole("button", { name: "Document" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("opens a page with its text, keeps a block it can't show, and renames it with its version", async () => {
     const rename = vi.spyOn(api, "renameWorkspacePage").mockResolvedValue({ ...plan, title: "Bean plan", version: 5 });
     open("/p/P1");

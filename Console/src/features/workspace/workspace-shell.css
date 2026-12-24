@@ -605,6 +605,42 @@
   line-height: 1.6;
 }
 
+/* A dashboard uses the whole width; its own grid decides the columns. */
+.workspace-page-editor.is-dashboard {
+  max-width: none;
+}
+
+.workspace-page-layout {
+  display: inline-flex;
+  width: fit-content;
+  border: 1px solid var(--gem-wireframe-field-border);
+  border-radius: 6px;
+  margin-bottom: 8px;
+}
+
+.workspace-page-layout button {
+  min-height: 32px;
+  border: 0;
+  border-radius: 5px;
+  padding: 2px 12px;
+  background: transparent;
+  color: var(--gem-wireframe-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.workspace-page-layout button[aria-pressed="true"] {
+  background: var(--gem-wireframe-surface-raised);
+  font-weight: 650;
+}
+
+@media (pointer: coarse) {
+  .workspace-page-layout button {
+    min-height: 44px;
+  }
+}
+
 /* Gem Life's theme for the block editor (@gemsforge/editor). */
 .workspace-page-editor {
   /* The browser draws its own checkboxes for a light page. */
