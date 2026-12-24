@@ -74,6 +74,19 @@ export function useRenameWorkspacePageMutation() {
   });
 }
 
+export function useWorkspacePageLayoutMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ page, layout }: { page: WorkspacePage; layout: WorkspacePage["layout"] }) =>
+      api.setWorkspacePageLayout(page.pageID, layout, page.version),
+    onSuccess: (saved) =>
+      client.setQueryData<WorkspacePage[]>(workspaceQueryKeys.pages, (pages) =>
+        pages?.map((page) => (page.pageID === saved.pageID ? saved : page)),
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: workspaceQueryKeys.pages, exact: true }),
+  });
+}
+
 /** Adds or removes a Favourite. The API answers with the existing pin when the target is already pinned. */
 export function useToggleSidebarPinMutation() {
   const client = useQueryClient();

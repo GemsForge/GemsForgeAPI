@@ -245,6 +245,23 @@ export interface ViewRowsQuery {
   to?: string;
 }
 
+/** What to work out over a view's records. `used` measures `field` against `totalField`, or counts `equals`. */
+export type ViewSummaryQuery =
+  | { function: "count" }
+  | { function: "sum"; field: string }
+  | { function: "used"; field: string; totalField: string }
+  | { function: "used"; field: string; equals: string };
+
+/** One number from a view (`GET /views/:viewID/summary`). */
+export interface ViewSummary {
+  value: number;
+  /** What `value` is measured against; only for `used`. */
+  total?: number | null;
+  /** The records it was worked out from. */
+  rowCount: number;
+  displayFormat?: TableColumnDisplayFormat | null;
+}
+
 /** A Space groups pages in the sidebar (`GET /spaces`); life areas group tables. */
 export interface WorkspaceSpace {
   spaceID: string;
@@ -477,6 +494,10 @@ export const api = {
     for (const [name, value] of Object.entries(query)) if (value !== undefined) parameters.set(name, String(value));
     return request<ViewRows>(`/views/${encodeURIComponent(viewID)}/rows?${parameters}`, { signal });
   },
+  getViewSummary: (viewID: string, query: ViewSummaryQuery, signal?: AbortSignal) =>
+    request<ViewSummary>(`/views/${encodeURIComponent(viewID)}/summary?${new URLSearchParams(Object.entries(query))}`, {
+      signal,
+    }),
   listTableFields: (tableID: string, signal?: AbortSignal) =>
     request<ViewField[]>(`/tables/${encodeURIComponent(tableID)}/fields`, { signal }),
   listSpaces: (signal?: AbortSignal) => request<WorkspaceSpace[]>("/spaces", { signal }),
@@ -489,6 +510,13 @@ export const api = {
       method: "PATCH",
       headers: { "If-Match": String(version) },
       body: JSON.stringify({ title }),
+    }),
+  /** Switches a page between writing down the page and laying its blocks on a grid. */
+  setWorkspacePageLayout: (pageID: string, layout: WorkspacePage["layout"], version: number) =>
+    request<WorkspacePage>(`/pages/${encodeURIComponent(pageID)}`, {
+      method: "PATCH",
+      headers: { "If-Match": String(version) },
+      body: JSON.stringify({ layout }),
     }),
   listPageBlocks: (pageID: string, signal?: AbortSignal) =>
     request<WorkspaceBlock[]>(`/pages/${encodeURIComponent(pageID)}/blocks`, { signal }),
