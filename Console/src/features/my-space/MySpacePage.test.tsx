@@ -19,12 +19,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setup({ path = "/my-space", missing = [] as string[], phone = false } = {}) {
-  const fetchMock = vi.fn(async (url: string) =>
-    missing.some((name) => url.endsWith(name))
-      ? new Response("", { status: 404 })
-      : new Response(shipped(url.slice(1))),
-  );
+function setup({ path = "/my-space", missing = [] as string[], phone = false, avatar = "" } = {}) {
+  const fetchMock = vi.fn(async (url: string) => {
+    if (missing.some((name) => url.endsWith(name))) return new Response("", { status: 404 });
+    return new Response(avatar && url.endsWith("avatar.json") ? avatar : shipped(url.slice(1)));
+  });
   vi.stubGlobal("fetch", fetchMock);
   if (phone) {
     vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
@@ -65,6 +64,13 @@ describe("My Space", () => {
     expect(laptop).toHaveAttribute("href", "/workspace");
     expect(laptop).toHaveStyle({ left: "22%", width: "20%" });
     expect(await screen.findByRole("img", { name: "Your Gem, wearing Cardigan" })).toBeInTheDocument();
+  });
+
+  it("shows the avatar's default outfit when it doesn't have the one the room names", async () => {
+    const manifest = JSON.parse(shipped("gem-life/avatar/avatar.json"));
+    const outfit = { ...manifest.outfits[0], id: "sample-dress", label: "Sample dress" };
+    setup({ avatar: JSON.stringify({ ...manifest, default_outfit: "sample-dress", outfits: [outfit] }) });
+    expect(await screen.findByRole("img", { name: "Your Gem, wearing Sample dress" })).toBeInTheDocument();
   });
 
   it("offers each object once on a phone, as chips", async () => {

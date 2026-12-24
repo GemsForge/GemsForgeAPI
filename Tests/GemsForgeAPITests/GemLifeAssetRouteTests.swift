@@ -57,4 +57,49 @@ final class GemLifeAssetRouteTests: XCTestCase {
             }
         }
     }
+
+    func testLocalAvatarFolderReplacesThePlaceholder() async throws {
+        let parent = FileManager.default.temporaryDirectory.appendingPathComponent("gemlife-local-avatar-\(UUID().uuidString)")
+        let bundle = parent.appendingPathComponent("bundle")
+        let local = parent.appendingPathComponent("local")
+        try FileManager.default.createDirectory(at: bundle.appendingPathComponent("gem-life/avatar"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: local, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        try Data("<html>Gem Life</html>".utf8).write(to: bundle.appendingPathComponent("index.html"))
+        try Data("placeholder".utf8).write(to: bundle.appendingPathComponent("gem-life/avatar/avatar.json"))
+        try Data("placeholder".utf8).write(to: bundle.appendingPathComponent("gem-life/avatar/cardigan.png"))
+        try Data("local".utf8).write(to: local.appendingPathComponent("avatar.json"))
+        try Data("local".utf8).write(to: local.appendingPathComponent("sample.glb"))
+        try Data("private".utf8).write(to: local.appendingPathComponent("notes.txt"))
+        try Data("private".utf8).write(to: local.appendingPathComponent(".hidden.json"))
+        try Data("private".utf8).write(to: parent.appendingPathComponent("outside.json"))
+        try FileManager.default.createSymbolicLink(at: local.appendingPathComponent("escape.json"), withDestinationURL: parent.appendingPathComponent("outside.json"))
+
+        try await withApp(configure: { app in registerGemLifeAssetRoutes(app, directory: bundle.path, avatarDirectory: local.path) }) { app in
+            try await app.test(.GET, "app/gem-life/avatar/avatar.json") { response in
+                XCTAssertEqual(response.body.string, "local")
+                XCTAssertEqual(response.headers.first(name: "Cache-Control"), "no-cache")
+                XCTAssertEqual(response.headers.first(name: "X-Content-Type-Options"), "nosniff")
+            }
+            try await app.test(.GET, "app/gem-life/avatar/sample.glb") { response in
+                XCTAssertEqual(response.status, .ok)
+                XCTAssertEqual(response.headers.first(name: "Content-Type"), "model/gltf-binary")
+            }
+            try await app.test(.GET, "app/gem-life/avatar/cardigan.png") { response in
+                XCTAssertEqual(response.body.string, "placeholder")
+            }
+            for path in ["notes.txt", ".hidden.json", "escape.json", "%2e%2e/outside.json", "missing.glb"] {
+                try await app.test(.GET, "app/gem-life/avatar/\(path)") { response in XCTAssertEqual(response.status, .notFound) }
+            }
+        }
+
+        // A folder that doesn't exist, or a blank setting, keeps the placeholder.
+        for setting in [parent.appendingPathComponent("missing").path, " "] {
+            try await withApp(configure: { app in registerGemLifeAssetRoutes(app, directory: bundle.path, avatarDirectory: setting) }) { app in
+                try await app.test(.GET, "app/gem-life/avatar/avatar.json") { response in
+                    XCTAssertEqual(response.body.string, "placeholder")
+                }
+            }
+        }
+    }
 }
