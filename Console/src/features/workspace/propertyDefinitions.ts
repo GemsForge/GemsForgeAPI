@@ -38,7 +38,7 @@ const builtInColumns: Readonly<Record<string, Readonly<Record<string, string>>>>
   Transactions: { category: "CategoryID", subcategory: "SubcategoryID", date: "TransactionDate" },
 };
 
-const consoleTypes: Readonly<Record<TableColumnPropertyType, string>> = {
+export const consoleTypes: Readonly<Record<TableColumnPropertyType, string>> = {
   Title: "Title",
   Text: "Text",
   URL: "URL",

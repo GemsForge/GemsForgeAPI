@@ -13,6 +13,7 @@ import {
   Sofa,
   Trash2,
   Upload,
+  Waypoints,
 } from "lucide-react";
 import type { WorkspacePage, WorkspaceSpace, WorkspaceTable, WorkspaceViewSummary } from "../../api";
 import { findRegistryTable, physicalTableName } from "../../data/tableRegistryQueries";
@@ -38,6 +39,7 @@ export const workspaceScreens = [
   { label: "Workspace", path: "/workspace", icon: Boxes },
   { label: "Domains", path: "/domains", icon: Network },
   { label: "Life areas", path: "/life-areas", icon: Layers },
+  { label: "Databases map", path: "/databases-map", icon: Waypoints },
   { label: "ForgeKeeper", path: "/forgekeeper", icon: ShieldCheck },
   { label: "Local Databases", path: "/local-databases", icon: Database },
   { label: "Schema Builder", path: "/schema-builder", icon: Hammer },

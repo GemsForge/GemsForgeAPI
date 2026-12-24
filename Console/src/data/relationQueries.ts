@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
+import { schemaMapQueryKey } from "./schemaMapQueries";
 import type { RecordLinkAdd, RelationCreate, RelationPatch, RelationSide } from "../types";
 
 /** Flexible relations and their links (#700). Lists and links share the `all` prefix, so one change refreshes both sides. */
@@ -16,9 +17,10 @@ export const relationQueryKeys = {
 /** The most records the picker asks for at once; a search narrows them. */
 export const RELATION_OPTION_LIMIT = 50;
 
-/** The relations a table shows, including those another table shows there. */
+/** The relations a table shows, including those another table shows there. Waits while no table is chosen. */
 export function useTableRelationsQuery(tableID: string) {
   return useQuery({
+    enabled: Boolean(tableID),
     queryKey: relationQueryKeys.table(tableID),
     queryFn: ({ signal }) => api.listRelations(tableID, signal),
   });
@@ -55,7 +57,11 @@ export function useRelationOptionsQuery(relationID: string, side: RelationSide, 
 
 function useInvalidateRelations() {
   const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: relationQueryKeys.all });
+  return () => {
+    // The map draws relations too. Not awaited, so a slow map never holds up a saved relation.
+    void client.invalidateQueries({ queryKey: schemaMapQueryKey });
+    return client.invalidateQueries({ queryKey: relationQueryKeys.all });
+  };
 }
 
 /** Checks a new relation and describes it. Nothing is saved. */

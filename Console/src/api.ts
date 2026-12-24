@@ -46,7 +46,11 @@ import type {
   SchemaPageRecordCreation,
   TablePropertyDefinition,
   TablePropertyDefinitionInput,
+  SchemaMap,
   TableColumnDefinition,
+  TableFieldCreation,
+  TableFieldInput,
+  TableFieldPreview,
   TableColumnDefinitionInput,
   TableColumnDefinitionWrite,
   TableColumnDefinitionBackfill,
@@ -437,7 +441,7 @@ export const api = {
     }),
   listTables: (signal?: AbortSignal) => request<WorkspaceTable[]>("/tables", { signal }),
   /** `areaID: ""` clears the table's default life area (#699). */
-  patchTable: (tableID: string, patch: Partial<Pick<WorkspaceTable, "title" | "icon" | "areaID">>) =>
+  patchTable: (tableID: string, patch: Partial<Pick<WorkspaceTable, "title" | "icon" | "areaID" | "spaceID">>) =>
     request<WorkspaceTable>(`/tables/${encodeURIComponent(tableID)}`, { method: "PATCH", body: JSON.stringify(patch) }),
   saveTableViewWorkspaceState: (tableName: string, viewType: SavedTableViewInput["viewType"], workspaceState: string) =>
     request<WorkspaceViewSummary>(
@@ -871,6 +875,14 @@ export const api = {
     request<UserTablePreview>("/live-database/tables/preview", { method: "POST", body: JSON.stringify(definition) }),
   createUserTable: (confirmationToken: string) =>
     request<UserTableCreationResult>("/live-database/tables/execute", {
+      method: "POST",
+      body: JSON.stringify({ confirmationToken }),
+    }),
+  getSchemaMap: (signal?: AbortSignal) => request<SchemaMap>("/schema-map", { signal }),
+  previewTableField: (input: TableFieldInput) =>
+    request<TableFieldPreview>("/live-database/fields/preview", { method: "POST", body: JSON.stringify(input) }),
+  createTableField: (confirmationToken: string) =>
+    request<TableFieldCreation>("/live-database/fields/execute", {
       method: "POST",
       body: JSON.stringify({ confirmationToken }),
     }),

@@ -1,0 +1,365 @@
+/* The Databases map (#673). Colours come from the workspace's light palette in styles.css. */
+.databases-map-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+.databases-map-tabs {
+  display: flex;
+  gap: 0.15rem;
+  padding: 0.15rem;
+  border: 1px solid var(--gem-wireframe-border-strong);
+  border-radius: 0.55rem;
+}
+.databases-map-tabs button,
+.databases-map-toggle {
+  min-height: 2rem;
+  padding: 0.35rem 0.7rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--gem-wireframe-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.databases-map-tabs button[aria-selected="true"],
+.databases-map-toggle[aria-pressed="true"] {
+  background: var(--gem-wireframe-surface-raised);
+  color: var(--gem-wireframe-heading);
+  box-shadow: inset 0 0 0 1px var(--gem-wireframe-muted);
+}
+.databases-map-toggle {
+  min-height: 2.3rem;
+  border: 1px solid var(--gem-wireframe-border-strong);
+}
+.databases-map-space {
+  width: 11rem;
+}
+.databases-map-space .create-form-field {
+  margin-bottom: 0;
+}
+.databases-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+.databases-map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  align-items: start;
+  gap: 1rem;
+  color: var(--gem-wireframe-text);
+  font-size: 0.8rem;
+}
+.databases-map-canvas {
+  position: relative;
+  max-height: calc(100dvh - 15rem);
+  min-height: 20rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--gem-wireframe-border);
+  border-radius: 0.6rem;
+  background-color: var(--gem-wireframe-surface);
+  background-image: radial-gradient(var(--gem-wireframe-border) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-attachment: local;
+}
+.databases-map-surface {
+  position: relative;
+}
+.databases-map-surface > svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.databases-map-surface marker path {
+  fill: var(--gem-wireframe-muted);
+}
+.databases-map-line {
+  fill: none;
+  stroke: var(--gem-wireframe-muted);
+}
+.databases-map-line.is-relation {
+  stroke: var(--gem-wireframe-heading);
+  stroke-width: 2;
+}
+.databases-map-line.is-database {
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.databases-map-line[data-selected] {
+  stroke: var(--gem-wireframe-action);
+  stroke-width: 2.5;
+}
+.databases-map-surface > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.databases-map-box {
+  position: absolute;
+  display: flex;
+  box-sizing: border-box;
+  border: 1px solid var(--gem-wireframe-border-strong);
+  border-top: 3px solid var(--gem-domain-hue, var(--gem-wireframe-muted));
+  border-radius: 0.5rem;
+  background: var(--gem-wireframe-surface);
+}
+.databases-map-box[data-selected] {
+  background: var(--gem-wireframe-gold-light);
+  box-shadow: 0 0 0 2px var(--gem-wireframe-action);
+}
+.databases-map-box[data-dragging] {
+  z-index: 1;
+}
+.databases-map-box > button,
+.databases-map-box > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  align-content: center;
+  gap: 0.1rem;
+  padding: 0 0.6rem;
+  border: 0;
+  background: transparent;
+  color: var(--gem-wireframe-heading);
+  font: inherit;
+  text-align: left;
+}
+.databases-map-box > button {
+  cursor: grab;
+}
+.databases-map-box[data-dragging] > button {
+  cursor: grabbing;
+}
+.databases-map-box strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.2;
+}
+.databases-map-box small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.7rem;
+}
+.databases-map-box > a {
+  display: grid;
+  width: 2rem;
+  place-items: center;
+  color: var(--gem-wireframe-action);
+}
+.databases-map-box.is-files {
+  border-style: dashed;
+}
+.databases-map-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.5rem;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.75rem;
+}
+.databases-map-legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.databases-map-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.databases-map-aside {
+  display: grid;
+  gap: 0.9rem;
+}
+.databases-map-aside section {
+  display: grid;
+  gap: 0.5rem;
+}
+.databases-map-aside h2 {
+  margin: 0;
+  color: var(--gem-wireframe-heading);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.databases-map-aside p {
+  margin: 0;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.75rem;
+}
+.databases-map-aside ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.databases-map-aside li {
+  border-top: 1px solid var(--gem-wireframe-border);
+}
+.databases-map-selected {
+  padding: 0.75rem;
+  border: 1px solid var(--gem-wireframe-border-strong);
+  border-radius: 0.6rem;
+  background: var(--gem-wireframe-inspector);
+}
+.databases-map-selected li,
+.databases-map-review li button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.25rem;
+  overflow-wrap: anywhere;
+}
+.databases-map-review li button {
+  border: 0;
+  background: transparent;
+  color: var(--gem-wireframe-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.databases-map-review li button:hover {
+  background: var(--gem-wireframe-surface-raised);
+}
+.databases-map-aside small {
+  display: block;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.7rem;
+}
+.databases-map-pill {
+  flex: none;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--gem-wireframe-border-strong);
+  border-radius: 1rem;
+  background: var(--gem-wireframe-surface);
+  color: var(--gem-wireframe-text);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.databases-map-selected-actions,
+.databases-map-selected-actions > div,
+.databases-map-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.databases-map-selected-actions {
+  justify-content: space-between;
+}
+.databases-map-selected-actions a,
+.databases-map-table a {
+  color: var(--gem-wireframe-action-dark);
+  font-weight: 600;
+}
+.databases-map-selected-actions button,
+.databases-map-row-actions button {
+  display: inline-grid;
+  min-width: 1.9rem;
+  min-height: 1.9rem;
+  place-items: center;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--gem-wireframe-border-strong);
+  border-radius: 0.4rem;
+  background: var(--gem-wireframe-surface);
+  color: var(--gem-wireframe-text);
+  font: inherit;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.databases-map-table {
+  overflow-x: auto;
+  border: 1px solid var(--gem-wireframe-border);
+  border-radius: 0.6rem;
+}
+.databases-map-table table {
+  width: 100%;
+  min-width: 40rem;
+  border-collapse: collapse;
+}
+.databases-map-table th,
+.databases-map-table td {
+  padding: 0.5rem 0.65rem;
+  border-bottom: 1px solid var(--gem-wireframe-border);
+  color: var(--gem-wireframe-text);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+.databases-map-table thead th {
+  color: var(--gem-wireframe-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.databases-map-table th[scope="rowgroup"] {
+  background: var(--gem-wireframe-surface-raised);
+  color: var(--gem-wireframe-heading);
+  font-weight: 700;
+}
+.databases-map-table td ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.databases-map-bar button:focus-visible,
+.databases-map-layout :focus-visible {
+  outline: 2px solid var(--gem-wireframe-action);
+  outline-offset: 2px;
+}
+.databases-map-table:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: none) {
+  .databases-map-actions .tm-button,
+  .databases-map-tabs button,
+  .databases-map-toggle,
+  .databases-map-review li button,
+  .databases-map-selected-actions a,
+  .databases-map-selected-actions button,
+  .databases-map-row-actions button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+  .databases-map-selected-actions a {
+    display: inline-flex;
+    align-items: center;
+  }
+  .databases-map-box > a {
+    width: 2.75rem;
+  }
+}
+@media (max-width: 1100px) {
+  .databases-map-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .databases-map-row-actions {
+    flex-wrap: nowrap;
+  }
+  .databases-map-canvas {
+    max-height: 60dvh;
+  }
+  .databases-map-actions {
+    margin-left: 0;
+  }
+}

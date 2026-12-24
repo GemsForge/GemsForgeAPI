@@ -66,6 +66,18 @@ links in the inspector and on its page, and adds **+ Relation** to a table's too
 - **Data:** `data/relationQueries.ts`. One change refreshes both sides, so a link made on a
   course shows on the job at once.
 
+**Databases map (`/databases-map`, #673):** `features/databases-map/` draws `GET /schema-map`
+as a Map, a Table list and a Fields tab, with the relationships to review beside them.
+
+- **Layout:** `schemaMapLayout.ts` places linked tables side by side. Boxes the owner moves are
+  kept in this browser under `gemsforge:databases-map`, by table ID, so each hub has its own.
+- **Lines:** SVG drawn with the workspace's tokens, with no diagram library. Lines are hidden
+  from screen readers; the panel and the other two tabs list the same links as text.
+- **Building:** + Field and + Table are in `SchemaDialogs.tsx`; + Relation reuses
+  `CreateRelationDialog`. Each shows a preview, and nothing changes until it is confirmed.
+- **Fresh data:** `data/schemaMapQueries.ts` waits for `/tables`, which registers new tables,
+  and reads the map again each time it opens.
+
 Hub-owned custom SQL tables with a stable primary key and text `HubID` column
 can be registered as `/schema/:tableName` Table Kit pages. New tables created
 in the Schema Builder receive server-managed `ID`, `HubID`, and required text

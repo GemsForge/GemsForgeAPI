@@ -413,6 +413,16 @@ Flexible relations (#700) link any two records without adding a column. A relati
 - `Tests/GemsForgeAPITests/RelationRouteTests.swift` verifies both sides, Trash, deletes by
   any path, hub isolation and table drops.
 
+The Databases map (#673) reads the hub's tables, fields and links in one answer and adds
+fields to tables the owner created. It stores nothing of its own.
+
+- `Sources/Services/SchemaMapService.swift` builds `GET /schema-map` (see
+  [`Workspace.md`](Workspace.md#schema-map-673)).
+- `Sources/Services/UserTableFieldService.swift` previews and adds a field (see
+  [`Live-Schema-Management.md`](Live-Schema-Management.md)).
+- `Tests/GemsForgeAPITests/SchemaMapTests.swift` verifies link kinds, hub isolation, backups
+  and that a failed change leaves no column behind.
+
 Property types (#564) are stored once per hub, table and column in
 `TableColumnDefinitions`, with the display name, icon, number format and date
 format. Every view reads them; a column without a definition still falls back to

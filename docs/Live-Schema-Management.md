@@ -63,11 +63,30 @@ POST /live-database/migrations/confirm
 POST /live-database/migrations/execute
 POST /live-database/schema-changes/preview
 POST /live-database/schema-changes/execute
+POST /live-database/fields/preview
+POST /live-database/fields/execute
 ```
 
 `GET /live-database/migrations/history` reads the `SchemaMigrationAudits`
 table. The response includes only the database filename as its identity; it
 does not expose the absolute `DATABASE_PATH`.
+
+## Adding a field to your own table (#673)
+
+**What it does:** **+ Field** on the Databases map adds one column to a table you created, in the same order as every other change: preview, five-minute token, verified backup, change, check, audit.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /live-database/fields/preview` | `tableID`, `name`, `propertyType` | The column name and storage it would use, and a token. Nothing changes. |
+| `POST /live-database/fields/execute` | `confirmationToken` | The column added and the backup's file name. |
+
+**Rules:**
+- **Tables:** only tables you created. Built-in tables answer 422, and another hub's table answers 404.
+- **Names:** the API makes the column name from the field name and checks it with the table builder's rules. A name the table already uses answers 409.
+- **Types:** Text, Number, Checkbox, Date, Select, Multi-select, Status, URL, Email and Phone. A new field is always optional.
+- **Failure:** the column and its type are saved in one transaction, so a failure leaves neither. Without a backup folder the answer is 503 and nothing changes.
+
+**Example:** `Due date` with type `Date` on a `Reading list` table adds the column `DueDate`, stored as `TEXT` and shown as *Due date*. Records already there start with it empty.
 
 ## Migration naming and scope
 

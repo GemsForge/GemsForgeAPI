@@ -19,7 +19,7 @@ import type { RelationCreate, RelationOption, RelationPreview, TableRelation } f
 import { countOf, linkedRecordName, relationErrorMessage } from "./relationText";
 import { DialogCheckbox, WorkspaceDialog } from "./WorkspaceDialog";
 
-function DialogError({ error }: { error: unknown }) {
+export function DialogError({ error }: { error: unknown }) {
   return error ? (
     <p className="wireframe-value-save-error" role="alert">
       {relationErrorMessage(error)}
@@ -28,7 +28,7 @@ function DialogError({ error }: { error: unknown }) {
 }
 
 /** Moves focus to a step's heading text when the step replaces the one that had focus. */
-function useStepFocus<Element extends HTMLElement>(step: string) {
+export function useStepFocus<Element extends HTMLElement>(step: string) {
   const ref = useRef<Element>(null);
   const previous = useRef(step);
   useEffect(() => {
@@ -39,18 +39,27 @@ function useStepFocus<Element extends HTMLElement>(step: string) {
   return ref;
 }
 
-/** "+ Relation" on a table (#700): choose a table and a name, check the preview, then save. No column changes. */
+/**
+ * "+ Relation" (#700): choose a table and a name, check the preview, then save. No column changes.
+ * On a table's own screen the relation starts there. The Databases map (#673) sets `canChooseTable`,
+ * so the owner also picks the table it starts from, and `table` is only the first choice.
+ */
 export function CreateRelationDialog({
-  table,
+  table: givenTable,
+  canChooseTable = false,
   onClose,
   onOpenSettings,
 }: {
-  table: WorkspaceTable;
+  table?: WorkspaceTable;
+  canChooseTable?: boolean;
   onClose: () => void;
-  onOpenSettings: (relation: TableRelation) => void;
+  onOpenSettings?: (relation: TableRelation) => void;
 }) {
   const tables = useTablesQuery();
-  const relations = useTableRelationsQuery(table.tableID);
+  const [sourceTableID, setSourceTableID] = useState(givenTable?.tableID ?? "");
+  const table = tables.data?.find((candidate) => candidate.tableID === sourceTableID) ?? givenTable;
+  const sourceTitle = table?.title ?? "the first table";
+  const relations = useTableRelationsQuery(sourceTableID);
   const previewRelation = usePreviewRelationMutation();
   const createRelation = useCreateRelationMutation();
   const [targetTableID, setTargetTableID] = useState("");
@@ -63,13 +72,13 @@ export function CreateRelationDialog({
   const stepRef = useStepFocus<HTMLDivElement>(step);
   const target = tables.data?.find((candidate) => candidate.tableID === targetTableID);
   const input: RelationCreate = {
-    sourceTableID: table.tableID,
+    sourceTableID,
     targetTableID,
     name: name.trim(),
     showsOnTarget,
     ...(showsOnTarget && targetSideName.trim() ? { targetSideName: targetSideName.trim() } : {}),
   };
-  const canPreview = Boolean(targetTableID && name.trim()) && !previewRelation.isPending;
+  const canPreview = Boolean(sourceTableID && targetTableID && name.trim()) && !previewRelation.isPending;
 
   const checkRelation = (event: FormEvent) => {
     event.preventDefault();
@@ -79,14 +88,14 @@ export function CreateRelationDialog({
   return (
     <WorkspaceDialog
       title="Add a relation"
-      description={`Link records in ${table.title} to records in another table.`}
+      description={`Link records in ${table?.title ?? "one table"} to records in another table.`}
       onClose={onClose}
     >
       <div ref={stepRef} tabIndex={-1} className="relation-dialog-step">
         {created ? (
           <>
             <p role="status">
-              {created.name} was added. Open a record in {table.title} and choose Link records.
+              {created.name} was added. Open a record in {sourceTitle} and choose Link records.
             </p>
             <div className="wireframe-property-details-actions">
               <GemButton type="button" onClick={onClose}>
@@ -135,13 +144,26 @@ export function CreateRelationDialog({
         ) : (
           <>
             <form className="relation-dialog-step" onSubmit={checkRelation}>
+              {canChooseTable ? (
+                <GSelectField
+                  id="relation-source-table"
+                  label="Table to link from"
+                  value={sourceTableID}
+                  options={(tables.data ?? []).map((candidate) => ({
+                    value: candidate.tableID,
+                    label: candidate.title,
+                  }))}
+                  onChange={setSourceTableID}
+                  wireframe
+                />
+              ) : null}
               <GSelectField
                 id="relation-target-table"
                 label="Table to link to"
                 value={targetTableID}
                 options={(tables.data ?? []).map((candidate) => ({
                   value: candidate.tableID,
-                  label: candidate.tableID === table.tableID ? `${candidate.title} (this table)` : candidate.title,
+                  label: candidate.tableID === sourceTableID ? `${candidate.title} (this table)` : candidate.title,
                 }))}
                 onChange={setTargetTableID}
                 wireframe
@@ -154,7 +176,7 @@ export function CreateRelationDialog({
                 onChange={(event) => setName(event.currentTarget.value)}
               />
               <DialogCheckbox
-                label={`Show on ${target && target.tableID !== table.tableID ? target.title : "the other table"} too`}
+                label={`Show on ${target && target.tableID !== sourceTableID ? target.title : "the other table"} too`}
                 checked={showsOnTarget}
                 onChange={setShowsOnTarget}
               />
@@ -163,7 +185,7 @@ export function CreateRelationDialog({
                   id="relation-target-name"
                   label="Name on that table"
                   value={targetSideName}
-                  placeholder={table.title}
+                  placeholder={table?.title}
                   maxLength={100}
                   onChange={(event) => setTargetSideName(event.currentTarget.value)}
                 />
@@ -178,7 +200,7 @@ export function CreateRelationDialog({
                 </GemButton>
               </div>
             </form>
-            {relations.data?.length ? (
+            {onOpenSettings && relations.data?.length ? (
               <div className="relation-dialog-existing">
                 <h3>Relations on this table</h3>
                 <ul>

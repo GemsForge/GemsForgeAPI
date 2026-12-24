@@ -305,6 +305,7 @@ flowchart TB
 - **Two line styles:** a Relation property shows in views; a database link only does not. The difference is drawn, not left to colour.
 - **Inspector:** lists relationships to review and the selected table's links. It is 330 px wide.
 - **Build actions:** + Field, + Relation and + Table sit in the view bar.
+- **As built (#673):** the panel is 288 px wide and moves below the map on narrow screens. It also has Move buttons, for touch and for anyone who can't drag. Boxes you move are remembered in that browser, not in the database, because storing them there would need a migration.
 
 ## 7. Phone
 
