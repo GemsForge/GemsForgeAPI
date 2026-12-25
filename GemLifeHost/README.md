@@ -75,6 +75,10 @@ in the dev Console. Leave it empty to keep the placeholder.
 `.glb` and one still image per outfit, with no subfolders. Paths inside
 `avatar.json` keep the `gem-life/avatar/` prefix.
 
+**In a room:** an outfit may also have `room_pictures`: your Gem already standing in
+My Space, with their shadow and mirror reflection. They fit only the room picture they
+were made from. Without them, the room shows the outfit's still.
+
 **Example:** `GEM_LIFE_AVATAR_DIRECTORY=/Users/sample/GemLife/avatar` in `.env`, then
 relaunch. New files show on the next reload, with no rebuild.
 

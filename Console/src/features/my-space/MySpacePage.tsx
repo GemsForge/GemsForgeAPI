@@ -2,21 +2,30 @@ import { useSearchParams } from "react-router-dom";
 import { useNow } from "../../hooks/useNow";
 import { gemLifeAssetUrl } from "../gem-life/assets";
 import { RoomTopBar } from "../gem-life/RoomTopBar";
-import { useSceneQuery } from "../gem-life/scene";
-import { SceneList, SceneStage } from "../gem-life/SceneStage";
+import { useSceneQuery, type Scene } from "../gem-life/scene";
+import { SceneList, SceneStage, type SceneStageProps } from "../gem-life/SceneStage";
 import { useAvatarManifestQuery } from "../my-gem/avatarManifest";
 import { TodayPanel } from "./TodayPanel";
 
 /**
- * The avatar's still for a scene. A room works without it, so a missing manifest only hides the avatar.
+ * The avatar for a scene: its picture for that room if it has one, else its still. A room works without it, so a missing manifest only hides the avatar.
  * A local avatar (#763) may not have the outfit the scene names, so it wears its default outfit then.
  */
-function useSceneAvatar(sceneOutfit: string | undefined, shown: boolean) {
+function useSceneAvatar(scene: Scene | undefined): SceneStageProps["avatar"] {
   const manifest = useAvatarManifestQuery().data;
-  if (!manifest || !shown) return undefined;
+  if (!manifest || !scene?.avatar) return undefined;
   const wearing = (outfitId: string | undefined) => manifest.outfits.find(({ id }) => id === outfitId);
-  const outfit = wearing(sceneOutfit) ?? wearing(manifest.default_outfit);
-  return outfit && { src: gemLifeAssetUrl(outfit.still.relative_path), alt: `Your Gem, wearing ${outfit.label}` };
+  const outfit = wearing(scene.avatar.outfit) ?? wearing(manifest.default_outfit);
+  if (!outfit) return undefined;
+  const pictures = outfit.room_pictures?.[scene.id];
+  return {
+    src: gemLifeAssetUrl(outfit.still.relative_path),
+    alt: `Your Gem, wearing ${outfit.label}`,
+    roomPictures: pictures && {
+      desktop: gemLifeAssetUrl(pictures.desktop.relative_path),
+      phone: gemLifeAssetUrl(pictures.phone.relative_path),
+    },
+  };
 }
 
 /** My Space (#630): a room whose objects open the Workspace, with today's records beside it. */
@@ -26,7 +35,7 @@ export function MySpacePage() {
   const [search, setSearch] = useSearchParams();
   const listView = search.get("view") === "list";
   const scene = query.data?.scene;
-  const avatar = useSceneAvatar(scene?.avatar?.outfit, Boolean(scene?.avatar));
+  const avatar = useSceneAvatar(scene);
 
   const showList = (next: boolean) =>
     setSearch(

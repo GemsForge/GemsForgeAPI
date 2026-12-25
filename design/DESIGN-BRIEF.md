@@ -16,7 +16,8 @@ Only these are the owner's decisions:
 |---|---|---|---|
 | **3D** | The avatar alone is live 3D, in Create My Gem. Rooms are rendered images with real HTML buttons and panels on top, and a List view. | "3D avatar only" | 16 Dec 2026, [#621](https://github.com/GemsForge/GemsForgeAPI/issues/621) and the direction doc's Decisions |
 | **Look** | Stylised avatar, warm lit rooms and soft translucent panels, in a Sims 4-style look made from our own art. | "a stylised, Sims 4-style look, but never EA assets, a Plumbob-like diamond or a copied HUD" | 13 Dec 2026, direction doc; restated 16 Dec 2026 in [#629](https://github.com/GemsForge/GemsForgeAPI/issues/629) |
-| **Backgrounds** | Plain palette gradients until the owner's renders exist. The 8 landscape theme covers are never used here. | "never use the 8 landscape theme covers in Console work" | 13 Dec 2026, direction doc; restated 16 Dec 2026 in #629 |
+| **My Space room** | The rendered living room: L-shaped standing desk, ergonomic chair, American flag, diploma, mirror, black rolling bag and a clear front door. The phone room is arranged for a tall screen and keeps the mirror. | "Sure , I think this is fine" | 25 Dec 2026, [#776](https://github.com/GemsForge/GemsForgeAPI/issues/776) |
+| **Backgrounds** | Plain palette gradients in rooms whose render doesn't exist yet. The 8 landscape theme covers are never used here. | "never use the 8 landscape theme covers in Console work" | 13 Dec 2026, direction doc; restated 16 Dec 2026 in #629 |
 | **Numbers** | Every number shows its source: `measured`, `you-logged` or `your-target`. | "no invented scores" | 16 Dec 2026, #629; enforced by [the schemas](../schemas/gem-life/README.md) |
 | **AI and privacy** | Everything works without AI. No personal data in code, fixtures or screenshots. | "everything works without AI" | 16 Dec 2026, #629 |
 

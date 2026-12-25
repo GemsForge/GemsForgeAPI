@@ -62,7 +62,7 @@ describe("My Space", () => {
     expect(await roomLinks()).toEqual(labels);
     const laptop = screen.getByRole("link", { name: "Laptop · Workspace" });
     expect(laptop).toHaveAttribute("href", "/workspace");
-    expect(laptop).toHaveStyle({ left: "22%", width: "20%" });
+    expect(laptop).toHaveStyle({ left: "76.5%", width: "6.5%" });
     expect(await screen.findByRole("img", { name: "Your Gem, wearing Cardigan" })).toBeInTheDocument();
   });
 
@@ -71,6 +71,29 @@ describe("My Space", () => {
     const outfit = { ...manifest.outfits[0], id: "sample-dress", label: "Sample dress" };
     setup({ avatar: JSON.stringify({ ...manifest, default_outfit: "sample-dress", outfits: [outfit] }) });
     expect(await screen.findByRole("img", { name: "Your Gem, wearing Sample dress" })).toBeInTheDocument();
+  });
+
+  it("shows the picture made for the room when the outfit has one, for each layout", async () => {
+    const manifest = JSON.parse(shipped("gem-life/avatar/avatar.json"));
+    const picture = (name: string) => ({ relative_path: `gem-life/avatar/${name}.webp`, mime_type: "image/webp" });
+    manifest.outfits[0].room_pictures = {
+      "my-space": { desktop: picture("sample-desktop"), phone: picture("sample-phone") },
+    };
+    setup({ avatar: JSON.stringify(manifest) });
+    const gem = { name: "Your Gem, wearing Cardigan" };
+    expect(await screen.findByRole("img", gem)).toHaveAttribute("src", "/gem-life/avatar/sample-desktop.webp");
+    cleanup();
+    setup({ avatar: JSON.stringify(manifest), phone: true });
+    expect(await screen.findByRole("img", gem)).toHaveAttribute("src", "/gem-life/avatar/sample-phone.webp");
+  });
+
+  it("keeps the still when the outfit's pictures are for another room", async () => {
+    const manifest = JSON.parse(shipped("gem-life/avatar/avatar.json"));
+    const picture = { relative_path: "gem-life/avatar/sample.webp", mime_type: "image/webp" };
+    manifest.outfits[0].room_pictures = { health: { desktop: picture, phone: picture } };
+    setup({ avatar: JSON.stringify(manifest) });
+    const gem = await screen.findByRole("img", { name: "Your Gem, wearing Cardigan" });
+    expect(gem).toHaveAttribute("src", "/gem-life/avatar/cardigan.png");
   });
 
   it("offers each object once on a phone, as chips", async () => {

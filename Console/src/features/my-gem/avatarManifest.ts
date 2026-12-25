@@ -23,6 +23,8 @@ const avatarManifestSchema = z
           model: z.object({ relative_path: assetPath.regex(/\.glb$/) }),
           still: asset,
           scenes: z.array(slug).optional(),
+          /** The outfit drawn for a room, by scene id (#776). Rooms without one show the still. */
+          room_pictures: z.record(slug, z.object({ desktop: asset, phone: asset })).optional(),
         }),
       )
       .min(1),

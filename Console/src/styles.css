@@ -7392,6 +7392,7 @@ dialog {
 }
 .gem-room-picture {
   position: relative;
+  container-type: inline-size;
   aspect-ratio: 16 / 9;
   border-radius: 0.75rem;
   overflow: hidden;
@@ -7407,20 +7408,25 @@ dialog {
 }
 .gem-room-avatar {
   position: absolute;
-  bottom: 3%; /* with the height, keeps a still that has no empty margin inside the picture (#768) */
+  bottom: 4%; /* the rug; a still with no empty margin under the feet stands on it (#768, #776) */
   left: 50%;
-  height: 92%;
+  height: 72%;
   transform: translateX(-50%);
   pointer-events: none;
 }
 .gem-room-picture.is-phone .gem-room-avatar {
-  bottom: 12%;
+  bottom: 22%;
+  left: 52%;
   height: 50%;
+}
+.gem-room-avatar-layer {
+  pointer-events: none;
 }
 .gem-room-object {
   position: absolute;
+  z-index: var(--room-layer);
   display: grid;
-  place-items: center;
+  place-content: center;
   min-width: 44px;
   min-height: 44px;
   border-radius: 0.75rem;
@@ -7450,9 +7456,37 @@ dialog {
 }
 .gem-room-object .gem-room-object-name {
   width: max-content;
-  max-width: 8.5rem;
+  max-width: 9.25rem;
   border-radius: 1rem;
   text-wrap: balance;
+}
+.gem-room-object.is-start {
+  justify-content: start;
+}
+.gem-room-object.is-end {
+  justify-content: end;
+}
+/* Names would cover a small picture, and small objects have no room for one: they show the icon, and the name
+   when pointed at or focused. An open name lets the pointer through, so it can't block the object beside it.
+   Screen readers always get the name. Phones have named chips under the picture. */
+@container (max-width: 860px) {
+  .gem-room-object .gem-room-object-name {
+    pointer-events: none;
+  }
+  .gem-room-object:not(:hover, :focus-visible) .gem-room-object-name > span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+.gem-room-object.is-small .gem-room-object-name {
+  pointer-events: none;
+}
+.gem-room-object.is-small:not(:hover, :focus-visible) .gem-room-object-name > span {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.gem-room-object:is(:hover, :focus-visible) {
+  z-index: 100; /* over its neighbours */
 }
 .gem-room-nowrap {
   white-space: nowrap;

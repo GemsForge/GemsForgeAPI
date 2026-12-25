@@ -81,6 +81,18 @@ describe("Gem Life schemas", () => {
     expect(isValid(ids.avatar, bad).ok).toBe(false);
   });
 
+  it("accept a transparent room picture for both layouts, and nothing less", () => {
+    const pictures = avatar.outfits[0].room_pictures["my-space"];
+    expect(Object.keys(pictures)).toEqual(["desktop", "phone"]);
+    const noPhone = clone(avatar);
+    delete noPhone.outfits[0].room_pictures["my-space"].phone;
+    expect(isValid(ids.avatar, noPhone).ok).toBe(false);
+    // A JPEG can't be transparent, so it would hide the room.
+    const opaque = clone(avatar);
+    opaque.outfits[0].room_pictures["my-space"].desktop.mime_type = "image/jpeg";
+    expect(isValid(ids.avatar, opaque).ok).toBe(false);
+  });
+
   it("reject absolute or parent paths for assets", () => {
     for (const path of ["/Users/someone/avatar.glb", "gem-life/../secret.glb", "https://example.com/a.glb"]) {
       const bad = clone(avatar);
@@ -218,6 +230,14 @@ describe("Gem Life files shipped with the Console", () => {
 
   it("ship My Space", () => expect(rooms).toContain("my-space"));
 
+  /** Width and height of a PNG or a lossy WebP, read from its header. */
+  const pictureSize = (bytes: Buffer) => {
+    if (bytes.toString("latin1", 12, 16) === "VP8 ")
+      return [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff];
+    expect(bytes.toString("latin1", 12, 16)).toBe("IHDR");
+    return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+  };
+
   describe.each(rooms)("%s", (room) => {
     const scene = readPublic(scenePath(room));
     const areas = readPublic(scene.hotspots.relative_path);
@@ -230,18 +250,17 @@ describe("Gem Life files shipped with the Console", () => {
       expect(parseHotspots(areas).scene).toBe(room);
     });
 
-    it("has a place for every object on both pictures, at their real size", () => {
+    it("places every object on the desktop picture and only known ones on the phone, at their real size", () => {
       for (const camera of ["desktop", "phone"] as const) {
         const picture = scene.backgrounds[camera];
         const bytes = readFileSync(join(publicRoot, picture.relative_path));
         expect(bytes.length).toBe(picture.byte_size);
-        // A PNG's width and height sit at bytes 16 and 20.
-        expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([
-          areas.cameras[camera].width,
-          areas.cameras[camera].height,
-        ]);
+        expect(pictureSize(bytes)).toEqual([areas.cameras[camera].width, areas.cameras[camera].height]);
         const placed = areas.cameras[camera].objects.map((area: Json) => area.id);
-        expect([...placed].sort()).toEqual([...objectIds].sort());
+        expect(new Set(placed).size).toBe(placed.length);
+        // The phone picture may leave an object out: its chip under the picture still opens it.
+        if (camera === "desktop") expect([...placed].sort()).toEqual([...objectIds].sort());
+        else expect(objectIds).toEqual(expect.arrayContaining(placed));
       }
     });
 
