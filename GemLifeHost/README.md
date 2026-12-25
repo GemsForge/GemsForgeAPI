@@ -159,10 +159,12 @@ never holds the sign-in token. It needs no AI and no network beyond this Mac.
 
 **When it refreshes:** when the menu opens, after a record is saved, and every 5 minutes. Changing a
 dashboard's cards shows at the next of these. A failed refresh keeps the last numbers, says so, and shows when
-they were read. Signing out clears them. One card that can't be read says why on its own line.
+they were read. Signing out clears them. One card that can't be read says why on its own
+line until the next refresh.
 
 **Several windows:** it follows the signed-in window that saved last. When that one closes, it moves to
-another. Log and Open dashboard leave an open dialog alone, so nothing typed is lost.
+another. While a form such as New record is open, Log and Open dashboard only bring the window
+forward, so what was typed in it stays.
 
 **Example:** the dashboard's Meter card says Eating out is at 91%, so the menu says "Key number · Near the
 limit" and "Eating out: 91%", with a gold icon.
