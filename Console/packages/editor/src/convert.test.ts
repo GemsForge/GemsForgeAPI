@@ -21,7 +21,9 @@ const make = (id: string, kind: string, props = {}, text = "Words", parentID: st
   props,
 });
 
-const samples: Record<(typeof blockKinds)[number], EditorBlock> = {
+/** Columns are more than one block; `layout.test.tsx` covers them. */
+const singleKinds = blockKinds.filter((kind) => kind !== "Columns");
+const samples: Record<(typeof singleKinds)[number], EditorBlock> = {
   Text: make("1", "Text"),
   Heading: make("2", "Heading", { level: 3 }),
   BulletedList: make("3", "BulletedList", { marker: "dash" }),
@@ -36,7 +38,7 @@ const samples: Record<(typeof blockKinds)[number], EditorBlock> = {
 };
 
 describe("a page's blocks in the editor", () => {
-  it.each(blockKinds)("keeps a %s block exactly", (kind) => {
+  it.each(singleKinds)("keeps a %s block exactly", (kind) => {
     expect(roundTrip([samples[kind]])).toEqual([samples[kind]]);
   });
 
@@ -176,11 +178,11 @@ describe("safeLink", () => {
     });
 
     it("keeps a block that was moved out of a locked one elsewhere", () => {
-      const base = [block("col", "Columns"), block("c", "Text", "col"), block("z")];
-      const saved = [block("col", "Columns"), block("c"), block("z")];
+      const base = [block("col", "Embed"), block("c", "Text", "col"), block("z")];
+      const saved = [block("col", "Embed"), block("c"), block("z")];
       expect(
-        keepLockedBlocks([block("col", "Columns"), block("c", "Text", "col"), block("z", "Quote")], base, saved),
-      ).toEqual([block("col", "Columns"), block("c"), block("z", "Quote")]);
+        keepLockedBlocks([block("col", "Embed"), block("c", "Text", "col"), block("z", "Quote")], base, saved),
+      ).toEqual([block("col", "Embed"), block("c"), block("z", "Quote")]);
     });
 
     it("leaves out a block that was deleted here", () => {

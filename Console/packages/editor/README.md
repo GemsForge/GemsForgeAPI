@@ -51,9 +51,31 @@ const adapter = createMemoryAdapter([
 | `size(block)`           | `S`, `M` or `L`: how wide it is on a grid page.                                             |
 | `text(block)`           | The words that stand for it where it can't be drawn.                                        |
 
-**Grid pages:** `layout="grid"` lays the page on 12 columns, 6 on a tablet and 1 on a phone, by the page's own width. An `S` block takes 3 of 12, `M` 6 and `L` all of them; everything else takes the full width.
-
 **Example:** the Console's dashboard cards are in `src/features/dashboard-cards/cardBlocks.tsx`.
+
+## Columns and grid pages
+
+**Columns:** `/` then **2 columns** or **3 columns** puts blocks side by side, up to 4. A row stacks when it has no room, by its own width and not the window's.
+
+**Grid pages:** `layout="grid"` lays the page on 12 columns, 6 on a tablet and 1 on a phone. An `S` block takes 3 of 12, `M` 6 and `L` all of them; everything else starts at the full width.
+
+**On a tablet:** a block narrower than 6 of 12 takes half the page, and any other takes all of it.
+
+**Order:** blocks fill the rows in reading order, so the grid has no saved positions and the page reads the same on a phone.
+
+| To                  | By mouse                          | By keyboard                                             |
+| ------------------- | --------------------------------- | ------------------------------------------------------- |
+| Move a block        | Drag its grip                     | Alt+Shift+↑ or ↓, which also goes in and out of columns |
+| Resize on the grid  | Drag its bottom right corner      | **Width** and **Height** above the page                 |
+| Resize a column     | Drag the line between two columns | **Column** above the page                               |
+| Add, remove, select | **Block actions**                 | The same                                                |
+
+**What is saved:** a row is a `Columns` block, and each column is a `Columns` block inside it.
+
+- **A column's width:** `props.width`, of 12. When the widths don't add up to 12, the columns are even.
+- **A block's size:** `props.grid`, `{ "width": 3 to 12, "height": 1 to 20 }`. Height is the least number of 3rem rows; a block grows when its words need more. An app must not use `props.grid` for anything else.
+
+**Example:** `{ "kind": "Callout", "props": { "icon": "📌", "grid": { "width": 4, "height": 3 } } }`
 
 ## Mentions
 
@@ -100,21 +122,24 @@ const adapter = createMemoryAdapter([
 
 - **Unknown kinds:** a block kind this version doesn't know is shown as a labelled box. It can be moved, cut, pasted or deleted, and saving never changes it, even with **Keep mine**. Pasted in another window, it arrives as plain words.
 - **Unknown settings:** extra keys in `content` and `props`, and everything in `extra`, are handed back as they came.
-- **Nesting:** list items, to-dos, quotes, toggles and callouts hold other blocks. A block saved inside any other kind is shown right after it, and is saved there on the next edit.
+- **Nesting:** list items, to-dos, quotes, toggles, callouts and columns hold other blocks. A block saved inside any other kind is shown right after it, and is saved there on the next edit.
 - **Links:** only `http`, `https` and `mailto`.
 - **Imports:** only Tiptap, React and this folder. The Console's lint checks it.
 
 ## Files
 
-| File              | Holds                                          |
-| ----------------- | ---------------------------------------------- |
-| `model.ts`        | The block type and its kinds                   |
-| `appBlocks.ts`    | Blocks the app draws itself                    |
-| `mentions.ts`     | What the app says about its pages              |
-| `convert.ts`      | Blocks to a Tiptap document, and back          |
-| `sync.ts`         | The steps between two versions of a page       |
-| `saver.ts`        | When to save, retry or stop                    |
-| `schema.ts`       | How each kind is drawn                         |
-| `commands.ts`     | Moving, nesting, splitting and changing blocks |
-| `session.ts`      | One open page: menu, uploads and dragging      |
-| `BlockEditor.tsx` | The toolbar, menus and messages                |
+| File                | Holds                                          |
+| ------------------- | ---------------------------------------------- |
+| `model.ts`          | The block type and its kinds                   |
+| `appBlocks.ts`      | Blocks the app draws itself                    |
+| `mentions.ts`       | What the app says about its pages              |
+| `convert.ts`        | Blocks to a Tiptap document, and back          |
+| `sync.ts`           | The steps between two versions of a page       |
+| `saver.ts`          | When to save, retry or stop                    |
+| `schema.ts`         | How each kind is drawn                         |
+| `gridSize.ts`       | A block's size on a grid page                  |
+| `layout.ts`         | Columns, and resizing by command               |
+| `ResizeHandles.tsx` | Resizing by dragging, and the size buttons     |
+| `commands.ts`       | Moving, nesting, splitting and changing blocks |
+| `session.ts`        | One open page: menu, uploads and dragging      |
+| `BlockEditor.tsx`   | The toolbar, menus and messages                |

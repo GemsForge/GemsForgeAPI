@@ -39,7 +39,7 @@ describe("BlockEditor", () => {
     const { adapter, page, unmount } = await open([block("First")]);
     fireEvent.click(screen.getByRole("button", { name: "Add block" }));
     const menu = await screen.findByRole("listbox", { name: "Blocks" });
-    expect(within(menu).getAllByRole("option")).toHaveLength(14);
+    expect(within(menu).getAllByRole("option")).toHaveLength(16);
     expect(page.getAttribute("aria-activedescendant")).toBe(within(menu).getAllByRole("option")[0].id);
     fireEvent.click(within(menu).getByRole("option", { name: /To-do/ }));
     expect(await screen.findByRole("checkbox", { name: "To-do" })).toBeTruthy();

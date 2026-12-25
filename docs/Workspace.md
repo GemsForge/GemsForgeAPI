@@ -37,10 +37,13 @@
 | Image | the caption, as above | `fileId`, `name` |
 | File | `text`: the file's name | `fileId`, `name`, `size` |
 | Divider | empty | none |
+| Columns (#703) | empty | on a row: none; on a column inside it: `width`, of 12 |
 
 - **Words:** `text` always holds the plain words, with a line break as `\n`. `rich` is the same words with their formatting. If something else changes only `text`, the editor uses `text`.
+- **Columns:** a row is a `Columns` block whose children are its columns, also `Columns` blocks. Each column's children are what is in it.
+- **Size on a dashboard:** any block at the top level of the page may hold `grid` in `Props`: `width` (3 to 12 columns) and `height` (at least 1 to 20 rows). No migration was needed.
 - **Lists:** each item is one block; a nested item's parent is the item above it.
-- **Kinds the editor can't write yet** (`View`, `Metric`, `Notebook`, `Columns`, `PageLink`, `Code`): shown as a labelled box. Saving never changes them.
+- **Kinds the editor can't write yet** (`View`, `Metric`, `Notebook`, `PageLink`, `Code`): shown as a labelled box. Saving never changes them.
 
 **Example:** `{"kind": "BulletedList", "content": {"text": "Sow beans"}, "props": {"marker": "dash"}}`
 

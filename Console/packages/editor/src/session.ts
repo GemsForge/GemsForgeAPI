@@ -13,6 +13,8 @@ import {
   type DropSide,
 } from "./commands";
 import { blocksToDoc, docToBlocks, keepLockedBlocks, type IsAppBlock } from "./convert";
+import { gridColumns, type GridMeasures } from "./gridSize";
+import { canResizeOnGrid, columnRange, gridSizeOf } from "./layout";
 import type { MentionChoice, PageMentions } from "./mentions";
 import { safeLink, stableJSON, type EditorBlock } from "./model";
 import { BlockSaver, type SaveStatus } from "./saver";
@@ -36,7 +38,33 @@ export interface DropPlace {
   left: number;
   top: number;
   width: number;
+  height: number;
 }
+
+/** What can be dragged to resize near the pointer, in window coordinates. */
+export type ResizeHandle =
+  | {
+      /** The corner of a block on a grid page. */
+      kind: "grid";
+      id: string;
+      box: { left: number; top: number; width: number; height: number };
+      size: { width: number; height?: number };
+      grid: GridMeasures;
+    }
+  | {
+      /** The space after a column. */
+      kind: "column";
+      id: string;
+      index: number;
+      left: number;
+      top: number;
+      height: number;
+      /** The column's width in twelfths, with what it can become and how many pixels one is. */
+      width: number;
+      min: number;
+      max: number;
+      step: number;
+    };
 
 export interface SessionState {
   status: SaveStatus;
@@ -81,10 +109,37 @@ export function cleanPastedHTML(html: string): string {
   return page.body.innerHTML;
 }
 
+/** The block at a point. Under the last block of a column, that block with `below` set. */
 const blockUnder = (page: Element, x: number, y: number) => {
-  const block = document.elementFromPoint(x, y)?.closest("[data-id]") ?? null;
-  return block && page.contains(block) ? block : null;
+  const found = document.elementFromPoint(x, y)?.closest("[data-id], [data-column]") ?? null;
+  if (!found || !page.contains(found)) return null;
+  if (!found.matches("[data-column]")) return { over: found, below: false };
+  const last = found.lastElementChild;
+  return last ? { over: last, below: y > last.getBoundingClientRect().top } : null;
 };
+
+/** On a grid page, the last block of the row at this height, when the point is in the empty space after it. */
+const blockBefore = (page: Element, x: number, y: number) => {
+  const over = Array.from(page.children)
+    .filter((child) => {
+      const box = child.getBoundingClientRect();
+      return y >= box.top && y <= box.bottom && box.right <= x;
+    })
+    .at(-1);
+  return over ? { over, below: true } : null;
+};
+
+const pixels = (value: string) => Number.parseFloat(value) || 0;
+
+function gridMeasures(page: Element): GridMeasures | null {
+  const style = getComputedStyle(page);
+  const columns = style.display === "grid" ? style.gridTemplateColumns.split(" ").length : 1;
+  if (columns < 2) return null;
+  const gap = pixels(style.columnGap);
+  const step = (page.getBoundingClientRect().width + gap) / columns;
+  // `editor.css` gives a row of a block's height 3rem.
+  return { columns, gap, step, row: 3 * pixels(getComputedStyle(document.documentElement).fontSize) };
+}
 
 /** One open page: the writing area, its saving and its uploads. React only draws around it. */
 export class PageSession {
@@ -108,7 +163,7 @@ export class PageSession {
     saved: EditorBlock[],
     attributes: Record<string, string>,
     private readonly onChange: (state: SessionState) => void,
-    app?: AppBlocks,
+    private readonly app?: AppBlocks,
     private readonly mentions?: PageMentions,
   ) {
     this.isAppBlock = (block) => app?.matches(block) ?? false;
@@ -165,8 +220,13 @@ export class PageSession {
   }
 
   run(command: BlockCommand) {
-    command(this.editor.state, this.editor.view.dispatch);
+    this.apply(command);
     this.editor.view.focus();
+  }
+
+  /** Runs a command and leaves the focus where it is, such as on a button that will be pressed again. */
+  apply(command: BlockCommand) {
+    command(this.editor.state, this.editor.view.dispatch);
   }
 
   can(command: BlockCommand) {
@@ -222,9 +282,10 @@ export class PageSession {
     const block = findBlock(this.editor.state.doc, id);
     if (!block) return;
     const { tr } = this.editor.state;
-    const selection = block.node.isAtom
-      ? NodeSelection.create(tr.doc, block.pos)
-      : TextSelection.near(tr.doc.resolve(block.pos + 1));
+    const selection =
+      block.node.isAtom || block.node.type.name === "columns"
+        ? NodeSelection.create(tr.doc, block.pos)
+        : TextSelection.near(tr.doc.resolve(block.pos + 1));
     this.editor.view.dispatch(tr.setSelection(selection));
   }
 
@@ -325,20 +386,60 @@ export class PageSession {
     if (!this.closed) this.onChange(this.state);
   }
 
+  /** What can be resized around an element of the page: its columns, and its block when the page is a grid. */
+  resizeHandles(under: Element): ResizeHandle[] {
+    const page = this.editor.view.dom;
+    const { doc } = this.editor.state;
+    const handles: ResizeHandle[] = [];
+    const row = under.closest('[data-kind="Columns"]');
+    const rowNode = row && findBlock(doc, row.getAttribute("data-id") ?? "")?.node;
+    if (row && rowNode) {
+      const boxes = Array.from(row.firstElementChild?.children ?? [], (column) => column.getBoundingClientRect());
+      const gaps = boxes.slice(1).reduce((total, box, at) => total + box.left - boxes[at].right, 0);
+      const { top, height, width: rowWidth } = row.getBoundingClientRect();
+      boxes.slice(0, -1).forEach((box, index) => {
+        const next = boxes[index + 1];
+        // Stacked columns have no widths to change.
+        if (next.left < box.right) return;
+        const { width, min, max } = columnRange(rowNode, index);
+        const left = (box.right + next.left) / 2;
+        const step = (rowWidth - gaps) / gridColumns;
+        handles.push({ kind: "column", id: String(rowNode.attrs.id), index, left, top, height, width, min, max, step });
+      });
+    }
+    const grid = gridMeasures(page);
+    const top = Array.from(page.children).find((child) => child.contains(under));
+    const found = grid && top ? findBlock(doc, top.getAttribute("data-id") ?? "") : null;
+    if (grid && top && found && canResizeOnGrid(found.node)) {
+      const { left, top: y, width, height } = top.getBoundingClientRect();
+      const size = gridSizeOf(found.node, this.app);
+      handles.push({ kind: "grid", id: String(found.node.attrs.id), box: { left, top: y, width, height }, size, grid });
+    }
+    return handles;
+  }
+
   private dropAt(x: number, y: number): DropPlace | null {
     const page = this.editor.view.dom;
     const box = page.getBoundingClientRect();
     // The pointer is often in the margin beside the handle, so look across the page at its height.
     const inside = Math.min(Math.max(x, box.left + 40), box.right - 4);
-    const over =
-      blockUnder(page, x, y) ?? blockUnder(page, inside, y) ?? (y > box.bottom ? page.lastElementChild : null);
-    const id = over?.getAttribute("data-id");
-    if (!over || !id) return null;
+    const last = page.lastElementChild;
+    const found =
+      blockUnder(page, x, y) ??
+      blockBefore(page, x, y) ??
+      blockUnder(page, inside, y) ??
+      (y > box.bottom && last ? { over: last, below: true } : null);
+    const id = found?.over.getAttribute("data-id");
+    if (!found || !id) return null;
+    const { over, below } = found;
+    const beside = this.dropBeside(over, x, below);
+    if (beside) return moveBlockTo(this.dragged!, id, beside.side)(this.editor.state) ? { id, ...beside } : null;
     const words = over.querySelector("[data-block-text]");
     const row = (words ?? over).getBoundingClientRect();
-    const before = y < row.top + row.height / 2;
+    const before = !below && y < row.top + row.height / 2;
     const hasVisibleBlocks = words !== null && over.getAttribute("data-open") !== "false" && words.nextElementSibling;
-    const side = before ? "before" : words && (hasVisibleBlocks || x > row.left + 32) ? "inside" : "after";
+    const goesInside = !below && words && (hasVisibleBlocks || x > row.left + 32);
+    const side = before ? "before" : goesInside ? "inside" : "after";
     if (!moveBlockTo(this.dragged!, id, side)(this.editor.state)) return null;
     const left = side === "inside" ? row.left + 16 : over.getBoundingClientRect().left;
     return {
@@ -347,7 +448,21 @@ export class PageSession {
       left,
       top: before ? row.top - 2 : row.bottom + 1,
       width: over.getBoundingClientRect().right - left,
+      height: 2,
     };
+  }
+
+  /** On a grid page a block narrower than the page has neighbours left and right, not above and below. */
+  private dropBeside(over: Element, x: number, below: boolean): Omit<DropPlace, "id"> | null {
+    const page = this.editor.view.dom;
+    const { left, right, top, width, height } = over.getBoundingClientRect();
+    if (over.parentElement !== page || width > page.getBoundingClientRect().width - 2 || !gridMeasures(page))
+      return null;
+    // The middle of a block that holds others is for dropping inside it.
+    const edge = over.querySelector("[data-block-text], [data-column]") ? width / 4 : width / 2;
+    if (!below && x >= left + edge && x < right - edge) return null;
+    const before = !below && x < left + edge;
+    return { side: before ? "before" : "after", left: before ? left - 7 : right + 5, top, width: 2, height };
   }
 
   private findMenu(): TypedMenu | null {

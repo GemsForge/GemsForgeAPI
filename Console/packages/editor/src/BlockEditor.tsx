@@ -15,10 +15,25 @@ import {
   unnestBlock,
   type BlockCommand,
 } from "./commands";
+import { gridColumns, maxGridHeight, minGridWidth } from "./gridSize";
+import {
+  addColumn,
+  addColumns,
+  canResizeOnGrid,
+  columnRange,
+  currentColumn,
+  currentGridBlock,
+  gridSizeOf,
+  removeColumn,
+  resizeColumn,
+  resizeOnGrid,
+  selectColumns,
+} from "./layout";
 import type { PageMentions } from "./mentions";
 import { safeLink, type EditorBlock } from "./model";
+import { outOfGrid, ResizeHandles, SizeStepper } from "./ResizeHandles";
 import type { SaveStatus } from "./saver";
-import { PageSession, type SessionState, type TypedMenu } from "./session";
+import { PageSession, type ResizeHandle, type SessionState, type TypedMenu } from "./session";
 
 interface MenuItem {
   key: string;
@@ -129,7 +144,19 @@ function LoadedPage({
   const [menuOpen, setMenuOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [grip, setGrip] = useState<{ id: string; left: number; top: number } | null>(null);
+  const [handles, setHandles] = useState<ResizeHandle[]>([]);
+  const resizing = useRef(false);
   const id = useId();
+
+  // The handles are placed in the window, so they would stay behind when the page scrolls.
+  useEffect(() => {
+    if (handles.length === 0) return;
+    const hide = () => {
+      if (!resizing.current) setHandles([]);
+    };
+    window.addEventListener("scroll", hide, true);
+    return () => window.removeEventListener("scroll", hide, true);
+  }, [handles]);
 
   useEffect(() => {
     const opened = new PageSession(
@@ -156,8 +183,22 @@ function LoadedPage({
   }, [adapter, appBlocks, blocks, id, label, mentions]);
 
   const editor = session?.editor;
+  // A change can move the block the handles belong to, by keyboard or undo as well.
+  useEffect(() => {
+    if (!editor) return;
+    const hide = () => {
+      if (resizing.current) return;
+      setGrip(null);
+      setHandles([]);
+    };
+    editor.on("update", hide);
+    return () => {
+      editor.off("update", hide);
+    };
+  }, [editor]);
   const block = editor ? currentBlock(editor.state) : null;
   const marker = block?.node.type.name === "bulletedList" ? (block.node.attrs.marker as string) : null;
+  const column = editor ? currentColumn(editor.state) : null;
   const action = (name: string, command: BlockCommand, hint?: string) => ({
     key: name,
     label: name,
@@ -180,6 +221,13 @@ function LoadedPage({
         action("Nest", nestBlock, "Tab"),
         action("Un-nest", unnestBlock, "⇧Tab"),
         action("Delete", deleteBlock),
+        ...(column
+          ? [
+              action("Add a column", addColumn),
+              action("Remove this column, keep its blocks", removeColumn),
+              action("Select all the columns", selectColumns),
+            ]
+          : []),
         ...blockChoices.map(({ label: name, hint, choice }) => action(`Turn into ${name}`, turnInto(choice), hint)),
       ]
     : [];
@@ -190,11 +238,15 @@ function LoadedPage({
     setChoosing(false);
   };
 
-  const showGrip = (event: { clientY: number; target: EventTarget }) => {
+  const showGrip = (event: { clientX: number; clientY: number; target: EventTarget }) => {
     const writing = mount.current?.firstElementChild;
     const box = root.current?.getBoundingClientRect();
     const target = event.target as Element;
-    if (!writing || !box || target.closest(".block-editor-grip")) return;
+    if (!writing || !box || resizing.current || target.closest(".block-editor-grip, .block-editor-resize")) return;
+    // On the way from a block to the handle beside it, the pointer crosses the space between two blocks.
+    const { clientX: x, clientY: y } = event;
+    const shown = grip && writing.querySelector(`[data-id="${CSS.escape(grip.id)}"]`)?.getBoundingClientRect();
+    if (shown && x < shown.left && x > shown.left - 28 && y >= shown.top && y <= shown.bottom) return;
     const inside = writing.getBoundingClientRect();
     const under =
       target.closest("[data-id]") ??
@@ -202,6 +254,11 @@ function LoadedPage({
     if (!under || !writing.contains(under)) return;
     const place = under.getBoundingClientRect();
     setGrip({ id: under.getAttribute("data-id")!, left: place.left - box.left, top: place.top - box.top });
+    setHandles(session?.resizeHandles(under) ?? []);
+  };
+  const hideHandles = () => {
+    setGrip(null);
+    setHandles([]);
   };
 
   const { status, menu, notice, drop } = state;
@@ -210,7 +267,9 @@ function LoadedPage({
       className={`block-editor is-${layout}`}
       ref={root}
       onMouseMove={showGrip}
-      onMouseLeave={() => setGrip(null)}
+      onMouseLeave={() => {
+        if (!resizing.current) hideHandles();
+      }}
       onDragOverCapture={(event) => {
         if (!session?.dragOver(event.clientX, event.clientY)) return;
         event.preventDefault();
@@ -220,7 +279,7 @@ function LoadedPage({
         if (!session?.drop()) return;
         event.preventDefault();
         event.stopPropagation();
-        setGrip(null);
+        hideHandles();
       }}
     >
       <div className="block-editor-head">
@@ -261,6 +320,7 @@ function LoadedPage({
               Link
             </button>
           </span>
+          {session ? <SizeTools session={session} app={appBlocks} isGrid={layout === "grid"} /> : null}
           <span className="block-editor-status" role="status">
             {notice && !notice.problem ? notice.text : statusText[status.state]}
           </span>
@@ -315,7 +375,8 @@ function LoadedPage({
         {mentions
           ? " Type an at sign to mention a page. Move onto a mention with an arrow key, then press Enter to open its page. "
           : " "}
-        Tab nests a block; press Escape, then Tab, to leave the page. Alt, Shift and an arrow key move a block.
+        Tab nests a block; press Escape, then Tab, to leave the page. Alt, Shift and an arrow key move a block, into and
+        out of columns too. {layout === "grid" ? "The page tools change its width and height." : null}
       </p>
       {/* A mouse shortcut: Add block does the same by keyboard, touch and screen reader. */}
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
@@ -345,8 +406,22 @@ function LoadedPage({
           ⠿
         </span>
       ) : null}
+      {session ? (
+        <ResizeHandles
+          handles={handles}
+          onGrid={(blockID, size) => session.run(resizeOnGrid(blockID, size, appBlocks))}
+          onColumn={(rowID, index, width) => session.run(resizeColumn(rowID, index, width))}
+          onBusy={(busy) => {
+            resizing.current = busy;
+            if (!busy) hideHandles();
+          }}
+        />
+      ) : null}
       {drop ? (
-        <div className="block-editor-drop" style={{ left: drop.left, top: drop.top, width: drop.width }} />
+        <div
+          className="block-editor-drop"
+          style={{ left: drop.left, top: drop.top, width: drop.width, height: drop.height }}
+        />
       ) : null}
       {session && menu?.sign === "/" ? (
         <BlockMenu
@@ -394,6 +469,55 @@ function LoadedPage({
   );
 }
 
+/** The size of the block being written in, for a grid page and for a column. */
+function SizeTools({ session, app, isGrid }: { session: PageSession; app?: AppBlocks; isGrid: boolean }) {
+  const { state } = session.editor;
+  const block = isGrid ? currentGridBlock(state) : null;
+  const column = currentColumn(state);
+  const canResize = block !== null && canResizeOnGrid(block.node);
+  if (!canResize && !column) return null;
+  const size = canResize ? gridSizeOf(block.node, app) : null;
+  const resize = (change: { width?: number; height?: number }) => () =>
+    session.apply(resizeOnGrid(String(block!.node.attrs.id), { ...size!, ...change }, app));
+  const range = column && columnRange(column.row, column.index);
+  const resizeTo = (width: number) => () =>
+    session.apply(resizeColumn(String(column!.row.attrs.id), column!.index, width));
+  return (
+    <span className="block-editor-sizes">
+      {size ? (
+        <>
+          <SizeStepper
+            label="Width"
+            value={outOfGrid(size.width)}
+            less={{ label: "Narrower", run: size.width > minGridWidth ? resize({ width: size.width - 1 }) : null }}
+            more={{ label: "Wider", run: size.width < gridColumns ? resize({ width: size.width + 1 }) : null }}
+          />
+          <SizeStepper
+            label="Height"
+            value={size.height === undefined ? "fits" : String(size.height)}
+            less={{
+              label: "Shorter",
+              run: size.height === undefined ? null : resize({ height: size.height > 1 ? size.height - 1 : undefined }),
+            }}
+            more={{
+              label: "Taller",
+              run: (size.height ?? 0) < maxGridHeight ? resize({ height: (size.height ?? 0) + 1 }) : null,
+            }}
+          />
+        </>
+      ) : null}
+      {range ? (
+        <SizeStepper
+          label="Column"
+          value={outOfGrid(range.width)}
+          less={{ label: "Narrower column", run: range.width > range.min ? resizeTo(range.width - 1) : null }}
+          more={{ label: "Wider column", run: range.width < range.max ? resizeTo(range.width + 1) : null }}
+        />
+      ) : null}
+    </span>
+  );
+}
+
 function BlockMenu({
   app,
   canMention,
@@ -428,6 +552,15 @@ function BlockMenu({
       run: () => {
         session.clearMenu();
         onPickFile(kind);
+      },
+    })),
+    ...[2, 3].map((count) => ({
+      label: `${count} columns`,
+      hint: undefined,
+      words: "side by side layout",
+      run: () => {
+        session.clearMenu();
+        session.run(addColumns(count));
       },
     })),
     ...(canMention

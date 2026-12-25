@@ -21,6 +21,7 @@ export const blockKinds = [
   "Toggle",
   "Callout",
   "Divider",
+  "Columns",
   "Image",
   "File",
 ] as const;
