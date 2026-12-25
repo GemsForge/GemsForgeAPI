@@ -138,7 +138,7 @@ it writes. The answer adds `goalsWithoutProject` and `foreignKeyViolations`; bot
 
 **What it creates:**
 
-- **Tables:** `Projects`, `Goals` and `TaskBoard`, in a GemsForge Domain. Service rows go into the existing `Services` table.
+- **Tables:** `Projects`, `Goals` and one named after the project board, in a GemsForge Domain. Service rows go into the existing `Services` table.
 - **Goal to project link:** `Goals.Project` is a foreign key. The database refuses a project that doesn't exist, and refuses to delete a project that still has goals.
 - **GitHub milestone:** a goal's milestone link also fills `GitHubRepository` and `MilestoneNumber`.
 
