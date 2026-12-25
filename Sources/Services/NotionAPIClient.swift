@@ -126,8 +126,14 @@ struct NotionAPIClient: Sendable {
     }
 
     /// Reads one data source's own title and properties, without searching the workspace.
+    ///
+    /// Notion adds a new `request_id` to every answer. It is left out, so reading the same
+    /// data source twice gives the same value.
     func dataSource(_ id: String) async throws -> NotionJSONValue {
-        try await send(.GET, uri: "\(Self.baseURL)/data_sources/\(Self.pathComponent(id))")
+        let value: NotionJSONValue = try await send(.GET, uri: "\(Self.baseURL)/data_sources/\(Self.pathComponent(id))")
+        guard var object = value.objectValue else { return value }
+        object["request_id"] = nil
+        return .object(object)
     }
 
     func queryDataSource(_ id: String, cursor: String? = nil) async throws -> NotionAPIPage {

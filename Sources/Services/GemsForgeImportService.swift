@@ -142,7 +142,12 @@ struct GemsForgeImportPlan: Sendable {
             var rows = Self.rows(raw, id)
             let relations = properties.filter { $0.value.objectValue?["type"]?.stringValue == "relation" }
             let link = id == goals.id ? relations.first { Self.target(of: $0.value) == Self.key(projects.id) }?.key : nil
-            for name in relations.keys.sorted() {
+            // Notion leaves a relation out of the database's properties when the token can't read its
+            // target, but still sends it with each row.
+            let relationNames = Set(relations.keys).union(rows.flatMap { row in
+                (row["properties"]?.objectValue ?? [:]).filter { $0.value.objectValue?["type"]?.stringValue == "relation" }.keys
+            })
+            for name in relationNames.sorted() {
                 properties[name] = nil
                 if name != link { skipped.append("\(title): \(name)") }
             }
@@ -150,7 +155,7 @@ struct GemsForgeImportPlan: Sendable {
             rows = rows.map { row in
                 var row = row
                 var values = row["properties"]?.objectValue ?? [:]
-                for name in relations.keys where name != link { values[name] = nil }
+                for name in relationNames where name != link { values[name] = nil }
                 if let titleProperty { values[titleProperty] = Self.trimmedTitle(values[titleProperty]) }
                 row["properties"] = .object(values)
                 return row

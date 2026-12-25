@@ -57,6 +57,20 @@ final class GemsForgeImportTests: XCTestCase {
         }
     }
 
+    func testAChangeInNotionAfterThePreviewStopsTheImport() async throws {
+        try await Self.withImport { service, notion, _, sql in
+            let preview = try await service.preview(Self.request(["goal-2": "business"]))
+            XCTAssertTrue(preview.readyToImport)
+            notion.renameGoal()
+            do {
+                _ = try await service.commit(.init(confirmationToken: preview.confirmationToken, confirmImport: true))
+                XCTFail("The import ran.")
+            } catch NotionImportExecutionError.previewChanged {}
+            let exists = try await WorkspaceSchemaSQL.tableExists("Goals", on: sql)
+            XCTAssertFalse(exists)
+        }
+    }
+
     func testImportLinksGoalsAndARepeatUpdatesWithoutDuplicates() async throws {
         try await Self.withImport { service, notion, app, sql in
             let request = Self.request(["goal2": "business"])
@@ -64,7 +78,7 @@ final class GemsForgeImportTests: XCTestCase {
             XCTAssertEqual(preview.blockers, [])
             XCTAssertEqual(preview.possibleDuplicateServices, ["Paperly / Paperly Yearly"])
             XCTAssertEqual(preview.rowsWithPageContents, ["Goals list: Ship kit"])
-            XCTAssertEqual(preview.skippedProperties, ["Work: Goals", "Accounts: Created"])
+            XCTAssertEqual(preview.skippedProperties, ["Work: Goals", "Work: Parts", "Accounts: Created"])
             XCTAssertEqual(preview.resources.first { $0.title == "Accounts" }?.target, "Services")
 
             let first = try await service.commit(.init(confirmationToken: preview.confirmationToken, confirmImport: true))
@@ -180,12 +194,14 @@ private final class FakeNotion: Client, @unchecked Sendable {
         let path = request.url.path.replacingOccurrences(of: "/v1", with: "")
         requests.append("\(request.method) \(path)")
         let parts = path.split(separator: "/").map(String.init)
-        let body: Any
+        var body: [String: Any]
         if parts.first == "data_sources", parts.count == 2, let source = sources[parts[1]] { body = source }
         else if parts.first == "data_sources", parts.last == "query", let rows = rows[parts[1]] { body = ["results": rows, "has_more": false] }
         else if parts.first == "blocks" {
             body = ["results": parts[1] == "goal-1" ? [["type": "divider", "divider": [String: Any]()]] : [], "has_more": false]
         } else { return eventLoop.makeSucceededFuture(ClientResponse(status: .notFound)) }
+        // Notion does this too: no two answers are the same.
+        body["request_id"] = UUID().uuidString
         let data = try! JSONSerialization.data(withJSONObject: body)
         return eventLoop.makeSucceededFuture(ClientResponse(status: .ok, body: ByteBuffer(data: data)))
     }
@@ -220,7 +236,9 @@ private final class FakeNotion: Client, @unchecked Sendable {
         let status = Self.property("status", ["name": "In progress"])
         return [
             "work": [Self.row("work-1", ["Name": Self.property("title", Self.text("Tool Kit ")), "Status": status,
-                                         "Goals": Self.property("relation", [["id": "goal-1"]])])],
+                                         "Goals": Self.property("relation", [["id": "goal-1"]]),
+                                         // Its target isn't shared with the token, so the source doesn't list it.
+                                         "Parts": Self.property("relation", [["id": "part-1"]])])],
             "goals": [
                 Self.row("goal-1", ["Name": Self.property("title", Self.text(goalTitle)), "Status": status, "Due": Self.property("date", ["start": "2026-05-01"]),
                                     "GitHub milestone": Self.property("url", "https://github.com/example/tool-kit/milestone/5"),
