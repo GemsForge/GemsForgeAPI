@@ -146,8 +146,11 @@ dashboard page. The count also sits beside the menu bar icon. **Open dashboard**
 | Key number | its first Meter or Tile row card         |
 | Next       | its first Day timeline or Countdown card |
 
-**Which dashboard:** a page whose layout is Dashboard. With one, it is used. With several, choose in the
-menu; the choice is kept on this Mac, by page ID.
+**Which dashboard:** a page whose layout is Dashboard, named at the top of the panel. With one, it is used.
+With several, the name is a picker; the choice is kept on this Mac, by page ID.
+
+**Colours:** each line's icon takes its card's status colour: red for blocked or over, gold for near or
+waiting, green for fine. A line whose card has no status stays grey. The words always say the same.
 
 **Same numbers:** the Console works the summary out with the dashboard cards' own code
 (`Console/src/features/menu-bar/`) and hands plain text to the host. The host only draws it, and
