@@ -11,6 +11,13 @@ import { closedSummary, loadMenuBarSummary, type MenuBarSummary } from "./menuBa
 /** Several saves in a row are read once. */
 const settleDelay = 800;
 
+/** Opens as a dialog in a narrow window or to look something up, with nothing typed to lose. */
+const draftless = ".wireframe-demo-inspector, .command-palette, .wireframe-image-lightbox";
+const isFormOpen = () =>
+  [...document.querySelectorAll('[role="dialog"]')].some(
+    (dialog) => !dialog.closest(draftless) && dialog.querySelector("input, textarea, select, [contenteditable='true']"),
+  );
+
 const send = (payload: Record<string, string>) =>
   sendToNative({ type: "summary", requestID: crypto.randomUUID(), payload });
 const show = (summary: MenuBarSummary) => send({ action: "show", summary: JSON.stringify(summary) });
@@ -47,8 +54,8 @@ export function MenuBarLink() {
     };
     const unsubscribe = subscribeToNative(({ type, payload }) => {
       if (type === "summary" && payload?.action === "refresh") void answer(payload.dashboard ?? "");
-      // The host has brought the window forward; an open dialog may hold something not saved yet.
-      if (type !== "navigate" || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      // The host has brought the window forward, so the owner sees the form that is still open.
+      if (type !== "navigate" || isFormOpen()) return;
       if (payload?.page) void latestNavigate.current(pagePath(payload.page));
       else if (payload?.table) void log(payload.table);
     });

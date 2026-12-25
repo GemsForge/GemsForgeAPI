@@ -78,17 +78,18 @@ it("opens the dashboard and Log's New record, without clearing the menu", async 
   expect(sent).toHaveLength(1);
 });
 
-it("leaves an open dialog, and what was typed in it, alone", async () => {
+it("leaves an open form alone, but not a record open in a narrow window", async () => {
   start();
   const dialog = document.createElement("div");
   dialog.setAttribute("role", "dialog");
-  dialog.setAttribute("aria-modal", "true");
+  dialog.append(document.createElement("input"));
   document.body.append(dialog);
   await fromHost({ type: "navigate", payload: { page: "D1" } });
   expect(screen.getByText("/ null")).toBeTruthy();
-  dialog.remove();
+  dialog.className = "wireframe-demo-inspector is-expanded";
   await fromHost({ type: "navigate", payload: { page: "D1" } });
   expect(screen.getByText("/p/D1 null")).toBeTruthy();
+  dialog.remove();
 });
 
 it("tells the host once after several saves", async () => {
