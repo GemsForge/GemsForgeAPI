@@ -55,6 +55,22 @@ const adapter = createMemoryAdapter([
 
 **Example:** the Console's dashboard cards are in `src/features/dashboard-cards/cardBlocks.tsx`.
 
+## Mentions
+
+**What it is:** `@` names another page inside a line. The block saves the page's ID with its name at the time, so the app can list which pages link to a page. The page shows the name it has now.
+
+**How:** pass `mentions`, a stable object with five parts. Without it, `@` is just a character and a saved mention is kept as plain words.
+
+| Part                  | Does                                                                             |
+| --------------------- | -------------------------------------------------------------------------------- |
+| `search(query)`       | Lists the pages to offer for the words after `@`, best first.                    |
+| `title(pageID)`       | The page's name now, `null` when it's gone, or `undefined` while that's unknown. |
+| `href(pageID)`        | The page's address.                                                              |
+| `open(pageID)`        | Opens the page, after a click or Enter.                                          |
+| `subscribe(listener)` | Calls the listener when a name may have changed, and returns how to stop.        |
+
+**Example:** `{ "type": "mention", "pageId": "p1", "label": "Garden diary" }` in a block's `content.rich`.
+
 ## Shortcuts
 
 | Type or press                          | Does                              |
@@ -63,6 +79,8 @@ const adapter = createMemoryAdapter([
 | `*`, `-` or `1.` then space            | Bulleted, dashed or numbered list |
 | `>` then space, `[]` then space, `---` | Quote, to-do, divider             |
 | `/`                                    | Block menu                        |
+| `@`                                    | Page menu, to mention a page      |
+| Enter on a selected mention            | Open its page                     |
 | Tab, Shift+Tab                         | Nest, un-nest                     |
 | Alt+Shift+↑ or ↓                       | Move the block                    |
 | Cmd or Ctrl+Enter                      | Tick a to-do                      |
@@ -92,6 +110,7 @@ const adapter = createMemoryAdapter([
 | ----------------- | ---------------------------------------------- |
 | `model.ts`        | The block type and its kinds                   |
 | `appBlocks.ts`    | Blocks the app draws itself                    |
+| `mentions.ts`     | What the app says about its pages              |
 | `convert.ts`      | Blocks to a Tiptap document, and back          |
 | `sync.ts`         | The steps between two versions of a page       |
 | `saver.ts`        | When to save, retry or stop                    |

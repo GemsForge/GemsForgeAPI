@@ -1,4 +1,5 @@
 import { Editor, Extension } from "@tiptap/core";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { EditorState, NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorAdapter } from "./adapter";
 import { AppBlockHost, type AppBlocks } from "./appBlocks";
@@ -12,11 +13,14 @@ import {
   type DropSide,
 } from "./commands";
 import { blocksToDoc, docToBlocks, keepLockedBlocks, type IsAppBlock } from "./convert";
+import type { MentionChoice, PageMentions } from "./mentions";
 import { safeLink, stableJSON, type EditorBlock } from "./model";
 import { BlockSaver, type SaveStatus } from "./saver";
 import { editorExtensions } from "./schema";
 
-export interface SlashState {
+/** The open menu under the cursor: `/` lists blocks and `@` lists pages. */
+export interface TypedMenu {
+  sign: "/" | "@";
   from: number;
   to: number;
   query: string;
@@ -36,21 +40,27 @@ export interface DropPlace {
 
 export interface SessionState {
   status: SaveStatus;
-  slash: SlashState | null;
+  menu: TypedMenu | null;
   notice: { text: string; problem: boolean } | null;
   drop: DropPlace | null;
 }
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
-/** The words after a `/` typed at the start of a line or after a space. */
-function slashQuery(editor: Editor): Omit<SlashState, "left" | "top"> | null {
+/** What a menu's words look like after its sign. A page's name can have spaces in it, and slashes. */
+const menuWords = {
+  "/": /(?:^|\s)\/((?:[^\s/][^/\n]{0,24})?)$/,
+  "@": /(?:^|[\s(])@((?:[^\s@][^@\n]{0,60})?)$/,
+} as const;
+
+/** The words after a `/` or `@` typed at the start of a line or after a space. */
+function typedQuery(editor: Editor, sign: TypedMenu["sign"]): Omit<TypedMenu, "left" | "top"> | null {
   const { selection } = editor.state;
   if (!(selection instanceof TextSelection) || !selection.empty || !selection.$from.parent.isTextblock) return null;
   const { $from } = selection;
   const before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\n");
-  const match = /(?:^|\s)\/((?:[^\s/][^/\n]{0,24})?)$/.exec(before);
-  return match ? { from: $from.pos - match[1].length - 1, to: $from.pos, query: match[1] } : null;
+  const match = menuWords[sign].exec(before);
+  return match ? { sign, from: $from.pos - match[1].length - 1, to: $from.pos, query: match[1] } : null;
 }
 
 /**
@@ -82,7 +92,7 @@ export class PageSession {
   /** Where the app's own blocks are on the page now. */
   readonly appBlocks = new AppBlockHost();
   private readonly isAppBlock: IsAppBlock;
-  state: SessionState = { status: { state: "idle" }, slash: null, notice: null, drop: null };
+  state: SessionState = { status: { state: "idle" }, menu: null, notice: null, drop: null };
   private readonly saver: BlockSaver;
   private previous: ReadonlyMap<string, EditorBlock>;
   private dragged: string | null = null;
@@ -99,6 +109,7 @@ export class PageSession {
     attributes: Record<string, string>,
     private readonly onChange: (state: SessionState) => void,
     app?: AppBlocks,
+    private readonly mentions?: PageMentions,
   ) {
     this.isAppBlock = (block) => app?.matches(block) ?? false;
     const draft = adapter.takeDraft?.();
@@ -108,7 +119,10 @@ export class PageSession {
     this.editor = new Editor({
       element,
       extensions: [
-        ...editorExtensions({ readFile: (fileID) => adapter.readFile(fileID) }, { app, host: this.appBlocks }),
+        ...editorExtensions(
+          { readFile: (fileID) => adapter.readFile(fileID) },
+          { app, host: this.appBlocks, mentions },
+        ),
         BlockKeys,
         Extension.create({ name: "pageEvents", priority: 1000, addProseMirrorPlugins: () => [this.events()] }),
       ],
@@ -123,11 +137,11 @@ export class PageSession {
     );
     this.editor.on("update", () => this.saver.changed());
     this.editor.on("blur", () => void this.saver.flush());
-    this.editor.on("transaction", () => this.set({ slash: this.findSlash() }));
+    this.editor.on("transaction", () => this.set({ menu: this.findMenu() }));
     if (draft) this.saver.hold();
   }
 
-  /** Sends keys to the open slash menu, which answers true when it used one. Returns how to stop. */
+  /** Sends keys to the open menu, which answers true when it used one. Returns how to stop. */
   listenForMenuKeys(handler: (key: string) => boolean) {
     this.menuKey = handler;
     return () => {
@@ -170,9 +184,27 @@ export class PageSession {
   }
 
   /** Removes the typed `/words`, ready for the chosen block. */
-  clearSlash() {
-    const { slash } = this.state;
-    if (slash) this.editor.view.dispatch(this.editor.state.tr.delete(slash.from, slash.to));
+  clearMenu() {
+    const { menu } = this.state;
+    if (menu) this.editor.view.dispatch(this.editor.state.tr.delete(menu.from, menu.to));
+  }
+
+  /** Types `@` in place of the typed `/words`, so the choice and the keyboard open the same menu. */
+  openMentionMenu() {
+    this.clearMenu();
+    this.editor.view.dispatch(this.editor.state.tr.insertText("@"));
+    this.editor.view.focus();
+  }
+
+  /** Puts a page's mention in place of the typed `@words`, with a space to write on after it. */
+  mention({ id, label }: MentionChoice) {
+    const { menu } = this.state;
+    if (!menu) return;
+    const { tr, schema } = this.editor.state;
+    const node = schema.nodes.mention.create({ pageId: id, label });
+    tr.replaceWith(menu.from, menu.to, [node, schema.text(" ")]);
+    this.editor.view.dispatch(tr.scrollIntoView());
+    this.editor.view.focus();
   }
 
   /** Starts a new line under the last block, or goes to the empty one already there. */
@@ -201,7 +233,8 @@ export class PageSession {
     if (!block) return;
     this.dragged = id;
     // Dropped in another app, the block arrives as its words.
-    data.setData("text/plain", block.node.textBetween(0, block.node.content.size, "\n", "\n"));
+    const words = (node: ProseMirrorNode) => node.type.spec.leafText?.(node) ?? "\n";
+    data.setData("text/plain", block.node.textBetween(0, block.node.content.size, "\n", words));
     data.effectAllowed = "move";
     const shown = this.editor.view.nodeDOM(block.pos);
     if (shown instanceof Element) data.setDragImage(shown, 0, 0);
@@ -317,8 +350,11 @@ export class PageSession {
     };
   }
 
-  private findSlash(): SlashState | null {
-    const found = slashQuery(this.editor);
+  private findMenu(): TypedMenu | null {
+    const block = typedQuery(this.editor, "/");
+    const page = this.mentions ? typedQuery(this.editor, "@") : null;
+    // The sign typed last wins.
+    const found = block && page ? (page.from > block.from ? page : block) : (page ?? block);
     if (!found) this.dismissedAt = null;
     if (!found || this.dismissedAt === found.from) return null;
     try {
@@ -330,16 +366,26 @@ export class PageSession {
     }
   }
 
+  /** Enter opens the selected mention's page. */
+  private openMention(event: KeyboardEvent) {
+    const { selection } = this.editor.state;
+    if (event.key !== "Enter" || !(selection instanceof NodeSelection) || selection.node.type.name !== "mention")
+      return false;
+    const pageID = String(selection.node.attrs.pageId);
+    if (this.mentions && this.mentions.title(pageID) !== null) this.mentions.open(pageID);
+    return true;
+  }
+
   private events() {
     return new Plugin({
       key: new PluginKey("pageEvents"),
       props: {
         handleKeyDown: (_view, event) => {
-          const { slash } = this.state;
-          if (!slash) return false;
+          const { menu } = this.state;
+          if (!menu) return this.openMention(event);
           if (event.key === "Escape") {
-            this.dismissedAt = slash.from;
-            this.set({ slash: null });
+            this.dismissedAt = menu.from;
+            this.set({ menu: null });
             return true;
           }
           return this.menuKey?.(event.key) ?? false;

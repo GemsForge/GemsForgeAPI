@@ -51,8 +51,16 @@ const propsToAttrs: Partial<Record<KnownBlockKind, (props: Record<string, unknow
 const ownedProps = (kind: string | undefined) =>
   Object.keys((kind && propsToAttrs[kind as KnownBlockKind]?.({})) || {});
 
+/** A mention's page and its name when it was written, from a saved block or from the editor's document. */
+function mentionOf(node: JSONContent): { pageId: string; label: string } | null {
+  if (node.type !== "mention") return null;
+  const { pageId, label } = (node.attrs ?? node) as Record<string, unknown>;
+  if (typeof pageId !== "string" || !pageId) return null;
+  return { pageId, label: typeof label === "string" ? label : "" };
+}
+
 const inlineText = (nodes: readonly JSONContent[]) =>
-  nodes.map((node) => (node.type === "hardBreak" ? "\n" : (node.text ?? ""))).join("");
+  nodes.map((node) => (node.type === "hardBreak" ? "\n" : (mentionOf(node)?.label ?? node.text ?? ""))).join("");
 
 function textToInline(text: string): JSONContent[] {
   return text
@@ -66,7 +74,7 @@ function textToInline(text: string): JSONContent[] {
 const isInline = (value: unknown): value is JSONContent => {
   if (!value || typeof value !== "object") return false;
   const node = value as JSONContent;
-  if (node.type === "hardBreak") return true;
+  if (node.type === "hardBreak" || mentionOf(node)) return true;
   return (
     node.type === "text" &&
     typeof node.text === "string" &&
@@ -89,6 +97,8 @@ function cleanMarks(nodes: readonly JSONContent[]): JSONContent[] {
   return nodes.map((node) => {
     // Formatting across a line break marks the break too, which means nothing.
     if (node.type === "hardBreak") return { type: "hardBreak" };
+    const mention = mentionOf(node);
+    if (mention) return { type: "mention", attrs: mention };
     const marks = (node.marks ?? []).flatMap((mark) => {
       if (mark.type !== "link") return [{ type: mark.type }];
       const href = safeLink(mark.attrs?.href);
@@ -101,7 +111,10 @@ function cleanMarks(nodes: readonly JSONContent[]): JSONContent[] {
 function inlineToContent(nodes: readonly JSONContent[]): Record<string, unknown> {
   const cleaned = cleanMarks(nodes);
   const text = inlineText(cleaned);
-  return cleaned.some((node) => node.marks) ? { text, rich: JSON.parse(JSON.stringify(cleaned)) as unknown } : { text };
+  if (!cleaned.some((node) => node.marks || node.type === "mention")) return { text };
+  // A saved mention is flat, so an app can find the pages a block names without knowing the editor.
+  const rich = cleaned.map((node) => (node.type === "mention" ? { type: "mention", ...mentionOf(node) } : node));
+  return { text, rich: JSON.parse(JSON.stringify(rich)) as unknown };
 }
 
 /** Whether the app draws the block itself (`AppBlocks`). */

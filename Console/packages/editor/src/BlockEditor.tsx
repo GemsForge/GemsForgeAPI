@@ -15,9 +15,10 @@ import {
   unnestBlock,
   type BlockCommand,
 } from "./commands";
+import type { PageMentions } from "./mentions";
 import { safeLink, type EditorBlock } from "./model";
 import type { SaveStatus } from "./saver";
-import { PageSession, type SessionState, type SlashState } from "./session";
+import { PageSession, type SessionState, type TypedMenu } from "./session";
 
 interface MenuItem {
   key: string;
@@ -49,6 +50,8 @@ export interface BlockEditorProps {
   label: string;
   /** Blocks the app draws itself. Keep the object stable, like the adapter. */
   appBlocks?: AppBlocks;
+  /** The app's pages, for `@` mentions. Keep it stable too. Without it a saved mention is plain words. */
+  mentions?: PageMentions;
   /** `grid` lays the page's blocks on 12, 6 or 1 columns, as its width allows. */
   layout?: "document" | "grid";
 }
@@ -108,6 +111,7 @@ function LoadedPage({
   label,
   blocks,
   appBlocks,
+  mentions,
   layout = "document",
 }: BlockEditorProps & { blocks: EditorBlock[] }) {
   const root = useRef<HTMLDivElement>(null);
@@ -116,7 +120,7 @@ function LoadedPage({
   const [session, setSession] = useState<PageSession | null>(null);
   const [state, setState] = useState<SessionState>({
     status: { state: "idle" },
-    slash: null,
+    menu: null,
     notice: null,
     drop: null,
   });
@@ -135,6 +139,7 @@ function LoadedPage({
       { role: "textbox", "aria-multiline": "true", "aria-label": label, "aria-describedby": `${id}-help` },
       setState,
       appBlocks,
+      mentions,
     );
     setSession(opened);
     setState(opened.state);
@@ -148,7 +153,7 @@ function LoadedPage({
       window.removeEventListener("beforeunload", beforeLeaving);
       opened.close();
     };
-  }, [adapter, appBlocks, blocks, id, label]);
+  }, [adapter, appBlocks, blocks, id, label, mentions]);
 
   const editor = session?.editor;
   const block = editor ? currentBlock(editor.state) : null;
@@ -199,7 +204,7 @@ function LoadedPage({
     setGrip({ id: under.getAttribute("data-id")!, left: place.left - box.left, top: place.top - box.top });
   };
 
-  const { status, slash, notice, drop } = state;
+  const { status, menu, notice, drop } = state;
   return (
     <div
       className={`block-editor is-${layout}`}
@@ -306,8 +311,11 @@ function LoadedPage({
         ) : null}
       </div>
       <p id={`${id}-help`} hidden>
-        Type a slash to add a block. Tab nests a block; press Escape, then Tab, to leave the page. Alt, Shift and an
-        arrow key move a block.
+        Type a slash to add a block.
+        {mentions
+          ? " Type an at sign to mention a page. Move onto a mention with an arrow key, then press Enter to open its page. "
+          : " "}
+        Tab nests a block; press Escape, then Tab, to leave the page. Alt, Shift and an arrow key move a block.
       </p>
       {/* A mouse shortcut: Add block does the same by keyboard, touch and screen reader. */}
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
@@ -340,19 +348,35 @@ function LoadedPage({
       {drop ? (
         <div className="block-editor-drop" style={{ left: drop.left, top: drop.top, width: drop.width }} />
       ) : null}
-      {session && slash ? (
-        <SlashMenu
-          key={slash.query}
+      {session && menu?.sign === "/" ? (
+        <BlockMenu
+          key={menu.query}
           id={id}
-          slash={slash}
+          menu={menu}
           session={session}
           app={appBlocks}
+          canMention={mentions !== undefined}
           onPickFile={(kind) => {
             setPicking(kind);
             if (!picker.current) return;
             picker.current.accept = kind === "Image" ? "image/*" : ".pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.zip";
             picker.current.click();
           }}
+        />
+      ) : null}
+      {session && mentions && menu?.sign === "@" ? (
+        <TypedMenuList
+          key={menu.query}
+          id={id}
+          label="Pages"
+          menu={menu}
+          session={session}
+          items={mentions.search(menu.query.trim()).map((choice) => ({
+            key: choice.id,
+            label: choice.label,
+            hint: choice.detail,
+            run: () => session.mention(choice),
+          }))}
         />
       ) : null}
       <input
@@ -370,28 +394,28 @@ function LoadedPage({
   );
 }
 
-function SlashMenu({
-  id,
-  slash,
-  session,
+function BlockMenu({
   app,
+  canMention,
   onPickFile,
+  ...place
 }: {
   id: string;
-  slash: SlashState;
+  menu: TypedMenu;
   session: PageSession;
   app?: AppBlocks;
+  canMention: boolean;
   onPickFile: (kind: "Image" | "File") => void;
 }) {
-  const [active, setActive] = useState(0);
-  const query = slash.query.toLowerCase();
+  const { menu, session } = place;
+  const query = menu.query.toLowerCase();
   const items = [
     ...blockChoices.map(({ label, hint, words, choice }) => ({
       label,
       hint,
       words,
       run: () => {
-        session.clearSlash();
+        session.clearMenu();
         // On a line with words the new block goes below; an empty line becomes it.
         session.run(addBlockBelow);
         session.run(turnInto(choice));
@@ -402,20 +426,41 @@ function SlashMenu({
       hint: undefined,
       words: kind === "Image" ? "picture photo upload" : "document pdf attachment upload",
       run: () => {
-        session.clearSlash();
+        session.clearMenu();
         onPickFile(kind);
       },
     })),
+    ...(canMention
+      ? [{ label: "Mention a page", hint: "@", words: "link at", run: () => session.openMentionMenu() }]
+      : []),
     ...(app?.choices ?? []).map(({ label, words, block }) => ({
       label,
       hint: undefined,
       words,
       run: () => {
-        session.clearSlash();
+        session.clearMenu();
         session.run(addAppBlock(block));
       },
     })),
   ].filter((item) => `${item.label} ${item.words}`.toLowerCase().includes(query));
+  return <TypedMenuList {...place} label="Blocks" items={items.map((item) => ({ ...item, key: item.label }))} />;
+}
+
+/** The menu under the cursor. The writing area keeps the focus and passes its keys on. */
+function TypedMenuList({
+  id,
+  label,
+  menu,
+  session,
+  items,
+}: {
+  id: string;
+  label: string;
+  menu: TypedMenu;
+  session: PageSession;
+  items: MenuItem[];
+}) {
+  const [active, setActive] = useState(0);
   const count = items.length;
 
   useEffect(() => {
@@ -435,9 +480,9 @@ function SlashMenu({
   useEffect(() => {
     if (count === 0) return;
     const writing = session.editor.view.dom;
-    writing.setAttribute("aria-controls", `${id}-slash`);
-    writing.setAttribute("aria-activedescendant", `${id}-slash-${active}`);
-    document.getElementById(`${id}-slash-${active}`)?.scrollIntoView?.({ block: "nearest" });
+    writing.setAttribute("aria-controls", `${id}-typed`);
+    writing.setAttribute("aria-activedescendant", `${id}-typed-${active}`);
+    document.getElementById(`${id}-typed-${active}`)?.scrollIntoView?.({ block: "nearest" });
     return () => {
       writing.removeAttribute("aria-controls");
       writing.removeAttribute("aria-activedescendant");
@@ -447,18 +492,18 @@ function SlashMenu({
   if (count === 0) return null;
   return (
     <div
-      id={`${id}-slash`}
-      className="block-editor-menu is-slash"
+      id={`${id}-typed`}
+      className="block-editor-menu is-typed"
       role="listbox"
-      aria-label="Blocks"
-      style={slashPlace(slash)}
+      aria-label={label}
+      style={menuPlace(menu)}
     >
       {items.map((item, index) => (
         // Keys go to the writing area, which passes them on.
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events
         <div
-          key={item.label}
-          id={`${id}-slash-${index}`}
+          key={item.key}
+          id={`${id}-typed-${index}`}
           role="option"
           tabIndex={-1}
           aria-selected={index === active}
@@ -467,7 +512,7 @@ function SlashMenu({
           onClick={item.run}
         >
           <span>{item.label}</span>
-          {item.hint ? <kbd aria-hidden="true">{item.hint}</kbd> : null}
+          {item.hint ? <kbd aria-hidden={menu.sign === "/"}>{item.hint}</kbd> : null}
         </div>
       ))}
     </div>
@@ -475,7 +520,7 @@ function SlashMenu({
 }
 
 /** Under the cursor, or above it when the window ends first. The menu is 15rem wide and up to 20rem tall. */
-function slashPlace({ left, top }: SlashState) {
+function menuPlace({ left, top }: TypedMenu) {
   const fits = top + 330 < window.innerHeight || top < 360;
   return {
     left: Math.max(8, Math.min(left, window.innerWidth - 256)),
