@@ -78,7 +78,7 @@ func registerPageRoutes(_ app: Application) {
     let pages = app.grouped("pages")
 
     /// `?spaceID=` and `?parentPageID=` filter; `parentPageID=` (empty) lists top-level pages.
-    /// `?recordTableID=&recordID=` finds a record's own page.
+    /// `?recordTableID=&recordID=` finds a record's own page. The page of a record in Trash is left out.
     pages.get { request async throws -> [PageResponse] in
         let hubID = try request.requireAuthenticatedHubID()
         var query = Page.query(on: request.db).filter(\.$hubID == hubID)
@@ -94,7 +94,8 @@ func registerPageRoutes(_ app: Application) {
         if let recordID = request.query[String.self, at: "recordID"] {
             query = query.filter(\.$recordID == recordID)
         }
-        return try await query.sort(\.$sortKey).all().map(PageResponse.init)
+        let trashed = try await RecordPageService(hubID: hubID).trashedPageIDs(on: request.db)
+        return try await query.sort(\.$sortKey).all().filter { !trashed.contains($0.id ?? "") }.map(PageResponse.init)
     }
 
     pages.get(":pageID") { request async throws -> PageResponse in
@@ -171,11 +172,13 @@ func registerPageRoutes(_ app: Application) {
         return .noContent
     }
 
-    /// Pages that link to this one, through a mention or a page-link block.
+    /// Pages that link to this one, through a mention or a page-link block. The page of a record in
+    /// Trash is left out.
     pages.get(":pageID", "backlinks") { request async throws -> [PageResponse] in
         let hubID = try request.requireAuthenticatedHubID()
         let page = try await WorkspaceRules.page(try WorkspaceRules.requireParameter(request, "pageID"), hubID: hubID, on: request.db)
         let sources = Set(try await BlockLink.query(on: request.db).filter(\.$targetPageID == page.requireID()).all(\.$sourcePageID))
+            .subtracting(try await RecordPageService(hubID: hubID).trashedPageIDs(on: request.db))
         guard !sources.isEmpty else { return [] }
         return try await Page.query(on: request.db)
             .filter(\.$hubID == hubID)

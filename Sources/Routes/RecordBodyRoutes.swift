@@ -7,6 +7,9 @@ struct RecordBodyResponse: Content, Sendable {
     let markdown: String
     let revision: Int
     let updatedAt: Date?
+    /// The record's own page. Once it's set, the page's blocks are the record's text and the
+    /// Markdown is the original, kept as it was (#702).
+    let pageID: String?
 }
 
 struct RecordBodyRequest: Content, Sendable {
@@ -25,7 +28,7 @@ private enum RecordBodySaveResult: Sendable {
     case conflict(RecordBody?)
 }
 
-/// Reads and writes Markdown bodies as Hub-scoped record sidecars.
+/// Reads and writes Markdown bodies as Hub-scoped record sidecars, and makes a record's own page.
 func registerRecordBodyRoutes(_ app: Application) {
     let bodies = app.grouped("record-bodies")
 
@@ -35,10 +38,23 @@ func registerRecordBodyRoutes(_ app: Application) {
         let records = try await RecordBody.query(on: request.db)
             .filter(\.$hubID == hubID)
             .filter(\.$tableName == tableName)
-            .sort(\.$updatedAt, .descending)
             .all()
+        let service = RecordPageService(hubID: hubID)
+        let pages = try await service.pages(tableName: tableName, on: request.db)
+        let pageExcerpts = try await service.excerpts(of: pages, length: 200, on: request.db)
+        let recordsWithPages = Set(pages.compactMap(\.recordID))
+        let candidates = records.filter { !recordsWithPages.contains($0.recordID) }.map { record in
+            RecordBodyExcerptResponse(
+                recordID: record.recordID,
+                updatedAt: record.updatedAt,
+                excerpt: recordBodyPlainText(record.markdown).prefix(200).description
+            )
+        } + pages.compactMap { page in
+            guard let pageID = page.id, let recordID = page.recordID, let excerpt = pageExcerpts[pageID] else { return nil }
+            return RecordBodyExcerptResponse(recordID: recordID, updatedAt: excerpt.updatedAt, excerpt: excerpt.text)
+        }
         var excerpts: [RecordBodyExcerptResponse] = []
-        for record in records {
+        for record in candidates.sorted(by: { ($0.updatedAt ?? .distantPast) > ($1.updatedAt ?? .distantPast) }) {
             do {
                 try await validatePresentationRecord(
                     tableName: tableName,
@@ -49,13 +65,7 @@ func registerRecordBodyRoutes(_ app: Application) {
             } catch let abort as Abort where abort.status == .notFound {
                 continue
             }
-            excerpts.append(
-                RecordBodyExcerptResponse(
-                    recordID: record.recordID,
-                    updatedAt: record.updatedAt,
-                    excerpt: recordBodyPlainText(record.markdown).prefix(200).description
-                )
-            )
+            excerpts.append(record)
         }
         return excerpts
     }
@@ -72,7 +82,37 @@ func registerRecordBodyRoutes(_ app: Application) {
         )
 
         let body = try await findRecordBody(tableName: tableName, recordID: recordID, hubID: hubID, database: request.db)
-        return response(for: body, recordID: recordID)
+        let page = try await RecordPageService(hubID: hubID).page(tableName: tableName, recordID: recordID, on: request.db)
+        return response(for: body, recordID: recordID, pageID: page?.id)
+    }
+
+    /// Makes the record's own page with every block at once, on the first edit of its text. It
+    /// answers 409 when the record already has a page or its Markdown changed since it was read.
+    app.on(
+        .POST,
+        "record-bodies",
+        ":tableName",
+        ":recordID",
+        "page",
+        // A 1 MB body becomes blocks that hold its words twice, plus their marks and IDs.
+        body: .collect(maxSize: "12mb")
+    ) { request async throws -> Response in
+        let hubID = try requireRecordBodyHubID(request)
+        let tableName = try requireRecordBodyTableName(request)
+        let recordID = try requireRecordBodyID(request)
+        let input = try request.content.decode(RecordPageRequest.self)
+        let created = try await request.db.transaction { transaction in
+            try await validatePresentationRecord(
+                tableName: tableName,
+                recordID: recordID,
+                hubID: hubID,
+                database: transaction
+            )
+            return try await RecordPageService(hubID: hubID).create(input, tableName: tableName, recordID: recordID, on: transaction)
+        }
+        let response = Response(status: .created)
+        try response.content.encode(created)
+        return response
     }
 
     app.on(
@@ -103,6 +143,9 @@ func registerRecordBodyRoutes(_ app: Application) {
         )
         let markdown = normalizeRecordBodyLineEndings(input.markdown)
         let result = try await request.db.transaction { transaction in
+            if try await RecordPageService(hubID: hubID).page(tableName: tableName, recordID: recordID, on: transaction) != nil {
+                throw Abort(.conflict, reason: "This record's text is on its own page now. Its Markdown is kept as it was.")
+            }
             let current = try await findRecordBody(
                 tableName: tableName,
                 recordID: recordID,
@@ -175,12 +218,13 @@ private func findRecordBody(
         .first()
 }
 
-private func response(for body: RecordBody?, recordID: String) -> RecordBodyResponse {
+private func response(for body: RecordBody?, recordID: String, pageID: String? = nil) -> RecordBodyResponse {
     RecordBodyResponse(
         recordID: recordID,
         markdown: body?.markdown ?? "",
         revision: body?.revision ?? 0,
-        updatedAt: body?.updatedAt
+        updatedAt: body?.updatedAt,
+        pageID: pageID
     )
 }
 

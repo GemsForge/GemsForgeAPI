@@ -1,15 +1,41 @@
-import { cleanup, fireEvent, render, screen, waitFor, act } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { APIError, api } from "../../api";
-import { WireframeRecordBody, safeMarkdownURL } from "./WireframeRecordBody";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api, type WorkspacePage, type WorkspaceTable } from "../../api";
+import { RecordBacklinks } from "./PageBacklinks";
+import { WireframeRecordBody } from "./WireframeRecordBody";
 
+const page = (pageID: string, title: string, change: Partial<WorkspacePage> = {}): WorkspacePage => ({
+  pageID,
+  spaceID: null,
+  parentPageID: null,
+  title,
+  icon: null,
+  layout: "Document",
+  recordTableID: null,
+  recordID: null,
+  version: 1,
+  updatedAt: null,
+  ...change,
+});
+const recordPage = page("P1", "Old name", { recordTableID: "T1", recordID: "ADDR-1" });
+
+beforeEach(() => {
+  vi.spyOn(api, "listTables").mockResolvedValue([
+    { tableID: "T1", physicalName: "Addresses", title: "Addresses" } as WorkspaceTable,
+  ]);
+  vi.spyOn(api, "listSpaces").mockResolvedValue([]);
+  vi.spyOn(api, "listViews").mockResolvedValue([]);
+  vi.spyOn(api, "listWorkspacePages").mockResolvedValue([]);
+  vi.spyOn(api, "listPageBacklinks").mockResolvedValue([]);
+  vi.spyOn(api, "createRecordPage").mockRejectedValue(new Error("nothing was edited"));
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
-  vi.useRealTimers();
 });
 
 function renderBody() {
@@ -17,146 +43,65 @@ function renderBody() {
   return render(
     <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
       <QueryClientProvider client={client}>
-        <WireframeRecordBody tableName="Addresses" recordID="ADDR-1" />
+        <MemoryRouter>
+          <WireframeRecordBody tableName="Addresses" recordID="ADDR-1" title="Harbour Lane" />
+          <RecordBacklinks tableID="T1" recordID="ADDR-1" />
+        </MemoryRouter>
       </QueryClientProvider>
     </TamaguiProvider>,
   );
 }
 
-describe("record Markdown body", () => {
-  it("renders Markdown safely and rejects unsafe link protocols and raw HTML", async () => {
+describe("record page body", () => {
+  it("shows the Markdown as blocks, safely, and saves nothing until it is edited", async () => {
     vi.spyOn(api, "getRecordBody").mockResolvedValue({
       recordID: "ADDR-1",
-      markdown: "<script>alert(1)</script>\n\n[jump](javascript:alert%281%29)\n\n[ok](https://example.com)",
+      markdown: "## Keys\n\n<script>alert(1)</script>\n\n[jump](javascript:alert%281%29)\n\n[ok](https://example.com/)",
       revision: 2,
       updatedAt: null,
     });
-    vi.spyOn(api, "saveRecordBody");
-    const { container } = renderBody();
-    await screen.findByLabelText("Page content (Markdown)");
-    expect(container.querySelector("script")).toBeNull();
-    expect(container.querySelector("a[href^='javascript:']")).toBeNull();
-    expect(container.querySelector("a[href='https://example.com']")).toBeInTheDocument();
-    expect(safeMarkdownURL("mailto:test@example.com")).toBe("mailto:test@example.com");
-    expect(safeMarkdownURL("javascript:alert(1)")).toBe("");
-    expect(safeMarkdownURL("data:image/png;base64,AA")).toBe("");
-    expect(safeMarkdownURL("/file-metadata/abc_123/content")).toBe("/file-metadata/abc_123/content");
-    expect(safeMarkdownURL("/other/path")).toBe("");
-    expect(safeMarkdownURL("relative/path")).toBe("");
-    expect(safeMarkdownURL("//example.com/path")).toBe("");
+    const { container, unmount } = renderBody();
+    const text = within(await screen.findByRole("textbox", { name: "Record page content" }));
+    expect(text.getByRole("heading", { name: "Keys" })).toBeInTheDocument();
+    expect(text.getByText("<script>alert(1)</script>")).toBeInTheDocument();
+    expect(text.getByText("jump (javascript:alert%281%29)")).toBeInTheDocument();
+    expect(text.getByRole("link", { name: "ok" })).toHaveAttribute("href", "https://example.com/");
+    expect(container.querySelector("script, a[href^='javascript:']")).toBeNull();
+    fireEvent.blur(screen.getByRole("textbox", { name: "Record page content" }));
+    unmount();
+    expect(api.createRecordPage).not.toHaveBeenCalled();
+    expect(api.listPageBacklinks).not.toHaveBeenCalled();
   });
 
-  it("debounces autosave and saves immediately on blur", async () => {
+  it("opens the record's own page, gives it the record's name and lists what links to it", async () => {
     vi.spyOn(api, "getRecordBody").mockResolvedValue({
       recordID: "ADDR-1",
-      markdown: "",
-      revision: 0,
+      markdown: "Old text",
+      revision: 2,
       updatedAt: null,
+      pageID: "P1",
     });
-    const save = vi
-      .spyOn(api, "saveRecordBody")
-      .mockResolvedValue({ recordID: "ADDR-1", markdown: "written", revision: 1, updatedAt: null });
-    renderBody();
-    const editor = await screen.findByLabelText("Page content (Markdown)");
-    await act(async () => {
-      fireEvent.change(editor, { target: { value: "written" } });
-    });
-    expect(save).not.toHaveBeenCalled();
-    await new Promise((resolve) => setTimeout(resolve, 850));
-    await waitFor(() => expect(save).toHaveBeenCalledWith("Addresses", "ADDR-1", "written", 0));
-  });
-
-  it("saves edits made while an earlier autosave is in flight", async () => {
-    vi.spyOn(api, "getRecordBody").mockResolvedValue({
-      recordID: "ADDR-1",
-      markdown: "",
-      revision: 0,
-      updatedAt: null,
-    });
-    let resolveFirst!: (value: { recordID: string; markdown: string; revision: number; updatedAt: null }) => void;
-    const firstSave = new Promise<{ recordID: string; markdown: string; revision: number; updatedAt: null }>(
-      (resolve) => {
-        resolveFirst = resolve;
+    vi.spyOn(api, "listPageBlocks").mockResolvedValue([
+      {
+        blockID: "B1",
+        parentBlockID: null,
+        kind: "Text",
+        content: { text: "New text" },
+        props: {},
+        viewID: null,
+        notebookID: null,
+        version: 1,
       },
-    );
-    const save = vi
-      .spyOn(api, "saveRecordBody")
-      .mockReturnValueOnce(firstSave)
-      .mockResolvedValue({ recordID: "ADDR-1", markdown: "latest", revision: 2, updatedAt: null });
+    ]);
+    const plan = page("P2", "Moving plan");
+    vi.mocked(api.listWorkspacePages).mockResolvedValue([recordPage, plan]);
+    vi.mocked(api.listPageBacklinks).mockResolvedValue([plan, recordPage]);
+    const rename = vi.spyOn(api, "renameWorkspacePage").mockResolvedValue({ ...recordPage, title: "Harbour Lane" });
     renderBody();
-    const editor = await screen.findByLabelText("Page content (Markdown)");
-    fireEvent.change(editor, { target: { value: "first" } });
-    await new Promise((resolve) => setTimeout(resolve, 850));
-    expect(save).toHaveBeenCalledTimes(1);
-
-    fireEvent.change(editor, { target: { value: "latest" } });
-    await new Promise((resolve) => setTimeout(resolve, 850));
-    expect(save).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      resolveFirst({ recordID: "ADDR-1", markdown: "first", revision: 1, updatedAt: null });
-      await firstSave;
-    });
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(save).toHaveBeenLastCalledWith("Addresses", "ADDR-1", "latest", 1));
-    expect(editor).toHaveValue("latest");
-  });
-
-  it("autosaves a pasted image after upload completes", async () => {
-    vi.spyOn(api, "getRecordBody").mockResolvedValue({
-      recordID: "ADDR-1",
-      markdown: "",
-      revision: 0,
-      updatedAt: null,
-    });
-    vi.spyOn(api, "uploadImage").mockResolvedValue({
-      id: "image-1",
-      relativePath: "images/image-1.png",
-      fileName: "image.png",
-      fileKind: "image",
-      mimeType: "image/png",
-      byteSize: 10,
-      ownerType: "RecordBody.Addresses",
-      ownerID: "ADDR-1",
-    });
-    const save = vi.spyOn(api, "saveRecordBody").mockResolvedValue({
-      recordID: "ADDR-1",
-      markdown: "![image.png](/file-metadata/image-1/content)",
-      revision: 1,
-      updatedAt: null,
-    });
-    renderBody();
-    const editor = await screen.findByLabelText("Page content (Markdown)");
-    fireEvent.paste(editor, {
-      clipboardData: { files: [new File(["image"], "image.png", { type: "image/png" })] },
-    });
-    await waitFor(() => expect(editor).toHaveValue("![image.png](/file-metadata/image-1/content)"));
-    await new Promise((resolve) => setTimeout(resolve, 850));
-    await waitFor(() =>
-      expect(save).toHaveBeenCalledWith("Addresses", "ADDR-1", "![image.png](/file-metadata/image-1/content)", 0),
-    );
-  });
-
-  it("offers remote or local content after a revision conflict", async () => {
-    vi.spyOn(api, "getRecordBody").mockResolvedValue({
-      recordID: "ADDR-1",
-      markdown: "before",
-      revision: 1,
-      updatedAt: null,
-    });
-    const save = vi
-      .spyOn(api, "saveRecordBody")
-      .mockRejectedValueOnce(new APIError("Conflict", 409))
-      .mockResolvedValue({ recordID: "ADDR-1", markdown: "mine", revision: 3, updatedAt: null });
-    vi.mocked(api.getRecordBody)
-      .mockResolvedValueOnce({ recordID: "ADDR-1", markdown: "before", revision: 1, updatedAt: null })
-      .mockResolvedValue({ recordID: "ADDR-1", markdown: "remote", revision: 2, updatedAt: null });
-    renderBody();
-    const editor = await screen.findByLabelText("Page content (Markdown)");
-    fireEvent.change(editor, { target: { value: "mine" } });
-    fireEvent.blur(editor);
-    expect(await screen.findByText(/changed elsewhere/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
-    await waitFor(() => expect(save).toHaveBeenLastCalledWith("Addresses", "ADDR-1", "mine", 2));
+    expect(await screen.findByText("New text")).toBeInTheDocument();
+    expect(screen.queryByText("Old text")).toBeNull();
+    const links = within(await screen.findByRole("navigation", { name: "Linked from" })).getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/p/P2"]);
+    await waitFor(() => expect(rename.mock.calls).toEqual([["P1", "Harbour Lane", 1]]));
   });
 });

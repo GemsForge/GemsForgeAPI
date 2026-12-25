@@ -101,6 +101,8 @@ export default defineConfig(({ mode }) => {
           "/pages",
           "/blocks",
           "/views",
+          // Notebook blocks (#702).
+          "/notebooks",
         ].map((path) => [
           path,
           {

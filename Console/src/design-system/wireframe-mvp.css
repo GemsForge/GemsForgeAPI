@@ -1299,50 +1299,6 @@
   border-radius: 0.3rem;
 }
 
-/* Backlinks panel */
-.wireframe-backlinks-panel {
-  margin-top: 1.25rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--gem-wireframe-border);
-}
-.wireframe-backlinks-heading {
-  margin: 0 0 0.5rem;
-  color: var(--gem-wireframe-muted);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-.wireframe-backlinks-list {
-  display: grid;
-  gap: 0.3rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.wireframe-backlinks-list a {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.3rem 0.4rem;
-  border-radius: 0.4rem;
-  color: var(--gem-wireframe-action);
-  font-size: 0.75rem;
-  text-decoration: none;
-}
-.wireframe-backlinks-list a:hover {
-  background: var(--gem-wireframe-surface-raised);
-  color: var(--gem-wireframe-heading);
-}
-.wireframe-backlinks-list a:focus-visible {
-  outline: 2px solid var(--wireframe-accent, var(--gem-wireframe-action));
-  outline-offset: 2px;
-}
-.wireframe-backlinks-empty {
-  margin: 0;
-  color: var(--gem-wireframe-muted);
-  font-size: 0.75rem;
-}
-
 /* Inspector toggle button (⌘I) */
 .wireframe-inspector-toggle {
   display: inline-flex;

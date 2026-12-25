@@ -323,6 +323,39 @@ export interface RecordBody {
   markdown: string;
   revision: number;
   updatedAt: string | null;
+  /** The record's own page, once its text has been edited there (#702). `markdown` then stays as it was. */
+  pageID?: string | null;
+}
+
+/** A record's text as blocks, saved together on its first edit. `id` only names a block inside the request. */
+export interface RecordPageWrite {
+  title: string;
+  baseRevision: number;
+  blocks: Array<{
+    id: string;
+    parentID?: string;
+    kind: string;
+    content: Record<string, unknown>;
+    props: Record<string, unknown>;
+    viewID?: string;
+    notebookID?: string;
+  }>;
+}
+
+/** The new page and its blocks, in the order they were sent. */
+export interface RecordPage {
+  page: WorkspacePage;
+  blocks: WorkspaceBlock[];
+}
+
+/** A project notebook (`GET /notebooks`). Its `key` is its address. */
+export interface NotebookSummary {
+  notebookID: string;
+  key: string;
+  title: string;
+  purpose: string;
+  updatedAt: string | null;
+  counts: { slots: number; blocked: number; open: number; proposed: number; decided: number };
 }
 
 export interface RecordBodyExcerpt {
@@ -423,6 +456,14 @@ async function checkedFetch(path: string, options: RequestInit = {}): Promise<Re
   return response;
 }
 
+/** The API leaves empty fields out of its answers; the page editor compares them, so they are null here. */
+const readBlock = (block: WorkspaceBlock): WorkspaceBlock => ({
+  ...block,
+  parentBlockID: block.parentBlockID ?? null,
+  viewID: block.viewID ?? null,
+  notebookID: block.notebookID ?? null,
+});
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
@@ -518,20 +559,26 @@ export const api = {
       headers: { "If-Match": String(version) },
       body: JSON.stringify({ layout }),
     }),
+  /** The pages that mention or link to this one. */
+  listPageBacklinks: (pageID: string, signal?: AbortSignal) =>
+    request<WorkspacePage[]>(`/pages/${encodeURIComponent(pageID)}/backlinks`, { signal }),
+  listNotebooks: (signal?: AbortSignal) => request<NotebookSummary[]>("/notebooks", { signal }),
   listPageBlocks: (pageID: string, signal?: AbortSignal) =>
-    request<WorkspaceBlock[]>(`/pages/${encodeURIComponent(pageID)}/blocks`, { signal }),
+    request<WorkspaceBlock[]>(`/pages/${encodeURIComponent(pageID)}/blocks`, { signal }).then((blocks) =>
+      blocks.map(readBlock),
+    ),
   createPageBlock: (pageID: string, block: WorkspaceBlockWrite & { kind: string }) =>
     request<WorkspaceBlock>(`/pages/${encodeURIComponent(pageID)}/blocks`, {
       method: "POST",
       body: JSON.stringify(block),
-    }),
+    }).then(readBlock),
   /** `version` guards against overwriting a newer edit: a stale one answers 409. */
   updateBlock: (blockID: string, changes: WorkspaceBlockWrite, version: number) =>
     request<WorkspaceBlock>(`/blocks/${encodeURIComponent(blockID)}`, {
       method: "PATCH",
       headers: { "If-Match": String(version) },
       body: JSON.stringify(changes),
-    }),
+    }).then(readBlock),
   /** Deletes the block and the blocks nested in it. */
   deleteBlock: (blockID: string, version: number) =>
     request<null>(`/blocks/${encodeURIComponent(blockID)}`, {
@@ -736,11 +783,12 @@ export const api = {
     request<RecordBodyExcerpt[]>(`/record-bodies/${encodeURIComponent(tableName)}`, { signal }),
   getRecordBody: (tableName: string, recordID: string, signal?: AbortSignal) =>
     request<RecordBody>(`/record-bodies/${encodeURIComponent(tableName)}/${encodeURIComponent(recordID)}`, { signal }),
-  saveRecordBody: (tableName: string, recordID: string, markdown: string, baseRevision: number) =>
-    request<RecordBody>(`/record-bodies/${encodeURIComponent(tableName)}/${encodeURIComponent(recordID)}`, {
-      method: "PUT",
-      body: JSON.stringify({ markdown, baseRevision }),
-    }),
+  /** Gives the record its own page. 409 when it has one already, or its Markdown changed since it was read. */
+  createRecordPage: (tableName: string, recordID: string, page: RecordPageWrite) =>
+    request<RecordPage>(`/record-bodies/${encodeURIComponent(tableName)}/${encodeURIComponent(recordID)}/page`, {
+      method: "POST",
+      body: JSON.stringify(page),
+    }).then((made) => ({ ...made, blocks: made.blocks.map(readBlock) })),
   patchAddressAttachment: (addressID: string, fileMetadataID: string | null) =>
     request<Address>(`/addresses/${encodeURIComponent(addressID)}/attachment`, {
       method: "PATCH",

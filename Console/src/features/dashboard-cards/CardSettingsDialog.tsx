@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { GSelectField, GemButton, GemTextField } from "@gemsforge/ui-tamagui";
 import type { ViewField, WorkspaceViewSummary } from "../../api";
-import { useTablesQuery } from "../../data/tableRegistryQueries";
 import { useViewFieldsQuery } from "../../data/viewQueries";
 import { useViewsQuery } from "../../data/workspaceQueries";
+import { useViewOptions } from "../workspace/useViewOptions";
 import { DialogCheckbox, WorkspaceDialog } from "../workspace/WorkspaceDialog";
 import { cardDefinition, type FieldRole } from "./cardDefinitions";
 import { chooseFields, tileLimits, type CardSettings, type TileFunction, type TileSettings } from "./cardSettings";
@@ -26,19 +26,6 @@ const automatic = "auto";
 const none = "none";
 const keyOf = (key: string) => `field:${key}`;
 const keyFrom = (value: string) => value.replace(/^field:/, "");
-
-/** Every saved view, with its table's title as the sidebar shows it: many tables have a view called Gallery. */
-function useViewOptions() {
-  const views = useViewsQuery().data ?? [];
-  const tables = useTablesQuery().data;
-  return views.map((view) => {
-    const table = tables?.find((item) => item.physicalName === view.tableName);
-    return {
-      value: view.viewID,
-      label: `${view.name || "Untitled view"} (${table?.title ?? view.tableName})`,
-    };
-  });
-}
 
 function RoleField({
   role,

@@ -7,6 +7,9 @@ export const workspaceQueryKeys = {
   spaces: ["workspace-spaces"] as const,
   pages: ["workspace-pages"] as const,
   pins: ["sidebar-pins"] as const,
+  /** Every page's backlinks: an edit to one page can change any other's. */
+  backlinks: ["page-backlinks"] as const,
+  notebooks: ["notebooks"] as const,
 };
 
 export function useViewsQuery() {
@@ -22,6 +25,19 @@ export function useWorkspacePagesQuery() {
     queryKey: workspaceQueryKeys.pages,
     queryFn: ({ signal }) => api.listWorkspacePages(signal),
   });
+}
+
+/** The pages that mention or link to this one (#702). Asked again on each visit, since any page can add one. */
+export function usePageBacklinksQuery(pageID: string) {
+  return useQuery({
+    queryKey: [...workspaceQueryKeys.backlinks, pageID],
+    queryFn: ({ signal }) => api.listPageBacklinks(pageID, signal),
+    refetchOnMount: "always",
+  });
+}
+
+export function useNotebooksQuery() {
+  return useQuery({ queryKey: workspaceQueryKeys.notebooks, queryFn: ({ signal }) => api.listNotebooks(signal) });
 }
 
 export function useSidebarPinsQuery() {

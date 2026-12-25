@@ -4,7 +4,14 @@ import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { TamaguiProvider } from "tamagui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { api, type SidebarPin, type WorkspaceBlock, type WorkspacePage, type WorkspaceViewSummary } from "../api";
+import {
+  api,
+  type SidebarPin,
+  type WorkspaceBlock,
+  type WorkspacePage,
+  type WorkspaceTable,
+  type WorkspaceViewSummary,
+} from "../api";
 import { AuthProvider } from "../auth/AuthProvider";
 import { clearSession, saveSession } from "../auth/session";
 import type { Education } from "../types";
@@ -92,8 +99,9 @@ beforeEach(() => {
   vi.spyOn(api, "listWorkspacePages").mockResolvedValue([plan]);
   vi.spyOn(api, "listPageBlocks").mockResolvedValue([
     pageBlock("B1", "Text", { text: "Sow the beans in May." }),
-    pageBlock("B2", "View", {}),
+    pageBlock("B2", "Embed", {}),
   ]);
+  vi.spyOn(api, "listPageBacklinks").mockResolvedValue([]);
   vi.spyOn(api, "listSidebarPins").mockImplementation(async () => pins);
   vi.spyOn(api, "saveTableViewWorkspaceState").mockImplementation(async (tableName, viewType) => {
     const saved =
@@ -268,13 +276,60 @@ describe("Addresses", () => {
     const rename = vi.spyOn(api, "renameWorkspacePage").mockResolvedValue({ ...plan, title: "Bean plan", version: 5 });
     open("/p/P1");
     expect(await screen.findByText("Sow the beans in May.")).toBeInTheDocument();
-    expect(screen.getByText("View block, kept as it is")).toBeInTheDocument();
+    expect(screen.getByText("Embed block, kept as it is")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Share/ })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(screen.getByRole("heading", { name: /Planting plan/ }).querySelector(".gem-field-display-value")!);
     const field = screen.getByRole("textbox", { name: "Page title" });
     fireEvent.change(field, { target: { value: "Bean plan" } });
     fireEvent.blur(field);
     await waitFor(() => expect(rename).toHaveBeenCalledWith("P1", "Bean plan", 4));
+  });
+});
+
+describe("Connected pages", () => {
+  const beans = { ...plan, pageID: "P2", title: "Beans" };
+  const mention = (pageId: string, label: string) =>
+    pageBlock("B1", "Text", {
+      text: `See ${label}`,
+      rich: [
+        { type: "text", text: "See " },
+        { type: "mention", pageId, label },
+      ],
+    });
+
+  it("opens a mentioned page, which lists the page it was mentioned on", async () => {
+    vi.mocked(api.listWorkspacePages).mockResolvedValue([plan, beans]);
+    vi.mocked(api.listPageBlocks).mockImplementation(async (pageID) =>
+      pageID === "P1" ? [mention("P2", "Old name")] : [],
+    );
+    vi.mocked(api.listPageBacklinks).mockImplementation(async (pageID) => (pageID === "P2" ? [plan] : []));
+    open("/p/P1");
+    const link = await screen.findByRole("link", { name: "Beans" }, lazyScreen);
+    expect(link).toHaveAttribute("href", "/p/P2");
+    fireEvent.click(link);
+    await waitFor(() => expect(address()).toBe("/p/P2"));
+    const linkedFrom = within(await screen.findByRole("navigation", { name: "Linked from" }));
+    fireEvent.click(linkedFrom.getByRole("link", { name: "Planting plan" }));
+    await waitFor(() => expect(address()).toBe("/p/P1"));
+  });
+
+  it("opens a record's page on the record itself", async () => {
+    vi.mocked(api.listWorkspacePages).mockResolvedValue([{ ...plan, recordTableID: "T1", recordID: "EDU-1" }]);
+    vi.mocked(api.listTables).mockResolvedValue([
+      { tableID: "T1", physicalName: "Education", title: "Education" } as WorkspaceTable,
+    ]);
+    vi.spyOn(api, "renameWorkspacePage").mockResolvedValue(plan);
+    vi.spyOn(api, "getRecordBody").mockResolvedValue({
+      recordID: "EDU-1",
+      markdown: "",
+      revision: 0,
+      updatedAt: null,
+      pageID: "P1",
+    });
+    open("/p/P1");
+    expect(await screen.findByText("Sow the beans in May.", undefined, lazyScreen)).toBeInTheDocument();
+    expect(address()).toBe("/v/V-list/record/EDU-1");
+    expect(screen.getByRole("heading", { name: "Northview School" })).toBeInTheDocument();
   });
 });
 

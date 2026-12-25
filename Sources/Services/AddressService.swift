@@ -43,6 +43,6 @@ struct AddressService: Sendable {
             return
         }
 
-        try await address.delete(on: database)
+        try await RecordPageService.deleteRecord(address, tableName: Address.schema, recordID: id, hubID: hubID, on: database)
     }
 }

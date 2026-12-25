@@ -91,7 +91,7 @@ storage.
 
 Markdown page bodies are stored separately in `RecordBodies` and are scoped
 by Hub, table, and record. See [Record page bodies](Record-Bodies.md) for the
-revisioned body API, supported Markdown, and attachment reference lifecycle.
+record's own page, the body API, supported Markdown, and attachment references.
 
 The owning Hub cascades to its Table Views, and a View cascades to both child
 configuration tables. A partial unique index permits at most one default View

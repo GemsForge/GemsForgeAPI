@@ -67,6 +67,22 @@
 | `/views/:viewID/rows`, `/views/:viewID/summary` | A view's records from every table it reads, and one number for a widget. See [Saved view rows](View-Query-Execution.md#saved-view-rows-667). |
 | `/sidebar-pins` | List, pin, `PUT /order`, unpin. |
 
+**Connected pages (#702):** four block kinds point outside their page, and a page's text can mention other pages.
+
+| Block | Points at | Stored in |
+|---|---|---|
+| `View` | A saved table, board or any other view, shown with its records | `viewID` |
+| `Metric` | A dashboard card's view (#674) | `viewID` |
+| `PageLink` | Another page | `props.pageId` |
+| `Notebook` | A [project notebook](Notebooks.md), shown with its decision counts | `notebookID` |
+
+- **Mentions:** typing `@` in a page's text stores `{"type": "mention", "pageId", "label"}` in the block's `content.rich`. The Console shows the page's current name; `label` is only used when the page is gone.
+- **Backlinks:** `GET /pages/:id/backlinks` lists every page that mentions the page or links to it. A page whose record is in Trash is left out.
+- **Record pages:** see [A record's own page](Record-Bodies.md#a-records-own-page-702).
+- **Migration:** none. The first workspace schema already allowed all four kinds.
+
+**Example:** "Moving plan" mentions "Packing list" in a sentence and shows the board "Trips by status". Packing list then shows "Linked from: Moving plan".
+
 **Client tokens:** the `workspace:read` scope allows `GET` on these routes only, for read-only apps such as the avatar app. Since #667 that includes record values, through `/views/:viewID/rows`, `/summary` and `/tables/:tableID/fields`: one engine answers the Console and other apps (owner decision, 18 Dec 2026, recorded in #667).
 
 **Sharing:** `PUT /pages/:id/share` with `Link` returns a `gfs_` token once and stores only its SHA-256. The public read route waits for hosting (#581).

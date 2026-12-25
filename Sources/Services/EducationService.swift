@@ -42,6 +42,6 @@ struct EducationService: Sendable {
             return
         }
 
-        try await education.delete(on: database)
+        try await RecordPageService.deleteRecord(education, tableName: Education.schema, recordID: id, hubID: hubID, on: database)
     }
 }

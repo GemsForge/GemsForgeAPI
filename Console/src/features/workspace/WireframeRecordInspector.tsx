@@ -50,12 +50,6 @@ export type WireframeInspectorField = {
   onCommit?: (value: string) => Promise<void>;
 };
 
-export type WireframeInspectorBacklink = {
-  id: string;
-  label: string;
-  href: string;
-};
-
 export type WireframeInspectorCoverProps = {
   recordName: string;
   domainHue?: string;
@@ -65,11 +59,9 @@ export type WireframeInspectorCoverProps = {
 export function WireframeRecordInspector({
   fields,
   cover,
-  backlinks,
 }: {
   fields: readonly WireframeInspectorField[];
   cover?: WireframeInspectorCoverProps;
-  backlinks?: readonly WireframeInspectorBacklink[];
 }) {
   const emptyFields = fields.filter((f) => !f.value);
   const filledFields = fields.filter((f) => f.value);
@@ -157,26 +149,6 @@ export function WireframeRecordInspector({
           <span aria-hidden="true">{showEmpty ? "↑" : "↓"}</span>
         </button>
       )}
-      <div className="wireframe-backlinks-panel">
-        <p className="wireframe-backlinks-heading" id="inspector-backlinks-label">
-          Linked from
-        </p>
-        {backlinks && backlinks.length > 0 ? (
-          <ul className="wireframe-backlinks-list" aria-labelledby="inspector-backlinks-label">
-            {backlinks.map((link) => (
-              <li key={link.id}>
-                <a href={link.href}>
-                  <span aria-hidden="true">↩</span>
-                  {link.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          // No backlink graph yet (#544 non-goal): the panel shows its empty state until callers pass links.
-          <p className="wireframe-backlinks-empty">No pages link here yet.</p>
-        )}
-      </div>
     </div>
   );
 }

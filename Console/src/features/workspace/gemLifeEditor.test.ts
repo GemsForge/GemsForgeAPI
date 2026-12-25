@@ -1,8 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { applyStep, EditorConflictError, saveSteps, type EditorAdapter, type EditorBlock } from "@gemsforge/editor";
-import { api, APIError, type WorkspaceBlock, type WorkspaceBlockWrite } from "../../api";
-import { pageEditorAdapter } from "./gemLifeEditor";
+import {
+  api,
+  APIError,
+  type RecordBody,
+  type WorkspaceBlock,
+  type WorkspaceBlockWrite,
+  type WorkspacePage,
+} from "../../api";
+import { workspaceQueryKeys } from "../../data/workspaceQueries";
+import { pageEditorAdapter, recordEditorAdapter, type RecordEditorAdapter } from "./gemLifeEditor";
 
 /** A stand-in for the block routes: IDs, versions, order and nested deletes as the API does them. */
 let rows: WorkspaceBlock[];
@@ -226,5 +234,126 @@ describe("pageEditorAdapter", () => {
     });
     await saveAfterLostAnswer(saved, [...saved, block("new")]);
     expect(rows.filter((item) => item.blockID.startsWith("S"))).toHaveLength(1);
+  });
+});
+
+describe("recordEditorAdapter", () => {
+  let client: QueryClient;
+  let record: RecordEditorAdapter;
+  let body: RecordBody;
+  const page: WorkspacePage = {
+    pageID: "R1",
+    spaceID: null,
+    parentPageID: null,
+    title: "Harbour Lane",
+    icon: null,
+    layout: "Document",
+    recordTableID: "T1",
+    recordID: "ADDR-1",
+    version: 1,
+    updatedAt: null,
+  };
+
+  beforeEach(() => {
+    rows = [];
+    body = { recordID: "ADDR-1", markdown: "- Pack\n  - Boots", revision: 3, updatedAt: null };
+    client = new QueryClient();
+    client.setQueryData(workspaceQueryKeys.pages, []);
+    record = recordEditorAdapter(client, "Addresses", "ADDR-1");
+    record.setTitle("Harbour Lane");
+    vi.spyOn(api, "getRecordBody").mockImplementation(async () => body);
+    vi.spyOn(api, "createRecordPage").mockImplementation(async (_table, _record, input) => {
+      if (body.pageID) throw new APIError("It has a page", 409);
+      const ids = new Map(input.blocks.map(({ id }, index) => [id, `S${index + 1}`]));
+      rows = input.blocks.map(({ id, parentID, kind, content, props }) => ({
+        ...row(ids.get(id)!, parentID === undefined ? null : ids.get(parentID)),
+        kind,
+        content,
+        props,
+      }));
+      nextID = rows.length + 1;
+      body = { ...body, pageID: page.pageID };
+      return { page, blocks: rows };
+    });
+  });
+
+  it("makes the page with every block and the first edit at once, then saves block by block", async () => {
+    adapter = record;
+    const saved = await record.load();
+    expect(saved.map((item) => item.content.text)).toEqual(["Pack", "Boots"]);
+    expect(api.listPageBlocks).not.toHaveBeenCalled();
+
+    const [pack, boots] = saved;
+    const next = [pack, { ...boots, content: { text: "Warm boots" } }, block("new", null, "Leave")];
+    await save(saved, next);
+    expect(vi.mocked(api.createRecordPage).mock.calls).toEqual([
+      [
+        "Addresses",
+        "ADDR-1",
+        {
+          title: "Harbour Lane",
+          baseRevision: 3,
+          blocks: [
+            { id: pack.id, kind: "BulletedList", content: { text: "Pack" }, props: { marker: "dash" } },
+            {
+              id: boots.id,
+              parentID: pack.id,
+              kind: "BulletedList",
+              content: { text: "Boots" },
+              props: { marker: "dash" },
+            },
+            { id: "new", kind: "Toggle", content: { text: "Leave" }, props: {}, viewID: "", notebookID: "" },
+          ],
+        },
+      ],
+    ]);
+    expect(rows.map((item) => item.content.text)).toEqual(["Pack", "Warm boots", "Leave"]);
+    expect(client.getQueryData(workspaceQueryKeys.pages)).toEqual([page]);
+    expect(saveSteps(await record.load(), next)).toEqual([]);
+  });
+
+  it("asks which version to keep when the text changed or got a page somewhere else", async () => {
+    const saved = await record.load();
+    body = { ...body, pageID: "R1" };
+    rows = [row("S9", null, "Written elsewhere")];
+    const [step] = saveSteps(saved, []);
+    await expect(record.apply(step)).rejects.toBeInstanceOf(EditorConflictError);
+    expect((await record.load()).map((item) => item.content.text)).toEqual(["Written elsewhere"]);
+  });
+
+  it("goes on with the page it made when only the answer was lost", async () => {
+    adapter = record;
+    const saved = await record.load();
+    const create = vi.mocked(api.createRecordPage);
+    const real = create.getMockImplementation()!;
+    create.mockImplementationOnce(async (...input) => {
+      await real(...input);
+      throw new SyntaxError("Cannot reach Gem Life.");
+    });
+    const next = [...saved, block("new"), block("last")];
+    await saveAfterLostAnswer(saved, next);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(saveSteps(await record.load(), next)).toEqual([]);
+  });
+
+  it("tries again when the page was never made, and reports a refusal as it is", async () => {
+    const saved = await record.load();
+    const [step] = saveSteps(saved, [...saved, block("new")]);
+    vi.mocked(api.createRecordPage).mockRejectedValueOnce(new APIError("Offline", 0));
+    await expect(record.apply(step)).rejects.toThrow("Offline");
+    expect(await record.wasSaved(step)).toBe(false);
+    vi.mocked(api.createRecordPage).mockRejectedValueOnce(new APIError("That record is gone.", 404));
+    await expect(record.apply(step)).rejects.toThrow("That record is gone.");
+    await record.apply(step);
+    expect(rows).toHaveLength(3);
+  });
+
+  it("keeps a file added before the first edit with the record", async () => {
+    await record.load();
+    const upload = vi.spyOn(api, "uploadImage").mockResolvedValue({ id: "F1" } as never);
+    const file = new File(["x"], "map.png");
+    expect(await record.upload(file, "Image")).toMatchObject({ fileID: "F1", name: "map.png" });
+    expect(upload).toHaveBeenCalledWith(file, "image", "RecordBody.Addresses", "ADDR-1");
+    expect(api.createRecordPage).not.toHaveBeenCalled();
   });
 });
