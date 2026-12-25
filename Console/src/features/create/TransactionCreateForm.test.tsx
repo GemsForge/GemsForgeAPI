@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { TransactionCreateForm } from "./RecordCreateForms";
 
-vi.mock("../../data/lifeQueries", () => ({
+vi.mock("@gemsforge/engine/data/lifeQueries", () => ({
   useExpenseCategoriesQuery: () => ({ data: [{ id: 3, name: "Food" }] }),
   useExpenseSubcategoriesQuery: () => ({ data: [] }),
   useMerchantsQuery: () => ({ data: [{ id: "SHOP", name: "Shop" }] }),

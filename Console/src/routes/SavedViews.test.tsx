@@ -13,9 +13,9 @@ import {
   type WorkspaceTable,
   type WorkspaceViewSummary,
   type WorkspaceViewType,
-} from "../api";
-import { AuthProvider } from "../auth/AuthProvider";
-import { clearSession, saveSession } from "../auth/session";
+} from "@gemsforge/engine/api";
+import { AuthProvider } from "@gemsforge/engine/auth/AuthProvider";
+import { clearSession, saveSession } from "@gemsforge/engine/auth/session";
 import { AppRoutes } from "./AppRoutes";
 
 const lazyScreen = { timeout: 5000 };

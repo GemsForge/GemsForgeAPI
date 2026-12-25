@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { useEducationPatchMutation, useEducationRecordQuery } from "../../data/recordQueries";
-import { QueryFeedback } from "../../components/QueryFeedback";
-import type { Education } from "../../types";
+import { useEducationPatchMutation, useEducationRecordQuery } from "@gemsforge/engine/data/recordQueries";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
+import type { Education } from "@gemsforge/engine/types";
 import { GemEmptyState, GemStatusPill } from "@gemsforge/ui-tamagui";
 import { AttachmentControl } from "../../components/AttachmentControl";
-import { EditableRecordFields } from "../../components/EditableRecordFields";
-import { useAddressesQuery } from "../../data/lifeQueries";
+import { EditableRecordFields } from "@gemsforge/engine/components/EditableRecordFields";
+import { useAddressesQuery } from "@gemsforge/engine/data/lifeQueries";
 import { RecordImport } from "../../components/RecordImport";
 import { useRecordUtilities } from "../../hooks/useRecordUtilities";
 import { DatabaseRecordCollection } from "../../components/DatabaseRecordCollection";
@@ -14,7 +14,7 @@ import { useEducationRecordActions } from "./useEducationRecordActions";
 import { educationFieldDefinitions } from "./educationCreateFields";
 import { educationEditableFields } from "./educationRecordFields";
 import { GemPrimitiveField, GemField } from "@gemsforge/ui-tamagui";
-import { useRecordEditor } from "../../hooks/useRecordEditor";
+import { useRecordEditor } from "@gemsforge/engine/hooks/useRecordEditor";
 
 interface EducationViewProps {
   records: Education[];
@@ -141,7 +141,7 @@ function EducationDetail({
 }: {
   record: Education;
   onPatch: (values: Partial<Education>) => Promise<void>;
-  onAttachment: (metadata: import("../../types").FileMetadata | null) => Promise<void>;
+  onAttachment: (metadata: import("@gemsforge/engine/types").FileMetadata | null) => Promise<void>;
 }) {
   const addresses = useAddressesQuery(true);
   const titleEditor = useRecordEditor(record.institutionName, async (value) => onPatch({ institutionName: value }));

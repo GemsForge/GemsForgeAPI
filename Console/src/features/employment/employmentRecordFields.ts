@@ -2,8 +2,8 @@ import {
   formatRecordDate,
   formatRecordTimestamp,
   type EditableRecordField,
-} from "../../components/EditableRecordFields";
-import type { Employment } from "../../types";
+} from "@gemsforge/engine/components/EditableRecordFields";
+import type { Employment } from "@gemsforge/engine/types";
 import type { EmploymentFieldDefinition } from "./employmentCreateFields";
 import { withCurrentRecordOption } from "../../components/recordFieldOptions";
 import { formatAddress } from "../addresses/formatAddress";

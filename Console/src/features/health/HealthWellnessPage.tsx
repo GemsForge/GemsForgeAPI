@@ -1,10 +1,14 @@
 import { Link } from "react-router-dom";
 import dayjs from "dayjs";
-import { QueryFeedback } from "../../components/QueryFeedback";
-import { useRecentWellnessQuery, useWellnessDayQuery, useWellnessTargetsQuery } from "../../data/wellnessQueries";
-import { useSchemaPageTablesQuery } from "../../data/workflowQueries";
-import { useNow } from "../../hooks/useNow";
-import { formatRecordNumber } from "../../table-kit/numberFormatters";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
+import {
+  useRecentWellnessQuery,
+  useWellnessDayQuery,
+  useWellnessTargetsQuery,
+} from "@gemsforge/engine/data/wellnessQueries";
+import { useSchemaPageTablesQuery } from "@gemsforge/engine/data/workflowQueries";
+import { useNow } from "@gemsforge/engine/hooks/useNow";
+import { formatRecordNumber } from "@gemsforge/engine/table-kit/numberFormatters";
 import { WellnessForm } from "./WellnessForm";
 import {
   hasWellnessColumns,
@@ -14,7 +18,7 @@ import {
   wellnessTable,
   type TodayMeasure,
   type WellnessSource,
-} from "./wellnessLog";
+} from "@gemsforge/engine/features/health/wellnessLog";
 import { WellnessSetup } from "./WellnessSetup";
 
 /** Health and Wellness (#633): what was logged and what was aimed for, each number with its source. */

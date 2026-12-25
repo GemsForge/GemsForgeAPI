@@ -10,6 +10,24 @@ The Console is the React and TypeScript client for developing and verifying the 
 
 ## Application boundary
 
+### The shared engine (#780)
+
+`packages/engine` holds what any Gem Life app needs to show the owner's data the same way:
+the HTTP client and sign-in, the queries, the table kit, page blocks, dashboard cards, the
+menu bar summary and the workspace stylesheets. The Console keeps its shell, its routes and
+its own screens in `src`.
+
+- **Import:** by file, as `@gemsforge/engine/<path under src>`. There is no index file, so a
+  screen still loads only what it uses.
+- **Boundary:** the engine never imports an app. `packages/engine/src/boundary.test.ts` fails
+  if a file reaches outside the package, so anything an app must supply comes in as a prop.
+- **A page's contents:** `PageBlocks` draws the blocks, the pages inside and the pages that
+  link here. The app draws the title and the frame around it.
+- **Short paths:** `features/…`, `data/…`, `table-kit/…` and `api.ts` below may be in either
+  place; the lists in `packages/engine/README.md` say which moved.
+
+**Example:** `import { PageBlocks } from "@gemsforge/engine/features/workspace/PageBlocks";`
+
 ### React route ownership
 
 `src/routes/AppRoutes.tsx` declares exact routes rather than copying the current
@@ -265,12 +283,12 @@ no-op. Views only render those hooks and forward user actions.
 
 ### Server data conventions
 
-`src/api.ts` owns HTTP transport. JSON, upload, and binary requests preserve
+`packages/engine/src/api.ts` owns HTTP transport. JSON, upload, and binary requests preserve
 HTTP status in `APIError`; status 0 means the local API could not be reached.
 Cancellation is propagated without replacing it with a connection error.
 Never put credentials in this client or persist personal query data to storage.
 
-`src/data` owns list/detail query keys, cancellation signals, loading/error
+`packages/engine/src/data` owns list/detail query keys, cancellation signals, loading/error
 state, and mutations. Detail keys include the record ID so selecting another
 record cannot replace the current selection with a late response. Use
 `QueryFeedback` for initial loading and retryable failures. Query results, not
@@ -284,7 +302,7 @@ URLs remain viewer-owned and are revoked on change/unmount.
 These patterns follow [TanStack mutation invalidation guidance](https://tanstack.com/query/latest/docs/framework/react/guides/invalidations-from-mutations).
 
 **Table titles and icons (#710):** a table's title and icon live only in the
-table registry. `src/data/tableRegistryQueries.ts` reads them from `GET /tables`
+table registry. `packages/engine/src/data/tableRegistryQueries.ts` reads them from `GET /tables`
 and saves them with `PATCH /tables/:id`, finding a table's row through its
 Console alias (`ExpenseTransaction` → `Transactions`). A view's `WorkspaceState`
 keeps view settings only. The `title` and `tableIcon` keys in views saved
@@ -346,7 +364,7 @@ React communicates with Vapor through the typed API client. Components should no
 ## Native bridge boundary
 
 The native host registers one `gemLife` WebKit message handler. React sends a
-typed envelope through `Console/src/bridge/index.ts`, and SwiftUI decodes the
+typed envelope through `Console/packages/engine/src/bridge/index.ts`, and SwiftUI decodes the
 same message types in `GemLifeHost/GemLifeBridge.swift`. Messages use stable
 identifiers and optional string payloads for navigation, file/image requests,
 local-file results, sharing, session events, and native errors. The bridge

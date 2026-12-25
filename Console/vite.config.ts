@@ -5,7 +5,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { localAvatarPlugin } from "./vite/localAvatar";
 
-const apiPortFile = resolve(dirname(fileURLToPath(import.meta.url)), "../.build/gemlife-api-port");
+const consoleDirectory = dirname(fileURLToPath(import.meta.url));
+const apiPortFile = resolve(consoleDirectory, "../.build/gemlife-api-port");
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
@@ -24,6 +25,10 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: mode === "production" ? "/app/" : "/",
+    resolve: {
+      // The shared engine is imported file by file, so each screen loads only what it uses (#780).
+      alias: [{ find: /^@gemsforge\/engine\//, replacement: `${consoleDirectory}/packages/engine/src/` }],
+    },
     build: {
       rollupOptions: {
         output: {

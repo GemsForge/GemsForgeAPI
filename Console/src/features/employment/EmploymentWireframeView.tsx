@@ -1,12 +1,12 @@
-import type { Employment } from "../../types";
-import { useEmploymentPatchMutation } from "../../data/recordQueries";
+import type { Employment } from "@gemsforge/engine/types";
+import { useEmploymentPatchMutation } from "@gemsforge/engine/data/recordQueries";
 import { employmentTableAdapter } from "../database/recordTableAdapters";
 import { WireframeCollectionView } from "../workspace/WireframeCollectionView";
-import { useCollectionArea } from "../workspace/lifeAreaGroups";
+import { useCollectionArea } from "@gemsforge/engine/features/workspace/lifeAreaGroups";
 import { WireframeSchemaInspector } from "../workspace/WireframeSchemaInspector";
-import { useAddressesQuery } from "../../data/lifeQueries";
+import { useAddressesQuery } from "@gemsforge/engine/data/lifeQueries";
 import { employmentOptions, toOptions, useEmploymentRecordActions } from "./useEmploymentRecordActions";
-import type { RecordPropertyDefinition, RecordSelectOption } from "../../table-kit";
+import type { RecordPropertyDefinition, RecordSelectOption } from "@gemsforge/engine/table-kit";
 
 export function EmploymentWireframeView({ records }: { records: readonly Employment[] }) {
   const collectionArea = useCollectionArea("Employment");

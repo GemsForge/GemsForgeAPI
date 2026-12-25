@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import type { SchemaMap } from "../../types";
+import type { SchemaMap } from "@gemsforge/engine/types";
 import { countOf } from "../workspace/relationText";
 import { BOX, canvasSize, FILES_ID, linkPaths, onCanvas, type Point, type Positions } from "./schemaMapLayout";
 

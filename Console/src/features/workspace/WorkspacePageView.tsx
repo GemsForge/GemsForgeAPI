@@ -1,39 +1,26 @@
-import { Link } from "react-router-dom";
 import { FileText } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { BlockEditor } from "@gemsforge/editor";
-import "@gemsforge/editor/editor.css";
-import type { WorkspacePage } from "../../api";
+import type { WorkspacePage } from "@gemsforge/engine/api";
 import {
   useRenameWorkspacePageMutation,
   useSpacesQuery,
   useWorkspacePageLayoutMutation,
-  useWorkspacePagesQuery,
-} from "../../data/workspaceQueries";
+} from "@gemsforge/engine/data/workspaceQueries";
 import { useAppShell } from "./AppShell";
-import { pageEditorAdapter } from "./gemLifeEditor";
-import { lifeAreaHue } from "./lifeAreaGroups";
-import { PageBacklinks } from "./PageBacklinks";
-import { getPropertyIconByName } from "./propertyIcons";
-import { usePageMentions } from "./usePageMentions";
+import { lifeAreaHue } from "@gemsforge/engine/features/workspace/lifeAreaGroups";
+import { PageBlocks } from "@gemsforge/engine/features/workspace/PageBlocks";
+import { getPropertyIconByName } from "@gemsforge/engine/features/workspace/propertyIcons";
 import { WireframePageView } from "./WireframePageView";
-import { workspaceBlocks } from "./workspaceBlocks";
-import { pagePath } from "./workspaceTargets";
 
 const layouts = [
   { value: "Document", label: "Document" },
   { value: "Dashboard", label: "Dashboard" },
 ] as const;
 
-/** A workspace page at `/p/:pageId`: its title, blocks and child pages. */
+/** A workspace page at `/p/:pageId`: its title and layout over the shared page blocks. */
 export function WorkspacePageView({ page }: { page: WorkspacePage }) {
-  const pages = useWorkspacePagesQuery().data ?? [];
   const space = useSpacesQuery().data?.find((item) => item.spaceID === page.spaceID);
-  const mentions = usePageMentions();
-  const editor = pageEditorAdapter(useQueryClient(), page.pageID);
   const rename = useRenameWorkspacePageMutation();
   const layout = useWorkspacePageLayoutMutation();
-  const children = pages.filter((item) => item.parentPageID === page.pageID);
   const Icon = page.icon ? getPropertyIconByName(page.icon).icon : FileText;
   useAppShell({
     title: page.title,
@@ -78,26 +65,7 @@ export function WorkspacePageView({ page }: { page: WorkspacePage }) {
           </button>
         ))}
       </div>
-      <div className={`workspace-page-editor${page.layout === "Dashboard" ? " is-dashboard" : ""}`}>
-        <BlockEditor
-          adapter={editor}
-          label="Page content"
-          appBlocks={workspaceBlocks}
-          mentions={mentions}
-          layout={page.layout === "Dashboard" ? "grid" : "document"}
-        />
-      </div>
-      {children.length > 0 ? (
-        <nav className="workspace-page-children" aria-label="Pages inside this page">
-          {children.map((child) => (
-            <Link key={child.pageID} to={pagePath(child.pageID)}>
-              <FileText size={15} aria-hidden="true" />
-              {child.title}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
-      <PageBacklinks pageID={page.pageID} />
+      <PageBlocks page={page} />
     </WireframePageView>
   );
 }

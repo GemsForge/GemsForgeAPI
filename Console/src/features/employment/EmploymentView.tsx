@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { useEmploymentPatchMutation, useEmploymentRecordQuery } from "../../data/recordQueries";
-import { QueryFeedback } from "../../components/QueryFeedback";
-import type { Employment } from "../../types";
+import { useEmploymentPatchMutation, useEmploymentRecordQuery } from "@gemsforge/engine/data/recordQueries";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
+import type { Employment } from "@gemsforge/engine/types";
 import { GemEmptyState, GemStatusPill } from "@gemsforge/ui-tamagui";
-import { EditableRecordFields } from "../../components/EditableRecordFields";
-import { useAddressesQuery } from "../../data/lifeQueries";
+import { EditableRecordFields } from "@gemsforge/engine/components/EditableRecordFields";
+import { useAddressesQuery } from "@gemsforge/engine/data/lifeQueries";
 import { RecordImport } from "../../components/RecordImport";
 import { useRecordUtilities } from "../../hooks/useRecordUtilities";
 import { DatabaseRecordCollection } from "../../components/DatabaseRecordCollection";

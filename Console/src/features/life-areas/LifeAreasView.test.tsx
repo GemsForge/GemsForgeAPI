@@ -5,10 +5,10 @@ import { TamaguiProvider } from "tamagui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { AppRoutes } from "../../routes/AppRoutes";
-import { api, APIError } from "../../api";
-import { AuthProvider } from "../../auth/AuthProvider";
-import { clearSession, saveSession } from "../../auth/session";
-import type { LifeArea } from "../../types";
+import { api, APIError } from "@gemsforge/engine/api";
+import { AuthProvider } from "@gemsforge/engine/auth/AuthProvider";
+import { clearSession, saveSession } from "@gemsforge/engine/auth/session";
+import type { LifeArea } from "@gemsforge/engine/types";
 import { moveArea, orderedAreas } from "./LifeAreasView";
 
 // Made-up domains, areas, tables and categories only (#699).

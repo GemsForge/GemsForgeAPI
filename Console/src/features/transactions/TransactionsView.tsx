@@ -3,14 +3,18 @@ import {
   useTransactionPatchMutation,
   useTransactionQuery,
   useTransactionImageMutation,
-} from "../../data/recordQueries";
-import { QueryFeedback } from "../../components/QueryFeedback";
-import type { ExpenseTransaction } from "../../types";
+} from "@gemsforge/engine/data/recordQueries";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
+import type { ExpenseTransaction } from "@gemsforge/engine/types";
 import { AttachmentControl } from "../../components/AttachmentControl";
 import { GemEmptyState, GemStatusPill } from "@gemsforge/ui-tamagui";
-import { EditableRecordFields } from "../../components/EditableRecordFields";
+import { EditableRecordFields } from "@gemsforge/engine/components/EditableRecordFields";
 import { transactionEditableFields } from "./transactionRecordFields";
-import { useExpenseCategoriesQuery, useExpenseSubcategoriesQuery, useMerchantsQuery } from "../../data/lifeQueries";
+import {
+  useExpenseCategoriesQuery,
+  useExpenseSubcategoriesQuery,
+  useMerchantsQuery,
+} from "@gemsforge/engine/data/lifeQueries";
 import { RecordImport } from "../../components/RecordImport";
 import { useRecordUtilities } from "../../hooks/useRecordUtilities";
 import { DatabaseRecordCollection } from "../../components/DatabaseRecordCollection";
@@ -147,8 +151,8 @@ function TransactionDetail({
   onPatch,
 }: {
   record: ExpenseTransaction;
-  merchants: import("../../types").Merchant[];
-  onAttachment: (metadata: import("../../types").FileMetadata | null) => Promise<void>;
+  merchants: import("@gemsforge/engine/types").Merchant[];
+  onAttachment: (metadata: import("@gemsforge/engine/types").FileMetadata | null) => Promise<void>;
   onPatch: (values: Partial<ExpenseTransaction>) => Promise<void>;
 }) {
   const categories = useExpenseCategoriesQuery(true);

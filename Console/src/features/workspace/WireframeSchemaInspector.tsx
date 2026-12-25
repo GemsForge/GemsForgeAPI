@@ -1,12 +1,16 @@
-import { formatRecordNumber, inferRecordNumberFormat, type RecordPropertyDefinition } from "../../table-kit";
+import {
+  formatRecordNumber,
+  inferRecordNumberFormat,
+  type RecordPropertyDefinition,
+} from "@gemsforge/engine/table-kit";
 import { WireframeRecordInspector, type WireframeInspectorField } from "./WireframeRecordInspector";
-import { inferWireframePropertyMetadata } from "./propertyMetadata";
+import { inferWireframePropertyMetadata } from "@gemsforge/engine/features/workspace/propertyMetadata";
 import { useContext } from "react";
 import {
   WireframeDateConfigurationContext,
   WireframePropertySelectOptionsContext,
   WireframePropertyTypeContext,
-} from "./WireframePropertyEditor";
+} from "@gemsforge/engine/features/workspace/WireframePropertyEditor";
 import { decodeMultiSelectValue } from "@gemsforge/ui-tamagui";
 import { AttachmentControl } from "../../components/AttachmentControl";
 import { FilePresentation } from "../../components/FilePresentation";
@@ -18,7 +22,7 @@ import {
   formatRecordTime,
   PropertyDefinitionContext,
   propertyMetadataKind,
-} from "./propertyDefinitions";
+} from "@gemsforge/engine/features/workspace/propertyDefinitions";
 
 function editorKind(
   kind: RecordPropertyDefinition<unknown>["kind"],

@@ -1,5 +1,5 @@
-import type { NotionImportPreview } from "../../api";
-import { useNotionImportPreviewQuery } from "../../data/notionImportQueries";
+import type { NotionImportPreview } from "@gemsforge/engine/api";
+import { useNotionImportPreviewQuery } from "@gemsforge/engine/data/notionImportQueries";
 
 const unavailableSourcePrefix = "Not imported:";
 

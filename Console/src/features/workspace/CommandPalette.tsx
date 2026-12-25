@@ -5,7 +5,8 @@ import { shortcutLabel } from "./WorkspaceToolbar";
 import type { FavouriteTarget } from "./useFavouriteTarget";
 import { useBuiltInRecords, useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import { useForgeKeeperLinks } from "./WireframePageLinks";
-import { areaForTable, useLifeAreaCatalog } from "./lifeAreaGroups";
+import { areaForTable, useLifeAreaCatalog } from "@gemsforge/engine/features/workspace/lifeAreaGroups";
+import { workspaceScreens } from "./consoleScreens";
 import {
   builtInCollections,
   collectionPath,
@@ -13,8 +14,7 @@ import {
   drawsFromRows,
   pagePath,
   viewPath,
-  workspaceScreens,
-} from "./workspaceTargets";
+} from "@gemsforge/engine/features/workspace/workspaceTargets";
 
 type PaletteItem = {
   id: string;

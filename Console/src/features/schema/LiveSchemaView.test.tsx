@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "../../api";
+import { api } from "@gemsforge/engine/api";
 import { LiveSchemaView } from "./LiveSchemaView";
 
 afterEach(() => {

@@ -2,7 +2,7 @@ import { useState, type ReactNode, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { GSelectField, GemButton, GemCaption, GemTextField } from "@gemsforge/ui-tamagui";
 import { SizableText, Theme } from "tamagui";
-import { PropertyIcon, PropertyIconPicker } from "./PropertyIconPicker";
+import { PropertyIcon, PropertyIconPicker } from "@gemsforge/engine/features/workspace/PropertyIconPicker";
 import {
   canSavePropertyType,
   formatSelectOptions,
@@ -11,9 +11,12 @@ import {
   keepDialogTabFocus,
   parseSelectOptions,
   SELECT_OPTIONS_LABEL,
-} from "./WireframePropertyEditor";
-import type { RecordStorageType } from "../../table-kit/recordContracts";
-import { isWireframePropertyTypeAvailable, WIREFRAME_PROPERTY_TYPES } from "./propertyMetadata";
+} from "@gemsforge/engine/features/workspace/WireframePropertyEditor";
+import type { RecordStorageType } from "@gemsforge/engine/table-kit/recordContracts";
+import {
+  isWireframePropertyTypeAvailable,
+  WIREFRAME_PROPERTY_TYPES,
+} from "@gemsforge/engine/features/workspace/propertyMetadata";
 
 export type WireframePropertyDetails = {
   id: string;

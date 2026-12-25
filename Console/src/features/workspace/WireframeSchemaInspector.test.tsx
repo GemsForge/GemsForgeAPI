@@ -5,14 +5,14 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import type { RecordPropertyDefinition } from "../../table-kit";
+import type { RecordPropertyDefinition } from "@gemsforge/engine/table-kit";
 import { WireframeSchemaInspector } from "./WireframeSchemaInspector";
 import {
   WireframeDateConfigurationContext,
   WireframePropertySelectOptionsContext,
   WireframePropertyTypeContext,
   type WireframeDateConfiguration,
-} from "./WireframePropertyEditor";
+} from "@gemsforge/engine/features/workspace/WireframePropertyEditor";
 
 type Record = { id: string; monthlyAmount: number };
 

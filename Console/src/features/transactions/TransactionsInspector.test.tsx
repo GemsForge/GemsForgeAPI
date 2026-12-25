@@ -4,9 +4,9 @@ import { TamaguiProvider } from "tamagui";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { api } from "../../api";
-import type { ExpenseTransaction, TablePropertyDefinition } from "../../types";
-import type { RecordPropertyDefinition } from "../../table-kit";
+import { api } from "@gemsforge/engine/api";
+import type { ExpenseTransaction, TablePropertyDefinition } from "@gemsforge/engine/types";
+import type { RecordPropertyDefinition } from "@gemsforge/engine/table-kit";
 import { TransactionsInspector } from "./TransactionsInspector";
 
 const record: ExpenseTransaction = {

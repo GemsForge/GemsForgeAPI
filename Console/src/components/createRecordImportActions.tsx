@@ -1,5 +1,5 @@
 import { RecordImport } from "./RecordImport";
-import type { TableNewRecordUtilityOption } from "../table-kit";
+import type { TableNewRecordUtilityOption } from "@gemsforge/engine/table-kit";
 
 interface RecordImportActionsOptions {
   /** Stable feature prefix used to identify the two utility choices. */

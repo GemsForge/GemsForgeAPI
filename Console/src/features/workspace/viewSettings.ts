@@ -6,7 +6,7 @@ import type {
   WorkspaceViewDetail,
   WorkspaceViewType,
   WorkspaceViewWrite,
-} from "../../api";
+} from "@gemsforge/engine/api";
 
 /** What View settings edits: a view's configuration with local IDs, so renaming a field moves nothing else (#667). */
 export interface ViewSettings {

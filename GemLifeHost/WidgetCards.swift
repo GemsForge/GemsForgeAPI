@@ -1,7 +1,7 @@
 import Foundation
 
 /// One dashboard card as plain text, for the desktop widgets (#772). The Console works it out with the
-/// dashboard's own code; see `Console/src/features/menu-bar/widgetCards.ts`.
+/// dashboard's own code; see `Console/packages/engine/src/features/menu-bar/widgetCards.ts`.
 struct WidgetCard: Codable, Equatable, Identifiable {
     struct Row: Codable, Equatable {
         let title: String

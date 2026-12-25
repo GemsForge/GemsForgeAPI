@@ -1,7 +1,7 @@
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "../../api";
-import type { ServiceAccount } from "../../types";
+import { api } from "@gemsforge/engine/api";
+import type { ServiceAccount } from "@gemsforge/engine/types";
 import { useServiceAccountLogoURLs } from "./useServiceAccountLogoURLs";
 
 const record = (overrides: Partial<ServiceAccount> = {}): ServiceAccount => ({

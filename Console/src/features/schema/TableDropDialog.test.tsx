@@ -3,7 +3,7 @@ import { TamaguiProvider } from "tamagui";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { APIError } from "../../api";
+import { APIError } from "@gemsforge/engine/api";
 import { TableDropDialog } from "./TableDropDialog";
 
 const { previewMutation, dropMutation, navigate } = vi.hoisted(() => ({
@@ -12,7 +12,7 @@ const { previewMutation, dropMutation, navigate } = vi.hoisted(() => ({
   navigate: vi.fn(),
 }));
 
-vi.mock("../../data/workflowQueries", () => ({
+vi.mock("@gemsforge/engine/data/workflowQueries", () => ({
   usePreviewTableDropMutation: () => previewMutation,
   useDropTableMutation: () => dropMutation,
 }));

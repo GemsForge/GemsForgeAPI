@@ -1,8 +1,8 @@
-import type { TableActionsProps } from "../../table-kit";
+import type { TableActionsProps } from "@gemsforge/engine/table-kit";
 import type { ReactNode } from "react";
 import { createRecordImportActions } from "../../components/createRecordImportActions";
 import { TransactionCreateForm } from "../create/RecordCreateForms";
-import { useCreateTransactionMutation } from "../../data/recordQueries";
+import { useCreateTransactionMutation } from "@gemsforge/engine/data/recordQueries";
 import type { RecordImportConfig } from "../../components/RecordImport";
 
 const transactionImportConfig: RecordImportConfig = {

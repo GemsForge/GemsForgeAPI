@@ -132,7 +132,7 @@ global compatibility CSS remain owned by the Console. See
 [package README](packages/ui/README.md) for current limits before another app
 can consume it independently.
 
-Server data uses TanStack Query through `src/data`. Query keys and caching
+Server data uses TanStack Query through `packages/engine/src/data`. Query keys and caching
 policies belong there; feature components should consume query hooks instead
 of issuing raw requests during rendering.
 

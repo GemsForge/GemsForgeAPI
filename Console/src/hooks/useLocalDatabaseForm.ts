@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef } from "react";
-import { useCreateDatabaseMutation, useDatabaseCapabilitiesQuery } from "../data/workflowQueries";
-import type { LocalDatabaseCreationResult } from "../types";
+import { useCreateDatabaseMutation, useDatabaseCapabilitiesQuery } from "@gemsforge/engine/data/workflowQueries";
+import type { LocalDatabaseCreationResult } from "@gemsforge/engine/types";
 
 interface Options {
   onError: (error: unknown) => void;

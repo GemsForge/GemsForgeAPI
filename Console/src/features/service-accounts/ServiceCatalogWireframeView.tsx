@@ -1,9 +1,9 @@
-import type { ServiceAccount } from "../../types";
-import type { RecordPropertyDefinition } from "../../table-kit";
-import { useServiceAccountPatchMutation } from "../../data/recordQueries";
+import type { ServiceAccount } from "@gemsforge/engine/types";
+import type { RecordPropertyDefinition } from "@gemsforge/engine/table-kit";
+import { useServiceAccountPatchMutation } from "@gemsforge/engine/data/recordQueries";
 import { createServiceAccountTableAdapter } from "../database/recordTableAdapters";
 import { WireframeCollectionView } from "../workspace/WireframeCollectionView";
-import { useCollectionArea } from "../workspace/lifeAreaGroups";
+import { useCollectionArea } from "@gemsforge/engine/features/workspace/lifeAreaGroups";
 import { WireframeSchemaInspector } from "../workspace/WireframeSchemaInspector";
 import { WireframeImagePreview } from "../workspace/WireframeImagePreview";
 import { useServiceAccountRecordActions } from "./useServiceAccountRecordActions";

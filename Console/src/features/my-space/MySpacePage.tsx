@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { useNow } from "../../hooks/useNow";
+import { useNow } from "@gemsforge/engine/hooks/useNow";
 import { gemLifeAssetUrl } from "../gem-life/assets";
 import { RoomTopBar } from "../gem-life/RoomTopBar";
 import { useSceneQuery, type Scene } from "../gem-life/scene";

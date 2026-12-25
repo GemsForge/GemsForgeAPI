@@ -1,17 +1,17 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { GSelectField, GemButton, GemTextField } from "@gemsforge/ui-tamagui";
-import type { WorkspaceSpace } from "../../api";
+import type { WorkspaceSpace } from "@gemsforge/engine/api";
 import {
   useCreateNewTableMutation,
   useCreateTableFieldMutation,
   usePreviewNewTableMutation,
   usePreviewTableFieldMutation,
-} from "../../data/schemaMapQueries";
-import type { SchemaMapTable, TableColumnPropertyType, TableFieldInput } from "../../types";
-import { consoleTypes } from "../workspace/propertyDefinitions";
+} from "@gemsforge/engine/data/schemaMapQueries";
+import type { SchemaMapTable, TableColumnPropertyType, TableFieldInput } from "@gemsforge/engine/types";
+import { consoleTypes } from "@gemsforge/engine/features/workspace/propertyDefinitions";
 import { DialogError, useStepFocus } from "../workspace/RelationDialogs";
 import { relationErrorMessage } from "../workspace/relationText";
-import { WorkspaceDialog } from "../workspace/WorkspaceDialog";
+import { WorkspaceDialog } from "@gemsforge/engine/features/workspace/WorkspaceDialog";
 import { isStoredTableName, storedName } from "./schemaMapModel";
 
 /** The types a new field can start with. Mirrors the API's `UserTableFieldService.storage`. */

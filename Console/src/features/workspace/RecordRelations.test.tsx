@@ -5,12 +5,12 @@ import { TamaguiProvider } from "tamagui";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { api, APIError, type WorkspaceTable } from "../../api";
-import type { RecordRelation, TableRelation } from "../../types";
+import { api, APIError, type WorkspaceTable } from "@gemsforge/engine/api";
+import type { RecordRelation, TableRelation } from "@gemsforge/engine/types";
 import { AddRelationAction, RecordRelations } from "./RecordRelations";
 
-vi.mock("../../api", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../api")>();
+vi.mock("@gemsforge/engine/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@gemsforge/engine/api")>();
   return {
     ...actual,
     api: {

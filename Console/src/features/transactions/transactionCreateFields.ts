@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { CreateFieldWidth } from "../../components/forms/CreateForm";
-import type { Merchant } from "../../types";
+import type { CreateFieldWidth } from "@gemsforge/engine/components/forms/CreateForm";
+import type { Merchant } from "@gemsforge/engine/types";
 
 /** Raw Transaction values owned by React Hook Form before API normalization. */
 export type TransactionCreateFormValues = {

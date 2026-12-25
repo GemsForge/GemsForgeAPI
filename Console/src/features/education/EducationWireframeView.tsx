@@ -1,15 +1,15 @@
-import type { Education } from "../../types";
-import { useEducationPatchMutation } from "../../data/recordQueries";
-import { useAddressesQuery } from "../../data/lifeQueries";
+import type { Education } from "@gemsforge/engine/types";
+import { useEducationPatchMutation } from "@gemsforge/engine/data/recordQueries";
+import { useAddressesQuery } from "@gemsforge/engine/data/lifeQueries";
 import { GemButton } from "@gemsforge/ui-tamagui";
 import { educationTableAdapter } from "../database/recordTableAdapters";
 import { formatAddress } from "../addresses/formatAddress";
 import { WireframeCollectionView } from "../workspace/WireframeCollectionView";
-import { useCollectionArea } from "../workspace/lifeAreaGroups";
+import { useCollectionArea } from "@gemsforge/engine/features/workspace/lifeAreaGroups";
 import { WireframeSchemaInspector } from "../workspace/WireframeSchemaInspector";
 import { useEducationRecordActions } from "./useEducationRecordActions";
 import { educationStatusOptions, educationTypeOptions } from "./educationCreateFields";
-import type { RecordPropertyDefinition } from "../../table-kit";
+import type { RecordPropertyDefinition } from "@gemsforge/engine/table-kit";
 
 export function EducationWireframeView({ records }: { records: readonly Education[] }) {
   const collectionArea = useCollectionArea("Education");

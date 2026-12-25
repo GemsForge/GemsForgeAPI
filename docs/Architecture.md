@@ -437,7 +437,7 @@ inference in the Console. Renaming changes only the display name.
   it for every table.
 - `Sources/Services/PropertyDefinitionLinks.swift` keeps relation and lookup rows
   in step with `TablePropertyDefinitions`, which still decides how they resolve.
-- `Console/src/features/workspace/propertyDefinitions.ts` applies a definition to
+- `Console/packages/engine/src/features/workspace/propertyDefinitions.ts` applies a definition to
   a property. `property-type-inference.json` beside it holds the cases that the
   Swift and Console tests both check.
 

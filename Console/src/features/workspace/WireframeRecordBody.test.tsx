@@ -4,8 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, type WorkspacePage, type WorkspaceTable } from "../../api";
-import { RecordBacklinks } from "./PageBacklinks";
+import { api, type WorkspacePage, type WorkspaceTable } from "@gemsforge/engine/api";
+import { RecordBacklinks } from "@gemsforge/engine/features/workspace/PageBacklinks";
 import { WireframeRecordBody } from "./WireframeRecordBody";
 
 const page = (pageID: string, title: string, change: Partial<WorkspacePage> = {}): WorkspacePage => ({

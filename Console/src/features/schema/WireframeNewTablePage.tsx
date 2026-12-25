@@ -4,7 +4,7 @@ import {
   usePreviewTableMutation,
   useCreateTableMutation,
   useCreateSchemaPageMutation,
-} from "../../data/workflowQueries";
+} from "@gemsforge/engine/data/workflowQueries";
 import { useAppShell } from "../workspace/AppShell";
 import { WireframePageView } from "../workspace/WireframePageView";
 

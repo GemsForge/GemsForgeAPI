@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { GemHue } from "../../types";
+import type { GemHue } from "@gemsforge/engine/types";
 import { gemHueFieldDefinitions } from "./gemHueFields";
 import { gemHueEditableFields } from "./gemHueRecordFields";
 

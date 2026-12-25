@@ -13,16 +13,16 @@ import {
   Trash2,
   FileSpreadsheet,
 } from "lucide-react";
-import { QueryFeedback } from "../../components/QueryFeedback";
-import { useLocalDatabasesQuery, usePagesQuery } from "../../data/workflowQueries";
-import { useDomainsQuery } from "../../data/domainQueries";
-import { findRegistryTable, useTablesQuery } from "../../data/tableRegistryQueries";
-import { getPropertyIconByName } from "./propertyIcons";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
+import { useLocalDatabasesQuery, usePagesQuery } from "@gemsforge/engine/data/workflowQueries";
+import { useDomainsQuery } from "@gemsforge/engine/data/domainQueries";
+import { findRegistryTable, useTablesQuery } from "@gemsforge/engine/data/tableRegistryQueries";
+import { getPropertyIconByName } from "@gemsforge/engine/features/workspace/propertyIcons";
 import {
   usePermanentlyDeleteTrashEntryMutation,
   useRestoreTrashEntryMutation,
   useTrashEntriesQuery,
-} from "../../data/trashQueries";
+} from "@gemsforge/engine/data/trashQueries";
 import {
   useAddressesQuery,
   useEducationQuery,
@@ -30,7 +30,7 @@ import {
   useGemHuesQuery,
   useServiceAccountsQuery,
   useTransactionsQuery,
-} from "../../data/lifeQueries";
+} from "@gemsforge/engine/data/lifeQueries";
 import { useAppShell } from "./AppShell";
 import { WireframePageView } from "./WireframePageView";
 import { NotionImportPreviewView } from "./NotionImportPreviewView";

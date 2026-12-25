@@ -3,10 +3,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, APIError } from "../../api";
-import type { SchemaPageTable } from "../../types";
+import { api, APIError } from "@gemsforge/engine/api";
+import type { SchemaPageTable } from "@gemsforge/engine/types";
 import { HealthWellnessPage } from "./HealthWellnessPage";
-import { parseWellnessRow, todayMeasures, wellnessDefinition, type WellnessEntry } from "./wellnessLog";
+import {
+  parseWellnessRow,
+  todayMeasures,
+  wellnessDefinition,
+  type WellnessEntry,
+} from "@gemsforge/engine/features/health/wellnessLog";
 
 const today = dayjs().format("YYYY-MM-DD");
 type Row = Record<string, string | null>;

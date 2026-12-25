@@ -1,4 +1,4 @@
-import type { ForgeKeeperPage } from "../../types";
+import type { ForgeKeeperPage } from "@gemsforge/engine/types";
 
 /** Local-only content used when the explicit Vite inspection bypass is enabled. */
 export const workspacePreviewPages: ForgeKeeperPage[] = [

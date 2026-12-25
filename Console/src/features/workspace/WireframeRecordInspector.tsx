@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { GemCaption } from "@gemsforge/ui-tamagui";
 import { WireframeEditableValue } from "./WireframeEditableValue";
-import { WireframePropertyEditor } from "./WireframePropertyEditor";
+import { WireframePropertyEditor } from "@gemsforge/engine/features/workspace/WireframePropertyEditor";
 import type { ReactNode } from "react";
-import type { RecordNumberFormat } from "../../table-kit/recordContracts";
-import type { RecordPropertyKind, RecordStorageType } from "../../table-kit/recordContracts";
+import type { RecordNumberFormat } from "@gemsforge/engine/table-kit/recordContracts";
+import type { RecordPropertyKind, RecordStorageType } from "@gemsforge/engine/table-kit/recordContracts";
 import type { GemDateFormat } from "@gemsforge/ui-tamagui";
 
 export type WireframeInspectorField = {

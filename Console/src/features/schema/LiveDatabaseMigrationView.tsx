@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { QueryFeedback } from "../../components/QueryFeedback";
-import { api } from "../../api";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
+import { api } from "@gemsforge/engine/api";
 import {
   useExecuteRepositoryMigrationsMutation,
   useLiveSchemaQuery,
   usePreviewRepositoryMigrationsMutation,
-} from "../../data/workflowQueries";
+} from "@gemsforge/engine/data/workflowQueries";
 
 interface LiveDatabaseMigrationViewProps {
   onError: (error: unknown) => void;

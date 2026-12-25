@@ -19,29 +19,33 @@ import {
   useGemHuesQuery,
   useTransactionsQuery,
   useServiceAccountsQuery,
-} from "../data/lifeQueries";
-import { QueryFeedback } from "../components/QueryFeedback";
+} from "@gemsforge/engine/data/lifeQueries";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
 import { Notice } from "../components/Notice";
-import { LocalSession } from "../components/LocalSession";
-import { hasNativeHost } from "../bridge";
-import { RequireAuth } from "../auth/RequireAuth";
-import { SignInPage } from "../auth/SignInPage";
+import { LocalSession } from "@gemsforge/engine/components/LocalSession";
+import { hasNativeHost } from "@gemsforge/engine/bridge";
+import { RequireAuth } from "@gemsforge/engine/auth/RequireAuth";
+import { SignInPage } from "@gemsforge/engine/auth/SignInPage";
 import { AppShell, useAppShell } from "../features/workspace/AppShell";
-import { OpenViewContext, type ScreenState } from "../features/workspace/viewAddress";
-import { recordPath } from "../features/workspace/viewValues";
+import { OpenViewContext, type ScreenState } from "@gemsforge/engine/features/workspace/viewAddress";
+import { recordPath } from "@gemsforge/engine/features/workspace/viewValues";
 import {
   builtInCollection,
   builtInCollections,
   drawsFromRows,
   openingView,
   viewPath,
-} from "../features/workspace/workspaceTargets";
-import { useTablesQuery } from "../data/tableRegistryQueries";
-import { useSchemaPageTablesQuery } from "../data/workflowQueries";
-import { useCreateFirstViewMutation, useViewsQuery, useWorkspacePagesQuery } from "../data/workspaceQueries";
+} from "@gemsforge/engine/features/workspace/workspaceTargets";
+import { useTablesQuery } from "@gemsforge/engine/data/tableRegistryQueries";
+import { useSchemaPageTablesQuery } from "@gemsforge/engine/data/workflowQueries";
+import {
+  useCreateFirstViewMutation,
+  useViewsQuery,
+  useWorkspacePagesQuery,
+} from "@gemsforge/engine/data/workspaceQueries";
 /** It draws nothing, so if it can't load only the menu bar goes without, not the workspace. */
 const MenuBarLink = lazy(() =>
-  import("../features/menu-bar/MenuBarLink")
+  import("@gemsforge/engine/features/menu-bar/MenuBarLink")
     .then((module) => ({ default: module.MenuBarLink }))
     .catch(() => ({ default: () => null })),
 );

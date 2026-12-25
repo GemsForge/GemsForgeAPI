@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ViewField, WorkspaceViewDetail } from "../../api";
+import type { ViewField, WorkspaceViewDetail } from "@gemsforge/engine/api";
 import {
   addTable,
   fieldAbilities,

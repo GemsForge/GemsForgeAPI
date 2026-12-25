@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SchemaMapLink, SchemaMapTable } from "../../types";
+import type { SchemaMapLink, SchemaMapTable } from "@gemsforge/engine/types";
 import { BOX, defaultPositions, FILES_ID, linkPaths, onCanvas, parsePositions } from "./schemaMapLayout";
 import { isStoredTableName, linksOf, reviewItems, storedName, visibleMap } from "./schemaMapModel";
 

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "../../api";
+import { api } from "@gemsforge/engine/api";
 import { createSchemaRecordOptions } from "./SchemaRecordActions";
 
 afterEach(() => vi.restoreAllMocks());

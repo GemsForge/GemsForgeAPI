@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Address, Employment, ExpenseTransaction, ServiceAccount } from "../../types";
+import type { Address, Employment, ExpenseTransaction, ServiceAccount } from "@gemsforge/engine/types";
 import { addressFieldDefinitions } from "../addresses/addressCreateFields";
 import { addressEditableFields } from "../addresses/addressRecordFields";
 import { createEmploymentFieldDefinitions } from "../employment/employmentCreateFields";

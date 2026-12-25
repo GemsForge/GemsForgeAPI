@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { ProfileAnswer } from "../../api";
+import type { ProfileAnswer } from "@gemsforge/engine/api";
 import { splitOtherAnswers, type ProfileQuestion } from "./profileQuestions";
 
 export interface QuestionFieldProps {

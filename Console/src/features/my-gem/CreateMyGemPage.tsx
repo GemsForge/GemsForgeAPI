@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import { APIError } from "../../api";
-import { QueryFeedback } from "../../components/QueryFeedback";
+import { APIError } from "@gemsforge/engine/api";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
 import { AvatarViewer } from "./AvatarViewer";
 import { useAvatarManifestQuery, type AvatarManifest } from "./avatarManifest";
 import { CompanionList } from "./CompanionList";

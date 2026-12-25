@@ -5,7 +5,7 @@ import { GMultiSelectField, GemPrimitiveField } from "@gemsforge/ui-tamagui";
 import { GemCaption, GemStatusPill } from "@gemsforge/ui-tamagui";
 import type { GemDateFormat } from "@gemsforge/ui-tamagui";
 
-import { phoneHref } from "./propertyDefinitions";
+import { phoneHref } from "@gemsforge/engine/features/workspace/propertyDefinitions";
 
 type EditableValueProps = {
   value: string;

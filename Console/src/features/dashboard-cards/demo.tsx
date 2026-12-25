@@ -1,11 +1,11 @@
 // Every card at each size, on made-up data: no API and no database. Run `npm run dev`, then /cards-demo.html.
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "../../styles.css";
-import { cardDefinitions } from "./cardDefinitions";
-import { cardSamples } from "./cardSamples";
-import type { CardSize } from "./cardTypes";
-import { DashboardCard } from "./DashboardCard";
+import "@gemsforge/engine/styles.css";
+import { cardDefinitions } from "@gemsforge/engine/features/dashboard-cards/cardDefinitions";
+import { cardSamples } from "@gemsforge/engine/features/dashboard-cards/cardSamples";
+import type { CardSize } from "@gemsforge/engine/features/dashboard-cards/cardTypes";
+import { DashboardCard } from "@gemsforge/engine/features/dashboard-cards/DashboardCard";
 
 const sizes: readonly CardSize[] = ["S", "M", "L"];
 const widths: Record<CardSize, string> = {

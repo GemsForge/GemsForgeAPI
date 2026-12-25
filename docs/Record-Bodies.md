@@ -55,7 +55,7 @@ Hub. Saves are conditional on the revision read inside their transaction.
 
 ## Supported Markdown
 
-`Console/src/features/workspace/markdownBlocks.ts` reads CommonMark blocks and inline text
+`Console/packages/engine/src/features/workspace/markdownBlocks.ts` reads CommonMark blocks and inline text
 plus GitHub task lists and strikethrough. HTML is shown as the text it is and never run. Links
 may use `http`, `https` or `mailto`; any other link is shown as text with its address. Uploaded
 images use only the app's `/file-metadata/:id/content` route.
@@ -85,5 +85,5 @@ databases. They are not an automatic migration path for personal databases.
 
 The API route, migration, trash, attachment-reference, and sidecar-cleanup
 tests live in `Tests/GemsForgeAPITests` (`RecordPageRouteTests.swift` for record pages).
-The Console's are in `Console/src/features/workspace/`: `markdownBlocks.test.ts`,
-`gemLifeEditor.test.ts` and `WireframeRecordBody.test.tsx`.
+The Console's are in `Console/packages/engine/src/features/workspace/`: `markdownBlocks.test.ts`,
+`gemLifeEditor.test.ts`, and in `Console/src/features/workspace/`: `WireframeRecordBody.test.tsx`.

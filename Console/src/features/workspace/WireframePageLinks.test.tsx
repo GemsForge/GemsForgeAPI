@@ -24,8 +24,8 @@ let rootPages = query<{ id: number; parentID: null; domainID: string; title: str
   data: [],
 });
 
-vi.mock("../../data/domainQueries", () => ({ useDomainsQuery: () => domains }));
-vi.mock("../../data/workflowQueries", () => ({ usePagesQuery: () => rootPages }));
+vi.mock("@gemsforge/engine/data/domainQueries", () => ({ useDomainsQuery: () => domains }));
+vi.mock("@gemsforge/engine/data/workflowQueries", () => ({ usePagesQuery: () => rootPages }));
 
 afterEach(() => {
   cleanup();

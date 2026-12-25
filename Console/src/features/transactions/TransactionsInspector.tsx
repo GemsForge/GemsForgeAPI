@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { GStructuralField } from "@gemsforge/ui-tamagui";
-import type { ExpenseSubcategory, ExpenseTransaction, TablePropertyDefinition } from "../../types";
+import type { ExpenseSubcategory, ExpenseTransaction, TablePropertyDefinition } from "@gemsforge/engine/types";
 import {
   useRelatedRecordOptionsQuery,
   useTablePropertyDefinitionsQuery,
   useTablePropertyValuesQuery,
-} from "../../data/workflowQueries";
-import { useTransactionPatchMutation } from "../../data/recordQueries";
-import type { RecordPropertyDefinition } from "../../table-kit";
+} from "@gemsforge/engine/data/workflowQueries";
+import { useTransactionPatchMutation } from "@gemsforge/engine/data/recordQueries";
+import type { RecordPropertyDefinition } from "@gemsforge/engine/table-kit";
 import { TransactionRelationSettings } from "./TransactionRelationSettings";
 import { WireframeSchemaInspector } from "../workspace/WireframeSchemaInspector";
 

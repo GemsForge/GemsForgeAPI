@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import type { GemHue } from "../../types";
-import { api } from "../../api";
+import type { GemHue } from "@gemsforge/engine/types";
+import { api } from "@gemsforge/engine/api";
 import { createGemHueTableAdapter } from "../database/recordTableAdapters";
 import { WireframeCollectionView } from "../workspace/WireframeCollectionView";
-import { useCollectionArea } from "../workspace/lifeAreaGroups";
+import { useCollectionArea } from "@gemsforge/engine/features/workspace/lifeAreaGroups";
 import { WireframeSchemaInspector } from "../workspace/WireframeSchemaInspector";
 import { WireframeImagePreview } from "../workspace/WireframeImagePreview";
-import { useCreateGemHueMutation, useGemHuePatchMutation } from "../../data/recordQueries";
+import { useCreateGemHueMutation, useGemHuePatchMutation } from "@gemsforge/engine/data/recordQueries";
 import { GemHueCreateForm } from "./GemHuesView";
-import type { RecordPropertyDefinition } from "../../table-kit";
+import type { RecordPropertyDefinition } from "@gemsforge/engine/table-kit";
 import { gemHueFieldDefinitions } from "./gemHueFields";
 
 export function GemHuesWireframeView({ records }: { records: readonly GemHue[] }) {

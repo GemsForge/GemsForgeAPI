@@ -14,16 +14,17 @@ import {
   type ReactNode,
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
-import { parseBoolean, useStoredState } from "../../hooks/useStoredState";
-import { findRegistryTable, useTablesQuery } from "../../data/tableRegistryQueries";
-import { useCreateWorkspacePageMutation, useViewsQuery } from "../../data/workspaceQueries";
-import { LocalSessionProblem } from "../../components/LocalSession";
+import { useMediaQuery } from "@gemsforge/engine/hooks/useMediaQuery";
+import { parseBoolean, useStoredState } from "@gemsforge/engine/hooks/useStoredState";
+import { findRegistryTable, useTablesQuery } from "@gemsforge/engine/data/tableRegistryQueries";
+import { useCreateWorkspacePageMutation, useViewsQuery } from "@gemsforge/engine/data/workspaceQueries";
+import { LocalSessionProblem } from "@gemsforge/engine/components/LocalSession";
 import { CommandPalette } from "./CommandPalette";
 import { useFavouriteTarget } from "./useFavouriteTarget";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 import { WorkspaceToolbar } from "./WorkspaceToolbar";
-import { pagePath, targetFromPath, viewPath, workspaceScreens } from "./workspaceTargets";
+import { workspaceScreens } from "./consoleScreens";
+import { pagePath, targetFromPath, viewPath } from "@gemsforge/engine/features/workspace/workspaceTargets";
 
 const ViewSettingsDialog = lazy(() =>
   import("./ViewSettingsDialog").then((module) => ({ default: module.ViewSettingsDialog })),

@@ -1,8 +1,8 @@
-import type { TableActionsProps } from "../../table-kit";
+import type { TableActionsProps } from "@gemsforge/engine/table-kit";
 import type { ReactNode } from "react";
 import { createRecordImportActions } from "../../components/createRecordImportActions";
 import { EmploymentCreateForm } from "../create/RecordCreateForms";
-import { useCreateEmploymentMutation } from "../../data/recordQueries";
+import { useCreateEmploymentMutation } from "@gemsforge/engine/data/recordQueries";
 import type { RecordImportConfig } from "../../components/RecordImport";
 
 const employmentImportConfig: RecordImportConfig = {
@@ -31,7 +31,7 @@ export const toOptions = (values: string[]) => values.map((value) => ({ value, l
 
 interface EmploymentRecordActionsOptions {
   /** Addresses available to the employment form. */
-  addresses: import("../../types").Address[];
+  addresses: import("@gemsforge/engine/types").Address[];
   /** Selects a newly created employment record in the feature view. */
   onCreated: (id: string) => void;
 }

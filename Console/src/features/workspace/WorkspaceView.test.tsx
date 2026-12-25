@@ -16,7 +16,7 @@ const workflow = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
 }));
 
-vi.mock("../../data/workflowQueries", () => ({
+vi.mock("@gemsforge/engine/data/workflowQueries", () => ({
   usePagesQuery: () => workflow.query,
   usePageMutation: () => ({ mutateAsync: workflow.mutateAsync, isPending: false, error: null }),
 }));
