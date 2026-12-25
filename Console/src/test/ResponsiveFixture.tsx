@@ -12,12 +12,12 @@ import { GemDataTable } from "../components/ui/GemDataTable--LEGACY";
 import { GemRecordList } from "../components/ui/GemRecordList--LEGACY";
 import { GemRecordCard } from "../components/ui/GemRecordCard--LEGACY";
 import { FilePresentation } from "../components/FilePresentation";
-import { AuthProvider } from "../auth/AuthProvider";
+import { AuthProvider } from "@gemsforge/engine/auth/AuthProvider";
 // Same stylesheet order as src/main.tsx so the fixture cascades like the app.
-import "../styles.css";
-import "../design-system/global-density.css";
-import "../design-system/wireframe-mvp.css";
-import "../features/workspace/workspace-shell.css";
+import "@gemsforge/engine/styles.css";
+import "@gemsforge/engine/design-system/global-density.css";
+import "@gemsforge/engine/design-system/wireframe-mvp.css";
+import "@gemsforge/engine/features/workspace/workspace-shell.css";
 
 window.fetch = async (input, init) => {
   const url = String(input);

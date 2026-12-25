@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { APIError, type GemCompanion } from "../../api";
-import { presentError } from "../../components/errorPresentation";
-import { QueryFeedback } from "../../components/QueryFeedback";
+import { APIError, type GemCompanion } from "@gemsforge/engine/api";
+import { presentError } from "@gemsforge/engine/components/errorPresentation";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
 import {
   useDeleteCompanionMutation,
   useGemCompanionsQuery,
   useSaveCompanionMutation,
-} from "../../data/gemProfileQueries";
+} from "@gemsforge/engine/data/gemProfileQueries";
 
 const saveMessage = (error: Error) =>
   error instanceof APIError && error.status === 409

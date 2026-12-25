@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the menu bar item shows (#677). The Console works it out from the chosen dashboard's cards, so the
-/// numbers are the dashboard's own; see `Console/src/features/menu-bar/menuBarSummary.ts`.
+/// numbers are the dashboard's own; see `Console/packages/engine/src/features/menu-bar/menuBarSummary.ts`.
 struct MenuBarSummary: Codable, Equatable {
     enum State: String, Codable {
         case ready, choose, none, closed, failed

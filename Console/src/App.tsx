@@ -1,6 +1,6 @@
 import { BrowserRouter } from "react-router-dom";
 import { AppRoutes } from "./routes/AppRoutes";
-import { AuthProvider } from "./auth/AuthProvider";
+import { AuthProvider } from "@gemsforge/engine/auth/AuthProvider";
 
 export function App() {
   return (

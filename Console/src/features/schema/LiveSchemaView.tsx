@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
-import { useCreateSchemaPageMutation, useLiveSchemaQuery, useSchemaPageTablesQuery } from "../../data/workflowQueries";
-import { QueryFeedback } from "../../components/QueryFeedback";
-import type { LiveSchemaTable } from "../../types";
+import {
+  useCreateSchemaPageMutation,
+  useLiveSchemaQuery,
+  useSchemaPageTablesQuery,
+} from "@gemsforge/engine/data/workflowQueries";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
+import type { LiveSchemaTable } from "@gemsforge/engine/types";
 
 interface LiveSchemaViewProps {
   onError: (error: unknown) => void;

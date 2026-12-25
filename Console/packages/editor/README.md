@@ -51,7 +51,7 @@ const adapter = createMemoryAdapter([
 | `size(block)`           | `S`, `M` or `L`: how wide it is on a grid page.                                             |
 | `text(block)`           | The words that stand for it where it can't be drawn.                                        |
 
-**Example:** the Console's dashboard cards are in `src/features/dashboard-cards/cardBlocks.tsx`.
+**Example:** the Console's dashboard cards are in `packages/engine/src/features/dashboard-cards/cardBlocks.tsx`.
 
 ## Columns and grid pages
 

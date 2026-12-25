@@ -1,6 +1,6 @@
 import { createElement, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@gemsforge/engine/hooks/useMediaQuery";
 import { gemLifeAssetUrl } from "./assets";
 import { actionPath, type LoadedScene, type SceneCamera, type SceneObject } from "./scene";
 import { sceneIcon } from "./sceneIcons";

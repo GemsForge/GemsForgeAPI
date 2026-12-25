@@ -13,17 +13,23 @@ import {
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { GemLogo } from "@gemsforge/ui-tamagui";
-import type { WorkspacePage } from "../../api";
-import { LocalSessionStatus } from "../../components/LocalSession";
-import { findRegistryTable } from "../../data/tableRegistryQueries";
-import { useSidebarPinsQuery } from "../../data/workspaceQueries";
-import { parseStringList, useStoredState } from "../../hooks/useStoredState";
-import { groupByArea, lifeAreaHue, useLifeAreaCatalog, type AreaSection } from "./lifeAreaGroups";
-import { getPropertyIconByName } from "./propertyIcons";
+import type { WorkspacePage } from "@gemsforge/engine/api";
+import { LocalSessionStatus } from "@gemsforge/engine/components/LocalSession";
+import { findRegistryTable } from "@gemsforge/engine/data/tableRegistryQueries";
+import { useSidebarPinsQuery } from "@gemsforge/engine/data/workspaceQueries";
+import { parseStringList, useStoredState } from "@gemsforge/engine/hooks/useStoredState";
+import {
+  groupByArea,
+  lifeAreaHue,
+  useLifeAreaCatalog,
+  type AreaSection,
+} from "@gemsforge/engine/features/workspace/lifeAreaGroups";
+import { getPropertyIconByName } from "@gemsforge/engine/features/workspace/propertyIcons";
 import { useBuiltInRecordCounts, useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import { SidebarRow, type RowIcon } from "./SidebarRow";
-import { viewLayoutIcon } from "./viewLayoutIcons";
+import { viewLayoutIcon } from "@gemsforge/engine/features/workspace/viewLayoutIcons";
 import { WireframePageLinks } from "./WireframePageLinks";
+import { workspaceScreens } from "./consoleScreens";
 import {
   collectionPath,
   collectionTitle,
@@ -33,10 +39,9 @@ import {
   savedViewsForTable,
   targetFromPath,
   viewPath,
-  workspaceScreens,
   type CollectionEntry,
   type ResolvedTarget,
-} from "./workspaceTargets";
+} from "@gemsforge/engine/features/workspace/workspaceTargets";
 
 const targetIcons: Record<ResolvedTarget["kind"], RowIcon> = {
   table: Table2,

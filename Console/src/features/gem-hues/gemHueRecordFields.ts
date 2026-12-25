@@ -1,6 +1,6 @@
-import type { EditableRecordField } from "../../components/EditableRecordFields";
+import type { EditableRecordField } from "@gemsforge/engine/components/EditableRecordFields";
 import { withCurrentRecordOption } from "../../components/recordFieldOptions";
-import type { GemHue } from "../../types";
+import type { GemHue } from "@gemsforge/engine/types";
 import { gemHueFieldDefinitions } from "./gemHueFields";
 
 export function gemHueEditableFields(

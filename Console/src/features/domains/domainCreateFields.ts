@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CreateFieldWidth } from "../../components/forms/CreateForm";
+import type { CreateFieldWidth } from "@gemsforge/engine/components/forms/CreateForm";
 
 /** Raw Domain values owned by React Hook Form before API normalization. */
 export type DomainCreateFormValues = { id: string; title: string; description: string };

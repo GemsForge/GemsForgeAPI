@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, APIError, type GemCompanion, type GemLook, type GemProfile } from "../../api";
+import { api, APIError, type GemCompanion, type GemLook, type GemProfile } from "@gemsforge/engine/api";
 import { CreateMyGemPage } from "./CreateMyGemPage";
 import { profileSections, profileVersion, splitOtherAnswers } from "./profileQuestions";
 

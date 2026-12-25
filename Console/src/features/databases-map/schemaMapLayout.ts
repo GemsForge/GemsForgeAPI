@@ -1,4 +1,4 @@
-import type { SchemaMapLink, SchemaMapTable } from "../../types";
+import type { SchemaMapLink, SchemaMapTable } from "@gemsforge/engine/types";
 
 /** The size of a box on the Databases map, in pixels. The CSS reads the same numbers from here. */
 export const BOX = { width: 176, height: 60 } as const;

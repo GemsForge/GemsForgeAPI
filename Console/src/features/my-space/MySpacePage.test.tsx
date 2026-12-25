@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "../../api";
+import { api } from "@gemsforge/engine/api";
 import type { Scene } from "../gem-life/scene";
 import { MySpacePage } from "./MySpacePage";
 

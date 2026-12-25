@@ -4,10 +4,10 @@ import { MemoryRouter, useNavigate } from "react-router-dom";
 import { TamaguiProvider } from "tamagui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppRoutes, ScreenBoundary } from "./AppRoutes";
-import { api } from "../api";
+import { api } from "@gemsforge/engine/api";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { AuthProvider } from "../auth/AuthProvider";
-import { clearSession, saveSession } from "../auth/session";
+import { AuthProvider } from "@gemsforge/engine/auth/AuthProvider";
+import { clearSession, saveSession } from "@gemsforge/engine/auth/session";
 
 afterEach(() => {
   cleanup();

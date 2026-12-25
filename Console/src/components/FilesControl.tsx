@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { GemButton } from "@gemsforge/ui-tamagui";
-import { hasNativeFilePicker, IMAGE_FILE_ACCEPT, pickNativeFile } from "../bridge/filePicker";
+import { hasNativeFilePicker, IMAGE_FILE_ACCEPT, pickNativeFile } from "@gemsforge/engine/bridge/filePicker";
 import { useAttachmentWorkflow } from "../hooks/useAttachmentWorkflow";
 import { FilePresentation } from "./FilePresentation";
 

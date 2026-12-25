@@ -1,4 +1,4 @@
-import type { Address } from "../../types";
+import type { Address } from "@gemsforge/engine/types";
 
 /** Format every available address part for read-only relation displays. */
 export function formatAddress(

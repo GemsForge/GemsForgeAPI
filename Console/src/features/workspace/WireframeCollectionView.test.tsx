@@ -12,7 +12,7 @@ import {
 } from "./WireframeCollectionView";
 import { WireframeSchemaInspector } from "./WireframeSchemaInspector";
 
-vi.mock("../../data/workflowQueries", () => ({
+vi.mock("@gemsforge/engine/data/workflowQueries", () => ({
   useLiveSchemaQuery: () => ({ data: { tables: mocks.schemaTables } }),
   useTableColumnDefinitionsQuery: () => ({ data: mocks.definitions, isSuccess: true }),
   useSaveTableColumnDefinitionMutation: () => ({ mutateAsync: mocks.saveDefinition, mutate: mocks.saveDefinition }),
@@ -20,7 +20,7 @@ vi.mock("../../data/workflowQueries", () => ({
   useSchemaPageQuery: () => ({ data: undefined, isError: false, error: null, isPending: true, isFetching: false }),
   useUploadImageMutation: () => ({ mutateAsync: vi.fn() }),
 }));
-vi.mock("../../data/trashQueries", () => ({
+vi.mock("@gemsforge/engine/data/trashQueries", () => ({
   useTrashEntriesQuery: () => ({ data: [] }),
   useArchiveRecordMutation: () => ({ mutateAsync: vi.fn() }),
 }));
@@ -28,8 +28,8 @@ const mocks = vi.hoisted(() => ({
   saveWorkspaceState: vi.fn(),
   updateTable: vi.fn(),
   saveDefinition: vi.fn(),
-  definitions: [] as import("../../types").TableColumnDefinition[],
-  schemaTables: [] as import("../../types").LiveSchemaTable[],
+  definitions: [] as import("@gemsforge/engine/types").TableColumnDefinition[],
+  schemaTables: [] as import("@gemsforge/engine/types").LiveSchemaTable[],
   savedViews: { List: null, Gallery: null, Table: null } as Record<string, unknown>,
   registryTables: [] as Array<{
     tableID: string;
@@ -42,15 +42,15 @@ const mocks = vi.hoisted(() => ({
   }>,
 }));
 
-vi.mock("../../data/tableRegistryQueries", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../data/tableRegistryQueries")>();
+vi.mock("@gemsforge/engine/data/tableRegistryQueries", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@gemsforge/engine/data/tableRegistryQueries")>();
   return {
     ...actual,
     useRegistryTable: (tableName: string) => actual.findRegistryTable(mocks.registryTables, tableName),
     useUpdateTableMutation: () => ({ mutate: mocks.updateTable }),
   };
 });
-vi.mock("../../data/presentationQueries", () => ({
+vi.mock("@gemsforge/engine/data/presentationQueries", () => ({
   useTableViewsQuery: () => ({ isSuccess: true, data: mocks.savedViews }),
   useSaveTableViewWorkspaceStateMutation: () => ({
     mutateAsync: mocks.saveWorkspaceState.mockResolvedValue(undefined),

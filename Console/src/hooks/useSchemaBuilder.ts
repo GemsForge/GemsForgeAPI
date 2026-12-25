@@ -6,8 +6,13 @@ import {
   useCreateSchemaPageMutation,
   usePreviewCSVMutation,
   useImportCSVMutation,
-} from "../data/workflowQueries";
-import type { HomeInventoryCSVPreview, TableBuilderColumn, TableBuilderRequest, UserTablePreview } from "../types";
+} from "@gemsforge/engine/data/workflowQueries";
+import type {
+  HomeInventoryCSVPreview,
+  TableBuilderColumn,
+  TableBuilderRequest,
+  UserTablePreview,
+} from "@gemsforge/engine/types";
 
 const types = ["TEXT", "INTEGER", "REAL", "NUMERIC", "BLOB", "ANY"] as const;
 const newColumn = (): TableBuilderColumn => ({

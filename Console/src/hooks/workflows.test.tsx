@@ -2,11 +2,11 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "../api";
+import { api } from "@gemsforge/engine/api";
 import { builderReducer, initialBuilderState, useSchemaBuilder } from "./useSchemaBuilder";
 import { useAttachmentWorkflow } from "./useAttachmentWorkflow";
 import { useLocalDatabaseForm } from "./useLocalDatabaseForm";
-import type { UserTablePreview, HomeInventoryCSVPreview } from "../types";
+import type { UserTablePreview, HomeInventoryCSVPreview } from "@gemsforge/engine/types";
 
 afterEach(() => {
   cleanup();

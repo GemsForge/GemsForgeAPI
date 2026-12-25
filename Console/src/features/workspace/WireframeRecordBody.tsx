@@ -2,11 +2,11 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BlockEditor } from "@gemsforge/editor";
 import "@gemsforge/editor/editor.css";
-import { useRegistryTable } from "../../data/tableRegistryQueries";
-import { useRenameWorkspacePageMutation, useWorkspacePagesQuery } from "../../data/workspaceQueries";
-import { recordEditorAdapter } from "./gemLifeEditor";
-import { usePageMentions } from "./usePageMentions";
-import { workspaceBlocks } from "./workspaceBlocks";
+import { useRegistryTable } from "@gemsforge/engine/data/tableRegistryQueries";
+import { useRenameWorkspacePageMutation, useWorkspacePagesQuery } from "@gemsforge/engine/data/workspaceQueries";
+import { recordEditorAdapter } from "@gemsforge/engine/features/workspace/gemLifeEditor";
+import { usePageMentions } from "@gemsforge/engine/features/workspace/usePageMentions";
+import { workspaceBlocks } from "@gemsforge/engine/features/workspace/workspaceBlocks";
 
 /** A record's text as a page of blocks (#702). */
 export function WireframeRecordBody({

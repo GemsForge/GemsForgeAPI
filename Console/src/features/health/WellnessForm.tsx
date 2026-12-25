@@ -1,8 +1,17 @@
 import { useId, useState, type FormEvent } from "react";
-import { presentError } from "../../components/errorPresentation";
-import { useCreateSchemaPageRecordMutation, usePatchSchemaPageRecordMutation } from "../../data/workflowQueries";
-import { formatRecordNumber } from "../../table-kit/numberFormatters";
-import { currentTarget, sameUnit, suggestedMeasures, wellnessTable, type WellnessEntry } from "./wellnessLog";
+import { presentError } from "@gemsforge/engine/components/errorPresentation";
+import {
+  useCreateSchemaPageRecordMutation,
+  usePatchSchemaPageRecordMutation,
+} from "@gemsforge/engine/data/workflowQueries";
+import { formatRecordNumber } from "@gemsforge/engine/table-kit/numberFormatters";
+import {
+  currentTarget,
+  sameUnit,
+  suggestedMeasures,
+  wellnessTable,
+  type WellnessEntry,
+} from "@gemsforge/engine/features/health/wellnessLog";
 
 export interface WellnessFormProps {
   kind: "entry" | "target";

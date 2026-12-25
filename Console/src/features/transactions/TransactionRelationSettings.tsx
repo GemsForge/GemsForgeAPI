@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GemButton, GemTextField, GSelectField } from "@gemsforge/ui-tamagui";
-import type { TablePropertyDefinition, TablePropertyDefinitionInput } from "../../types";
+import type { TablePropertyDefinition, TablePropertyDefinitionInput } from "@gemsforge/engine/types";
 import {
   useSaveTablePropertyDefinitionsMutation,
   useSchemaPageTablesQuery,
   useTablePropertyDefinitionsQuery,
-} from "../../data/workflowQueries";
+} from "@gemsforge/engine/data/workflowQueries";
 
 const TABLE_NAME = "Transactions";
 const RELATIONS = [

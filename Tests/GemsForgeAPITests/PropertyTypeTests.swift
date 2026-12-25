@@ -19,7 +19,7 @@ final class PropertyTypeTests: XCTestCase {
     func testInferenceMatchesTheCasesTheConsoleChecks() throws {
         let fixture = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Console/src/features/workspace/property-type-inference.json")
+            .appendingPathComponent("Console/packages/engine/src/features/workspace/property-type-inference.json")
         for vector in try JSONDecoder().decode([Vector].self, from: Data(contentsOf: fixture)) {
             XCTAssertEqual(
                 ColumnTypeInference.inferred(name: vector.name, dataType: vector.dataType),

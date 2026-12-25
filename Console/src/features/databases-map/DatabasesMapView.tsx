@@ -2,18 +2,22 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import { GSelectField, GemButton } from "@gemsforge/ui-tamagui";
-import { QueryFeedback } from "../../components/QueryFeedback";
-import { useSchemaMapQuery } from "../../data/schemaMapQueries";
-import { useTablesQuery } from "../../data/tableRegistryQueries";
-import { useSpacesQuery, useViewsQuery } from "../../data/workspaceQueries";
-import { useStoredState } from "../../hooks/useStoredState";
-import type { SchemaMap, SchemaMapTable } from "../../types";
-import { lifeAreaHue } from "../workspace/lifeAreaGroups";
-import { consoleTypes } from "../workspace/propertyDefinitions";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
+import { useSchemaMapQuery } from "@gemsforge/engine/data/schemaMapQueries";
+import { useTablesQuery } from "@gemsforge/engine/data/tableRegistryQueries";
+import { useSpacesQuery, useViewsQuery } from "@gemsforge/engine/data/workspaceQueries";
+import { useStoredState } from "@gemsforge/engine/hooks/useStoredState";
+import type { SchemaMap, SchemaMapTable } from "@gemsforge/engine/types";
+import { lifeAreaHue } from "@gemsforge/engine/features/workspace/lifeAreaGroups";
+import { consoleTypes } from "@gemsforge/engine/features/workspace/propertyDefinitions";
 import { CreateRelationDialog } from "../workspace/RelationDialogs";
 import { countOf } from "../workspace/relationText";
 import { WireframeSystemPage } from "../workspace/WireframeSystemPages";
-import { builtInCollection, collectionPath, orderedSpaces } from "../workspace/workspaceTargets";
+import {
+  builtInCollection,
+  collectionPath,
+  orderedSpaces,
+} from "@gemsforge/engine/features/workspace/workspaceTargets";
 import { AddFieldDialog, AddTableDialog } from "./SchemaDialogs";
 import { MOVE_STEP, SchemaMapCanvas } from "./SchemaMapCanvas";
 import { defaultPositions, onCanvas, parsePositions, type Point, type Positions } from "./schemaMapLayout";

@@ -2,9 +2,9 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Settings2, X } from "lucide-react";
 import { GemButton } from "@gemsforge/ui-tamagui";
-import type { WorkspaceTable } from "../../api";
-import { useRecordRelationsQuery, useRemoveRecordLinkMutation } from "../../data/relationQueries";
-import type { TableRelation } from "../../types";
+import type { WorkspaceTable } from "@gemsforge/engine/api";
+import { useRecordRelationsQuery, useRemoveRecordLinkMutation } from "@gemsforge/engine/data/relationQueries";
+import type { TableRelation } from "@gemsforge/engine/types";
 import { CreateRelationDialog, RecordLinkPicker, RelationSettingsDialog } from "./RelationDialogs";
 import { linkedRecordName, relationErrorMessage } from "./relationText";
 

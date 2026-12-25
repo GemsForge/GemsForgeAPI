@@ -1,8 +1,8 @@
-import type { TableActionsProps } from "../../table-kit";
+import type { TableActionsProps } from "@gemsforge/engine/table-kit";
 import type { ReactNode } from "react";
 import { createRecordImportActions } from "../../components/createRecordImportActions";
 import { ServiceAccountCreateForm } from "../create/RecordCreateForms";
-import { useCreateServiceAccountMutation } from "../../data/recordQueries";
+import { useCreateServiceAccountMutation } from "@gemsforge/engine/data/recordQueries";
 import { serviceAccountImportColumns, toServiceAccountCreatePayload } from "./serviceAccountImportAdapter";
 import type { RecordImportConfig } from "../../components/RecordImport";
 

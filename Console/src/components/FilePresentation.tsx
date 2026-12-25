@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, APIError } from "../api";
-import { useFileMetadataQuery } from "../data/fileQueries";
-import type { FileMetadata } from "../types";
+import { api, APIError } from "@gemsforge/engine/api";
+import { useFileMetadataQuery } from "@gemsforge/engine/data/fileQueries";
+import type { FileMetadata } from "@gemsforge/engine/types";
 import { GemButton, GemEmptyState, GemLoadingState } from "@gemsforge/ui-tamagui";
 
 export interface FilePresentationProps {

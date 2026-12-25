@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { GSearchField, GSelectField, GemButton, GemTextField } from "@gemsforge/ui-tamagui";
-import type { WorkspaceTable } from "../../api";
+import type { WorkspaceTable } from "@gemsforge/engine/api";
 import {
   RELATION_OPTION_LIMIT,
   useAddRecordLinksMutation,
@@ -13,11 +13,11 @@ import {
   useRemoveRecordLinkMutation,
   useRemoveRelationMutation,
   useTableRelationsQuery,
-} from "../../data/relationQueries";
-import { useTablesQuery } from "../../data/tableRegistryQueries";
-import type { RelationCreate, RelationOption, RelationPreview, TableRelation } from "../../types";
+} from "@gemsforge/engine/data/relationQueries";
+import { useTablesQuery } from "@gemsforge/engine/data/tableRegistryQueries";
+import type { RelationCreate, RelationOption, RelationPreview, TableRelation } from "@gemsforge/engine/types";
 import { countOf, linkedRecordName, relationErrorMessage } from "./relationText";
-import { DialogCheckbox, WorkspaceDialog } from "./WorkspaceDialog";
+import { DialogCheckbox, WorkspaceDialog } from "@gemsforge/engine/features/workspace/WorkspaceDialog";
 
 export function DialogError({ error }: { error: unknown }) {
   return error ? (

@@ -4,8 +4,8 @@ import { TamaguiProvider } from "tamagui";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import type { TableColumnDefinition } from "../../types";
-import { PropertyDefinitionContext } from "./propertyDefinitions";
+import type { TableColumnDefinition } from "@gemsforge/engine/types";
+import { PropertyDefinitionContext } from "@gemsforge/engine/features/workspace/propertyDefinitions";
 import { WireframeSchemaInspector } from "./WireframeSchemaInspector";
 
 /** Shows one text column, "Value", whose type comes only from its stored definition (#564). */

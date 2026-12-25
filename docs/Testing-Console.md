@@ -38,7 +38,7 @@ Sign-in requires API `LOCAL_AUTH_USERNAME`, `LOCAL_AUTH_PASSWORD`, and
 
 ## Table Kit development
 
-The reusable Table Kit lives under `Console/src/table-kit/`. Install its
+The reusable Table Kit lives under `Console/packages/engine/src/table-kit/`. Install its
 frontend dependencies from `Console/` before working on the React console:
 
 ```bash
@@ -151,7 +151,7 @@ and associates the returned file metadata with the record. See the
 The React project keeps the API client and UI features separate:
 
 ```text
-Console/src/api.ts                    → typed HTTP requests
+Console/packages/engine/src/          → typed HTTP requests, queries, blocks, table kit
 Console/src/features/domains/         → domain navigation
 Console/src/features/forgekeeper/     → page reads and PATCH testing
 Console/src/features/gem-hues/        → hue records and image previews
@@ -311,6 +311,7 @@ issue before the upload control is connected.
 
 ```text
 Console/src/                             → React testing interface
+Console/packages/engine/                 → page, block, table and data code every app shares
 Public/                                  → sign-in guidance page, no API calls
 Routes                                   → HTTP behavior
 Services                                 → database queries and updates

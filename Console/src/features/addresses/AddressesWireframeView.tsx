@@ -1,12 +1,12 @@
-import type { Address } from "../../types";
-import { useAddressPatchMutation, useAddressQuery } from "../../data/recordQueries";
-import { QueryFeedback } from "../../components/QueryFeedback";
+import type { Address } from "@gemsforge/engine/types";
+import { useAddressPatchMutation, useAddressQuery } from "@gemsforge/engine/data/recordQueries";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
 import { addressTableAdapter } from "../database/recordTableAdapters";
 import { WireframeCollectionView } from "../workspace/WireframeCollectionView";
-import { useCollectionArea } from "../workspace/lifeAreaGroups";
+import { useCollectionArea } from "@gemsforge/engine/features/workspace/lifeAreaGroups";
 import { WireframeSchemaInspector } from "../workspace/WireframeSchemaInspector";
 import { useAddressRecordActions } from "./useAddressRecordActions";
-import type { RecordPropertyDefinition, RecordSelectOption } from "../../table-kit";
+import type { RecordPropertyDefinition, RecordSelectOption } from "@gemsforge/engine/table-kit";
 
 export function AddressesWireframeView({ records }: { records: readonly Address[] }) {
   const collectionArea = useCollectionArea("Addresses");

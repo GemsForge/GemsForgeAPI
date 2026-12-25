@@ -90,7 +90,7 @@ The schema-driven table workspace is the default for table-backed screens.
 `src/features/workspace/AppShell.tsx` owns the shared shell. The
 `WorkspaceSidebar.tsx` lists favourites, spaces, tables and recent items, the collection
 renders records from schema and data, and the inspector renders semantic field
-definitions. `src/table-kit`
+definitions. `packages/engine/src/table-kit`
 owns table configuration, record contracts, property renderers, selection,
 imports, and query/cache adapters. Feature code supplies schema metadata,
 record mapping, query wiring, and mutation contracts; it must not duplicate the

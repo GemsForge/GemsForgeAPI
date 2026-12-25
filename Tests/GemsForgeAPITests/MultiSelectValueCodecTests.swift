@@ -15,7 +15,7 @@ final class MultiSelectValueCodecTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("Console/src/table-kit/multiSelectCodecVectors.json")
+            .appendingPathComponent("Console/packages/engine/src/table-kit/multiSelectCodecVectors.json")
         let vectors = try JSONDecoder().decode([Vector].self, from: Data(contentsOf: fixture))
         for vector in vectors {
             XCTAssertEqual(MultiSelectValueCodec.decode(vector.input), vector.decoded)

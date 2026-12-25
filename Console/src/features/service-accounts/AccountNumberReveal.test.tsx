@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { api } from "../../api";
+import { api } from "@gemsforge/engine/api";
 import { AccountNumberReveal } from "./AccountNumberReveal";
 
 const reveal = vi.fn();

@@ -3,7 +3,7 @@ import { Menu as DropdownMenu } from "tamagui";
 import { ChevronDown, Ellipsis, PanelLeft, Plus, Search, Share2 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { FavouriteTarget } from "./useFavouriteTarget";
-import { targetFromPath } from "./workspaceTargets";
+import { targetFromPath } from "@gemsforge/engine/features/workspace/workspaceTargets";
 
 const isApple = /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? "");
 /** The command key as this computer labels it, for shortcut hints. */

@@ -1,7 +1,7 @@
-import { presentError } from "../../components/errorPresentation";
-import { useOpenWellnessTableMutation } from "../../data/wellnessQueries";
-import { usePreviewTableMutation } from "../../data/workflowQueries";
-import { wellnessDefinition, wellnessTable } from "./wellnessLog";
+import { presentError } from "@gemsforge/engine/components/errorPresentation";
+import { useOpenWellnessTableMutation } from "@gemsforge/engine/data/wellnessQueries";
+import { usePreviewTableMutation } from "@gemsforge/engine/data/workflowQueries";
+import { wellnessDefinition, wellnessTable } from "@gemsforge/engine/features/health/wellnessLog";
 
 const uses: Record<string, string> = {
   Title: "what you measured, such as Water",

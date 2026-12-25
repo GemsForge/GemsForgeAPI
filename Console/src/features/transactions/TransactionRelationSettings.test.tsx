@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { TamaguiProvider } from "tamagui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { api } from "../../api";
+import { api } from "@gemsforge/engine/api";
 import { TransactionRelationSettings } from "./TransactionRelationSettings";
 
 afterEach(() => vi.restoreAllMocks());

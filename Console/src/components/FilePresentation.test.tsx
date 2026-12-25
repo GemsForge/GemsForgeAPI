@@ -3,9 +3,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { TamaguiProvider } from "tamagui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, APIError } from "../api";
+import { api, APIError } from "@gemsforge/engine/api";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import type { FileMetadata } from "../types";
+import type { FileMetadata } from "@gemsforge/engine/types";
 import { AttachmentControl } from "./AttachmentControl";
 import { FilePresentation } from "./FilePresentation";
 

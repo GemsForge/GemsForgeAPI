@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { validateCoverImageURL, WireframeCover } from "./WireframeCover";
-import { api } from "../../api";
+import { api } from "@gemsforge/engine/api";
 
 function renderCover(props: React.ComponentProps<typeof WireframeCover> = {}) {
   return render(

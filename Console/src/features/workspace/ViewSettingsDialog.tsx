@@ -2,15 +2,20 @@ import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type Reac
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import type { TamaguiElement } from "tamagui";
 import { GSelectField, GemButton, GemTextField } from "@gemsforge/ui-tamagui";
-import type { WorkspaceTable, WorkspaceViewDetail, WorkspaceViewSummary, WorkspaceViewType } from "../../api";
-import { findRegistryTable, useTablesQuery } from "../../data/tableRegistryQueries";
+import type {
+  WorkspaceTable,
+  WorkspaceViewDetail,
+  WorkspaceViewSummary,
+  WorkspaceViewType,
+} from "@gemsforge/engine/api";
+import { findRegistryTable, useTablesQuery } from "@gemsforge/engine/data/tableRegistryQueries";
 import {
   tableFieldsOptions,
   useDeleteViewMutation,
   useSaveViewMutation,
   useViewDetailQuery,
-} from "../../data/viewQueries";
-import { DialogCheckbox, WorkspaceDialog } from "./WorkspaceDialog";
+} from "@gemsforge/engine/data/viewQueries";
+import { DialogCheckbox, WorkspaceDialog } from "@gemsforge/engine/features/workspace/WorkspaceDialog";
 import {
   addTable,
   fieldAbilities,

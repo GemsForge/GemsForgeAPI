@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GemButton } from "@gemsforge/ui-tamagui";
 import { useNavigate } from "react-router-dom";
-import { APIError } from "../../api";
-import { useDropTableMutation, usePreviewTableDropMutation } from "../../data/workflowQueries";
-import type { TableDropPreview } from "../../types";
+import { APIError } from "@gemsforge/engine/api";
+import { useDropTableMutation, usePreviewTableDropMutation } from "@gemsforge/engine/data/workflowQueries";
+import type { TableDropPreview } from "@gemsforge/engine/types";
 import { countOf } from "../workspace/relationText";
-import { keepDialogTabFocus } from "../workspace/WireframePropertyEditor";
+import { keepDialogTabFocus } from "@gemsforge/engine/features/workspace/WireframePropertyEditor";
 
 export function TableDropDialog({
   tableName,

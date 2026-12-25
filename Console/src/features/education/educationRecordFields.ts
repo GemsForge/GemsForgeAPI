@@ -1,5 +1,5 @@
-import { formatRecordTimestamp, type EditableRecordField } from "../../components/EditableRecordFields";
-import type { Address, Education } from "../../types";
+import { formatRecordTimestamp, type EditableRecordField } from "@gemsforge/engine/components/EditableRecordFields";
+import type { Address, Education } from "@gemsforge/engine/types";
 import { educationFieldsWithAddresses } from "./educationCreateFields";
 import { withCurrentRecordOption } from "../../components/recordFieldOptions";
 import { formatAddress } from "../addresses/formatAddress";

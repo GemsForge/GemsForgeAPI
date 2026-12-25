@@ -164,7 +164,7 @@ waiting, green for fine. The card's own status word stands beside it, and VoiceO
 card has no status stays grey.
 
 **Same numbers:** the Console works the summary out with the dashboard cards' own code
-(`Console/src/features/menu-bar/`) and hands plain text to the host. The host only draws it, and
+(`Console/packages/engine/src/features/menu-bar/`) and hands plain text to the host. The host only draws it, and
 never holds the sign-in token. It needs no AI and no network beyond this Mac.
 
 **When it refreshes:** when the menu opens, after a record is saved, and every 5 minutes. Changing a
@@ -202,7 +202,7 @@ the window to keep it.
 3. Add a size, then Control-click the widget and choose **Edit "Gem Life"** to pick its card.
 
 **Same numbers:** the Console works every card out with the dashboard's own code
-(`Console/src/features/menu-bar/widgetCards.ts`), up to 60 cards. A widget only draws what it was given.
+(`Console/packages/engine/src/features/menu-bar/widgetCards.ts`), up to 60 cards. A widget only draws what it was given.
 
 **Logo:** the GemsForge logo stands beside the question, and is the app's icon.
 
@@ -232,7 +232,7 @@ and "Near the limit", then "Updated 9:05 AM".
 ## Bridge boundary
 
 `GemLifeBridge.swift` registers one `gemLife` WebKit message handler and
-decodes the shared envelope. React uses `Console/src/bridge/index.ts` to send
+decodes the shared envelope. React uses `Console/packages/engine/src/bridge/index.ts` to send
 messages to the host and subscribe to native events. Declared envelope types
 include navigation, file/image requests, local-file results, sharing, session
 events, the menu bar summary, the desktop widgets' cards, and native errors.

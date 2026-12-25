@@ -1,8 +1,15 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { api, APIError, type GemLook, type GemProfile, type ProfileAnswer, type ProfileSection } from "../../api";
-import { presentError } from "../../components/errorPresentation";
-import { gemProfileQueryKeys, useGemLookQuery, useGemProfileQuery } from "../../data/gemProfileQueries";
+import {
+  api,
+  APIError,
+  type GemLook,
+  type GemProfile,
+  type ProfileAnswer,
+  type ProfileSection,
+} from "@gemsforge/engine/api";
+import { presentError } from "@gemsforge/engine/components/errorPresentation";
+import { gemProfileQueryKeys, useGemLookQuery, useGemProfileQuery } from "@gemsforge/engine/data/gemProfileQueries";
 import { profileVersion } from "./profileQuestions";
 
 /** Unsaved answers by field, such as `you.pronouns`. Null clears the answer. */

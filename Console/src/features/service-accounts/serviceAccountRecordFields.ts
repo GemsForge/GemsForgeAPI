@@ -4,8 +4,8 @@ import {
   formatRecordPercentage,
   formatRecordTimestamp,
   type EditableRecordField,
-} from "../../components/EditableRecordFields";
-import type { ServiceAccount } from "../../types";
+} from "@gemsforge/engine/components/EditableRecordFields";
+import type { ServiceAccount } from "@gemsforge/engine/types";
 import { serviceAccountFieldsWithDue } from "./serviceAccountCreateFields";
 import { withCurrentRecordOption } from "../../components/recordFieldOptions";
 

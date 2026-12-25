@@ -3,9 +3,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TamaguiProvider } from "tamagui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { api, APIError } from "../../api";
+import { api, APIError } from "@gemsforge/engine/api";
 
-import type { DatabaseBackup } from "../../types";
+import type { DatabaseBackup } from "@gemsforge/engine/types";
 import { DatabaseBackupPanel } from "./DatabaseBackupPanel";
 
 const backup: DatabaseBackup = {

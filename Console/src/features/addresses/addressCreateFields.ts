@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { CreateFieldWidth } from "../../components/forms/CreateForm";
+import type { CreateFieldWidth } from "@gemsforge/engine/components/forms/CreateForm";
 import type { GemPrimitiveType } from "@gemsforge/ui-tamagui";
-import type { RecordSelectOption } from "../../table-kit/recordContracts";
+import type { RecordSelectOption } from "@gemsforge/engine/table-kit/recordContracts";
 
 /** Raw Address values owned by React Hook Form before API normalization. */
 export type AddressCreateFormValues = {

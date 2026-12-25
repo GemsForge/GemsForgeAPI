@@ -2,17 +2,22 @@ import { createElement, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { GSearchField } from "@gemsforge/ui-tamagui";
-import type { WorkspaceViewSummary } from "../../api";
-import { useTablesQuery } from "../../data/tableRegistryQueries";
-import { useDebouncedValue } from "../../hooks/useDebouncedValue";
-import { isDay, today as currentDay } from "../../table-kit";
+import type { WorkspaceViewSummary } from "@gemsforge/engine/api";
+import { useTablesQuery } from "@gemsforge/engine/data/tableRegistryQueries";
+import { useDebouncedValue } from "@gemsforge/engine/hooks/useDebouncedValue";
+import { isDay, today as currentDay } from "@gemsforge/engine/table-kit";
 import { useAppShell } from "./AppShell";
-import { areaForTable, lifeAreaHue, useLifeAreaCatalog } from "./lifeAreaGroups";
-import { viewLayoutIcon } from "./viewLayoutIcons";
-import { useViewRecords, ViewDates, ViewRecords } from "./ViewRecords";
+import { areaForTable, lifeAreaHue, useLifeAreaCatalog } from "@gemsforge/engine/features/workspace/lifeAreaGroups";
+import { viewLayoutIcon } from "@gemsforge/engine/features/workspace/viewLayoutIcons";
+import { useViewRecords, ViewDates, ViewRecords } from "@gemsforge/engine/features/workspace/ViewRecords";
 import { ViewSettingsDialog } from "./ViewSettingsDialog";
 import { WireframePageView } from "./WireframePageView";
-import { collectionPath, collectionTitle, builtInCollection, viewPath } from "./workspaceTargets";
+import {
+  collectionPath,
+  collectionTitle,
+  builtInCollection,
+  viewPath,
+} from "@gemsforge/engine/features/workspace/workspaceTargets";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation";
 
 /**

@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 import dayjs, { type Dayjs } from "dayjs";
-import { useTransactionsQuery } from "../../data/lifeQueries";
-import { usePagesQuery } from "../../data/workflowQueries";
-import { QueryFeedback } from "../../components/QueryFeedback";
-import { formatRecordNumber } from "../../table-kit/numberFormatters";
+import { useTransactionsQuery } from "@gemsforge/engine/data/lifeQueries";
+import { usePagesQuery } from "@gemsforge/engine/data/workflowQueries";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
+import { formatRecordNumber } from "@gemsforge/engine/table-kit/numberFormatters";
 
 const maximumItems = 5;
 

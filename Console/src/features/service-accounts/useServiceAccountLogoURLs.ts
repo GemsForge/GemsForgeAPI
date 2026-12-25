@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { api } from "../../api";
-import type { ServiceAccount } from "../../types";
+import { api } from "@gemsforge/engine/api";
+import type { ServiceAccount } from "@gemsforge/engine/types";
 
 /** Loads logos directly from the FileMetadata reference on each service record. */
 export function useServiceAccountLogoURLs(records: readonly ServiceAccount[]): Record<number, string> {

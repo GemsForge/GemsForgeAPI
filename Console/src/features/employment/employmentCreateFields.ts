@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { CreateFieldWidth } from "../../components/forms/CreateForm";
-import type { RecordSelectOption } from "../../table-kit/recordContracts";
-import type { Address } from "../../types";
+import type { CreateFieldWidth } from "@gemsforge/engine/components/forms/CreateForm";
+import type { RecordSelectOption } from "@gemsforge/engine/table-kit/recordContracts";
+import type { Address } from "@gemsforge/engine/types";
 
 /** Raw Employment values owned by React Hook Form before API normalization. */
 export type EmploymentCreateFormValues = {

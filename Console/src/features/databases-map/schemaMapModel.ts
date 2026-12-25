@@ -1,4 +1,4 @@
-import type { SchemaMap, SchemaMapLink, SchemaMapTable } from "../../types";
+import type { SchemaMap, SchemaMapLink, SchemaMapTable } from "@gemsforge/engine/types";
 
 /** What each kind of link is called wherever the map names it. */
 export const linkKindLabels: Readonly<Record<SchemaMapLink["kind"], string>> = {

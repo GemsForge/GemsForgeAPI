@@ -9,7 +9,7 @@ import {
   type UseFormReturn,
 } from "react-hook-form";
 import { z } from "zod";
-import { CreateFormFrame } from "../../components/forms/CreateForm";
+import { CreateFormFrame } from "@gemsforge/engine/components/forms/CreateForm";
 import {
   CreateFormCheckbox as Checkbox,
   CreateFormSelect as Select,
@@ -21,7 +21,11 @@ import {
   type AddressSearchValues,
   type GeoapifySearchClient,
 } from "../addresses/GeoapifyAddressSearch";
-import { useExpenseCategoriesQuery, useExpenseSubcategoriesQuery, useMerchantsQuery } from "../../data/lifeQueries";
+import {
+  useExpenseCategoriesQuery,
+  useExpenseSubcategoriesQuery,
+  useMerchantsQuery,
+} from "@gemsforge/engine/data/lifeQueries";
 import type {
   Address,
   AddressCreate,
@@ -30,7 +34,7 @@ import type {
   EmploymentCreate,
   ServiceAccountCreate,
   TransactionCreate,
-} from "../../types";
+} from "@gemsforge/engine/types";
 import {
   addressFieldDefinitions,
   addressSchema,

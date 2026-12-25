@@ -26,17 +26,17 @@ import {
   useSaveTableColumnDefinitionMutation,
   useSchemaPageQuery,
   useTableColumnDefinitionsQuery,
-} from "../../data/workflowQueries";
+} from "@gemsforge/engine/data/workflowQueries";
 import { useAppShell } from "./AppShell";
-import { useViewAddress, type ScreenState } from "./viewAddress";
+import { useViewAddress, type ScreenState } from "@gemsforge/engine/features/workspace/viewAddress";
 import { WireframePageView } from "./WireframePageView";
 import { AddRelationAction, RecordRelations } from "./RecordRelations";
 import { WireframeRecordPageView } from "./WireframeRecordPageView";
-import { RecordBacklinks } from "./PageBacklinks";
+import { RecordBacklinks } from "@gemsforge/engine/features/workspace/PageBacklinks";
 import { WireframeRecordBody } from "./WireframeRecordBody";
-import { PropertyIcon } from "./PropertyIconPicker";
-import { PROPERTY_ICON_LIBRARY, getPropertyIconByName } from "./propertyIcons";
-import { formatRecordNumber, inferRecordNumberFormat } from "../../table-kit";
+import { PropertyIcon } from "@gemsforge/engine/features/workspace/PropertyIconPicker";
+import { PROPERTY_ICON_LIBRARY, getPropertyIconByName } from "@gemsforge/engine/features/workspace/propertyIcons";
+import { formatRecordNumber, inferRecordNumberFormat } from "@gemsforge/engine/table-kit";
 import {
   RecordList,
   Table,
@@ -46,20 +46,20 @@ import {
   type TablePropertyConfiguration,
   type TableRecord,
   useTablePropertyConfiguration,
-} from "../../table-kit";
+} from "@gemsforge/engine/table-kit";
 import { RecordUtilities } from "../../components/RecordUtilities";
-import { type GalleryCardSize } from "../../table-kit";
+import { type GalleryCardSize } from "@gemsforge/engine/table-kit";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@gemsforge/engine/hooks/useMediaQuery";
 import { GSelectField } from "@gemsforge/ui-tamagui";
 import { GemButton } from "@gemsforge/ui-tamagui";
 import { GemStatusPill } from "@gemsforge/ui-tamagui";
 import { GemSectionHeading } from "@gemsforge/ui-tamagui";
 import { Button, Menu as DropdownMenu, Theme } from "tamagui";
-import { inferRecordPropertyKind, normalizeStorageType } from "../../table-kit/storageTypes";
+import { inferRecordPropertyKind, normalizeStorageType } from "@gemsforge/engine/table-kit/storageTypes";
 import { formatAddress } from "../addresses/formatAddress";
-import { matchesMultiSelectOption } from "../../table-kit/multiSelect";
-import { inferWireframePropertyMetadata } from "./propertyMetadata";
+import { matchesMultiSelectOption } from "@gemsforge/engine/table-kit/multiSelect";
+import { inferWireframePropertyMetadata } from "@gemsforge/engine/features/workspace/propertyMetadata";
 import { WireframeCover, WireframeCoverCardImage, type WireframeCover as WireframeCoverValue } from "./WireframeCover";
 import {
   applyPropertyDefinition,
@@ -69,27 +69,31 @@ import {
   propertySettingsInput,
   type PropertyDefinitionSource,
   toConsoleType,
-} from "./propertyDefinitions";
+} from "@gemsforge/engine/features/workspace/propertyDefinitions";
 import {
   WireframePropertyIconProvider,
   type SaveWireframeProperty,
   type WireframeDateConfiguration,
-} from "./WireframePropertyEditor";
+} from "@gemsforge/engine/features/workspace/WireframePropertyEditor";
 import { WireframePropertySettingsDialog, type WireframePropertyDetails } from "./WireframePropertySettingsDialog";
-import { APIError, api } from "../../api";
-import { useUploadImageMutation } from "../../data/workflowQueries";
-import type { TableColumnColor, TableColumnDefinition } from "../../types";
-import { useArchiveRecordMutation, useTrashEntriesQuery } from "../../data/trashQueries";
+import { APIError, api } from "@gemsforge/engine/api";
+import { useUploadImageMutation } from "@gemsforge/engine/data/workflowQueries";
+import type { TableColumnColor, TableColumnDefinition } from "@gemsforge/engine/types";
+import { useArchiveRecordMutation, useTrashEntriesQuery } from "@gemsforge/engine/data/trashQueries";
 import {
   useDeleteRecordPresentationMutation,
   useRecordPresentationsQuery,
   useSaveRecordPresentationMutation,
   useSaveTableViewWorkspaceStateMutation,
   useTableViewsQuery,
-} from "../../data/presentationQueries";
-import { physicalTableName, useRegistryTable, useUpdateTableMutation } from "../../data/tableRegistryQueries";
-import { useRecordBodyExcerptsQuery } from "../../data/recordBodyQueries";
-import { buildSchemaPageQuery } from "../schema/serverQuery";
+} from "@gemsforge/engine/data/presentationQueries";
+import {
+  physicalTableName,
+  useRegistryTable,
+  useUpdateTableMutation,
+} from "@gemsforge/engine/data/tableRegistryQueries";
+import { useRecordBodyExcerptsQuery } from "@gemsforge/engine/data/recordBodyQueries";
+import { buildSchemaPageQuery } from "@gemsforge/engine/features/schema/serverQuery";
 
 export type WireframeRecord = { id: string };
 // A view's saved state. A table's title and icon live in the table registry (#710). Views saved
