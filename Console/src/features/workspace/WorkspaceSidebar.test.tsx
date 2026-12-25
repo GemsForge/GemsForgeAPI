@@ -216,4 +216,13 @@ describe("Workspace sidebar", () => {
     for (const name of ["Home", "My Space", "Workspace", "Domains", "Life areas", "ForgeKeeper"])
       expect(section("More").getByRole("link", { name })).toBeInTheDocument();
   });
+
+  it("lists Create My Gem right after My Space", () => {
+    renderSidebar();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const links = section("More").getAllByRole("link");
+    const mySpace = links.findIndex((link) => link.getAttribute("href") === "/my-space");
+    expect(links[mySpace + 1]).toHaveAccessibleName("Create My Gem");
+    expect(links[mySpace + 1]).toHaveAttribute("href", "/my-gem");
+  });
 });

@@ -7435,7 +7435,7 @@ dialog {
 }
 .gem-room-avatar {
   position: absolute;
-  bottom: -6%;
+  bottom: 3%; /* with the height, keeps a still that has no empty margin inside the picture (#768) */
   left: 50%;
   height: 92%;
   transform: translateX(-50%);
