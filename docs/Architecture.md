@@ -47,6 +47,8 @@ semantics are documented in [`View-Query-Execution.md`](View-Query-Execution.md)
 The optional `GemLifeHost` native wrapper starts the local API and serves the
 packaged Console. It communicates with the web UI through the established
 bridge; native capabilities and lifecycle remain outside React feature code.
+`GemLifeWidgets/` holds its desktop widgets, which draw the cards the host saves
+for them and never call the API.
 
 ## Project structure
 

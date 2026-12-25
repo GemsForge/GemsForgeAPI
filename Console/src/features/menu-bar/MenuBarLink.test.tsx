@@ -6,11 +6,14 @@ import { api, type WorkspaceViewSummary } from "../../api";
 import type { GemLifeBridgeMessage } from "../../bridge";
 import { MenuBarLink } from "./MenuBarLink";
 import { closedSummary, loadMenuBarSummary } from "./menuBarSummary";
+import { loadWidgetCards } from "./widgetCards";
 
 vi.mock("./menuBarSummary", async (original) => ({
   ...(await original<typeof import("./menuBarSummary")>()),
   loadMenuBarSummary: vi.fn(),
 }));
+
+vi.mock("./widgetCards", () => ({ loadWidgetCards: vi.fn() }));
 
 const sent: GemLifeBridgeMessage[] = [];
 const fromHost = (message: GemLifeBridgeMessage) =>
@@ -102,4 +105,32 @@ it("tells the host once after several saves", async () => {
   await act(async () => void (await Promise.all([save(), save()])));
   await waitFor(() => expect(sent).toHaveLength(2), { timeout: 2000 });
   expect(sent[1].payload).toEqual({ action: "changed" });
+});
+
+it("sends the widgets' cards one at a time, and says when they can't be read", async () => {
+  const card = { id: "C1", dashboardID: "D1", dashboard: "This week", question: "?", finding: "!", rows: [], total: 0 };
+  vi.mocked(loadWidgetCards).mockResolvedValue([card, { ...card, id: "C2" }]);
+  start();
+  await fromHost({ type: "widgets", payload: { action: "refresh", run: "R1" } });
+  const answers = () => sent.filter(({ type }) => type === "widgets").map(({ payload }) => payload!);
+  expect(answers().map(({ action, run }) => [action, run])).toEqual([
+    ["card", "R1"],
+    ["card", "R1"],
+    ["done", "R1"],
+  ]);
+  expect(JSON.parse(answers()[1].card).id).toBe("C2");
+  expect(answers()[2].count).toBe("2");
+  vi.mocked(loadWidgetCards).mockResolvedValue(undefined);
+  await fromHost({ type: "widgets", payload: { action: "refresh", run: "R2" } });
+  expect(answers()[3]).toEqual({ action: "failed", run: "R2" });
+});
+
+it("drops the widgets' cards that arrive after the workspace closed", async () => {
+  let answer = (_: Awaited<ReturnType<typeof loadWidgetCards>>) => {};
+  vi.mocked(loadWidgetCards).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  const { unmount } = start();
+  await fromHost({ type: "widgets", payload: { action: "refresh", run: "R1" } });
+  unmount();
+  await act(async () => answer([]));
+  expect(sent.filter(({ type }) => type === "widgets")).toEqual([]);
 });

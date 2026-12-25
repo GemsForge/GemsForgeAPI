@@ -5,8 +5,11 @@ import UniformTypeIdentifiers
 /// Hosts the existing React Console without duplicating its feature UI in SwiftUI.
 struct GemLifeWebView: NSViewRepresentable {
     private let consoleURL: URL
+    /// Set while the Console has not loaded and can't be reached.
+    @Binding private var isUnreachable: Bool
 
-    init(consoleURL: URL? = nil) {
+    init(consoleURL: URL? = nil, isUnreachable: Binding<Bool> = .constant(false)) {
+        _isUnreachable = isUnreachable
         let configuredURL = ProcessInfo.processInfo.environment["GEM_LIFE_CONSOLE_URL"]
         #if DEBUG
         let defaultURL = "http://127.0.0.1:4173/"
@@ -19,7 +22,9 @@ struct GemLifeWebView: NSViewRepresentable {
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(policy: HostPolicy(origin: consoleURL))
+        let coordinator = Coordinator(policy: HostPolicy(origin: consoleURL))
+        coordinator.onReachable = { [$isUnreachable] in $isUnreachable.wrappedValue = !$0 }
+        return coordinator
     }
 
     func makeNSView(context: Context) -> WKWebView {
@@ -46,6 +51,7 @@ struct GemLifeWebView: NSViewRepresentable {
         let bridgeHandler = GemLifeBridgeHandler()
         let policy: HostPolicy
         weak var webView: WKWebView?
+        var onReachable: ((Bool) -> Void)?
         private var picker: NSOpenPanel?
         private var initialConsoleLoadSucceeded = false
         private var consoleLoadRetryAttempt = 0
@@ -115,6 +121,10 @@ struct GemLifeWebView: NSViewRepresentable {
                 } else if message.payload?["action"] == "show" {
                     MenuBarModel.shared.show(message.payload?["summary"], from: self)
                 }
+                return
+            }
+            if message.type == .widgets {
+                WidgetFeed.shared.receive(message.payload ?? [:])
                 return
             }
             guard message.type == .requestImage || message.type == .requestFile,
@@ -190,6 +200,7 @@ struct GemLifeWebView: NSViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
             initialConsoleLoadSucceeded = true
+            onReachable?(true)
             consoleLoadRetryAttempt = 0
             consoleLoadRetry?.cancel()
             consoleLoadRetry = nil
@@ -199,6 +210,7 @@ struct GemLifeWebView: NSViewRepresentable {
 
         private func retryInitialConsoleLoad(in webView: WKWebView) {
             guard !initialConsoleLoadSucceeded, consoleLoadRetry == nil else { return }
+            onReachable?(false)
 
             let delay = min(pow(2.0, Double(consoleLoadRetryAttempt)), 10.0)
             consoleLoadRetryAttempt += 1

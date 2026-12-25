@@ -195,8 +195,10 @@ if [[ "${GEM_LIFE_PRODUCTION:-0}" == "1" ]]; then
   if [[ ! -f "${GEM_LIFE_ASSETS_DIRECTORY}/index.html" ]]; then
     export GEM_LIFE_ASSETS_DIRECTORY="${binary_directory}/GemsForgeAPI_GemLifeHost.bundle/Console"
   fi
+  # The host runs from its app bundle, which its desktop widgets belong to (#772). It may be a link to ~/Applications.
+  host_binary="$(cd -P "${repository_root}/.build/app/Gem Life.app/Contents/MacOS" 2>/dev/null && pwd)/GemLifeHost" || true
   export GEM_LIFE_CONSOLE_URL="http://127.0.0.1:${api_port}/app/"
-  if [[ ! -f "${GEM_LIFE_ASSETS_DIRECTORY}/index.html" || ! -x "${binary_directory}/GemsForgeAPI" || ! -x "${binary_directory}/GemLifeHost" ]]; then
+  if [[ ! -f "${GEM_LIFE_ASSETS_DIRECTORY}/index.html" || ! -x "${binary_directory}/GemsForgeAPI" || ! -x "${host_binary}" ]]; then
     echo "Production build missing. Run node Scripts/build-gem-life.mjs first." >&2
     exit 1
   fi
@@ -260,7 +262,7 @@ echo "Starting GemLifeHost…"
 # but a wait returns as soon as a trapped signal arrives, so Ctrl-C stops everything at once (#724).
 if [[ "${GEM_LIFE_PRODUCTION:-0}" == "1" ]]; then
   echo "Stop the API and host with Ctrl-C."
-  "${binary_directory}/GemLifeHost" &
+  "${host_binary}" &
 else
   echo "Stop the API, Console and host with Ctrl-C."
   swift run GemLifeHost &
