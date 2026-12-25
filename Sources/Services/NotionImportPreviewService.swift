@@ -134,6 +134,8 @@ struct NotionImportPreviewService: Sendable {
     let api: NotionAPIClient
     let database: any Database
     let hubID: String
+    /// Data source ID → the Gem Life table chosen for it, for an import that names its tables (#578).
+    var tableNames: [String: String] = [:]
 
     func preview(now: Date = Date()) async throws -> NotionImportPreviewResponse {
         let snapshot = try await loadSnapshot()
@@ -164,7 +166,9 @@ struct NotionImportPreviewService: Sendable {
     ) async throws -> NotionImportPreviewResponse {
         let pages = snapshot.pages
         let dataSources = snapshot.dataSources
-        let tableTargets = try await NotionImportTableAllocator.allocate(dataSources: dataSources, database: database, hubID: hubID)
+        let tableTargets = try await NotionImportTableAllocator.allocate(
+            dataSources: dataSources, database: database, hubID: hubID, tableNames: tableNames
+        )
 
         var resources: [NotionImportPreviewResource] = []
         for page in pages {
@@ -195,9 +199,11 @@ struct NotionImportPreviewService: Sendable {
                 return id
             })
             let properties = Self.properties(from: object["properties"], rows: rows, targetSourceIDs: targetSourceIDs)
-            let target = Self.target(for: title, object: "data_source") == "Review required"
+            let sourceID = object["id"]?.stringValue ?? ""
+            let builtInTarget = tableNames[sourceID].flatMap { HubOwnedCustomTablePolicy.liveRecordTables.contains($0) ? $0 : nil }
+            let target = builtInTarget ?? (Self.target(for: title, object: "data_source") == "Review required"
                 ? "New table: \(tableTargets[object["id"]?.stringValue ?? ""] ?? "Untitled")"
-                : Self.target(for: title, object: "data_source")
+                : Self.target(for: title, object: "data_source"))
             resources.append(.init(
                 notionID: object["id"]?.stringValue ?? "",
                 title: title,
@@ -350,7 +356,8 @@ struct NotionImportPreviewService: Sendable {
 /// are stored in NotionImportReferences with recordID `__table__`.
 enum NotionImportTableAllocator {
     static func allocate(
-        dataSources: [NotionJSONValue], database: any Database, hubID: String, excluding: Set<String> = []
+        dataSources: [NotionJSONValue], database: any Database, hubID: String, excluding: Set<String> = [],
+        tableNames: [String: String] = [:]
     ) async throws -> [String: String] {
         let schema = try await LiveSchemaService(database: database).inspect()
         let existingNames = Set(schema.tables.map { $0.name.lowercased() })
@@ -371,9 +378,10 @@ enum NotionImportTableAllocator {
         for source in dataSources.sorted(by: { ($0.objectValue?["id"]?.stringValue ?? "") < ($1.objectValue?["id"]?.stringValue ?? "") }) {
             guard let object = source.objectValue, let id = object["id"]?.stringValue, !excluding.contains(id) else { continue }
             let title = NotionImportPreviewService.title(from: object)
+            if let named = tableNames[id], HubOwnedCustomTablePolicy.liveRecordTables.contains(named) { result[id] = named; continue }
             if let mapped = builtin[title.lowercased()] { result[id] = mapped; continue }
             if let prior = persisted[id] { result[id] = prior; continue }
-            let base = NotionImportExecutionService.customTableName(title)
+            let base = tableNames[id] ?? NotionImportExecutionService.customTableName(title)
             var candidate = base
             var suffix = 2
             while existingNames.contains(candidate.lowercased()) || allocated.contains(candidate.lowercased()) {
