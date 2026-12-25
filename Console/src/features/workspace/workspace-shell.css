@@ -680,6 +680,19 @@
   padding-top: 0.5rem;
 }
 
+.workspace-page-children h2 {
+  margin: 4px 0;
+  color: var(--gem-wireframe-muted);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.workspace-page-children small {
+  color: var(--gem-wireframe-muted);
+  font-size: 13px;
+}
+
 .workspace-page-children a {
   display: flex;
   min-height: 32px;
@@ -687,6 +700,138 @@
   gap: 8px;
   color: var(--gem-wireframe-text);
   font-size: 14px;
+}
+
+/* A view, page or notebook shown inside a page (#702). */
+.linked-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  align-content: start;
+  gap: 8px;
+  border: 1px solid var(--gem-wireframe-border-strong);
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: var(--gem-wireframe-surface);
+  color: var(--gem-wireframe-text);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.linked-block :is(p, dl, dd) {
+  margin: 0;
+}
+
+.linked-block-head {
+  position: relative;
+  display: flex;
+  min-height: 28px;
+  box-sizing: border-box;
+  padding-right: 36px;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.linked-block-head h2 {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--gem-wireframe-heading);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.linked-block-head svg {
+  flex: none;
+  color: var(--gem-wireframe-muted);
+}
+
+.linked-block-head a {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.linked-block-page {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.linked-block-note {
+  color: var(--gem-wireframe-muted);
+  font-size: 13px;
+}
+
+.linked-block-settings {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.linked-block-settings:hover {
+  background: var(--gem-wireframe-surface-raised);
+}
+
+.linked-block-ask {
+  display: grid;
+  justify-items: start;
+  color: var(--gem-wireframe-muted);
+  font-size: 13px;
+}
+
+.linked-block-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.linked-block-counts dt {
+  color: var(--gem-wireframe-muted);
+  font-size: 13px;
+}
+
+.linked-block-counts dd {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.linked-block :is(a, button):focus-visible {
+  outline: 2px solid var(--gem-wireframe-action);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .linked-block-head {
+    min-height: 44px;
+    padding-right: 52px;
+  }
+
+  .linked-block-settings {
+    width: 44px;
+    height: 44px;
+  }
+
+  .linked-block-page {
+    min-height: 44px;
+  }
 }
 
 /* ── Search ────────────────────────────────────────────────────────────── */

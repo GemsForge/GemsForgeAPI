@@ -553,6 +553,8 @@ export interface TableDropMetadataCounts {
   tableColumnDefinitions: number;
   recordPresentations: number;
   recordBodies: number;
+  /** Records' own pages, deleted with the table (#702). */
+  recordPages: number;
   trashEntries: number;
   notionImportReferences: number;
   attachmentReferences: number;
