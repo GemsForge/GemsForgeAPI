@@ -50,10 +50,41 @@ extension MenuBarSummary.Tone {
     }
 }
 
+/// Finds the panel's window, so it can shrink with its content. macOS makes the window taller for a longer
+/// dashboard but leaves it that tall for a shorter one, with empty bands above and below.
+private struct PanelWindow: NSViewRepresentable {
+    @MainActor final class Reference {
+        weak var view: NSView?
+
+        /// Keeps the top edge under the menu bar.
+        func fit(height: CGFloat) {
+            // After the layout pass that reported the height, so macOS has made its own change first.
+            Task {
+                guard let window = view?.window, height > 0, window.frame.height > height else { return }
+                var frame = window.frame
+                frame.origin.y = frame.maxY - height
+                frame.size.height = height
+                window.setFrame(frame, display: true)
+            }
+        }
+    }
+
+    let reference: Reference
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        reference.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+}
+
 /// What needs the owner, one key number and what's next, with Log and Open dashboard (#677).
 struct MenuBarPanel: View {
     @ObservedObject var model: MenuBarModel
     @Environment(\.dismiss) private var dismiss
+    @State private var window = PanelWindow.Reference()
 
     /// AM and PM, as on the dashboard's cards, whatever the Mac's own clock shows.
     private static let clock = Date.VerbatimFormatStyle(
@@ -73,6 +104,8 @@ struct MenuBarPanel: View {
         }
         .padding(14)
         .frame(width: 300, alignment: .leading)
+        .background(PanelWindow(reference: window))
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { window.fit(height: $0) }
         .onAppear { model.refresh() }
     }
 
