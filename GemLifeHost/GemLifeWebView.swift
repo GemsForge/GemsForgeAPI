@@ -173,6 +173,16 @@ struct GemLifeWebView: NSViewRepresentable {
             retryInitialConsoleLoad(in: webView)
         }
 
+        /// A reload or a crash takes the page away before it can say it is closing.
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
+            MenuBarModel.shared.stopFollowing(self)
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            NSLog("Gem Life Console stopped.")
+            MenuBarModel.shared.stopFollowing(self)
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
             initialConsoleLoadSucceeded = true
             consoleLoadRetryAttempt = 0

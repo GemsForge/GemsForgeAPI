@@ -23,10 +23,15 @@ struct MenuBarSummary: Codable, Equatable {
         case bad, watch, neutral, ok
     }
 
-    struct Tones: Codable, Equatable {
-        var needs: Tone?
-        var number: Tone?
-        var next: Tone?
+    struct Status: Codable, Equatable {
+        let word: String
+        let tone: Tone
+    }
+
+    struct Statuses: Codable, Equatable {
+        var needs: Status?
+        var number: Status?
+        var next: Status?
     }
 
     var state: State
@@ -37,7 +42,12 @@ struct MenuBarSummary: Codable, Equatable {
     var needs: Needs?
     var number: String?
     var next: String?
-    var tones: Tones?
+    var status: Statuses?
+
+    /// A refresh that got no numbers, to hand to `updated(with:)`.
+    static func failure(_ message: String) -> MenuBarSummary {
+        MenuBarSummary(state: .failed, message: message, dashboards: [], tables: [])
+    }
 
     static func decode(_ text: String?) -> MenuBarSummary? {
         guard let data = text?.data(using: .utf8) else { return nil }
