@@ -36,6 +36,19 @@ struct MenuBarLabel: View {
     }
 }
 
+extension MenuBarSummary.Tone {
+    /// The dashboard's own status colours (`--dash-bad`, `--dash-watch` and `--dash-ok` in
+    /// `dashboard-cards.css`). White reads at 4.5:1 or more on each, on a light or dark panel.
+    var fill: Color? {
+        switch self {
+        case .bad: Color(.sRGB, red: 0xA3 / 255, green: 0x3B / 255, blue: 0x4A / 255)
+        case .watch: Color(.sRGB, red: 0x8A / 255, green: 0x65 / 255, blue: 0x26 / 255)
+        case .ok: Color(.sRGB, red: 0x49 / 255, green: 0x6D / 255, blue: 0x25 / 255)
+        case .neutral: nil
+        }
+    }
+}
+
 /// What needs the owner, one key number and what's next, with Log and Open dashboard (#677).
 struct MenuBarPanel: View {
     @ObservedObject var model: MenuBarModel
@@ -53,15 +66,33 @@ struct MenuBarPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Gem Life")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+            header
             content
             actions
         }
         .padding(14)
         .frame(width: 300, alignment: .leading)
         .onAppear { model.refresh() }
+    }
+
+    /// Names the dashboard, so its numbers can't be taken for another one's. With several, the name is
+    /// the picker that changes it.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Gem Life").font(.caption).foregroundStyle(Self.quiet).accessibilityAddTraits(.isHeader)
+            if let summary = model.summary, summary.dashboards.count > 1 {
+                Picker("Dashboard", selection: Binding(
+                    get: { summary.dashboardID ?? "" },
+                    set: { model.choose(dashboardID: $0) }
+                )) {
+                    if summary.dashboardID == nil { Text("Choose…").tag("") }
+                    ForEach(summary.dashboards) { Text($0.title).tag($0.id) }
+                }
+                .labelsHidden()
+            } else if let title = model.summary?.dashboardTitle {
+                Text(title).font(.headline).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -79,10 +110,10 @@ struct MenuBarPanel: View {
 
     @ViewBuilder private func numbers(_ summary: MenuBarSummary) -> some View {
         if summary.hasNumbers {
-            VStack(alignment: .leading, spacing: 6) {
-                if let needs = summary.needs { line("Needs you", "hand.raised", needs.text) }
-                if let number = summary.number { line("Key number", "gauge.medium", number) }
-                if let next = summary.next { line("Next", "calendar", next) }
+            VStack(alignment: .leading, spacing: 8) {
+                if let needs = summary.needs { line("Needs you", "hand.raised.fill", needs.text, summary.tones?.needs) }
+                if let number = summary.number { line("Key number", "gauge.medium", number, summary.tones?.number) }
+                if let next = summary.next { line("Next", "calendar", next, summary.tones?.next) }
             }
         } else if summary.state == .ready {
             note("Add a Needs you, Meter or Day timeline card to this dashboard.")
@@ -99,9 +130,15 @@ struct MenuBarPanel: View {
         }
     }
 
-    private func line(_ name: String, _ icon: String, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: icon).frame(width: 16).foregroundStyle(Self.quiet).accessibilityHidden(true)
+    /// The colour only repeats what the words say, so nothing is lost without it.
+    private func line(_ name: String, _ icon: String, _ text: String, _ tone: MenuBarSummary.Tone?) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(tone?.fill == nil ? Color.primary : .white)
+                .frame(width: 28, height: 28)
+                .background(tone?.fill ?? Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name).font(.caption).foregroundStyle(Self.quiet)
                 Text(text).fixedSize(horizontal: false, vertical: true)
@@ -115,15 +152,6 @@ struct MenuBarPanel: View {
     }
 
     @ViewBuilder private var actions: some View {
-        if let summary = model.summary, summary.dashboards.count > 1 {
-            Picker("Dashboard", selection: Binding(
-                get: { summary.dashboardID ?? "" },
-                set: { model.choose(dashboardID: $0) }
-            )) {
-                if summary.dashboardID == nil { Text("Choose…").tag("") }
-                ForEach(summary.dashboards) { Text($0.title).tag($0.id) }
-            }
-        }
         HStack {
             if let summary = model.summary, !summary.tables.isEmpty {
                 Menu("Log") {

@@ -18,6 +18,17 @@ struct MenuBarSummary: Codable, Equatable {
         let text: String
     }
 
+    /// What a line's status means, as the dashboard's cards colour it.
+    enum Tone: String, Codable {
+        case bad, watch, neutral, ok
+    }
+
+    struct Tones: Codable, Equatable {
+        var needs: Tone?
+        var number: Tone?
+        var next: Tone?
+    }
+
     var state: State
     var message: String?
     var dashboards: [Choice]
@@ -26,6 +37,7 @@ struct MenuBarSummary: Codable, Equatable {
     var needs: Needs?
     var number: String?
     var next: String?
+    var tones: Tones?
 
     static func decode(_ text: String?) -> MenuBarSummary? {
         guard let data = text?.data(using: .utf8) else { return nil }
@@ -41,6 +53,9 @@ struct MenuBarSummary: Codable, Equatable {
         kept.message = answer.message
         return kept
     }
+
+    /// The name of the dashboard these numbers come from.
+    var dashboardTitle: String? { dashboards.first { $0.id == dashboardID }?.title }
 
     var hasNumbers: Bool { needs != nil || number != nil || next != nil }
 
