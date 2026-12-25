@@ -78,7 +78,7 @@ final class GemsForgeImportTests: XCTestCase {
             XCTAssertEqual(preview.blockers, [])
             XCTAssertEqual(preview.possibleDuplicateServices, ["Paperly / Paperly Yearly"])
             XCTAssertEqual(preview.rowsWithPageContents, ["Goals list: Ship kit"])
-            XCTAssertEqual(preview.skippedProperties, ["Work: Goals", "Accounts: Created"])
+            XCTAssertEqual(preview.skippedProperties, ["Work: Goals", "Work: Parts", "Accounts: Created"])
             XCTAssertEqual(preview.resources.first { $0.title == "Accounts" }?.target, "Services")
 
             let first = try await service.commit(.init(confirmationToken: preview.confirmationToken, confirmImport: true))
@@ -236,7 +236,9 @@ private final class FakeNotion: Client, @unchecked Sendable {
         let status = Self.property("status", ["name": "In progress"])
         return [
             "work": [Self.row("work-1", ["Name": Self.property("title", Self.text("Tool Kit ")), "Status": status,
-                                         "Goals": Self.property("relation", [["id": "goal-1"]])])],
+                                         "Goals": Self.property("relation", [["id": "goal-1"]]),
+                                         // Its target isn't shared with the token, so the source doesn't list it.
+                                         "Parts": Self.property("relation", [["id": "part-1"]])])],
             "goals": [
                 Self.row("goal-1", ["Name": Self.property("title", Self.text(goalTitle)), "Status": status, "Due": Self.property("date", ["start": "2026-05-01"]),
                                     "GitHub milestone": Self.property("url", "https://github.com/example/tool-kit/milestone/5"),
