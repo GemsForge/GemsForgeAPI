@@ -23,6 +23,8 @@ record's own page, and from then on the text is blocks, like any page.
 - **Name:** the page takes the record's name, and follows it the next time the record is
   opened after a rename.
 - **Address:** `/p/:pageID` of a record's page opens the record.
+- **Notion import:** importing a record's page contents again replaces the kept Markdown, but
+  never the record's page, so the new text doesn't show.
 - **Trash:** while a record is in Trash its page is left out of `/pages` and backlinks.
   Restoring it brings the page back; deleting it for good, or dropping its table, removes it.
 
