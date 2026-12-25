@@ -7,7 +7,7 @@ import { workspaceQueryKeys } from "../../data/workspaceQueries";
 import { recordsAnswer, tileQuestions, tilesAnswer, togetherQuestion } from "../dashboard-cards/cardAnswer";
 import { cardDefinition } from "../dashboard-cards/cardDefinitions";
 import { chooseFields, isCardBlock, readCardSettings, type CardSettings } from "../dashboard-cards/cardSettings";
-import type { CardBody, CardContent, CardKind } from "../dashboard-cards/cardTypes";
+import type { CardBody, CardContent, CardKind, Tone } from "../dashboard-cards/cardTypes";
 import { collectionEntries, collectionTitle } from "../workspace/workspaceTargets";
 
 /** Something the menu bar can list: a dashboard to read, or a table to log to. */
@@ -34,6 +34,8 @@ export interface MenuBarSummary {
   number?: string;
   /** From the first Day timeline or Countdown card. */
   next?: string;
+  /** The colour the dashboard gives each line's status. A line whose card has no status is left out. */
+  tones?: { needs?: Tone; number?: Tone; next?: Tone };
 }
 
 /** This older table can be read but has no New record, so Log leaves it out. */
@@ -123,6 +125,17 @@ function nextLine(kind: CardKind, answer: Answer): string {
   return answer.problem ?? answer.content?.finding ?? cardDefinition(kind).empty;
 }
 
+/** The most urgent item's status. Nothing left to do is good news, but only once the card could be worked out. */
+function needsTone(answer: Answer): Tone | undefined {
+  if (answer.problem) return undefined;
+  const items = bodyOf(answer, "NeedsYou")?.items ?? [];
+  // The card lists the most urgent first, so the first one speaks for the line.
+  return items.length === 0 ? "ok" : items[0].status?.tone;
+}
+
+const numberTone = (answer: Answer) => bodyOf(answer, "Meter")?.meters[0]?.status.tone;
+const nextTone = (answer: Answer) => bodyOf(answer, "Countdown")?.items[0]?.status.tone;
+
 /** The dashboard to read: the chosen one, or the only one. Never a guess between several. */
 export function chosenDashboard(dashboards: readonly WorkspacePage[], chosenID: string): WorkspacePage | undefined {
   return dashboards.find((page) => page.pageID === chosenID) ?? (dashboards.length === 1 ? dashboards[0] : undefined);
@@ -185,6 +198,11 @@ export async function loadMenuBarSummary(
       ...(needed ? { needs: { ...needed, text: short(needed.text, limits.text) } } : {}),
       ...(number && numberAnswer ? { number: short(numberLine(number.kind, numberAnswer), limits.text) } : {}),
       ...(next && nextAnswer ? { next: short(nextLine(next.kind, nextAnswer), limits.text) } : {}),
+      tones: {
+        needs: needsAnswer && needsTone(needsAnswer),
+        number: numberAnswer && numberTone(numberAnswer),
+        next: nextAnswer && nextTone(nextAnswer),
+      },
     };
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);

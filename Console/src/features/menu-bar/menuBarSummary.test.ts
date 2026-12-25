@@ -126,6 +126,7 @@ describe("loadMenuBarSummary", () => {
       needs: { count: 2, text: "2 items need you, and 1 of them is blocked." },
       number: "Eating out: 91%, near the limit",
       next: "Spanish at 3:00 PM",
+      tones: { needs: "bad", number: "watch", next: undefined },
     });
     expect(summary.tables).toContainEqual({ id: "Education", title: "Education" });
     expect(summary.tables.map((table) => table.id)).not.toContain("ServiceLogoAssets");
@@ -149,6 +150,7 @@ describe("loadMenuBarSummary", () => {
     expect(summary.needs).toBeUndefined();
     expect(summary.number).toBeUndefined();
     expect(summary.next).toBe("Study block: today");
+    expect(summary.tones).toEqual({ needs: undefined, number: undefined, next: "watch" });
   });
 
   it("uses the empty and broken cards' own words", async () => {
@@ -159,6 +161,7 @@ describe("loadMenuBarSummary", () => {
       needs: { count: 0, text: "Nothing needs you right now" },
       number: "The view this card read is gone.",
       next: "Nothing scheduled today",
+      tones: { needs: "ok", number: undefined, next: undefined },
     });
   });
 
