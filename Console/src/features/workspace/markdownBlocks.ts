@@ -12,6 +12,8 @@ type Piece = Inline | StoredImage;
 type Nodes = ReadonlyArray<RootContent | BlockContent | DefinitionContent>;
 
 const parser = unified().use(remarkParse).use(remarkGfm);
+const maximumLines = 200;
+const maximumCharacters = 20_000;
 const storedFile = /^\/file-metadata\/([A-Za-z0-9_-]+)\/content$/;
 
 /** The address when a page may link to it, or null. */
@@ -194,8 +196,24 @@ export function markdownBlocks(markdown: string): EditorBlock[] {
     container("BulletedList", node.children, parentID, { marker });
   };
 
-  const code = (text: string, parentID: string | null) =>
-    add("Text", contentOf(words(text, [{ type: "code" }])), parentID);
+  /** Long text is cut into several blocks between lines: the API refuses a block over 200 KB. */
+  const code = (text: string, parentID: string | null) => {
+    let lines: string[] = [];
+    const flush = () => {
+      if (lines.length > 0) add("Text", contentOf(words(lines.join("\n"), [{ type: "code" }])), parentID);
+      lines = [];
+    };
+    let length = 0;
+    for (const line of text.split("\n")) {
+      if (lines.length >= maximumLines || length + line.length > maximumCharacters) {
+        flush();
+        length = 0;
+      }
+      lines.push(line);
+      length += line.length + 1;
+    }
+    flush();
+  };
 
   const visit = (nodes: Nodes, parentID: string | null) => {
     for (const node of nodes) {
@@ -220,7 +238,8 @@ export function markdownBlocks(markdown: string): EditorBlock[] {
           add("Divider", {}, parentID);
           break;
         case "code":
-          code(node.value, parentID);
+          // The language after the fence has nowhere else to go.
+          code(node.lang ? written(node) : node.value, parentID);
           break;
         case "definition":
           break;

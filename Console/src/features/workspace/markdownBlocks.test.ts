@@ -113,4 +113,17 @@ describe("markdownBlocks", () => {
     expect(markdownBlocks("")).toEqual([]);
     expect(await createMemoryAdapter(markdownBlocks(markdown)).load()).toHaveLength(3);
   });
+
+  it("cuts long code and tables into blocks the API accepts, with every line", () => {
+    const lines = Array.from({ length: 4000 }, (_, index) => `line ${index}`);
+    const blocks = markdownBlocks("```\n" + lines.join("\n") + "\n```");
+    expect(blocks.map((block) => block.content.text).join("\n")).toBe(lines.join("\n"));
+    const table = markdownBlocks(["| a |", "|---|", ...lines.map((line) => `| ${line} |`)].join("\n"));
+    for (const block of [...blocks, ...table])
+      expect(new Blob([JSON.stringify(block.content)]).size).toBeLessThan(200_000);
+  });
+
+  it("keeps the language of a code fence", () => {
+    expect(only("```sh\nls\n```").content.text).toBe("```sh\nls\n```");
+  });
 });

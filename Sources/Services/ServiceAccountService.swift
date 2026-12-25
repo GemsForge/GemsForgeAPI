@@ -41,6 +41,6 @@ struct ServiceAccountService: Sendable {
             return
         }
 
-        try await account.delete(on: database)
+        try await RecordPageService.deleteRecord(account, tableName: ServiceAccount.schema, recordID: String(id), hubID: hubID, on: database)
     }
 }

@@ -95,6 +95,14 @@ final class RecordPageRouteTests: XCTestCase {
         try await withRecords { app, a, _ in
             _ = try await R.send(app, .GET, "tables", token: a, expect: .ok, as: [WorkspaceTableResponse].self)
             let service = RecordPageService(hubID: "hub-a")
+            // Text saved under the other name isn't passed over.
+            try await RecordBody(hubID: "hub-a", tableName: "ExpenseTransaction", recordID: "T2", markdown: "Kept", revision: 1).create(on: app.db)
+            do {
+                _ = try await service.create(RecordPageRequest(title: "Tea", baseRevision: 0, blocks: []), tableName: "Transactions", recordID: "T2", on: app.db)
+                XCTFail("The page was made without the record's text.")
+            } catch let abort as Abort {
+                XCTAssertEqual(abort.status, .conflict)
+            }
             let made = try await service.create(RecordPageRequest(title: "Coffee", baseRevision: 0, blocks: []), tableName: "ExpenseTransaction", recordID: "T1", on: app.db)
             let found = try await service.page(tableName: "Transactions", recordID: "T1", on: app.db)
             XCTAssertEqual(found?.id, made.page.pageID)
@@ -143,6 +151,31 @@ final class RecordPageRouteTests: XCTestCase {
             _ = try await R.send(app, .GET, "pages/\(made.page.pageID)", token: a, expect: .notFound)
             let blocks = try await Block.query(on: app.db).count()
             XCTAssertEqual(blocks, 0)
+        }
+    }
+
+    func testAFileOnAPageCountsAsUsedInItsOwnHub() async throws {
+        try await withRecords { app, a, _ in
+            let image = RecordPageBlockRequest(id: "one", kind: .image, props: .object(["fileId": .string("FILE-1"), "name": .string("Map")]))
+            _ = try await R.send(app, .POST, "\(Self.body)/page", token: a, body: RecordPageRequest(title: "Boston", baseRevision: 0, blocks: [image]), expect: .created)
+            for (hub, file, expected) in [("hub-a", "FILE-1", 1), ("hub-a", "FILE-2", 0), ("hub-b", "FILE-1", 0)] {
+                let count = try await AttachmentReferenceService(database: app.db, hubID: hub).bodyReferenceCount(metadataID: file)
+                XCTAssertEqual(count, expected, "\(hub) \(file)")
+            }
+        }
+    }
+
+    func testDeletingARecordWithoutTrashDeletesItsPage() async throws {
+        try await withRecords { app, a, _ in
+            for record in ["ADDR-A", "ADDR-B"] {
+                _ = try await R.send(app, .POST, "record-bodies/Addresses/\(record)/page", token: a,
+                                     body: RecordPageRequest(title: record, baseRevision: 0, blocks: [Self.text("one", "x")]), expect: .created)
+            }
+            try await AddressService(database: app.db, hubID: "hub-a").delete(id: "ADDR-A")
+            let left = try await Page.query(on: app.db).all().map(\.title)
+            XCTAssertEqual(left, ["ADDR-B"])
+            let address = try await AddressService(database: app.db, hubID: "hub-a").find(id: "ADDR-A")
+            XCTAssertNil(address)
         }
     }
 }

@@ -1,5 +1,6 @@
 import Fluent
 import Foundation
+import SQLKit
 import Vapor
 
 /// One block of a record's text, as sent when its page is made. `id` only names the block inside
@@ -68,11 +69,13 @@ struct RecordPageService: Sendable {
         if try await self.page(tableName: tableName, recordID: recordID, on: database) != nil {
             throw Abort(.conflict, reason: "That record already has a page.")
         }
-        let revision = try await RecordBody.query(on: database)
+        // The body may be saved under the table's other name; its text must not be passed over.
+        let bodies = try await RecordBody.query(on: database)
             .filter(\.$hubID == hubID)
-            .filter(\.$tableName == tableName)
+            .filter(\.$tableName ~~ HubOwnedCustomTablePolicy.savedTableNames(for: HubOwnedCustomTablePolicy.physicalTableName(for: tableName)))
             .filter(\.$recordID == recordID)
-            .first()?.revision ?? 0
+            .all()
+        let revision = (bodies.first { $0.tableName == tableName } ?? bodies.first)?.revision ?? 0
         guard revision == input.baseRevision else {
             throw Abort(.conflict, reason: "The record's text is at revision \(revision), not \(input.baseRevision). Read it again and retry.")
         }
@@ -119,6 +122,19 @@ struct RecordPageService: Sendable {
             blocks.append(try BlockResponse(block))
         }
         return blocks
+    }
+
+    /// Deletes a record with its page, for routes that remove a record without Trash.
+    static func deleteRecord(_ record: any Model, tableName: String, recordID: String, hubID: String?, on database: any Database) async throws {
+        try await database.transaction { transaction in
+            try await record.delete(on: transaction)
+            guard let hubID, let sql = transaction as? any SQLDatabase,
+                  try await sql.raw("SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = \(bind: Page.schema)").first() != nil
+            else { return }
+            let service = RecordPageService(hubID: hubID)
+            guard let page = try await service.page(tableName: tableName, recordID: recordID, on: transaction) else { return }
+            try await service.delete([page], on: transaction)
+        }
     }
 
     /// Deletes record pages with their blocks and sidebar pins. A page kept under one of them moves

@@ -335,3 +335,21 @@ describe("file presentation API", () => {
     await expect(api.getFileContent("missing", new AbortController().signal)).rejects.toBeInstanceOf(APIError);
   });
 });
+
+describe("Page blocks", () => {
+  it("reads the fields the API leaves out as null", async () => {
+    const sent = { blockID: "B1", kind: "Text", content: {}, props: {}, version: 1 };
+    const read = { ...sent, parentBlockID: null, viewID: null, notebookID: null };
+    const answers = [[sent], sent, sent, { page: { pageID: "P1" }, blocks: [sent] }];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => new Response(JSON.stringify(answers.shift()))),
+    );
+    expect(await api.listPageBlocks("P1")).toEqual([read]);
+    expect(await api.createPageBlock("P1", { kind: "Text" })).toEqual(read);
+    expect(await api.updateBlock("B1", { kind: "Text" }, 1)).toEqual(read);
+    expect((await api.createRecordPage("Trips", "1", { title: "", baseRevision: 0, blocks: [] })).blocks).toEqual([
+      read,
+    ]);
+  });
+});

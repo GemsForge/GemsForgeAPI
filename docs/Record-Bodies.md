@@ -19,6 +19,8 @@ record's own page, and from then on the text is blocks, like any page.
 
 - **Tables, code and HTML:** these stay as text with every character, because the editor
   has no block for them yet (#705, #706).
+- **Not shown as blocks:** a link's title, and a numbered list's first number when it isn't 1.
+  The kept Markdown still has them.
 - **Images:** uploaded images become Image blocks. An image from another site becomes a link.
 - **Name:** the page takes the record's name, and follows it the next time the record is
   opened after a rename.
@@ -60,7 +62,7 @@ images use only the app's `/file-metadata/:id/content` route.
 
 The page editor saves as you type, and asks which version to keep when the text changed
 somewhere else. File metadata referenced by a saved image cannot be deleted until nothing
-uses it, and the kept Markdown counts as a use.
+uses it: neither a block on any page nor the kept Markdown.
 
 Trash accepts records from Addresses, Education, Employment, Transactions,
 Services, Gem Hues, Home Inventory and any table the owner created. Schema pages

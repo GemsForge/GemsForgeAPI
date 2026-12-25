@@ -456,6 +456,14 @@ async function checkedFetch(path: string, options: RequestInit = {}): Promise<Re
   return response;
 }
 
+/** The API leaves empty fields out of its answers; the page editor compares them, so they are null here. */
+const readBlock = (block: WorkspaceBlock): WorkspaceBlock => ({
+  ...block,
+  parentBlockID: block.parentBlockID ?? null,
+  viewID: block.viewID ?? null,
+  notebookID: block.notebookID ?? null,
+});
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
@@ -556,19 +564,21 @@ export const api = {
     request<WorkspacePage[]>(`/pages/${encodeURIComponent(pageID)}/backlinks`, { signal }),
   listNotebooks: (signal?: AbortSignal) => request<NotebookSummary[]>("/notebooks", { signal }),
   listPageBlocks: (pageID: string, signal?: AbortSignal) =>
-    request<WorkspaceBlock[]>(`/pages/${encodeURIComponent(pageID)}/blocks`, { signal }),
+    request<WorkspaceBlock[]>(`/pages/${encodeURIComponent(pageID)}/blocks`, { signal }).then((blocks) =>
+      blocks.map(readBlock),
+    ),
   createPageBlock: (pageID: string, block: WorkspaceBlockWrite & { kind: string }) =>
     request<WorkspaceBlock>(`/pages/${encodeURIComponent(pageID)}/blocks`, {
       method: "POST",
       body: JSON.stringify(block),
-    }),
+    }).then(readBlock),
   /** `version` guards against overwriting a newer edit: a stale one answers 409. */
   updateBlock: (blockID: string, changes: WorkspaceBlockWrite, version: number) =>
     request<WorkspaceBlock>(`/blocks/${encodeURIComponent(blockID)}`, {
       method: "PATCH",
       headers: { "If-Match": String(version) },
       body: JSON.stringify(changes),
-    }),
+    }).then(readBlock),
   /** Deletes the block and the blocks nested in it. */
   deleteBlock: (blockID: string, version: number) =>
     request<null>(`/blocks/${encodeURIComponent(blockID)}`, {
@@ -778,7 +788,7 @@ export const api = {
     request<RecordPage>(`/record-bodies/${encodeURIComponent(tableName)}/${encodeURIComponent(recordID)}/page`, {
       method: "POST",
       body: JSON.stringify(page),
-    }),
+    }).then((made) => ({ ...made, blocks: made.blocks.map(readBlock) })),
   patchAddressAttachment: (addressID: string, fileMetadataID: string | null) =>
     request<Address>(`/addresses/${encodeURIComponent(addressID)}/attachment`, {
       method: "PATCH",

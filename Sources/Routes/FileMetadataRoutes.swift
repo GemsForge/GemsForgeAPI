@@ -130,7 +130,7 @@ func registerFileMetadataRoutes(_ app: Application) {
             hubID: request.authenticatedHubID
         ).bodyReferenceCount(metadataID: id)
         guard bodyReferences == 0 else {
-            throw Abort(.conflict, reason: "The file is referenced by a record body and cannot be removed.")
+            throw Abort(.conflict, reason: "The file is used on a page or in a record's text and cannot be removed.")
         }
 
         // Deleting metadata deliberately does not delete the referenced file.
