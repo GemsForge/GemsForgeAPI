@@ -55,6 +55,8 @@ and Gallery keep their screen. `drawsFromRows` in `workspaceTargets.ts` decides.
 - **Gem Life's side:** `features/workspace/gemLifeEditor.ts` loads, saves and uploads
   through `api.ts`, and keeps each block's API ID and version. `workspace-shell.css` sets
   the editor's colours and sizes from the Gem Life tokens.
+- **Columns and sizes (#703):** both belong to the package. `layout.ts` changes them,
+  `gridSize.ts` reads and writes `props.grid`, and `ResizeHandles.tsx` is the dragging.
 - **Unsaved words:** if a page closes before its last change could be saved, the words
   stay in memory and come back when the page is opened again, until the app is
   reloaded. The browser asks before leaving while any are left.

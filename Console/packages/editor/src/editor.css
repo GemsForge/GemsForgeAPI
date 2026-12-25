@@ -400,6 +400,37 @@
   cursor: default;
 }
 
+/* Columns go side by side only where each has room for words, by the space they have and not the window's. */
+.block-editor-page [data-kind="Columns"] {
+  container-type: inline-size;
+}
+
+.block-editor-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem 1.5rem;
+}
+
+@container (min-width: 28rem) {
+  [data-count="2"] > .block-editor-columns {
+    grid-template-columns: var(--_columns);
+  }
+}
+
+@container (min-width: 38rem) {
+  .block-editor-columns {
+    grid-template-columns: var(--_columns);
+  }
+}
+
+.block-editor-page [data-column] {
+  min-width: 0;
+}
+
+.block-editor-page [data-column] > :first-child {
+  margin-top: 0;
+}
+
 /* A grid page: 12 columns, then 6, then 1, by the page's own width and not the window's. */
 .is-grid > .block-editor-mount {
   container-type: inline-size;
@@ -412,16 +443,19 @@
 }
 
 .is-grid .block-editor-page > * {
+  box-sizing: border-box;
   grid-column: 1 / -1;
   margin-top: 0;
 }
 
-@container (min-width: 34rem) {
+/* `schema.ts` sets these on a block that has a size (`gridStyle`). */
+@container (min-width: 30rem) {
   .is-grid .block-editor-page {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .is-grid .block-editor-page > [data-size="S"] {
-    grid-column: span 3;
+  .is-grid .block-editor-page > * {
+    min-height: calc(var(--_height, 0) * 3rem);
+    grid-column: span var(--_tablet-width, 6);
   }
 }
 
@@ -429,8 +463,8 @@
   .is-grid .block-editor-page {
     grid-template-columns: repeat(12, minmax(0, 1fr));
   }
-  .is-grid .block-editor-page > [data-size="M"] {
-    grid-column: span 6;
+  .is-grid .block-editor-page > * {
+    grid-column: span var(--_width, 12);
   }
 }
 
@@ -460,9 +494,69 @@
 .block-editor-drop {
   position: fixed;
   z-index: 4;
-  height: 2px;
   background: var(--_accent);
   pointer-events: none;
+}
+
+/* Placed in window coordinates, over the page. */
+.block-editor-resize {
+  position: fixed;
+  z-index: 1;
+  touch-action: none;
+}
+
+.block-editor-resize.is-grid {
+  width: 1rem;
+  height: 1rem;
+  border: solid var(--_muted);
+  border-width: 0 2px 2px 0;
+  border-radius: 0 0 0.25rem;
+  cursor: nwse-resize;
+  transform: translate(-0.85rem, -0.85rem);
+}
+
+.block-editor-resize.is-column {
+  width: 1rem;
+  background: linear-gradient(var(--_line), var(--_line)) center / 2px 100% no-repeat;
+  cursor: col-resize;
+  transform: translateX(-50%);
+}
+
+.block-editor-resize:hover {
+  border-color: var(--_accent);
+}
+
+.block-editor-resizing {
+  position: fixed;
+  z-index: 4;
+  box-sizing: border-box;
+  border: 2px solid var(--_accent);
+  border-radius: var(--_radius);
+  pointer-events: none;
+}
+
+.block-editor-sizes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+}
+
+.block-editor-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: var(--block-editor-caption-size, 0.85em);
+  font-variant-numeric: tabular-nums;
+}
+
+.block-editor-stepper button {
+  min-width: 2rem;
+}
+
+.block-editor button[aria-disabled="true"] {
+  background: transparent;
+  color: var(--_muted);
+  cursor: default;
 }
 
 .block-editor-actions {
@@ -523,6 +617,11 @@
     order: 1;
     flex-basis: 100%;
   }
+
+  /* Everything is one column wide here, so there is no size to see change. */
+  .block-editor-sizes {
+    display: none;
+  }
 }
 
 @media (pointer: coarse) {
@@ -533,11 +632,13 @@
     min-height: 44px;
   }
 
-  .block-editor-formats button {
+  .block-editor-formats button,
+  .block-editor-stepper button {
     min-width: 44px;
   }
 
-  .block-editor-grip {
+  .block-editor-grip,
+  .block-editor-resize {
     display: none;
   }
 

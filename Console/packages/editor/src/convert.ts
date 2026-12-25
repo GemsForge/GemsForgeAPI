@@ -1,4 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
+import { readGridSize, withGridSize, type GridSize } from "./gridSize";
 import { childrenByParent, isKnownKind, newBlockID, safeLink, type EditorBlock, type KnownBlockKind } from "./model";
 import { applyStep } from "./sync";
 
@@ -13,6 +14,7 @@ export const nodeNames: Record<KnownBlockKind, string> = {
   Toggle: "toggle",
   Callout: "callout",
   Divider: "divider",
+  Columns: "columns",
   Image: "image",
   File: "file",
 };
@@ -144,6 +146,9 @@ export function keepLockedBlocks(
   const known = new Set(base.map((block) => block.id));
   const groups = childrenByParent(saved);
   let result = [...mine];
+  const isColumn = (item: EditorBlock) =>
+    item.kind === "Columns" && result.some(({ id, kind }) => id === item.parentID && kind === "Columns");
+  const holdsBlocks = (item: EditorBlock) => containerKinds.has(item.kind) || isColumn(item);
   const has = (id: string) => result.some((item) => item.id === id);
   const lockedInSaved: EditorBlock[] = [];
   const collect = (parentID: string | null) => {
@@ -173,7 +178,7 @@ export function keepLockedBlocks(
     siblings.forEach((block, index) => {
       const locked = isLocked(block);
       if (!has(block.id) && (takenOut.has(block.id) || (locked && !known.has(block.id)))) {
-        const parent = result.find((item) => item.id === parentID && containerKinds.has(item.kind) && !isLocked(item));
+        const parent = result.find((item) => item.id === parentID && holdsBlocks(item) && !isLocked(item));
         const place = parent?.id ?? null;
         const isBeside = (item: EditorBlock) => result.some(({ id, parentID: at }) => id === item.id && at === place);
         const after = siblings.slice(0, index).filter(isBeside).at(-1);
@@ -196,6 +201,9 @@ export function keepLockedBlocks(
   return result;
 }
 
+const emptyLine = (): JSONContent => ({ type: "paragraph", attrs: { id: newBlockID() } });
+const readWidth = (width: unknown) => (typeof width === "number" && width > 0 ? width : null);
+
 /** Turns a page's blocks into the editor's document. */
 export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlock = noAppBlocks): JSONContent {
   const groups = childrenByParent(blocks);
@@ -211,8 +219,10 @@ export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlo
       const locked = [block, ...descendants(block, groups)];
       return [{ type: "unknownBlock", attrs: { id: block.id, kind: block.kind, blocks: locked } }];
     }
-    const attrs = { id: block.id, ...propsToAttrs[block.kind]?.(block.props) };
+    const grid = readGridSize(block.props.grid);
+    const attrs = { id: block.id, ...(grid ? { grid } : {}), ...propsToAttrs[block.kind]?.(block.props) };
     const type = nodeNames[block.kind];
+    if (block.kind === "Columns") return [{ type, attrs, content: columnNodes(groups.get(block.id) ?? []) }];
     const nested = (groups.get(block.id) ?? []).flatMap(toNodes);
     if (containerKinds.has(block.kind))
       return [{ type, attrs, content: [{ type: "blockText", content: inline }, ...nested] }];
@@ -220,8 +230,21 @@ export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlo
     if (block.kind === "Divider" || block.kind === "File") return [{ type, attrs }, ...nested];
     return [{ type, attrs, content: inline }, ...nested];
   };
+  /** Each block inside Columns is a column. Anything else saved there gets a column of its own. */
+  const columnNodes = (children: readonly EditorBlock[]): JSONContent[] => {
+    const column = (attrs: Record<string, unknown>, blocks: readonly EditorBlock[]): JSONContent => {
+      const nodes = blocks.flatMap(toNodes);
+      return { type: "column", attrs, content: nodes.length > 0 ? nodes : [emptyLine()] };
+    };
+    if (children.length === 0) return [column({ id: newBlockID() }, []), column({ id: newBlockID() }, [])];
+    return children.map((child) =>
+      child.kind === "Columns" && !isAppBlock(child)
+        ? column({ id: child.id, width: readWidth(child.props.width) }, groups.get(child.id) ?? [])
+        : column({ id: newBlockID() }, [child]),
+    );
+  };
   const content = (groups.get(null) ?? []).flatMap(toNodes);
-  return { type: "doc", content: content.length > 0 ? content : [{ type: "paragraph", attrs: { id: newBlockID() } }] };
+  return { type: "doc", content: content.length > 0 ? content : [emptyLine()] };
 }
 
 /**
@@ -230,6 +253,7 @@ export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlo
  */
 export function docToBlocks(doc: JSONContent, previous: ReadonlyMap<string, EditorBlock> = new Map()): EditorBlock[] {
   const blocks: EditorBlock[] = [];
+  const sizeOf = (node: JSONContent) => (node.attrs?.grid ?? null) as GridSize | null;
   const visit = (node: JSONContent, parentID: string | null) => {
     const id = typeof node.attrs?.id === "string" ? node.attrs.id : newBlockID();
     if (node.type === "unknownBlock") {
@@ -248,15 +272,31 @@ export function docToBlocks(doc: JSONContent, previous: ReadonlyMap<string, Edit
       blocks.push({ ...(node.attrs?.block as EditorBlock), id, parentID });
       return;
     }
+    const old = previous.get(id);
+    if (node.type === "columns" || node.type === "column") {
+      const props = { ...old?.props };
+      const width = readWidth(node.attrs?.width);
+      if (width !== null) props.width = width;
+      else if (readWidth(props.width) !== null) delete props.width;
+      blocks.push({
+        id,
+        parentID,
+        kind: "Columns",
+        content: old?.content ?? {},
+        props: withGridSize(props, sizeOf(node)),
+        ...(old?.extra ? { extra: old.extra } : {}),
+      });
+      for (const child of node.content ?? []) visit(child, id);
+      return;
+    }
     const kind = kindOfNode.get(node.type ?? "");
     if (!kind) return;
-    const old = previous.get(id);
     const owned = new Set([...ownedProps(kind), ...ownedProps(old?.kind)]);
     const otherProps = Object.fromEntries(Object.entries(old?.props ?? {}).filter(([key]) => !owned.has(key)));
     const otherContent = Object.fromEntries(
       Object.entries(old?.content ?? {}).filter(([key]) => key !== "text" && key !== "rich"),
     );
-    const { id: _id, ...attrs } = node.attrs ?? {};
+    const { id: _id, grid: _grid, ...attrs } = node.attrs ?? {};
     const container = containerKinds.has(kind);
     const inline = container ? (node.content?.[0]?.content ?? []) : (node.content ?? []);
     const text =
@@ -266,7 +306,7 @@ export function docToBlocks(doc: JSONContent, previous: ReadonlyMap<string, Edit
       parentID,
       kind,
       content: { ...otherContent, ...text },
-      props: { ...otherProps, ...(propsToAttrs[kind] ? attrs : {}) },
+      props: withGridSize({ ...otherProps, ...(propsToAttrs[kind] ? attrs : {}) }, sizeOf(node)),
       ...(old?.extra ? { extra: old.extra } : {}),
     });
     if (container) for (const child of (node.content ?? []).slice(1)) visit(child, id);

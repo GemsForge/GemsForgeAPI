@@ -21,6 +21,13 @@ export interface FoundBlock {
 const isBlock = (node: ProseMirrorNode) => node.type.isInGroup("block");
 const containerNodes = new Set([...containerKinds].map((kind) => nodeNames[kind as KnownBlockKind]));
 export const isContainer = (node: ProseMirrorNode) => containerNodes.has(node.type.name);
+export const isColumn = (node: ProseMirrorNode) => node.type.name === "column";
+const isEmptyLine = (node: ProseMirrorNode) => node.type.name === "paragraph" && node.content.size === 0;
+export const isEmptyColumn = (node: ProseMirrorNode) =>
+  isColumn(node) && node.childCount === 1 && isEmptyLine(node.firstChild!);
+/** A page and a column always hold at least one block, so their last one leaves an empty line behind. */
+const isLastIn = ({ parent }: FoundBlock) =>
+  (parent.type.name === "doc" || isColumn(parent)) && parent.childCount === 1;
 const listNodes = new Set(["bulletedList", "numberedList", "todo"]);
 
 function found($pos: ResolvedPos, node: ProseMirrorNode): FoundBlock {
@@ -79,13 +86,58 @@ function keepSelection(state: EditorState, transaction: Transaction, oldPos: num
   );
 }
 
-/** Moves the block one place among its neighbours, or out of its parent at either end. */
+/** Takes the block out of the page, ready to be put somewhere else. */
+function takeOut(transaction: Transaction, block: FoundBlock) {
+  const end = block.pos + block.node.nodeSize;
+  if (isLastIn(block)) transaction.replaceWith(block.pos, end, transaction.doc.type.schema.nodes.paragraph.create());
+  else transaction.delete(block.pos, end);
+}
+
+/** Puts the block at `pos`, or in place of the empty line of an empty column. Returns where it is. */
+function putIn(transaction: Transaction, pos: number, node: ProseMirrorNode): number {
+  const $pos = transaction.doc.resolve(pos);
+  if (!isEmptyColumn($pos.parent)) {
+    transaction.insert(pos, node);
+    return pos;
+  }
+  transaction.replaceWith($pos.start(), $pos.end(), node);
+  return $pos.start();
+}
+
+/** Where a move up or down goes when it enters, leaves or crosses columns, or null when it does none of these. */
+function placeAcrossColumns(state: EditorState, block: FoundBlock, direction: -1 | 1): number | null {
+  const { node, pos, parent, parentPos, index } = block;
+  const neighbour = parent.maybeChild(index + direction);
+  const end = pos + node.nodeSize;
+  // Columns pass each other whole: they would only end up inside one another.
+  if (neighbour?.type.name === "columns" && node.type.name !== "columns") return direction < 0 ? pos - 2 : end + 2;
+  if (neighbour || !isColumn(parent)) return null;
+  const $column = state.doc.resolve(parentPos);
+  const isOutermost = direction < 0 ? $column.index() === 0 : $column.index() === $column.parent.childCount - 1;
+  if (direction < 0) return isOutermost ? $column.before() : parentPos - 1;
+  return isOutermost ? $column.after() : parentPos + parent.nodeSize + 1;
+}
+
+/**
+ * Moves the block one place among its neighbours, or out of its parent at either end. Columns are walked
+ * through in reading order, so a block can reach every one of them by keyboard.
+ */
 export const moveBlock =
   (direction: -1 | 1): BlockCommand =>
   (state, dispatch) => {
     const block = currentBlock(state);
     if (!block) return false;
     const { node, pos, parent, parentPos, index } = block;
+    const place = placeAcrossColumns(state, block, direction);
+    if (place !== null) {
+      if (dispatch) {
+        const transaction = state.tr;
+        takeOut(transaction, block);
+        const at = putIn(transaction, transaction.mapping.map(place), node);
+        dispatch(keepSelection(state, transaction, pos, at).scrollIntoView());
+      }
+      return true;
+    }
     const first = isContainer(parent) ? 1 : 0;
     const other = index + direction;
     if (other >= first && other < parent.childCount) {
@@ -140,9 +192,8 @@ export const moveBlockTo =
       const transaction = state.tr;
       if (side === "inside" && target.node.type.name === "toggle")
         transaction.setNodeAttribute(target.pos, "open", true);
-      transaction.delete(block.pos, end);
-      const at = transaction.mapping.map(to);
-      transaction.insert(at, block.node);
+      takeOut(transaction, block);
+      const at = putIn(transaction, transaction.mapping.map(to), block.node);
       dispatch(
         transaction.setSelection(
           block.node.isAtom
@@ -217,7 +268,7 @@ export const turnInto =
     const words = wordsOf(node);
     const nested = nestedIn(node);
     const target = schema.nodes[nodeNames[kind]];
-    const settings = { id: node.attrs.id as string, ...attrs };
+    const settings = { id: node.attrs.id as string, grid: node.attrs.grid as unknown, ...attrs };
     const nodes = containerKinds.has(kind)
       ? [target.create(settings, [schema.nodes.blockText.create(null, words), ...nested])]
       : kind === "Divider"
@@ -241,12 +292,10 @@ export const turnInto =
 export const deleteBlock: BlockCommand = (state, dispatch) => {
   const block = currentBlock(state);
   if (!block) return false;
-  const { pos, node, parent } = block;
+  const { pos } = block;
   if (dispatch) {
-    const transaction =
-      parent.type.name === "doc" && parent.childCount === 1
-        ? state.tr.replaceWith(pos, pos + node.nodeSize, state.schema.nodes.paragraph.create())
-        : state.tr.delete(pos, pos + node.nodeSize);
+    const transaction = state.tr;
+    takeOut(transaction, block);
     const near = transaction.doc.resolve(Math.min(pos, transaction.doc.content.size));
     dispatch(transaction.setSelection(TextSelection.near(near, -1)).scrollIntoView());
   }

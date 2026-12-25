@@ -58,9 +58,26 @@ const adapter = createMemoryAdapter([
   block("future", "Timeline", "A block kind this editor doesn't know"),
 ]);
 
+// The same editor as a dashboard: blocks on a grid, each with its own size.
+const dashboard = createMemoryAdapter([
+  block("week", "Heading", "This week", { level: 1, grid: { width: 12 } }),
+  block("sow", "Callout", "Sow the beans", { icon: "📌", grid: { width: 4, height: 3 } }),
+  block("water", "Callout", "Water twice a day", { icon: "💡", grid: { width: 4, height: 3 } }),
+  block("frost", "Callout", "Cover the peas if it freezes", { icon: "⚠️", grid: { width: 4, height: 3 } }),
+  { id: "beds", parentID: null, kind: "Columns", content: {}, props: {} },
+  { id: "beds-1", parentID: "beds", kind: "Columns", content: {}, props: { width: 8 } },
+  block("north", "Heading", "North bed", { level: 2 }, "beds-1"),
+  block("north-text", "Text", "Beans and peas, with the runner beans by the fence.", {}, "beds-1"),
+  { id: "beds-2", parentID: "beds", kind: "Columns", content: {}, props: { width: 4 } },
+  block("south", "Heading", "South bed", { level: 2 }, "beds-2"),
+  block("south-todo", "Todo", "Dig it over", { checked: false }, "beds-2"),
+]);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <h1>Block editor demo</h1>
     <BlockEditor adapter={adapter} label="Demo page" mentions={mentions} />
+    <h1>Dashboard demo</h1>
+    <BlockEditor adapter={dashboard} label="Demo dashboard" layout="grid" />
   </StrictMode>,
 );

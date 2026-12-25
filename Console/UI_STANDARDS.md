@@ -151,6 +151,10 @@ phone. A Document page stacks its cards.
 | M    | 6             | 6            | Full width | 364 × 170   |
 | L    | 12            | 6            | Full width | 364 × 380   |
 
+**A size set on the page (#703):** dragging a card's corner, or **Width** and **Height** above the
+page, wins over S, M or L. A width under 6 takes half a tablet; any other takes all of it. Picking
+a new S, M or L in the card's settings starts again from that size.
+
 **To add a card kind:** add it to `cardTypes.ts`, describe it in `cardDefinitions.ts`, turn rows
 into its content in `cardData.ts`, draw it in `DashboardCard.tsx`, and add a sample to
 `cardSamples.ts` so the demo page and the tests cover it.
