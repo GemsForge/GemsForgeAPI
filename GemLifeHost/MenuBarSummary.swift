@@ -18,20 +18,10 @@ struct MenuBarSummary: Codable, Equatable {
         let text: String
     }
 
-    /// What a line's status means, as the dashboard's cards colour it.
-    enum Tone: String, Codable {
-        case bad, watch, neutral, ok
-    }
-
-    struct Status: Codable, Equatable {
-        let word: String
-        let tone: Tone
-    }
-
     struct Statuses: Codable, Equatable {
-        var needs: Status?
-        var number: Status?
-        var next: Status?
+        var needs: CardStatus?
+        var number: CardStatus?
+        var next: CardStatus?
     }
 
     var state: State

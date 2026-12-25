@@ -13,9 +13,15 @@ Git revision/build time, and builds both Swift executables in release mode.
 Generated assets are ignored by Git; the resource folder is copied into the
 SwiftPM host bundle. `--assets-only` stages assets without compiling Swift.
 
+**The app:** the script then puts the host and its [desktop widgets](#desktop-widgets) in
+`.build/app/Gem Life.app`, signed for this Mac only. This step needs Xcode.
+`--install` keeps the app in `~/Applications` and leaves a link in `.build/app`; later builds from
+the same folder update the installed copy.
+
 Launch with `GEM_LIFE_PRODUCTION=1 swift run GemLife` using your usual ignored
 local environment file. The launcher locates the release resource bundle,
-starts the API on loopback, waits for readiness, and loads `/app/` in the host.
+starts the API on loopback, waits for readiness, and loads `/app/` in the app.
+Opened on its own, the app has no API to show and says how to start it.
 Vite is not required. This is a local release workflow, not signing/notarization
 or an App Store distribution pipeline. The API and its configured database
 remain required; no API account authentication is implied.
@@ -96,7 +102,7 @@ nothing until you rebuild from `master` and relaunch.
 1. **Quit the app.** Close the Gem Life window (or press Cmd-Q): the host quits and its API stops.
 2. **Check out `master`.** From the repository root: `git switch master` and
    `git pull --ff-only`. Never build production from `staging` or a story branch.
-3. **Build.** `node Scripts/build-gem-life.mjs`.
+3. **Build.** `node Scripts/build-gem-life.mjs --install`.
 4. **Relaunch** with the production database command in
    [Production packaging](#production-packaging).
 5. **Check it.** Confirm `GET /health` answers and `/app/` loads, and that
@@ -175,17 +181,66 @@ Command and drag it to the right, or remove an icon you don't use.
 **It lives with the app:** closing the window quits Gem Life, menu bar item included. Minimize or hide
 the window to keep it.
 
+## Desktop widgets
+
+**What they show (#772):** one dashboard card each, on the Mac desktop or in Notification Center.
+
+| Size   | Shows                                                      |
+| ------ | ---------------------------------------------------------- |
+| Small  | the card's question, its finding and its status            |
+| Medium | the question and the finding, with the card's first 2 rows   |
+| Large  | up to 7 rows, with a bar where the card has one            |
+
+**Add one:**
+
+1. Build with `node Scripts/build-gem-life.mjs --install`, launch Gem Life and sign in.
+2. Control-click the desktop, choose **Edit Widgets** and find **Gem Life**.
+3. Add a size, then Control-click the widget and choose **Edit "Gem Life"** to pick its card.
+
+**Same numbers:** the Console works every card out with the dashboard's own code
+(`Console/src/features/menu-bar/widgetCards.ts`), up to 60 cards. A widget only draws what it was given.
+
+**Logo:** the GemsForge logo stands beside the question, and is the app's icon.
+
+**Icons:** each row has one that follows the words in its title, such as a cart for Groceries and a plane for
+Travel. A title with no match shows its status's icon, or a dot. The words are in
+`GemLifeWidgets/Extension/RowSymbol.swift`.
+
+**When they refresh:** after a record is saved and every 5 minutes, while Gem Life is open and signed in.
+Each widget says when its numbers were read, with the day once that isn't today. macOS decides when it
+redraws, so a widget can be some minutes behind. Closing Gem Life keeps the last numbers; signing out clears them.
+
+**Clicking one** opens its dashboard in Gem Life. If Gem Life isn't signed in yet, the dashboard opens after sign-in.
+
+**Where the numbers are kept:** `~/Library/Application Support/GemLife/widgets/cards.json`, readable by
+your Mac account only. It holds every dashboard card, not only the ones on the desktop, and no sign-in
+token. The widget has no network access, and Gem Life's folder there is the only one of yours it may read.
+
+**Which database:** the packaged app writes the file for whichever database it was launched with.
+`swift run GemLife` without `GEM_LIFE_PRODUCTION=1` never writes it.
+
+**Example:** a Small widget on the Meter card says "Am I near a limit?", "Eating out is near its limit."
+and "Near the limit", then "Updated 9:05 AM".
+
+**Changing the widget:** `GemLifeWidgets/GemLifeWidgets.xcodeproj` holds the extension. Its views are in
+`Extension/`; the card's shape and colours are in `GemLifeHost/`, because the app uses them too.
+
 ## Bridge boundary
 
 `GemLifeBridge.swift` registers one `gemLife` WebKit message handler and
 decodes the shared envelope. React uses `Console/src/bridge/index.ts` to send
 messages to the host and subscribe to native events. Declared envelope types
 include navigation, file/image requests, local-file results, sharing, session
-events, the menu bar summary, and native errors.
+events, the menu bar summary, the desktop widgets' cards, and native errors.
 
 **Menu bar messages:** the Console sends `summary` with `action: changed` when it is ready and after a save,
 and `action: show` with the summary as JSON. The host sends `summary` with `action: refresh` and the chosen
 dashboard's ID, and `navigate` with a `page` ID or a `table` name.
+
+**Widget messages:** the host sends `widgets` with `action: refresh` and a `run` ID. The Console answers with one
+`action: card` for each card, then `action: done` and the `count`, or `action: failed`. The host saves a set
+only when all of it arrived. A widget opens `gemlife://page/<ID>`; the host accepts a plain ID there and
+nothing else.
 
 The envelope carries a stable type, an optional request ID, and string payload
 fields. Native code must return safe metadata or approved content handles; it
@@ -212,10 +267,10 @@ endpoint. Uploaded previews use file metadata IDs, never native paths. The API
 continues to validate content and storage paths independently. This boundary is
 not account authentication and does not secure an API exposed on the network.
 
-Verification: `swift build --product GemLifeHost`; then run the host policy and menu
-bar summary assertions with the command below. Picker and menu bar presentation
-require a macOS UI smoke test.
+Verification: `swift build --product GemLifeHost`; then run the host policy, menu bar
+summary and widget assertions with the command below. The picker, the menu bar and
+the widgets on the desktop require a macOS UI smoke test.
 
 ```bash
-swiftc -swift-version 6 GemLifeHost/HostPolicy.swift GemLifeHost/MenuBarSummary.swift Tests/GemLifeHostPolicyTests/main.swift -o /tmp/gem-life-host-tests && /tmp/gem-life-host-tests
+swiftc -swift-version 6 GemLifeHost/HostPolicy.swift GemLifeHost/CardStatus.swift GemLifeHost/MenuBarSummary.swift GemLifeHost/WidgetCards.swift Tests/GemLifeHostPolicyTests/main.swift -o /tmp/gem-life-host-tests && /tmp/gem-life-host-tests
 ```

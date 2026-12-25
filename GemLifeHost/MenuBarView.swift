@@ -37,19 +37,6 @@ struct MenuBarLabel: View {
     }
 }
 
-extension MenuBarSummary.Tone {
-    /// The dashboard's own status colours (`--dash-bad`, `--dash-watch` and `--dash-ok` in
-    /// `dashboard-cards.css`). White reads at 4.5:1 or more on each, on a light or dark panel.
-    var fill: Color? {
-        switch self {
-        case .bad: Color(.sRGB, red: 0xA3 / 255, green: 0x3B / 255, blue: 0x4A / 255)
-        case .watch: Color(.sRGB, red: 0x8A / 255, green: 0x65 / 255, blue: 0x26 / 255)
-        case .ok: Color(.sRGB, red: 0x49 / 255, green: 0x6D / 255, blue: 0x25 / 255)
-        case .neutral: nil
-        }
-    }
-}
-
 /// Finds the panel's window, so it can shrink with its content. macOS makes the window taller for a longer
 /// dashboard but leaves it that tall for a shorter one, with empty bands above and below.
 private struct PanelWindow: NSViewRepresentable {
@@ -86,13 +73,6 @@ struct MenuBarPanel: View {
     @Environment(\.dismiss) private var dismiss
     @State private var window = PanelWindow.Reference()
 
-    /// AM and PM, as on the dashboard's cards, whatever the Mac's own clock shows.
-    private static let clock = Date.VerbatimFormatStyle(
-        format: "\(hour: .defaultDigits(clock: .twelveHour, hourCycle: .oneBased)):\(minute: .twoDigits) \(dayPeriod: .standard(.abbreviated))",
-        locale: Locale(identifier: "en_US"),
-        timeZone: .autoupdatingCurrent,
-        calendar: .autoupdatingCurrent
-    )
     /// The system's secondary grey is too faint for small text on a white panel.
     private static let quiet = Color.primary.opacity(0.75)
 
@@ -160,14 +140,14 @@ struct MenuBarPanel: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         if summary.hasNumbers, let updatedAt = model.updatedAt {
-            Text("Updated \(updatedAt.formatted(Self.clock))")
+            Text("Updated \(updatedAt.formatted(Date.VerbatimFormatStyle.cardClock))")
                 .font(.caption)
                 .foregroundStyle(Self.quiet)
         }
     }
 
     /// The status word stands beside its colour, so nothing is lost without the colour.
-    private func line(_ name: String, _ icon: String, _ text: String, _ status: MenuBarSummary.Status?) -> some View {
+    private func line(_ name: String, _ icon: String, _ text: String, _ status: CardStatus?) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .semibold))

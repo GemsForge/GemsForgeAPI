@@ -25,6 +25,8 @@ final class MenuBarModel: ObservableObject {
     /// Every open window, the one that spoke last at the end.
     @Published private var links: [Link] = []
     private var timer: Timer?
+    /// The dashboard a widget opened before the Console was signed in.
+    private var pendingPage: String?
     /// Gives up on the refresh that is waiting for an answer.
     private var waiting: Task<Void, Never>?
 
@@ -54,11 +56,21 @@ final class MenuBarModel: ObservableObject {
         links.append(Link(coordinator: coordinator, isReady: true))
         if timer == nil {
             timer = Timer.scheduledTimer(withTimeInterval: Self.refreshInterval, repeats: true) { _ in
-                Task { @MainActor in MenuBarModel.shared.refresh() }
+                Task { @MainActor in MenuBarModel.shared.refreshAll() }
             }
             timer?.tolerance = 30
         }
+        if let page = pendingPage {
+            pendingPage = nil
+            coordinator.send(.navigate, payload: ["page": page])
+        }
+        refreshAll()
+    }
+
+    /// The menu, and the desktop widgets with it. Opening the menu refreshes only the menu.
+    private func refreshAll() {
         refresh()
+        if isReading, let coordinator { WidgetFeed.shared.refresh(from: coordinator) }
     }
 
     func show(_ text: String?, from coordinator: GemLifeWebView.Coordinator) {
@@ -66,7 +78,13 @@ final class MenuBarModel: ObservableObject {
             NSLog("Gem Life menu bar could not read the Console's summary.")
             return
         }
-        if answer.state == .closed { return stopFollowing(coordinator) }
+        if answer.state == .closed {
+            stopFollowing(coordinator)
+            // Another window may still be signed in. A closed window or a stopped page sends nothing, so the
+            // widgets then keep their last numbers.
+            if !isReading { WidgetFeed.shared.clear() }
+            return
+        }
         guard coordinator === self.coordinator else { return }
         waiting?.cancel()
         summary = summary?.updated(with: answer) ?? answer
@@ -118,6 +136,17 @@ final class MenuBarModel: ObservableObject {
         coordinator?.showWindow()
         guard let page = summary?.dashboardID else { return }
         coordinator?.send(.navigate, payload: ["page": page])
+    }
+
+    /// Opens a widget's dashboard, after sign-in when the Console isn't signed in yet.
+    func open(dashboardID: String) {
+        guard isReading, let coordinator else {
+            pendingPage = dashboardID
+            self.coordinator?.showWindow()
+            return
+        }
+        coordinator.showWindow()
+        coordinator.send(.navigate, payload: ["page": dashboardID])
     }
 
     func log(to tableID: String) {
