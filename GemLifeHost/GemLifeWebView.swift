@@ -81,8 +81,21 @@ struct GemLifeWebView: NSViewRepresentable {
         }
 
         private func reply(_ type: GemLifeBridgeMessageType, requestID: String, payload: [String: String]) {
+            send(type, requestID: requestID, payload: payload)
+        }
+
+        /// Sends the Console a message, only while the trusted Console is what the window shows.
+        func send(_ type: GemLifeBridgeMessageType, requestID: String? = nil, payload: [String: String]) {
             guard let webView, policy.trusts(webView.url) else { return }
             webView.sendToReact(GemLifeBridgeMessage(type: type, requestID: requestID, payload: payload))
+        }
+
+        /// Brings the app's window to the front for the menu bar item, also from the Dock.
+        func showWindow() {
+            guard let window = webView?.window else { return }
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
         }
 
         private func receive(_ message: GemLifeBridgeMessage) {
@@ -92,6 +105,14 @@ struct GemLifeWebView: NSViewRepresentable {
                 guard let store = webView?.configuration.websiteDataStore else { return }
                 store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) { [weak self] in
                     self?.reply(.session, requestID: requestID, payload: ["state": "ended", "mode": "device-local"])
+                }
+                return
+            }
+            if message.type == .summary {
+                if message.payload == ["action": "changed"] {
+                    MenuBarModel.shared.consoleChanged(self)
+                } else if message.payload?["action"] == "show" {
+                    MenuBarModel.shared.show(message.payload?["summary"], from: self)
                 }
                 return
             }
@@ -157,6 +178,7 @@ struct GemLifeWebView: NSViewRepresentable {
             consoleLoadRetryAttempt = 0
             consoleLoadRetry?.cancel()
             consoleLoadRetry = nil
+            MenuBarModel.shared.attach(self)
             activateHostWindow(for: webView)
         }
 

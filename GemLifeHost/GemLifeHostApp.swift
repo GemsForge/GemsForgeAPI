@@ -11,6 +11,12 @@ struct GemLifeHostApp: App {
             GemLifeWebView()
                 .frame(minWidth: 960, minHeight: 640)
         }
+        MenuBarExtra {
+            MenuBarPanel(model: .shared)
+        } label: {
+            MenuBarLabel(model: .shared)
+        }
+        .menuBarExtraStyle(.window)
     }
 }
 
