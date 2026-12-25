@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
-import dayjs, { type Dayjs } from "dayjs";
+import { useId } from "react";
+import dayjs from "dayjs";
 import { useTransactionsQuery } from "@gemsforge/engine/data/lifeQueries";
 import { usePagesQuery } from "@gemsforge/engine/data/workflowQueries";
 import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
+import { useNow } from "@gemsforge/engine/hooks/useNow";
 import { formatRecordNumber } from "@gemsforge/engine/table-kit/numberFormatters";
 
 const maximumItems = 5;
@@ -15,7 +17,9 @@ function MoreLink({ count, to, children }: { count: number; to: string; children
  * Today's records, read through the same query hooks as the Workspace, so nothing is copied (#630).
  * Amounts are what was logged; nothing here is scored or estimated.
  */
-export function TodayPanel({ now }: { now: Dayjs }) {
+export function TodayPanel() {
+  const id = useId();
+  const now = useNow();
   const transactions = useTransactionsQuery(true);
   const pages = usePagesQuery({ kind: "roots" });
   const today = now.format("YYYY-MM-DD");
@@ -23,10 +27,10 @@ export function TodayPanel({ now }: { now: Dayjs }) {
   const edited = pages.data?.filter((page) => page.updatedAt && dayjs(page.updatedAt).isSame(now, "day"));
 
   return (
-    <section className="gem-room-panel" aria-labelledby="today-heading">
-      <h3 id="today-heading">Today</h3>
-      <section aria-labelledby="today-spending">
-        <h4 id="today-spending">Spending</h4>
+    <section className="gem-room-panel" aria-labelledby={`${id}-today`}>
+      <h2 id={`${id}-today`}>Today</h2>
+      <section aria-labelledby={`${id}-spending`}>
+        <h3 id={`${id}-spending`}>Spending</h3>
         <QueryFeedback query={transactions} />
         {spending && spending.length === 0 ? <p>Nothing logged today.</p> : null}
         {spending && spending.length > 0 ? (
@@ -47,8 +51,8 @@ export function TodayPanel({ now }: { now: Dayjs }) {
           See all spending
         </MoreLink>
       </section>
-      <section aria-labelledby="today-pages">
-        <h4 id="today-pages">Top-level pages you edited</h4>
+      <section aria-labelledby={`${id}-pages`}>
+        <h3 id={`${id}-pages`}>Top-level pages you edited</h3>
         <QueryFeedback query={pages} />
         {edited && edited.length === 0 ? <p>No edits today.</p> : null}
         {edited && edited.length > 0 ? (

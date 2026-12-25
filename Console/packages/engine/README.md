@@ -1,6 +1,6 @@
 # @gemsforge/engine
 
-**What it is:** the code every Gem Life app shares to read, draw and save the owner's data. The Console uses it now; the avatar app ([#675](https://github.com/GemsForge/GemsForgeAPI/issues/675)) is the second. It is private to this repository and is never published.
+**What it is:** the code every Gem Life app shares to read, draw and save the owner's data. Two apps are drawn with it: the Console (`Console/src`) and the avatar app (`Console/avatar`, [#675](https://github.com/GemsForge/GemsForgeAPI/issues/675)). It is private to this repository and is never published.
 
 ## What is inside
 
@@ -31,5 +31,5 @@ import { PageBlocks } from "@gemsforge/engine/features/workspace/PageBlocks";
 
 ## Rules
 
-- **Never import an app:** nothing here may reach into `Console/src` or another app. `src/boundary.test.ts` checks it. Take what an app must decide as a prop.
+- **Never import an app:** nothing here may reach into `Console/src`, `Console/avatar` or another app. `src/boundary.test.ts` checks it. Take what an app must decide as a prop.
 - **Keep an app's own things out:** its shell, routes, menus and screens stay in the app. **Example:** the Console's list of screens is in `src/features/workspace/consoleScreens.ts`.

@@ -1,12 +1,13 @@
 import { Link } from "react-router-dom";
 import { Gem } from "lucide-react";
 import type { Dayjs } from "dayjs";
+import type { ReactNode } from "react";
 import { actionPath, type Scene } from "./scene";
 
 const clockFormat = { time: "h:mm A", date: "dddd, D MMMM", "date-time": "dddd, D MMMM · h:mm A" } as const;
 
-/** The slim bar over a room: our gem badge, then the scene's clock and shortcuts. */
-export function RoomTopBar({ scene, now }: { scene: Scene; now: Dayjs }) {
+/** The slim bar over a room: our gem badge, the scene's clock and shortcuts, then the room's own buttons. */
+export function RoomTopBar({ scene, now, children }: { scene: Scene; now: Dayjs; children?: ReactNode }) {
   return (
     <div className="gem-room-bar">
       <Gem className="gem-room-badge" size={20} aria-hidden="true" />
@@ -21,6 +22,7 @@ export function RoomTopBar({ scene, now }: { scene: Scene; now: Dayjs }) {
           </Link>
         ),
       )}
+      {children}
     </div>
   );
 }

@@ -123,7 +123,7 @@ schemas/gem-life/
 - **`constraints`:** `time`, `money`, `food`, `health`, `other`.
 - **Example:** `look.skin_depth` is one of `light` to `deepest`; the avatar's `built_for_look` reuses it.
 
-**Kept current:** `npm test -- src/contracts` fails when a schema field is missing from this section.
+**Kept current:** `npm test -- avatar/src/contracts` fails when a schema field is missing from this section.
 
 ## How the files fit together
 
@@ -168,6 +168,6 @@ flowchart LR
 
 ## Check them
 
-**Command:** `cd Console && npm test -- src/contracts` validates every schema in strict mode, checks each example, and checks the rules above with failing cases.
+**Command:** `cd Console && npm test -- avatar/src/contracts` validates every schema in strict mode, checks each example, and checks the rules above with failing cases.
 
 **Versions:** each file's `$id` is its own path, so relative `$ref`s resolve the same way in any validator. A breaking change raises `schema_version`.

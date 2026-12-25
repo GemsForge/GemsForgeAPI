@@ -24,7 +24,7 @@ function renderNote(manifest: AvatarManifest | undefined, answer: ReturnType<typ
  * Create My Gem (#621, #632): the live avatar, with the survey's sections beside it. Look and facts are
  * saved to separate tables; moving to another section saves, and so does the Save button.
  */
-export function CreateMyGemPage() {
+export function MyGemBlock() {
   const manifest = useAvatarManifestQuery();
   const draft = useProfileDraft();
   const [search, setSearch] = useSearchParams();
@@ -52,12 +52,6 @@ export function CreateMyGemPage() {
 
   return (
     <div className="create-my-gem">
-      <div className="content-heading">
-        <div>
-          <h2>Create My Gem</h2>
-          <p className="muted">Choose your look and say who you are. Every question is optional.</p>
-        </div>
-      </div>
       <div className="gem-room gem-studio">
         <nav className="gem-room-panel gem-studio-rail" aria-label="Create My Gem sections">
           <ol>
@@ -91,9 +85,9 @@ export function CreateMyGemPage() {
         </div>
         <section className="gem-room-panel gem-studio-choices" aria-labelledby="gem-section-heading">
           <div>
-            <h3 id="gem-section-heading" ref={heading} tabIndex={-1}>
+            <h2 id="gem-section-heading" ref={heading} tabIndex={-1}>
               {section.title}
-            </h3>
+            </h2>
             <p>{section.intro}</p>
             <p className="gem-question-help">{sectionPrivacy(section.questions)}</p>
             {note ? <p className="gem-question-help">{note}</p> : null}

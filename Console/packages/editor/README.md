@@ -53,6 +53,16 @@ const adapter = createMemoryAdapter([
 
 **Example:** the Console's dashboard cards are in `packages/engine/src/features/dashboard-cards/cardBlocks.tsx`.
 
+**Its buttons:** the editor gives buttons on the page its own plain look. A block that styles its own puts `data-own-buttons=""` on the element around them. **Example:** the avatar app's rooms.
+
+## A page that is only shown
+
+**How:** `isReadOnly` hides the page tools and the handles, and nothing on the page can be changed. Links and the app's own blocks still work. **Example:** the avatar app shows a room this way until the owner picks **Arrange**.
+
+## A page that changes elsewhere
+
+**How:** an adapter may have `onChangedElsewhere(listener)`, which calls `listener` when the page may have changed in another window and returns a way to stop. The editor loads the page again when nothing is being typed or saved, and keeps the cursor where it was.
+
 ## Columns and grid pages
 
 **Columns:** `/` then **2 columns** or **3 columns** puts blocks side by side, up to 4. A row stacks when it has no room, by its own width and not the window's.

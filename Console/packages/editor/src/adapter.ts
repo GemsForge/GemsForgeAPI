@@ -16,6 +16,11 @@ export interface EditorAdapter {
   wasSaved?(step: SaveStep): Promise<boolean>;
   upload(file: File, kind: "Image" | "File"): Promise<UploadedFile>;
   readFile(fileID: string): Promise<Blob>;
+  /**
+   * Calls back when the saved page is no longer the one shown, because another window or app changed it.
+   * Returns how to stop. The editor then loads the page again, unless there are unsaved words in it.
+   */
+  onChangedElsewhere?(listener: () => void): () => void;
   /** Called when the editor closes with changes that couldn't be saved, so reopening can offer them. */
   keepDraft?(blocks: EditorBlock[]): void;
   /** Returns the kept draft once, then forgets it. */

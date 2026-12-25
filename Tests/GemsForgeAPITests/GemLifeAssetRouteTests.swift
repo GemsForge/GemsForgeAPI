@@ -19,6 +19,8 @@ final class GemLifeAssetRouteTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory.appendingPathComponent("assets"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         try Data("<html>Gem Life</html>".utf8).write(to: directory.appendingPathComponent("index.html"))
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("avatar"), withIntermediateDirectories: true)
+        try Data("<html>Avatar app</html>".utf8).write(to: directory.appendingPathComponent("avatar/index.html"))
         try Data("console.log('bundle')".utf8).write(to: directory.appendingPathComponent("assets/index-test.js"))
         try FileManager.default.createDirectory(at: directory.appendingPathComponent("gem-life/avatar"), withIntermediateDirectories: true)
         try Data("{\"id\":\"sample-gem\"}".utf8).write(to: directory.appendingPathComponent("gem-life/avatar/avatar.json"))
@@ -37,6 +39,14 @@ final class GemLifeAssetRouteTests: XCTestCase {
                 XCTAssertTrue(policy.contains("connect-src 'self'"))
                 XCTAssertFalse(policy.contains("*"))
             }
+            for path in ["app/avatar", "app/avatar/", "app/avatar/my-space", "app/avatar/index.html"] {
+                try await app.test(.GET, path, beforeRequest: { request in request.headers.replaceOrAdd(name: "Accept", value: "text/html") }) { response in
+                    XCTAssertEqual(response.status, .ok)
+                    XCTAssertTrue(response.body.string.contains("Avatar app"), path)
+                    XCTAssertEqual(response.headers.first(name: "Cache-Control"), "no-cache")
+                }
+            }
+            try await app.test(.GET, "app/avatar/missing.js") { response in XCTAssertEqual(response.status, .notFound) }
             try await app.test(.GET, "app/assets/index-test.js") { response in
                 XCTAssertEqual(response.status, .ok)
                 XCTAssertEqual(response.headers.first(name: "Cache-Control"), "public, max-age=31536000, immutable")

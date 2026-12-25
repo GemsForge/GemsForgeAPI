@@ -18,5 +18,5 @@
     "jsx": "react-jsx",
     "paths": { "@gemsforge/engine/*": ["./packages/engine/src/*"] }
   },
-  "include": ["src", "packages/engine/src"]
+  "include": ["src", "avatar/src", "packages/engine/src"]
 }

@@ -9,6 +9,7 @@ import {
   type WorkspaceBlockWrite,
   type WorkspacePage,
 } from "../../api";
+import { askForHubRefresh } from "../../data/hubRefresh";
 import { workspaceQueryKeys } from "../../data/workspaceQueries";
 import { pageEditorAdapter, recordEditorAdapter, type RecordEditorAdapter } from "./gemLifeEditor";
 
@@ -216,6 +217,25 @@ describe("pageEditorAdapter", () => {
     expect(asks()).toBe(false);
   });
 
+  it("notices a change made in another window, and not its own", async () => {
+    const changed = vi.fn();
+    const stop = adapter.onChangedElsewhere!(changed);
+    const refresh = async () => {
+      askForHubRefresh();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    const saved = await adapter.load();
+    await save(saved, [{ ...saved[0], content: { text: "Mine" } }, ...saved.slice(1), block("New")]);
+    await refresh();
+    expect(changed).not.toHaveBeenCalled();
+    rows = rows.map((item) => (item.blockID === "B" ? { ...item, version: item.version + 1 } : item));
+    await refresh();
+    expect(changed).toHaveBeenCalledTimes(1);
+    stop();
+    await refresh();
+    expect(changed).toHaveBeenCalledTimes(1);
+  });
+
   it("names a block that is too long to save", async () => {
     await adapter.load();
     vi.mocked(api.updateBlock).mockRejectedValueOnce(new APIError("Too large", 413));
@@ -247,6 +267,7 @@ describe("recordEditorAdapter", () => {
     parentPageID: null,
     title: "Harbour Lane",
     icon: null,
+    cover: null,
     layout: "Document",
     recordTableID: "T1",
     recordID: "ADDR-1",

@@ -7,7 +7,8 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "@gemsforge/engine/api";
 import type { Scene } from "../gem-life/scene";
-import { MySpacePage } from "./MySpacePage";
+import { RoomBlock } from "./RoomBlock";
+import { TodayPanel } from "./TodayPanel";
 
 const shipped = (path: string) => readFileSync(join(process.cwd(), "public", path), "utf8");
 const scene = JSON.parse(shipped("gem-life/my-space/scene.json")) as Scene;
@@ -41,7 +42,8 @@ function setup({ path = "/my-space", missing = [] as string[], phone = false, av
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[path]}>
-        <MySpacePage />
+        <RoomBlock />
+        <TodayPanel />
       </MemoryRouter>
     </QueryClientProvider>,
   );

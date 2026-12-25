@@ -99,6 +99,7 @@ const page = (pageID: string, title: string, more: Partial<WorkspacePage> = {}):
   parentPageID: null,
   title,
   icon: null,
+  cover: null,
   layout: "Document",
   recordTableID: null,
   recordID: null,

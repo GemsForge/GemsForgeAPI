@@ -5,7 +5,6 @@ import { RoomTopBar } from "../gem-life/RoomTopBar";
 import { useSceneQuery, type Scene } from "../gem-life/scene";
 import { SceneList, SceneStage, type SceneStageProps } from "../gem-life/SceneStage";
 import { useAvatarManifestQuery } from "../my-gem/avatarManifest";
-import { TodayPanel } from "./TodayPanel";
 
 /**
  * The avatar for a scene: its picture for that room if it has one, else its still. A room works without it, so a missing manifest only hides the avatar.
@@ -28,14 +27,13 @@ function useSceneAvatar(scene: Scene | undefined): SceneStageProps["avatar"] {
   };
 }
 
-/** My Space (#630): a room whose objects open the Workspace, with today's records beside it. */
-export function MySpacePage() {
+/** My Space's room (#630): a picture whose objects open the workspace, or the same objects as a list. */
+export function RoomBlock() {
   const query = useSceneQuery("my-space");
   const now = useNow();
   const [search, setSearch] = useSearchParams();
   const listView = search.get("view") === "list";
-  const scene = query.data?.scene;
-  const avatar = useSceneAvatar(scene);
+  const avatar = useSceneAvatar(query.data?.scene);
 
   const showList = (next: boolean) =>
     setSearch(
@@ -49,41 +47,38 @@ export function MySpacePage() {
     );
 
   return (
-    <div className="gem-room-page">
-      <div className="content-heading">
-        <div>
-          <h2>My Space</h2>
-          <p className="muted">{scene?.description ?? "Your living room."}</p>
+    <section className="gem-room" aria-label="Room">
+      {query.data ? (
+        <div className="gem-room-main">
+          <RoomTopBar scene={query.data.scene} now={now}>
+            <div className="gem-room-views" role="group" aria-label="View">
+              <button
+                type="button"
+                className="gem-room-button"
+                aria-pressed={!listView}
+                onClick={() => showList(false)}
+              >
+                Room
+              </button>
+              <button type="button" className="gem-room-button" aria-pressed={listView} onClick={() => showList(true)}>
+                List
+              </button>
+            </div>
+          </RoomTopBar>
+          {listView ? <SceneList scene={query.data.scene} /> : <SceneStage {...query.data} avatar={avatar} />}
         </div>
-        <div className="gem-room-views" role="group" aria-label="View">
-          <button type="button" className="secondary-button" aria-pressed={!listView} onClick={() => showList(false)}>
-            Room
-          </button>
-          <button type="button" className="secondary-button" aria-pressed={listView} onClick={() => showList(true)}>
-            List
+      ) : query.error ? (
+        <div className="gem-room-main" role="alert">
+          <p>This room couldn&apos;t be loaded.</p>
+          <button type="button" className="secondary-button" onClick={() => void query.refetch()}>
+            Try again
           </button>
         </div>
-      </div>
-      <div className="gem-room">
-        {query.data ? (
-          <div className="gem-room-main">
-            <RoomTopBar scene={query.data.scene} now={now} />
-            {listView ? <SceneList scene={query.data.scene} /> : <SceneStage {...query.data} avatar={avatar} />}
-          </div>
-        ) : query.error ? (
-          <div className="gem-room-main" role="alert">
-            <p>This room couldn&apos;t be loaded.</p>
-            <button type="button" className="secondary-button" onClick={() => void query.refetch()}>
-              Try again
-            </button>
-          </div>
-        ) : (
-          <p className="gem-room-main" role="status">
-            Opening the room…
-          </p>
-        )}
-        <TodayPanel now={now} />
-      </div>
-    </div>
+      ) : (
+        <p className="gem-room-main" role="status">
+          Opening the room…
+        </p>
+      )}
+    </section>
   );
 }

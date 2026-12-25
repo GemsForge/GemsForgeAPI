@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { FileText } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BlockEditor } from "@gemsforge/editor";
+import { BlockEditor, type AppBlocks } from "@gemsforge/editor";
 import "@gemsforge/editor/editor.css";
 import type { WorkspacePage } from "../../api";
 import { useWorkspacePagesQuery } from "../../data/workspaceQueries";
@@ -15,7 +15,16 @@ import { pagePath } from "./workspaceTargets";
  * A workspace page under its title: its blocks, the pages inside it and the pages that link to it.
  * Every app draws a page with this, so a block looks and saves the same in each (#675).
  */
-export function PageBlocks({ page }: { page: WorkspacePage }) {
+export function PageBlocks({
+  page,
+  appBlocks = workspaceBlocks,
+  isReadOnly = false,
+}: {
+  page: WorkspacePage;
+  /** The blocks this app can draw. Keep the object stable. */
+  appBlocks?: AppBlocks;
+  isReadOnly?: boolean;
+}) {
   const pages = useWorkspacePagesQuery().data ?? [];
   const mentions = usePageMentions();
   const editor = pageEditorAdapter(useQueryClient(), page.pageID);
@@ -27,9 +36,10 @@ export function PageBlocks({ page }: { page: WorkspacePage }) {
         <BlockEditor
           adapter={editor}
           label="Page content"
-          appBlocks={workspaceBlocks}
+          appBlocks={appBlocks}
           mentions={mentions}
           layout={isDashboard ? "grid" : "document"}
+          isReadOnly={isReadOnly}
         />
       </div>
       {children.length > 0 ? (

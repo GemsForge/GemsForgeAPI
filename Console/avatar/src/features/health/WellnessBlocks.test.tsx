@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, APIError } from "@gemsforge/engine/api";
 import type { SchemaPageTable } from "@gemsforge/engine/types";
-import { HealthWellnessPage } from "./HealthWellnessPage";
+import { WellnessAddBlock, WellnessTodayBlock } from "./WellnessBlocks";
 import {
   parseWellnessRow,
   todayMeasures,
@@ -54,7 +54,8 @@ function setup(rows: Row[], where: "tables" | "availableTables" | "none" = "tabl
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <HealthWellnessPage />
+        <WellnessTodayBlock />
+        <WellnessAddBlock />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -62,7 +63,7 @@ function setup(rows: Row[], where: "tables" | "availableTables" | "none" = "tabl
 }
 const fill = (form: HTMLElement, label: string, value: string) =>
   fireEvent.change(within(form).getByLabelText(label), { target: { value } });
-const measure = (name: string) => screen.getByRole("heading", { level: 4, name }).closest("li")!;
+const measure = (name: string) => screen.getByRole("heading", { level: 3, name }).closest("li")!;
 
 describe("today's measures", () => {
   it("adds up only what was logged, in one unit, for measures that add up over a day", () => {
@@ -107,7 +108,7 @@ describe("Health and Wellness", () => {
       row("4", "Sleep", "480", "minutes", "your-target"),
       row("5", "Mystery", null, "cups", "you-logged"),
     ]);
-    await screen.findByRole("heading", { level: 4, name: "Water" });
+    await screen.findByRole("heading", { level: 3, name: "Water" });
     expect(measure("Water")).toHaveTextContent("3 cupsyou logged8 cupsyour target");
     expect(measure("Sleep")).toHaveTextContent("measured480 minutesyour targetin another unit, so not compared");
     expect(screen.getByText(/Some of the latest rows aren't shown/)).toBeInTheDocument();

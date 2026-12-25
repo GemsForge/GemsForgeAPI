@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BlockEditor } from "./BlockEditor";
 import { createMemoryAdapter, EditorConflictError } from "./adapter";
 import type { EditorBlock } from "./model";
@@ -79,6 +79,49 @@ describe("BlockEditor", () => {
     unmount();
     await Promise.resolve();
     expect(adapter.steps).toEqual([]);
+  });
+
+  it("shows a read-only page without its tools, where to-dos can still be ticked", async () => {
+    const adapter = createMemoryAdapter([block("First"), block("Water", "Todo", { checked: false })]);
+    const view = render(<BlockEditor adapter={adapter} label="Page content" isReadOnly />);
+    const page = await screen.findByRole("group", { name: "Page content" });
+    expect(page.getAttribute("contenteditable")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Add block" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Water" }));
+    view.rerender(<BlockEditor adapter={adapter} label="Page content" />);
+    expect(await screen.findByRole("textbox", { name: "Page content" })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: "Water" })).toHaveProperty("checked", true);
+    expect(adapter.blocks()[1].props.checked).toBe(true);
+  });
+
+  it("loads a page again when it changed elsewhere, but never over unsaved words", async () => {
+    let changed = () => undefined as void;
+    let blocks = [block("Mine", "Todo", { checked: false })];
+    const adapter = {
+      ...createMemoryAdapter(),
+      load: () => Promise.resolve(blocks),
+      apply: () => new Promise<void>(() => undefined),
+      onChangedElsewhere: (listener: () => void) => {
+        changed = listener;
+        return () => undefined;
+      },
+    };
+    render(<BlockEditor adapter={adapter} label="Page content" />);
+    // Drawn once the page is ready to listen.
+    const ready = () =>
+      waitFor(() => expect(screen.getByRole("button", { name: "Block actions" })).toHaveProperty("disabled", false));
+    await screen.findByRole("checkbox", { name: "Mine" });
+    await ready();
+    blocks = [block("Theirs", "Todo", { checked: false })];
+    act(() => changed());
+    const theirs = await screen.findByRole("checkbox", { name: "Theirs" });
+    await ready();
+    fireEvent.click(theirs);
+    blocks = [block("Later", "Todo", { checked: false })];
+    act(() => changed());
+    await act(() => Promise.resolve());
+    expect(screen.getByRole("checkbox", { name: "Theirs" })).toHaveProperty("checked", true);
   });
 
   it("asks which version to keep when the page changed somewhere else", async () => {

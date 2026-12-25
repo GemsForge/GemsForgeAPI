@@ -11,7 +11,13 @@ precondition(HostPolicy.validRequestID("request-123"))
 precondition(!HostPolicy.validRequestID("../file"))
 precondition(!HostPolicy.validRequestID(nil))
 precondition(!HostPolicy.validRequestID(String(repeating: "a", count: 65)))
-print("Host policy: 12 assertions passed")
+for console in ["http://127.0.0.1:4173/", "http://127.0.0.1:4173", "http://127.0.0.1:8180/app/"] {
+    let address = GemLifeApp.avatar.address(from: URL(string: console)!)
+    precondition(address.absoluteString.hasSuffix(console.contains("/app") ? ":8180/app/avatar/" : ":4173/avatar/"), "Wrong avatar address")
+    precondition(HostPolicy(origin: address).trusts(URL(string: console)), "The avatar app's window can't open the Console")
+}
+precondition(GemLifeApp.console.address(from: policy.origin) == policy.origin)
+print("Host policy: 19 assertions passed")
 
 // The menu bar's summary (#677).
 let ready = MenuBarSummary.decode("""

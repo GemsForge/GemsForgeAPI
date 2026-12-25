@@ -1,0 +1,155 @@
+/*
+ * The avatar app's frame (#675). The rooms' colours and panels are the engine's `.gem-room*` rules;
+ * the roles follow design/DESIGN-BRIEF.md.
+ */
+.avatar-app {
+  --workspace-toolbar-height: 0px; /* the page tools stick to the top of the window: this bar scrolls away */
+  /* The engine's shared names start out for a dark page; this app is a light one, like a Console page. */
+  --canvas: var(--gem-wireframe-canvas);
+  --panel: var(--gem-wireframe-surface);
+  --panel-light: var(--gem-wireframe-surface-raised);
+  --ink: var(--gem-wireframe-text);
+  --muted: var(--gem-wireframe-muted);
+  --line: var(--gem-wireframe-border-strong);
+  --mint: var(--gem-wireframe-action);
+  --gold: var(--gem-wireframe-accent);
+  font-family: var(--gem-font-family);
+}
+.avatar-app > main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  max-width: 100rem;
+  margin: 0 auto;
+  padding: 1.25rem clamp(1rem, 3vw, 2rem) 3rem;
+}
+.avatar-app > main:focus {
+  outline: none !important;
+}
+.avatar-app-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0.5rem clamp(1rem, 3vw, 2rem);
+  border-bottom: 1px solid var(--gem-room-gold);
+  background: var(--gem-room-forest);
+  color: var(--gem-room-cream);
+}
+.avatar-app-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+.avatar-app-brand svg {
+  color: var(--gem-room-gold);
+}
+.avatar-app-bar nav {
+  display: flex;
+  flex: 1;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-x: auto;
+}
+.avatar-app-bar nav a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--gem-room-cream);
+  text-decoration: none;
+}
+.avatar-app-bar nav a:hover {
+  text-decoration: underline;
+}
+.avatar-app-bar nav a[aria-current="page"] {
+  color: var(--gem-room-lime);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+.avatar-app-bar :is(a, button):focus-visible {
+  outline: 3px solid;
+  outline-color: var(--gem-room-lime) !important; /* the canvas sets its own colour with !important */
+  outline-offset: -3px;
+}
+.avatar-app-bar .local-session-status {
+  padding: 0;
+  border: 0;
+  color: var(--gem-room-cream);
+}
+.avatar-app-bar .local-session-status :is(span, button) {
+  color: inherit;
+}
+.avatar-app-bar .local-session-status button {
+  min-height: 44px;
+  border-color: var(--gem-room-gold);
+}
+.avatar-app-skip {
+  position: absolute;
+  z-index: 10;
+  padding: 0.75rem;
+  background: var(--gem-room-forest);
+  color: var(--gem-room-cream);
+}
+.avatar-app-skip:not(:focus) {
+  clip-path: inset(50%);
+}
+.avatar-app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.avatar-app-actions:empty {
+  display: none;
+}
+.avatar-app-actions button {
+  min-height: 44px;
+}
+@media (max-width: 67.99rem) {
+  .avatar-app-brand {
+    flex: 1;
+  }
+  .avatar-app-bar nav {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    order: 1;
+    margin: 0 -0.75rem;
+  }
+}
+.avatar-app .content-heading {
+  flex-wrap: wrap;
+  margin-bottom: 0;
+}
+.avatar-app .content-heading h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.avatar-app-pages {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.avatar-app-pages a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  color: var(--gem-wireframe-text);
+}
+
+/* A block decides its layout by its own width, since the owner can make it narrower than the window. */
+.avatar-block {
+  container-type: inline-size;
+}
+
+/* A page that is only shown offers no settings that it wouldn't save. */
+.avatar-app .is-read-only :is(.dash-settings, .linked-block-settings) {
+  display: none;
+}

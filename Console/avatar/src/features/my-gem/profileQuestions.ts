@@ -1,5 +1,5 @@
 import { z } from "zod";
-import catalog from "../../../../schemas/gem-life/profile/questions.json";
+import catalog from "../../../../../schemas/gem-life/profile/questions.json";
 
 /** The survey's own questions, so the survey and Create My Gem can't differ (#632). */
 const question = z.object({

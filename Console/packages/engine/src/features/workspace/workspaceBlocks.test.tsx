@@ -75,6 +75,7 @@ const page = (pageID: string, title: string): WorkspacePage => ({
   parentPageID: null,
   title,
   icon: null,
+  cover: null,
   layout: "Document",
   recordTableID: null,
   recordID: null,
@@ -149,6 +150,16 @@ describe("workspaceBlocks", () => {
     for (const choice of workspaceBlocks.choices)
       expect(workspaceBlocks.matches(block(choice.block.kind, choice.block))).toBe(true);
     expect(workspaceBlocks.text(block("View", { props: { name: "All (My trips)" } }))).toBe("View: All (My trips)");
+  });
+
+  it("stands in for the avatar app's blocks, with a way to open them there", () => {
+    const room: EditorBlock = { id: "R", parentID: null, kind: "Metric", content: {}, props: { avatar: "room" } };
+    expect(workspaceBlocks.matches(room)).toBe(true);
+    expect(workspaceBlocks.size(room)).toBe("L");
+    expect(workspaceBlocks.text(room)).toBe("Room");
+    expect(workspaceBlocks.matches({ ...room, props: { avatar: "toString" } })).toBe(false);
+    render(<MemoryRouter>{workspaceBlocks.render(room, vi.fn())}</MemoryRouter>);
+    expect(screen.getByRole("link", { name: "Open it in the avatar app" })).toHaveAttribute("href", "/my-space");
   });
 
   it("shows a saved board with its records, which open on their own pages", async () => {

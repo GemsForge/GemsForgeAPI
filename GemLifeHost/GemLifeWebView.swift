@@ -2,13 +2,14 @@ import SwiftUI
 import WebKit
 import UniformTypeIdentifiers
 
-/// Hosts the existing React Console without duplicating its feature UI in SwiftUI.
+/// Hosts one of the React apps without duplicating its feature UI in SwiftUI. Either window can move to the
+/// other app, because both share one address.
 struct GemLifeWebView: NSViewRepresentable {
     private let consoleURL: URL
     /// Set while the Console has not loaded and can't be reached.
     @Binding private var isUnreachable: Bool
 
-    init(consoleURL: URL? = nil, isUnreachable: Binding<Bool> = .constant(false)) {
+    init(app: GemLifeApp = .console, consoleURL: URL? = nil, isUnreachable: Binding<Bool> = .constant(false)) {
         _isUnreachable = isUnreachable
         let configuredURL = ProcessInfo.processInfo.environment["GEM_LIFE_CONSOLE_URL"]
         #if DEBUG
@@ -17,8 +18,9 @@ struct GemLifeWebView: NSViewRepresentable {
         let defaultURL = "http://127.0.0.1:8080/app/"
         #endif
         let candidate = consoleURL ?? URL(string: configuredURL ?? defaultURL)
-        self.consoleURL = candidate.flatMap { HostPolicy.isLocalConsole($0) ? $0 : nil }
+        let console = candidate.flatMap { HostPolicy.isLocalConsole($0) ? $0 : nil }
             ?? URL(string: defaultURL)!
+        self.consoleURL = app.address(from: console)
     }
 
     func makeCoordinator() -> Coordinator {
