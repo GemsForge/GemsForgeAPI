@@ -113,6 +113,16 @@
           },
           "uniqueItems": true
         },
+        "room_pictures": {
+          "description": "This outfit drawn for a room, by scene id: one transparent picture per layout, the same size as that room's background, holding your Gem, their shadow and their reflection. It fits only the background it was made from. Rooms without one show the still.",
+          "type": "object",
+          "propertyNames": {
+            "$ref": "common.schema.json#/$defs/slug"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/room_picture"
+          }
+        },
         "scenes": {
           "description": "Scene ids where this outfit is worn by default, for example health for the athletic outfit.",
           "type": "array",
@@ -122,6 +132,40 @@
           "uniqueItems": true
         }
       }
+    },
+    "room_picture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "desktop",
+        "phone"
+      ],
+      "properties": {
+        "desktop": {
+          "$ref": "#/$defs/transparent_image"
+        },
+        "phone": {
+          "$ref": "#/$defs/transparent_image"
+        }
+      }
+    },
+    "transparent_image": {
+      "allOf": [
+        {
+          "$ref": "common.schema.json#/$defs/asset"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mime_type": {
+              "enum": [
+                "image/png",
+                "image/webp"
+              ]
+            }
+          }
+        }
+      ]
     },
     "viewer": {
       "description": "How Create My Gem frames the model. The export is Y-up, in metres, with the Turntable empty at the origin.",

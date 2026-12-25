@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { gemLifeAssetUrl } from "./assets";
@@ -6,6 +6,16 @@ import { actionPath, type LoadedScene, type SceneCamera, type SceneObject } from
 import { sceneIcon } from "./sceneIcons";
 
 const percent = (value: number) => `${value * 100}%`;
+
+/** Areas narrower than this share of the picture have no room for a name, so the name shows on hover and focus. */
+const NAMED_AREA_WIDTH = 0.07;
+
+/** A name can be wider than its area. At the picture's sides it lines up with the edge, so it isn't cut off. */
+const nameClass = (left: number, width: number) =>
+  [width < NAMED_AREA_WIDTH && "is-small", left < 0.05 && "is-start", left + width > 0.95 && "is-end"]
+    .filter(Boolean)
+    .map((name) => ` ${name}`)
+    .join("");
 
 function ObjectName({ object }: { object: SceneObject }) {
   const [thing, page] = object.label.split(" · ");
@@ -22,8 +32,14 @@ function ObjectName({ object }: { object: SceneObject }) {
 }
 
 export interface SceneStageProps extends LoadedScene {
-  /** The avatar's still for this room, already resolved from the avatar manifest. */
-  avatar?: { src: string; alt: string };
+  /** The avatar for this room, already resolved from the avatar manifest. */
+  avatar?: {
+    /** The outfit's still, stood on the floor of the picture. */
+    src: string;
+    alt: string;
+    /** The outfit drawn for this room, one full-size transparent picture per layout. It replaces the still. */
+    roomPictures?: Record<SceneCamera, string>;
+  };
 }
 
 /**
@@ -43,7 +59,13 @@ export function SceneStage({ scene, hotspots, avatar }: SceneStageProps) {
     <div className="gem-room-stage">
       <div className={`gem-room-picture is-${camera}`}>
         <img className="gem-room-background" src={gemLifeAssetUrl(scene.backgrounds[camera].relative_path)} alt="" />
-        {avatar ? <img className="gem-room-avatar" src={avatar.src} alt={avatar.alt} /> : null}
+        {avatar ? (
+          <img
+            className={avatar.roomPictures ? "gem-room-background gem-room-avatar-layer" : "gem-room-avatar"}
+            src={avatar.roomPictures?.[camera] ?? avatar.src}
+            alt={avatar.alt}
+          />
+        ) : null}
         {scene.objects.map((object) => {
           const place = placed.get(object.id);
           if (!place) return null;
@@ -52,17 +74,19 @@ export function SceneStage({ scene, hotspots, avatar }: SceneStageProps) {
             <Link
               key={object.id}
               to={actionPath(object.action)}
-              className="gem-room-object"
+              className={`gem-room-object${nameClass(left, width)}`}
               title={object.hint}
               aria-hidden={camera === "phone" || undefined}
               tabIndex={camera === "phone" ? -1 : undefined}
-              style={{
-                left: percent(left),
-                top: percent(top),
-                width: percent(width),
-                height: percent(height),
-                zIndex: place.layer,
-              }}
+              style={
+                {
+                  left: percent(left),
+                  top: percent(top),
+                  width: percent(width),
+                  height: percent(height),
+                  "--room-layer": place.layer,
+                } as CSSProperties
+              }
             >
               <ObjectName object={object} />
             </Link>

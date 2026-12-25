@@ -176,9 +176,17 @@ and the List view. Each room's files are in `public/gem-life/<room>/`:
 - `scene.json` names the pictures, the objects, what each opens and the outfit.
   Tab follows the order of its `objects`.
 - `hotspots.json` places each object on the desktop and phone pictures.
-- **To swap the gradients for renders:** put the new PNG or WebP files in the same
+- **To change a room's pictures:** put the new PNG or WebP files in the same
   folder, update `backgrounds` in `scene.json` (path, type, size) and replace
   `hotspots.json` with the one exported for that render. No code changes.
+- **Your Gem in the room (#776):** an outfit's `room_pictures` in the avatar manifest
+  are transparent pictures the size of the background, drawn over it, so their light,
+  shadow and mirror reflection match. Remake them when the background changes. An
+  outfit without them shows its still, placed by `.gem-room-avatar`.
+- **Names:** an object shows its icon, and its name on hover and focus, when the
+  picture is under 860 px wide or its area is under 7% of the picture. Keep areas at
+  least 44 px and apart from each other when the picture is 680 px wide.
+- **An object the phone picture leaves out** keeps its chip under the picture.
 - A new room also needs a route in `AppRoutes` and an entry in `sceneRoutes`.
 
 My Space's Today panel reads the same query hooks as the Workspace and stores
