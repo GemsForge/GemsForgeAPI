@@ -99,4 +99,53 @@ the backup is the recovery point. Do not submit the commit request against
 personal data until the owner has reviewed the actual preview and approved its
 target mapping.
 
+## Scoped import: projects, goals, services and board (#578)
+
+**What it does:** imports four named Notion data sources and nothing else. It never searches
+the workspace, so the token only needs access to those four. Both routes are operator-only.
+
+```text
+POST /notion-import/gemsforge/preview
+POST /notion-import/gemsforge/commit
+```
+
+**Preview body:** the four data source IDs come from the request, never from this repository.
+`goalProjects` and `excludedNotionIDs` are optional.
+
+```json
+{
+  "projectsDataSourceID": "<id>",
+  "goalsDataSourceID": "<id>",
+  "servicesDataSourceID": "<id>",
+  "boardDataSourceID": "<id>",
+  "goalProjects": { "<goal page id>": "<project page id>", "<another goal page id>": "business" },
+  "excludedNotionIDs": []
+}
+```
+
+**Every goal needs a project:** a goal uses its entry in `goalProjects`, then its Notion link,
+then the project already saved in Gem Life. `business` means the GemsForge Business project,
+which the import creates in Gem Life. While any goal has no project, the preview lists it under
+`blockers`, and the commit writes nothing.
+
+**Read the preview first:** it also lists row counts and targets, each goal with its project,
+services that may already exist under another name, rows whose page contents are not imported,
+and skipped properties.
+
+**Commit body:** `{ "confirmationToken": "<from the preview>", "confirmImport": true }`. The server
+reads Notion again, refuses the import if anything changed, and makes one verified backup before
+it writes. The answer adds `goalsWithoutProject` and `foreignKeyViolations`; both must be `0`.
+
+**What it creates:**
+
+- **Tables:** `Projects`, `Goals` and `TaskBoard`, in a GemsForge Domain. Service rows go into the existing `Services` table.
+- **Goal to project link:** `Goals.Project` is a foreign key. The database refuses a project that doesn't exist, and refuses to delete a project that still has goals.
+- **GitHub milestone:** a goal's milestone link also fills `GitHubRepository` and `MilestoneNumber`.
+
+**Repeat imports:** rows are matched by Notion page ID, so nothing is duplicated. A field Notion
+doesn't supply keeps its Gem Life value, and a record deleted in Gem Life is reported as skipped,
+not created again.
+
+**Not imported:** page contents (they follow in #707) and relations other than goal to project.
+
 Account-like fields in every table keep only the last four digits when a value contains digits.
