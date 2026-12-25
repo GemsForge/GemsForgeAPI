@@ -24,6 +24,8 @@ struct TableDropMetadataCounts: Content, Sendable, Equatable {
     let tableColumnDefinitions: Int
     let recordPresentations: Int
     let recordBodies: Int
+    /// The records' own pages (#702).
+    let recordPages: Int
     let trashEntries: Int
     let notionImportReferences: Int
     let attachmentReferences: Int
@@ -296,7 +298,7 @@ struct TableDropWorkflowService: Sendable {
     private static let emptyMetadataCounts = TableDropMetadataCounts(
         tableViews: 0, viewColumnConfigurations: 0, viewQueryConfigurations: 0,
         tablePropertyDefinitions: 0, tableColumnDefinitions: 0, recordPresentations: 0,
-        recordBodies: 0, trashEntries: 0, notionImportReferences: 0, attachmentReferences: 0,
+        recordBodies: 0, recordPages: 0, trashEntries: 0, notionImportReferences: 0, attachmentReferences: 0,
         incomingRelations: 0, recordLinks: 0
     )
 
@@ -515,6 +517,7 @@ struct TableDropWorkflowService: Sendable {
             tableColumnDefinitions: try await countMetadata(TableColumnDefinition.schema, tableName: tableName, hubID: hubID, on: sql),
             recordPresentations: try await countMetadata(RecordPresentation.schema, tableName: tableName, hubID: hubID, on: sql),
             recordBodies: try await countMetadata(RecordBody.schema, tableName: tableName, hubID: hubID, on: sql),
+            recordPages: try await recordPageCount(tableName: tableName, hubID: hubID, on: sql),
             trashEntries: try await countMetadata(TrashEntry.schema, tableName: tableName, hubID: hubID, on: sql),
             notionImportReferences: try await countMetadata(NotionImportReference.schema, tableName: tableName, hubID: hubID, on: sql),
             attachmentReferences: try await attachmentReferenceCount(tableName: tableName, hubID: hubID, on: sql),
@@ -526,6 +529,14 @@ struct TableDropWorkflowService: Sendable {
     private func countMetadata(_ tableName: String, tableName target: String, hubID: String, on sql: SQLDatabase) async throws -> Int {
         guard try await tableExists(tableName, on: sql) else { return 0 }
         return try await countRows(from: tableName, where: [("HubID", .text(hubID)), ("TableName", .text(target))], on: sql)
+    }
+
+    private func recordPageCount(tableName: String, hubID: String, on sql: SQLDatabase) async throws -> Int {
+        guard try await tableExists(Page.schema, on: sql) else { return 0 }
+        return try await sql.raw("""
+            SELECT COUNT(*) AS "rowCount" FROM "Pages" JOIN "Tables" ON "Tables"."TableID" = "Pages"."RecordTableID"
+            WHERE "Pages"."HubID" = \(bind: hubID) AND "Pages"."RecordID" IS NOT NULL AND "Tables"."PhysicalName" = \(bind: tableName)
+            """).first()?.decode(column: "rowCount", as: Int.self) ?? 0
     }
 
     private func countDependentViewMetadata(_ metadataTable: String, tableName: String, hubID: String, on sql: SQLDatabase) async throws -> Int {
@@ -654,6 +665,6 @@ struct TableDropWorkflowService: Sendable {
 
     private func auditName(tableName: String, snapshot: Snapshot) -> String {
         let counts = snapshot.metadata
-        return "drop-table:\(tableName):rows=\(snapshot.totalRowCount):metadata=views:\(counts.tableViews),viewColumns:\(counts.viewColumnConfigurations),viewQueries:\(counts.viewQueryConfigurations),properties:\(counts.tablePropertyDefinitions),columns:\(counts.tableColumnDefinitions),presentations:\(counts.recordPresentations),bodies:\(counts.recordBodies),trash:\(counts.trashEntries),notionImportReferences:\(counts.notionImportReferences),attachments:\(counts.attachmentReferences)"
+        return "drop-table:\(tableName):rows=\(snapshot.totalRowCount):metadata=views:\(counts.tableViews),viewColumns:\(counts.viewColumnConfigurations),viewQueries:\(counts.viewQueryConfigurations),properties:\(counts.tablePropertyDefinitions),columns:\(counts.tableColumnDefinitions),presentations:\(counts.recordPresentations),bodies:\(counts.recordBodies),pages:\(counts.recordPages),trash:\(counts.trashEntries),notionImportReferences:\(counts.notionImportReferences),attachments:\(counts.attachmentReferences)"
     }
 }

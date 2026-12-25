@@ -117,7 +117,8 @@ func registerBlockRoutes(_ app: Application) {
     }
 }
 
-private func applyBlock(_ input: BlockWriteRequest, to block: Block, page: Page, hubID: String, isNew: Bool, on database: any Database) async throws {
+/// Sets a block's content, props, view and notebook, checking that the hub has the view and notebook.
+func applyBlockFields(_ input: BlockWriteRequest, to block: Block, hubID: String, on database: any Database) async throws {
     if let content = input.content { block.content = try content.storedObject(label: "Content") }
     if let props = input.props { block.props = try props.storedObject(label: "Props", limit: 50_000) }
     if case .some(let viewID) = try WorkspaceRules.optionalText(input.viewID, label: "View", maxLength: 64) {
@@ -132,6 +133,10 @@ private func applyBlock(_ input: BlockWriteRequest, to block: Block, page: Page,
         }
         block.notebookID = notebookID
     }
+}
+
+private func applyBlock(_ input: BlockWriteRequest, to block: Block, page: Page, hubID: String, isNew: Bool, on database: any Database) async throws {
+    try await applyBlockFields(input, to: block, hubID: hubID, on: database)
 
     var moved = isNew
     if case .some(let parentID) = try WorkspaceRules.optionalText(input.parentBlockID, label: "Parent block", maxLength: 64) {
@@ -162,15 +167,20 @@ private func applyBlock(_ input: BlockWriteRequest, to block: Block, page: Page,
     block.sortKey = try placement.sortKey(among: rows.compactMap { row in row.id.map { (id: $0, key: row.sortKey) } })
 }
 
-/// Rewrites the block's links: pages mentioned in its content, and a PageLink block's
-/// `props.pageId`. Links to pages outside the hub, or to missing pages, are dropped.
+/// Rewrites the block's links.
 private func refreshLinks(of block: Block, hubID: String, on database: any Database) async throws {
+    try await BlockLink.query(on: database).filter(\.$blockID == block.requireID()).delete()
+    try await createLinks(of: block, hubID: hubID, on: database)
+}
+
+/// Saves the links of a block that has none yet: pages mentioned in its content, and a PageLink
+/// block's `props.pageId`. Links to pages outside the hub, or to missing pages, are dropped.
+func createLinks(of block: Block, hubID: String, on database: any Database) async throws {
     let blockID = try block.requireID()
     var targets = WorkspaceJSON.decode(block.content).mentionedPageIDs
     if block.kind == BlockKind.pageLink.rawValue, case .string(let pageID)? = WorkspaceJSON.decode(block.props)["pageId"] {
         targets.insert(pageID)
     }
-    try await BlockLink.query(on: database).filter(\.$blockID == blockID).delete()
     guard !targets.isEmpty else { return }
     let existing = try await Page.query(on: database)
         .filter(\.$hubID == hubID)
