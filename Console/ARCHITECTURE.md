@@ -66,10 +66,19 @@ formula. The card reference is in [UI_STANDARDS.md](UI_STANDARDS.md#dashboard-ca
   question, size and fields, and the block's `viewID` is the view it reads.
 - **In the editor:** `cardBlocks.tsx` hands the cards to the page editor through its
   `appBlocks` prop, so the editor package knows nothing about Gem Life.
-- **Data:** `cardData.ts` turns a view's rows into a card without React. `data/viewQueries.ts`
-  reads up to 1,000 rows, and asks the API for a tile's totals.
+- **Data:** `cardData.ts` turns a view's rows into a card without React, and `cardAnswer.ts` does it from
+  a card's settings, for a page and the menu bar alike. `data/viewQueries.ts` reads up to 1,000 rows,
+  and asks the API for a tile's totals.
 - **Drawing:** `DashboardCard.tsx` only draws, so the widget host (#677) can use it at its own
   sizes. `/cards-demo.html` shows every card on the dev server without the API.
+
+**Mac menu bar (#677):** `features/menu-bar/` answers the native host's menu bar item.
+
+- **Summary:** `menuBarSummary.ts` reads the chosen Dashboard page's cards through the same queries and
+  `cardAnswer.ts`, so the menu shows the dashboard's numbers.
+- **Link:** `MenuBarLink.tsx` is mounted only in the Mac app, inside the signed-in workspace. It draws nothing.
+  Messages are in the [host README](../GemLifeHost/README.md#bridge-boundary).
+- **Log:** opens a table's address with `newRecord` in the navigation state, which opens New record once.
 
 **Flexible relations (#700):** `features/workspace/RecordRelations.tsx` shows a record's
 links in the inspector and on its page, and adds **+ Relation** to a table's toolbar.

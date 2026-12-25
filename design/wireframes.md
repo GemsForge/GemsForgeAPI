@@ -354,6 +354,7 @@ flowchart TB
 
 - **Widget sizes:** each dashboard block has S, M and L sizes. The prototype shows a Meter (S), Needs you (M) and a Day timeline (L).
 - **Menu bar:** a count of things that need you, the next item, and Log and Open dashboard buttons.
+- **As built (#677):** the menu bar item also shows when its numbers were read, and a dashboard picker when there is more than one. Widgets aren't built yet: they need the host packaged as an app bundle.
 - **Share sheet:** "Anyone with the link can view"; only the owner edits. It stays off until hosting exists (#581).
 
 ## Keeping this file current
