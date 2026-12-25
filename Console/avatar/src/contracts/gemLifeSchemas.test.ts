@@ -8,8 +8,8 @@ import { avatarManifestPath, parseAvatarManifest } from "../features/my-gem/avat
 
 // Gem Life Console contracts live in /schemas/gem-life at the repository root
 // so the API, the Console and the Blender scripts share one copy.
-const schemaRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../schemas/gem-life");
-const publicRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../public");
+const schemaRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../schemas/gem-life");
+const publicRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../public");
 const readJson = (path: string): unknown => JSON.parse(readFileSync(join(schemaRoot, path), "utf8"));
 
 const schemaFiles = [

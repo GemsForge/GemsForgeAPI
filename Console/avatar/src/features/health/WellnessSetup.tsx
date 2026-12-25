@@ -20,7 +20,7 @@ export function WellnessSetup({ exists }: { exists: boolean }) {
 
   return (
     <section className="gem-room-panel" aria-labelledby="wellness-setup">
-      <h3 id="wellness-setup">Set up your wellness log</h3>
+      <h2 id="wellness-setup">Set up your wellness log</h2>
       {exists ? (
         <p>Your database already has a {wellnessTable} table. Open it to use it here.</p>
       ) : (
@@ -31,7 +31,7 @@ export function WellnessSetup({ exists }: { exists: boolean }) {
       )}
       {preview.data && !exists ? (
         <section className="gem-question" aria-labelledby="wellness-preview">
-          <h4 id="wellness-preview">This will create {preview.data.definition.tableName}</h4>
+          <h3 id="wellness-preview">This will create {preview.data.definition.tableName}</h3>
           <ul>
             {["Title", ...wellnessDefinition.columns.map(({ name }) => name)].map((name) => (
               <li key={name}>

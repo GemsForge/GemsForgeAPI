@@ -7343,8 +7343,10 @@ dialog {
   gap: 0.5rem;
 }
 .gem-room-views [aria-pressed="true"] {
-  border-color: var(--mint);
-  background: var(--panel-light);
+  border-color: var(--gem-room-lime);
+  color: var(--gem-room-lime);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
 }
 .gem-room,
 .gem-room-stage {
@@ -7550,12 +7552,17 @@ dialog {
   padding: 1rem;
   border-radius: 0.75rem;
 }
-.gem-room-panel :is(h3, h4, p) {
+.gem-room-panel :is(h2, h3, p) {
   margin: 0;
   color: inherit;
 }
-.gem-room-panel h4 {
+.gem-room-panel h2 {
+  font-size: 1.17em; /* a block's title, not a page's */
+  letter-spacing: normal;
+}
+.gem-room-panel h3 {
   margin-bottom: 0.35rem;
+  font-size: 1em;
   color: var(--gem-room-gold);
 }
 .gem-room-panel li {
@@ -7573,11 +7580,6 @@ dialog {
 .gem-room-source {
   color: var(--gem-room-gold);
   font-size: 0.8125rem;
-}
-@media (min-width: 1200px) {
-  .gem-room {
-    grid-template-columns: minmax(0, 1fr) 17rem;
-  }
 }
 @media (prefers-reduced-transparency: reduce) {
   :root {
@@ -7662,7 +7664,7 @@ dialog {
 .gem-studio-choices {
   gap: 1.5rem;
 }
-.gem-studio-choices h3:focus {
+.gem-studio-choices h2:focus {
   outline: none;
 }
 .gem-question {
@@ -7783,7 +7785,7 @@ dialog {
 html:has(.gem-studio) {
   scroll-padding-bottom: 8rem; /* keeps a focused control, or the line being typed, clear of the footer */
 }
-.gem-room-panel :is(input, textarea, button, h3):focus-visible {
+.gem-room-panel :is(input, textarea, button, h2):focus-visible {
   outline: 3px solid;
   outline-color: var(--gem-room-lime) !important;
   outline-offset: 2px;
@@ -7793,7 +7795,8 @@ html:has(.gem-studio) {
     max-height: 45vh;
   }
 }
-@media (min-width: 1200px) {
+/* As wide as the block, not the window: a page can make it narrower (#675). */
+@container (min-width: 60rem) {
   .gem-studio {
     grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 1.15fr);
     align-items: start;
@@ -7819,10 +7822,7 @@ html:has(.gem-studio) {
   padding-top: 0;
   border-top: 0;
 }
-.gem-room > :only-child {
-  grid-column: 1 / -1;
-}
-.gem-health-measures h4 {
+.gem-health-measures h3 {
   margin: 0;
 }
 .gem-health-measures {
@@ -7851,12 +7851,6 @@ html:has(.gem-studio) {
   margin: 0;
   padding: 0;
   border: 0;
-}
-@media (min-width: 1200px) {
-  .gem-health {
-    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-    align-items: start;
-  }
 }
 .gem-form-pair {
   display: grid;

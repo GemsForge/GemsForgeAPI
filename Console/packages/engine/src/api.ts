@@ -279,6 +279,8 @@ export interface WorkspacePage {
   parentPageID: string | null;
   title: string;
   icon: string | null;
+  /** A picture's name, or the avatar screen this page is (`gem-life/my-space`, #675). */
+  cover: string | null;
   layout: "Document" | "Dashboard";
   recordTableID: string | null;
   recordID: string | null;
@@ -543,7 +545,7 @@ export const api = {
     request<ViewField[]>(`/tables/${encodeURIComponent(tableID)}/fields`, { signal }),
   listSpaces: (signal?: AbortSignal) => request<WorkspaceSpace[]>("/spaces", { signal }),
   listWorkspacePages: (signal?: AbortSignal) => request<WorkspacePage[]>("/pages", { signal }),
-  createWorkspacePage: (payload: { title: string; spaceID?: string }) =>
+  createWorkspacePage: (payload: { title: string; spaceID?: string; layout?: WorkspacePage["layout"] }) =>
     request<WorkspacePage>("/pages", { method: "POST", body: JSON.stringify(payload) }),
   /** `version` guards against overwriting a newer edit: a stale one answers 409. */
   renameWorkspacePage: (pageID: string, title: string, version: number) =>
@@ -551,6 +553,18 @@ export const api = {
       method: "PATCH",
       headers: { "If-Match": String(version) },
       body: JSON.stringify({ title }),
+    }),
+  /** Sets or, with null, clears the page's cover. */
+  setWorkspacePageCover: (pageID: string, cover: string | null, version: number) =>
+    request<WorkspacePage>(`/pages/${encodeURIComponent(pageID)}`, {
+      method: "PATCH",
+      headers: { "If-Match": String(version) },
+      body: JSON.stringify({ cover: cover ?? "" }),
+    }),
+  deleteWorkspacePage: (pageID: string, version: number) =>
+    request<null>(`/pages/${encodeURIComponent(pageID)}`, {
+      method: "DELETE",
+      headers: { "If-Match": String(version) },
     }),
   /** Switches a page between writing down the page and laying its blocks on a grid. */
   setWorkspacePageLayout: (pageID: string, layout: WorkspacePage["layout"], version: number) =>

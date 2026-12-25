@@ -3,7 +3,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useNavigate } from "react-router-dom";
 import { TamaguiProvider } from "tamagui";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AppRoutes, ScreenBoundary } from "./AppRoutes";
+import { ScreenBoundary } from "@gemsforge/engine/components/ScreenBoundary";
+import { appWindow } from "@gemsforge/engine/features/apps/apps";
+import { AppRoutes } from "./AppRoutes";
 import { api } from "@gemsforge/engine/api";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { AuthProvider } from "@gemsforge/engine/auth/AuthProvider";
@@ -90,6 +92,12 @@ describe("Gem Life navigation", () => {
     setup("/schema/BudgetCategories");
     expect(await screen.findByRole("heading", { name: "BudgetCategories" }, lazyScreen)).toBeInTheDocument();
     expect(screen.getAllByText("Housing").length).toBeGreaterThan(0);
+  });
+  it("opens a room's old address in the avatar app, with its search", async () => {
+    const replace = vi.spyOn(appWindow, "replace").mockImplementation(() => undefined);
+    setup("/my-gem?section=look");
+    expect(await screen.findByText("Opening your avatar app…")).toBeInTheDocument();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/avatar/my-gem?section=look"));
   });
   it("exposes a captured screen render error during development", () => {
     render(

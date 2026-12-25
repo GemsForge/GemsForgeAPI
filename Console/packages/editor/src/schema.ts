@@ -134,7 +134,8 @@ function controlledView(
     const { control, update } = build(editor, (attrs) => {
       const pos = getPos();
       const current = pos === undefined ? null : editor.state.doc.nodeAt(pos);
-      if (pos === undefined || !current || !editor.isEditable) return;
+      // On a page that is only shown, a toggle still opens and a to-do can still be ticked.
+      if (pos === undefined || !current || (!editor.isEditable && kind === "Callout")) return;
       editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, ...attrs }));
     });
     control.contentEditable = "false";

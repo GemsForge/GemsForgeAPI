@@ -2,6 +2,8 @@
 
 Read this whole file before designing any Gem Life Console screen. It overrides default layout habits.
 
+**Where it lives:** since #675 the rooms are an app of their own, the avatar app (`Console/avatar`), beside the Workspace. "Console" in this brief still means the rooms.
+
 **Scope:** the Console is the set of rooms (My Space, Create My Gem, Health and Wellness) drawn over your data. The Workspace (tables, records, Schema Builder) keeps the rules in [Console/DESIGN_SYSTEM.md](../Console/DESIGN_SYSTEM.md).
 
 **Workspace wireframes:** the Workspace's approved screens are drawn in [wireframes.md](wireframes.md).

@@ -51,6 +51,7 @@ const plan: WorkspacePage = {
   parentPageID: null,
   title: "Planting plan",
   icon: null,
+  cover: null,
   layout: "Document",
   recordTableID: null,
   recordID: null,

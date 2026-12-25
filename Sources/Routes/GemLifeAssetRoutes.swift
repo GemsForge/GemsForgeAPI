@@ -30,7 +30,8 @@ func registerGemLifeAssetRoutes(
         } else if isAsset || isGemLifeFile {
             file = requested
         } else if relative.isEmpty || relative == "index.html" || request.headers.first(name: .accept)?.contains("text/html") == true {
-            file = root.appendingPathComponent("index.html")
+            // Two apps share the build (#675): the avatar app has its own page, the Console has the rest.
+            file = root.appendingPathComponent(parts.first == "avatar" ? "avatar/index.html" : "index.html")
         } else { throw Abort(.notFound) }
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: file.path, isDirectory: &isDirectory), !isDirectory.boolValue else { throw Abort(.notFound) }

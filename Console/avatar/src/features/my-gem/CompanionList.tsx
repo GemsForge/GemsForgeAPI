@@ -25,7 +25,7 @@ export function CompanionList({ surveyAnswer }: { surveyAnswer?: string }) {
 
   return (
     <section className="gem-question" aria-labelledby="companions-heading">
-      <h4 id="companions-heading">Companions</h4>
+      <h3 id="companions-heading">Companions</h3>
       <p className="gem-question-help">
         Who lives with you. Each one is saved as you add it.
         {surveyAnswer ? ` Your survey says: ${surveyAnswer}` : null}

@@ -17,7 +17,8 @@
   line-height: 1.6;
 }
 
-.block-editor button,
+/* The editor's own buttons. An App block that styles its own sets `data-own-buttons` around them. */
+.block-editor button:not(:where([data-own-buttons] *)),
 .block-editor-link input {
   min-height: 2rem;
   border: 1px solid transparent;
@@ -29,17 +30,16 @@
   font-size: var(--block-editor-caption-size, 0.85em);
 }
 
-.block-editor button {
+.block-editor button:not(:where([data-own-buttons] *)) {
   cursor: pointer;
 }
 
-.block-editor button:hover:not(:disabled),
-.block-editor button[aria-pressed="true"],
-.block-editor button[aria-expanded="true"] {
+.block-editor
+  button:is(:hover:not(:disabled), [aria-pressed="true"], [aria-expanded="true"]):not(:where([data-own-buttons] *)) {
   background: var(--_raised);
 }
 
-.block-editor button:disabled {
+.block-editor button:disabled:not(:where([data-own-buttons] *)) {
   color: var(--_muted);
   cursor: default;
 }
@@ -474,6 +474,10 @@
   outline-offset: 2px;
 }
 
+.block-editor.is-read-only .ProseMirror-selectednode {
+  outline: none;
+}
+
 .block-editor-grip {
   position: absolute;
   z-index: 1;
@@ -645,4 +649,13 @@
   .block-editor-mount {
     padding-left: 0.6rem;
   }
+}
+
+/* No handle to make room for on a page that is only shown. */
+.block-editor.is-read-only > .block-editor-mount {
+  padding-left: 0;
+}
+
+.block-editor-bar[hidden] {
+  display: none;
 }

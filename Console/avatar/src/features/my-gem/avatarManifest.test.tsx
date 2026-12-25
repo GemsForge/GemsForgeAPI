@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, APIError } from "@gemsforge/engine/api";
-import { CreateMyGemPage } from "./CreateMyGemPage";
+import { MyGemBlock } from "./MyGemBlock";
 import { parseAvatarManifest } from "./avatarManifest";
 
 vi.mock("@google/model-viewer", () => ({}));
@@ -30,7 +30,7 @@ const renderPage = () => {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <CreateMyGemPage />
+        <MyGemBlock />
       </MemoryRouter>
     </QueryClientProvider>,
   );

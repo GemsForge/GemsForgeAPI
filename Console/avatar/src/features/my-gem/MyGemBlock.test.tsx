@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, APIError, type GemCompanion, type GemLook, type GemProfile } from "@gemsforge/engine/api";
-import { CreateMyGemPage } from "./CreateMyGemPage";
+import { MyGemBlock } from "./MyGemBlock";
 import { profileSections, profileVersion, splitOtherAnswers } from "./profileQuestions";
 
 vi.mock("@google/model-viewer", () => ({}));
@@ -49,7 +49,7 @@ function setup(section = "look", { tables = true } = {}) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[`/my-gem?section=${section}`]}>
-        <CreateMyGemPage />
+        <MyGemBlock />
       </MemoryRouter>
     </QueryClientProvider>,
   );

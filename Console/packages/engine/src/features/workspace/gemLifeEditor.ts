@@ -10,6 +10,7 @@ import {
   type SaveStep,
 } from "@gemsforge/editor";
 import { api, APIError, type WorkspaceBlock, type WorkspaceBlockWrite, type WorkspacePage } from "../../api";
+import { onHubRefresh } from "../../data/hubRefresh";
 import { recordBodyQueryKeys } from "../../data/recordBodyQueries";
 import { workspaceQueryKeys } from "../../data/workspaceQueries";
 import { markdownBlocks } from "./markdownBlocks";
@@ -23,6 +24,17 @@ function markUnsaved(page: object, unsaved: boolean) {
   else unsavedPages.delete(page);
   if (unsavedPages.size > 0) window.addEventListener("beforeunload", askBeforeLeaving);
   else window.removeEventListener("beforeunload", askBeforeLeaving);
+}
+
+/**
+ * Resolves once no closed page is still saving, or after a few seconds. Moving to the other app waits
+ * for it; words that still aren't saved then make the browser ask before it leaves.
+ */
+export async function whenPagesSaved(patience = 5_000) {
+  // A page closes, and starts its last save, in the same render that asks to leave.
+  await Promise.resolve();
+  const until = Date.now() + patience;
+  while (unsavedPages.size > 0 && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 50));
 }
 
 /** The start of a block's words, to name it in a message. */
@@ -118,6 +130,31 @@ class PageEditorAdapter implements EditorAdapter {
 
   readFile(fileID: string) {
     return api.getFileContent(fileID, new AbortController().signal);
+  }
+
+  onChangedElsewhere(listener: () => void) {
+    let stopped = false;
+    const stop = onHubRefresh(() => {
+      void this.isOld().then(
+        (isOld) => isOld && !stopped && listener(),
+        () => undefined, // No answer: the next refresh asks again.
+      );
+    });
+    return () => {
+      stopped = true;
+      stop();
+    };
+  }
+
+  /** Whether the saved page differs from what this editor last loaded or saved. */
+  protected async isOld() {
+    const saved = () => new Map([...this.versions].map(([editorID, version]) => [this.serverID(editorID), version]));
+    const before = JSON.stringify([...saved()]);
+    const rows = await api.listPageBlocks(this.pageID);
+    const known = saved();
+    // Saved from here while the answer was on its way, so the answer says nothing about other windows.
+    if (JSON.stringify([...known]) !== before) return false;
+    return rows.length !== known.size || rows.some((row) => known.get(row.blockID) !== row.version);
   }
 
   keepDraft(blocks: EditorBlock[]) {
@@ -295,6 +332,12 @@ export class RecordEditorAdapter extends PageEditorAdapter {
     this.unansweredPage = undefined;
     this.start = { baseRevision: body.revision, blocks: markdownBlocks(body.markdown) };
     return this.start.blocks;
+  }
+
+  protected override async isOld() {
+    if (!this.start) return super.isOld();
+    const body = await api.getRecordBody(this.tableName, this.recordID);
+    return Boolean(body.pageID) || body.revision !== this.start.baseRevision;
   }
 
   override async apply(step: SaveStep) {

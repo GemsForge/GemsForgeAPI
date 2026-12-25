@@ -1,4 +1,13 @@
-import { Fragment, useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+} from "react";
 import { createPortal } from "react-dom";
 import type { EditorAdapter } from "./adapter";
 import type { AppBlocks } from "./appBlocks";
@@ -69,44 +78,74 @@ export interface BlockEditorProps {
   mentions?: PageMentions;
   /** `grid` lays the page's blocks on 12, 6 or 1 columns, as its width allows. */
   layout?: "document" | "grid";
+  /** Shows the page without the tools that change it. Links, toggles, to-dos and the app's own blocks still work. */
+  isReadOnly?: boolean;
+}
+
+interface LoadedBlocks {
+  adapter: EditorAdapter;
+  isReadOnly: boolean;
+  blocks: EditorBlock[] | null;
+}
+
+/** What to keep while a page that changed elsewhere loads again. */
+interface ReadingPlace {
+  height: number;
+  /** Where the cursor was, when the owner was in the page. */
+  caret?: number;
 }
 
 /** A page of blocks. Pass a stable `adapter`; a new one opens its page. */
-export function BlockEditor({ adapter, ...page }: BlockEditorProps) {
+export function BlockEditor({ adapter, isReadOnly = false, ...page }: BlockEditorProps) {
   const [attempt, setAttempt] = useState(0);
-  const [loaded, setLoaded] = useState<{ adapter: EditorAdapter; blocks: EditorBlock[] | null } | null>(null);
+  const [loaded, setLoaded] = useState<LoadedBlocks | null>(null);
+  const [place, setPlace] = useState<ReadingPlace>();
+  const loadAgain = useCallback((from?: ReadingPlace) => {
+    setPlace(from);
+    setLoaded(null);
+    setAttempt((count) => count + 1);
+  }, []);
   useEffect(() => {
     let cancelled = false;
     adapter.load().then(
-      (blocks) => !cancelled && setLoaded({ adapter, blocks }),
-      () => !cancelled && setLoaded({ adapter, blocks: null }),
+      (blocks) => !cancelled && setLoaded({ adapter, isReadOnly, blocks }),
+      () => !cancelled && setLoaded({ adapter, isReadOnly, blocks: null }),
     );
     return () => {
       cancelled = true;
       // Coming back to this page must load it again: these blocks are old by then.
       setLoaded(null);
     };
-  }, [adapter, attempt]);
+  }, [adapter, attempt, isReadOnly]);
 
-  // A page loaded for an earlier adapter is never shown under this one.
-  const current = loaded?.adapter === adapter ? loaded : null;
-  if (!current) return <p role="status">Loading page…</p>;
+  // A page loaded for an earlier adapter, or before its last edits, is never shown under this one.
+  const current = loaded?.adapter === adapter && loaded.isReadOnly === isReadOnly ? loaded : null;
+  if (!current)
+    // While a page loads again it keeps its height, so the screen doesn't jump.
+    return (
+      <p role="status" style={{ minHeight: place?.height }}>
+        Loading page…
+      </p>
+    );
   if (!current.blocks)
     return (
       <div className="block-editor" role="alert">
         <p>This page's text could not be loaded.</p>
-        <button
-          type="button"
-          onClick={() => {
-            setLoaded(null);
-            setAttempt((count) => count + 1);
-          }}
-        >
+        <button type="button" onClick={() => loadAgain()}>
           Try again
         </button>
       </div>
     );
-  return <LoadedPage {...page} adapter={adapter} blocks={current.blocks} />;
+  return (
+    <LoadedPage
+      {...page}
+      adapter={adapter}
+      isReadOnly={isReadOnly}
+      blocks={current.blocks}
+      caret={place?.caret}
+      onOld={loadAgain}
+    />
+  );
 }
 
 const noBlocks: never[] = [];
@@ -128,7 +167,10 @@ function LoadedPage({
   appBlocks,
   mentions,
   layout = "document",
-}: BlockEditorProps & { blocks: EditorBlock[] }) {
+  isReadOnly,
+  caret,
+  onOld,
+}: BlockEditorProps & { blocks: EditorBlock[]; caret?: number; onOld: (place: ReadingPlace) => void }) {
   const root = useRef<HTMLDivElement>(null);
   const mount = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -163,11 +205,15 @@ function LoadedPage({
       mount.current!,
       adapter,
       blocks,
-      { role: "textbox", "aria-multiline": "true", "aria-label": label, "aria-describedby": `${id}-help` },
+      isReadOnly
+        ? { role: "group", "aria-label": label }
+        : { role: "textbox", "aria-multiline": "true", "aria-label": label, "aria-describedby": `${id}-help` },
       setState,
       appBlocks,
       mentions,
     );
+    opened.editor.setEditable(!isReadOnly, false);
+    if (caret !== undefined && !isReadOnly) opened.editor.commands.focus(caret, { scrollIntoView: false });
     setSession(opened);
     setState(opened.state);
     const beforeLeaving = (event: BeforeUnloadEvent) => {
@@ -180,7 +226,23 @@ function LoadedPage({
       window.removeEventListener("beforeunload", beforeLeaving);
       opened.close();
     };
-  }, [adapter, appBlocks, blocks, id, label, mentions]);
+  }, [adapter, appBlocks, blocks, caret, id, isReadOnly, label, mentions]);
+
+  // Words typed in one of the app's blocks, such as a form, are only in that block: loading again would lose them.
+  const isFormUsed = useRef(false);
+  useEffect(
+    () =>
+      adapter.onChangedElsewhere?.(() => {
+        if (!session || session.hasUnsavedChanges || isFormUsed.current || document.querySelector('[role="dialog"]'))
+          return;
+        const { editor } = session;
+        onOld({
+          height: root.current?.offsetHeight ?? 0,
+          caret: editor.view.hasFocus() ? editor.state.selection.from : undefined,
+        });
+      }),
+    [adapter, onOld, session],
+  );
 
   const editor = session?.editor;
   // A change can move the block the handles belong to, by keyboard or undo as well.
@@ -239,6 +301,7 @@ function LoadedPage({
   };
 
   const showGrip = (event: { clientX: number; clientY: number; target: EventTarget }) => {
+    if (isReadOnly) return;
     const writing = mount.current?.firstElementChild;
     const box = root.current?.getBoundingClientRect();
     const target = event.target as Element;
@@ -264,8 +327,13 @@ function LoadedPage({
   const { status, menu, notice, drop } = state;
   return (
     <div
-      className={`block-editor is-${layout}`}
+      className={`block-editor is-${layout}${isReadOnly ? " is-read-only" : ""}`}
       ref={root}
+      onInputCapture={(event) => {
+        const field = event.target as Element;
+        if (field !== editor?.view.dom && !field.closest(".block-editor-link, .block-editor-check"))
+          isFormUsed.current = true;
+      }}
       onMouseMove={showGrip}
       onMouseLeave={() => {
         if (!resizing.current) hideHandles();
@@ -283,7 +351,7 @@ function LoadedPage({
       }}
     >
       <div className="block-editor-head">
-        <div className="block-editor-bar" role="group" aria-label="Page tools">
+        <div className="block-editor-bar" role="group" aria-label="Page tools" hidden={isReadOnly}>
           <button type="button" onClick={() => session?.openBlockMenu()}>
             <span aria-hidden="true">+</span> Add block
           </button>
@@ -384,7 +452,7 @@ function LoadedPage({
         className="block-editor-mount"
         ref={mount}
         onClick={(event) => {
-          if (event.target === mount.current) session?.writeBelow();
+          if (event.target === mount.current && !isReadOnly) session?.writeBelow();
         }}
       />
       {appBlocks ? <AppBlockViews app={appBlocks} session={session} /> : null}

@@ -22,7 +22,14 @@ Launch with `GEM_LIFE_PRODUCTION=1 swift run GemLife` using your usual ignored
 local environment file. The launcher locates the release resource bundle,
 starts the API on loopback, waits for readiness, and loads `/app/` in the app.
 Opened on its own, the app has no API to show and says how to start it.
-Vite is not required. This is a local release workflow, not signing/notarization
+Vite is not required.
+
+**Two apps, one host (#675):** **File › New Avatar Window** (Shift-Command-N) opens the avatar app at
+`/app/avatar/`, and **File › New Console Window** (Command-N) opens the Console. Both use the same API and
+database, so they can be open side by side. Each window signs in for itself. A link from one app to the
+other opens in the same window. The app quits when its last window closes.
+
+This is a local release workflow, not signing/notarization
 or an App Store distribution pipeline. The API and its configured database
 remain required; no API account authentication is implied.
 
@@ -47,8 +54,8 @@ answers 401 on another.
 **Stopping it:** press Ctrl-C in the terminal, `kill` the `GemLife` process, or
 close the terminal tab. The launcher passes the signal on to
 `Scripts/run-gem-life.sh`, which stops the host, the Console (dev only) and the
-API, frees port 8180 and exits with 130 after Ctrl-C. Closing the host window
-stops the API and Console too. A process that hasn't stopped after 10 seconds
+API, frees port 8180 and exits with 130 after Ctrl-C. Closing the last host
+window stops the API and Console too. A process that hasn't stopped after 10 seconds
 is forced to (#737). `node --test Scripts/run-gem-life.test.mjs` checks this
 with stub processes (#724).
 
@@ -103,7 +110,7 @@ nothing until you rebuild from `master` and relaunch.
 
 **Steps, in order:**
 
-1. **Quit the app.** Close the Gem Life window (or press Cmd-Q): the host quits and its API stops.
+1. **Quit the app.** Close every Gem Life window (or press Cmd-Q): the host quits and its API stops.
 2. **Check out `master`.** From the repository root: `git switch master` and
    `git pull --ff-only`. Never build production from `staging` or a story branch.
 3. **Build.** `node Scripts/build-gem-life.mjs --install`.
@@ -182,7 +189,7 @@ limit" and "Eating out: 91%", with a gold icon.
 **Can't see it?** On a full menu bar, macOS puts the icon behind the `«` arrow or the camera notch. Hold
 Command and drag it to the right, or remove an icon you don't use.
 
-**It lives with the app:** closing the window quits Gem Life, menu bar item included. Minimize or hide
+**It lives with the app:** closing the last window quits Gem Life, menu bar item included. Minimize or hide
 the window to keep it.
 
 ## Desktop widgets

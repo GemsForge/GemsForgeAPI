@@ -1,5 +1,18 @@
 import Foundation
 
+/// The two Gem Life apps (#675), served from one address and each shown in windows of its own.
+enum GemLifeApp {
+    case console, avatar
+
+    /// The app's address, from the one the launcher gives for the Console.
+    func address(from console: URL) -> URL {
+        switch self {
+        case .console: console
+        case .avatar: console.appendingPathComponent("avatar", isDirectory: true)
+        }
+    }
+}
+
 /// The native bridge is never exposed to arbitrary websites or file:// pages.
 struct HostPolicy {
     let origin: URL

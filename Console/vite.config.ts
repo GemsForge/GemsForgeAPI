@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { avatarAppPlugin } from "./vite/avatarApp";
 import { localAvatarPlugin } from "./vite/localAvatar";
 
 const consoleDirectory = dirname(fileURLToPath(import.meta.url));
@@ -31,6 +32,8 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       rollupOptions: {
+        // Two apps, built together so they always share one version of the engine (#675).
+        input: { index: `${consoleDirectory}/index.html`, avatar: `${consoleDirectory}/avatar/index.html` },
         output: {
           manualChunks: {
             "design-system": ["tamagui", "@tamagui/config/v5"],
@@ -41,7 +44,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     // The owner's own avatar stays in a local folder, outside Git and the build (#763).
-    plugins: [react(), localAvatarPlugin(env.GEM_LIFE_AVATAR_DIRECTORY)],
+    plugins: [react(), avatarAppPlugin(), localAvatarPlugin(env.GEM_LIFE_AVATAR_DIRECTORY)],
     define: {
       "process.env.NODE_ENV": JSON.stringify(mode),
       "process.env.TAMAGUI_TARGET": JSON.stringify("web"),

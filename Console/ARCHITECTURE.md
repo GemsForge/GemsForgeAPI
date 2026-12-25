@@ -28,6 +28,35 @@ its own screens in `src`.
 
 **Example:** `import { PageBlocks } from "@gemsforge/engine/features/workspace/PageBlocks";`
 
+### Two apps on one hub (#675)
+
+The Console (`src`) and the avatar app (`avatar`) are built together and served together, on
+the same API and sign-in. Neither imports the other. Both draw a workspace page with `PageBlocks`.
+
+| App        | Address in the packaged app | On the dev server | Holds                                               |
+| ---------- | --------------------------- | ----------------- | --------------------------------------------------- |
+| Console    | `/app/`                     | `/`               | Tables, views, pages and settings                   |
+| Avatar app | `/app/avatar/`              | `/avatar/`        | My Space, Create My Gem, Health and Wellness, Pages |
+
+- **Build:** `npm run build` writes both. `vite/avatarApp.ts` places the avatar app and serves
+  its addresses in development; `GemLifeAssetRoutes.swift` does it in the packaged app.
+- **From one app to the other:** `features/apps/` opens the same address in the other app and
+  carries the navigation state across. The Console's old `/my-space`, `/my-gem` and
+  `/health-wellness` open the avatar app. An address the avatar app doesn't have opens in the
+  Console, so a room's objects can link anywhere.
+- **An edit in one shows in the other:** `data/hubRefresh.ts` reads shown data again every 10
+  seconds while the window is visible, when it comes to the front, and after the app's own save.
+  It waits while the owner is typing or a save is running.
+- **A room is a page:** `avatar/src/screens/avatarScreens.ts` lists each screen's blocks. Nothing is
+  saved until **Arrange**, which makes a Dashboard page with the same blocks and marks it with the
+  cover `gem-life/<screen>`. **Use the original layout** removes the mark and keeps the page.
+- **Avatar blocks:** a `Metric` block with `props.avatar`, such as `room`. The avatar app draws it;
+  the Console shows its name and a link, and can move, size or delete it.
+- **To add a screen:** add it to `avatarScreens.ts`. To add a block, name it in the engine's
+  `features/workspace/avatarBlocks.tsx` and draw it in `avatar/src/screens/avatarAppBlocks.tsx`.
+
+**Example:** `{ "kind": "Metric", "props": { "avatar": "room", "grid": { "width": 9 } } }`
+
 ### React route ownership
 
 `src/routes/AppRoutes.tsx` declares exact routes rather than copying the current
@@ -155,8 +184,8 @@ renames, reorders (Move up and Move down buttons), archives and restores areas,
 and sets each table's and budget category's area. An area's `HueToken` names a
 `--gem-area-*` colour in `styles.css`.
 
-**Create My Gem (`/my-gem`, #621):** a bespoke screen, an exception to the table
-workspace, because a live 3D avatar is not a table. `features/my-gem/AvatarViewer`
+**Create My Gem (avatar app, `/my-gem`, #621):** a bespoke block, an exception to the table
+workspace, because a live 3D avatar is not a table. `avatar/src/features/my-gem/AvatarViewer`
 wraps `<model-viewer>` (`@google/model-viewer`, loaded only on this screen). Its
 outfits, files and framing come from the avatar manifest,
 `public/gem-life/avatar/avatar.json` (#627), which follows
@@ -188,8 +217,8 @@ screen can't differ. `useProfileDraft` keeps unsaved answers and saves them:
 - **A new look on the model** needs a new render. The page says so when the
   manifest's `built_for_look` differs from the saved look.
 
-**Rooms (`/my-space`, #630):** a room is a picture with real links over it, and
-every link opens an existing route. `features/gem-life/` holds the shared parts:
+**Rooms (avatar app, `/my-space`, #630):** a room is a picture with real links over it, and
+every link opens an existing route. `avatar/src/features/gem-life/` holds the shared parts:
 `scene.ts` reads a room's files, `SceneStage` draws the picture, the phone chips
 and the List view. Each room's files are in `public/gem-life/<room>/`:
 
@@ -207,12 +236,12 @@ and the List view. Each room's files are in `public/gem-life/<room>/`:
   picture is under 860 px wide or its area is under 7% of the picture. Keep areas at
   least 44 px and apart from each other when the picture is 680 px wide.
 - **An object the phone picture leaves out** keeps its chip under the picture.
-- A new room also needs a route in `AppRoutes` and an entry in `sceneRoutes`.
+- A new room also needs a screen in `avatarScreens.ts` and an entry in `sceneRoutes`.
 
 My Space's Today panel reads the same query hooks as the Workspace and stores
 nothing of its own.
 
-**Health and Wellness (`/health-wellness`, #633):** the log and the targets are one
+**Health and Wellness (avatar app, `/health-wellness`, #633):** the log and the targets are one
 ordinary Schema Builder table, `WellnessLog`, read and written through the same
 `/schema-builder/tables` routes as the Workspace. The API has no code for it. The
 screen creates the table only after the owner previews and confirms it.

@@ -18,6 +18,7 @@ const page = (pageID: string, layout: WorkspacePage["layout"] = "Dashboard"): Wo
   parentPageID: null,
   title: `Page ${pageID}`,
   icon: null,
+  cover: null,
   layout,
   recordTableID: null,
   recordID: null,
