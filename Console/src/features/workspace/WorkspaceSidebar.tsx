@@ -127,6 +127,7 @@ function PageRows({
 const moreScreens = new Set([
   "/",
   "/my-space",
+  "/my-gem",
   "/workspace",
   "/domains",
   "/life-areas",
