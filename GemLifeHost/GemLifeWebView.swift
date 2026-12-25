@@ -50,6 +50,7 @@ struct GemLifeWebView: NSViewRepresentable {
         private var initialConsoleLoadSucceeded = false
         private var consoleLoadRetryAttempt = 0
         private var consoleLoadRetry: DispatchWorkItem?
+        private var lastStop: Date?
 
         init(policy: HostPolicy) {
             self.policy = policy
@@ -181,6 +182,10 @@ struct GemLifeWebView: NSViewRepresentable {
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
             NSLog("Gem Life Console stopped.")
             MenuBarModel.shared.stopFollowing(self)
+            // WebKit leaves the reload to a delegate that listens for this. One that stops again at once would loop.
+            let stoppedAgain = lastStop.map { Date().timeIntervalSince($0) < 10 } ?? false
+            lastStop = Date()
+            if !stoppedAgain { webView.reload() }
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {

@@ -2,7 +2,7 @@ import AppKit
 import WebKit
 
 /// Connects the menu bar item to the Console in the app's window, which reads the API with the owner's own
-/// sign-in. No token or record is stored here; only the chosen dashboard and the last table logged to.
+/// sign-in. No token or record is stored here; only the chosen dashboard.
 @MainActor
 final class MenuBarModel: ObservableObject {
     static let shared = MenuBarModel()
