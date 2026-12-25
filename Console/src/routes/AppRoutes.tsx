@@ -23,6 +23,7 @@ import {
 import { QueryFeedback } from "../components/QueryFeedback";
 import { Notice } from "../components/Notice";
 import { LocalSession } from "../components/LocalSession";
+import { hasNativeHost } from "../bridge";
 import { RequireAuth } from "../auth/RequireAuth";
 import { SignInPage } from "../auth/SignInPage";
 import { AppShell, useAppShell } from "../features/workspace/AppShell";
@@ -36,6 +37,9 @@ import {
 } from "../features/workspace/workspaceTargets";
 import { useSchemaPageTablesQuery } from "../data/workflowQueries";
 import { useCreateFirstViewMutation, useViewsQuery, useWorkspacePagesQuery } from "../data/workspaceQueries";
+const MenuBarLink = lazy(() =>
+  import("../features/menu-bar/MenuBarLink").then((module) => ({ default: module.MenuBarLink })),
+);
 const EducationWireframeView = lazy(() =>
   import("../features/education/EducationWireframeView").then((module) => ({ default: module.EducationWireframeView })),
 );
@@ -453,6 +457,11 @@ export function AppRoutes() {
           element={
             <LocalSession>
               <WireframeCanvas />
+              {hasNativeHost() ? (
+                <Suspense fallback={null}>
+                  <MenuBarLink />
+                </Suspense>
+              ) : null}
             </LocalSession>
           }
         >

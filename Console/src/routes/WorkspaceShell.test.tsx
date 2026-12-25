@@ -372,6 +372,31 @@ describe("Search", () => {
     await waitFor(() => expect(address()).toBe("/p/P9"));
   });
 
+  it("opens New record once when the Mac menu bar's Log asks for it", async () => {
+    const toHost = vi.fn();
+    window.webkit = { messageHandlers: { gemLife: { postMessage: toHost } } };
+    try {
+      open("/p/P1");
+      await screen.findByText("Sow the beans in May.", {}, lazyScreen);
+      // The link loads on its own; the host can only offer Log once it has heard from it.
+      await waitFor(() => expect(toHost).toHaveBeenCalled(), lazyScreen);
+      window.dispatchEvent(
+        new CustomEvent("gem-life-native-message", { detail: { type: "navigate", payload: { table: "Education" } } }),
+      );
+      const dialog = await screen.findByRole("dialog", { name: "New record" }, lazyScreen);
+      expect(screen.getByTestId("address")).toHaveTextContent("/v/V-list");
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "New record" })).toBeNull());
+      fireEvent.click(screen.getByText("Test Go back"));
+      await screen.findByText("Sow the beans in May.", {}, lazyScreen);
+      fireEvent.click(screen.getByText("Test Go forward"));
+      await waitFor(() => expect(screen.getByTestId("address")).toHaveTextContent("/v/V-list"));
+      expect(screen.queryByRole("dialog", { name: "New record" })).toBeNull();
+    } finally {
+      delete window.webkit;
+    }
+  }, 15_000);
+
   it("opens the table's own New record dialog", async () => {
     open("/v/V-list");
     await screen.findByRole("heading", { name: "Education" }, lazyScreen);
