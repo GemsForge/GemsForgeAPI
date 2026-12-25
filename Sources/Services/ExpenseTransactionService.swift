@@ -42,6 +42,6 @@ struct ExpenseTransactionService: Sendable {
             return
         }
 
-        try await transaction.delete(on: database)
+        try await RecordPageService.deleteRecord(transaction, tableName: ExpenseTransaction.schema, recordID: id, hubID: hubID, on: database)
     }
 }

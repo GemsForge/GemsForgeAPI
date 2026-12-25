@@ -5,6 +5,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import type { AppBlockChanges, AppBlockHost, AppBlocks } from "./appBlocks";
 import { defaultCalloutIcon } from "./convert";
+import type { PageMentions } from "./mentions";
 import { newBlockID, type EditorBlock } from "./model";
 
 const calloutIcons = [
@@ -520,6 +521,62 @@ const AppBlock = Node.create<AppBlockOptions>({
   },
 });
 
+export interface MentionOptions {
+  mentions?: PageMentions;
+}
+
+/** Another page named inside a line. It is saved with the page's ID, and shows the page's name now. */
+const Mention = Node.create<MentionOptions>({
+  name: "mention",
+  group: "inline",
+  inline: true,
+  atom: true,
+  marks: "",
+  addOptions: () => ({}),
+  addAttributes: () => ({
+    pageId: {
+      default: "",
+      parseHTML: (element: HTMLElement) => element.dataset.mention,
+      renderHTML: ({ pageId }: Record<string, unknown>) => ({ "data-mention": pageId }),
+    },
+    label: { default: "", parseHTML: (element: HTMLElement) => element.textContent, rendered: false },
+  }),
+  parseHTML: () => [{ tag: 'span[data-mention]:not([data-mention=""])' }],
+  renderHTML: ({ node, HTMLAttributes }) => ["span", HTMLAttributes, String(node.attrs.label)],
+  renderText: ({ node }) => String(node.attrs.label),
+  extendNodeSchema: () => ({ leafText: (node: ProseMirrorNode) => String(node.attrs.label ?? "") }),
+  addNodeView() {
+    const { mentions } = this.options;
+    return ({ node }) => {
+      const { pageId, label } = node.attrs as { pageId: string; label: string };
+      const dom = document.createElement(mentions ? "a" : "span");
+      dom.className = "block-editor-mention";
+      dom.draggable = false;
+      const show = () => {
+        const title = mentions?.title(pageId);
+        const gone = title === null;
+        dom.textContent = gone ? `${label || "Page"} (not found)` : title || label || "Page";
+        dom.classList.toggle("is-gone", gone);
+        if (!mentions) return;
+        if (gone) dom.removeAttribute("href");
+        else dom.setAttribute("href", mentions.href(pageId));
+      };
+      show();
+      dom.addEventListener("click", (event) => {
+        event.preventDefault();
+        if (mentions && mentions.title(pageId) !== null) mentions.open(pageId);
+      });
+      const stop = mentions?.subscribe(show);
+      return {
+        dom,
+        update: (next) => next.type === node.type && next.attrs.pageId === pageId && next.attrs.label === label,
+        ignoreMutation: () => true,
+        destroy: () => stop?.(),
+      };
+    };
+  },
+});
+
 /** Gives every block an ID, and a new one to a copy. */
 const BlockIDs = Extension.create({
   name: "blockIDs",
@@ -569,7 +626,7 @@ const Hint = Extension.create({
   },
 });
 
-export function editorExtensions(files: FileOptions, app: AppBlockOptions = {}) {
+export function editorExtensions(files: FileOptions, app: AppBlockOptions & MentionOptions = {}) {
   return [
     StarterKit.configure({
       paragraph: false,
@@ -609,7 +666,8 @@ export function editorExtensions(files: FileOptions, app: AppBlockOptions = {}) 
     Image.configure(files),
     File.configure(files),
     UnknownBlock,
-    AppBlock.configure(app),
+    AppBlock.configure({ app: app.app, host: app.host }),
+    Mention.configure({ mentions: app.mentions }),
     BlockIDs,
     Hint,
   ];

@@ -7,18 +7,18 @@ import type { WorkspacePage } from "../../api";
 import {
   useRenameWorkspacePageMutation,
   useSpacesQuery,
-  useViewsQuery,
   useWorkspacePageLayoutMutation,
   useWorkspacePagesQuery,
 } from "../../data/workspaceQueries";
-import { useTablesQuery } from "../../data/tableRegistryQueries";
-import { cardBlocks } from "../dashboard-cards/cardBlocks";
 import { useAppShell } from "./AppShell";
 import { pageEditorAdapter } from "./gemLifeEditor";
 import { lifeAreaHue } from "./lifeAreaGroups";
+import { PageBacklinks } from "./PageBacklinks";
 import { getPropertyIconByName } from "./propertyIcons";
+import { usePageMentions } from "./usePageMentions";
 import { WireframePageView } from "./WireframePageView";
-import { openingView, pagePath, viewPath } from "./workspaceTargets";
+import { workspaceBlocks } from "./workspaceBlocks";
+import { pagePath } from "./workspaceTargets";
 
 const layouts = [
   { value: "Document", label: "Document" },
@@ -29,14 +29,11 @@ const layouts = [
 export function WorkspacePageView({ page }: { page: WorkspacePage }) {
   const pages = useWorkspacePagesQuery().data ?? [];
   const space = useSpacesQuery().data?.find((item) => item.spaceID === page.spaceID);
-  const tables = useTablesQuery().data;
-  const views = useViewsQuery().data;
+  const mentions = usePageMentions();
   const editor = pageEditorAdapter(useQueryClient(), page.pageID);
   const rename = useRenameWorkspacePageMutation();
   const layout = useWorkspacePageLayoutMutation();
   const children = pages.filter((item) => item.parentPageID === page.pageID);
-  const table = tables?.find((item) => item.tableID === page.recordTableID);
-  const tableView = table ? openingView(views, table.physicalName) : undefined;
   const Icon = page.icon ? getPropertyIconByName(page.icon).icon : FileText;
   useAppShell({
     title: page.title,
@@ -66,13 +63,6 @@ export function WorkspacePageView({ page }: { page: WorkspacePage }) {
           Couldn't change the layout: {layout.error.message}
         </p>
       ) : null}
-      {tableView && page.recordID ? (
-        <p className="workspace-page-note">
-          <Link to={`${viewPath(tableView.viewID)}/record/${encodeURIComponent(page.recordID)}`}>
-            Open the {table?.title} record
-          </Link>
-        </p>
-      ) : null}
       <div className="workspace-page-layout" role="group" aria-label="Page layout">
         {layouts.map(({ value, label }) => (
           <button
@@ -92,7 +82,8 @@ export function WorkspacePageView({ page }: { page: WorkspacePage }) {
         <BlockEditor
           adapter={editor}
           label="Page content"
-          appBlocks={cardBlocks}
+          appBlocks={workspaceBlocks}
+          mentions={mentions}
           layout={page.layout === "Dashboard" ? "grid" : "document"}
         />
       </div>
@@ -106,6 +97,7 @@ export function WorkspacePageView({ page }: { page: WorkspacePage }) {
           ))}
         </nav>
       ) : null}
+      <PageBacklinks pageID={page.pageID} />
     </WireframePageView>
   );
 }

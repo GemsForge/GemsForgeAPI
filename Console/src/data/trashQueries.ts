@@ -5,6 +5,7 @@ import { lifeQueryKeys } from "./lifeQueries";
 import { presentationQueryKeys } from "./presentationQueries";
 import { relationQueryKeys } from "./relationQueries";
 import { workflowQueryKeys } from "./workflowQueries";
+import { workspaceQueryKeys } from "./workspaceQueries";
 
 export const trashQueryKeys = {
   entries: ["trash"] as const,
@@ -17,11 +18,13 @@ export function useTrashEntriesQuery() {
   });
 }
 
-/** Refreshes Trash, and the server-run record lists and relation links, which leave out archived records. */
+/** Refreshes Trash, and the server-run record lists, relation links and pages, which leave out archived records. */
 async function refreshAfterTrashChange(client: QueryClient, tableName: string | undefined) {
   await Promise.all([
     client.invalidateQueries({ queryKey: trashQueryKeys.entries }),
     client.invalidateQueries({ queryKey: relationQueryKeys.all }),
+    client.invalidateQueries({ queryKey: workspaceQueryKeys.pages }),
+    client.invalidateQueries({ queryKey: workspaceQueryKeys.backlinks }),
     ...(tableName ? [client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageQueries(tableName) })] : []),
   ]);
 }

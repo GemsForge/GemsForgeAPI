@@ -27,6 +27,7 @@ import { RequireAuth } from "../auth/RequireAuth";
 import { SignInPage } from "../auth/SignInPage";
 import { AppShell, useAppShell } from "../features/workspace/AppShell";
 import { OpenViewContext, type ScreenState } from "../features/workspace/viewAddress";
+import { recordPath } from "../features/workspace/viewValues";
 import {
   builtInCollection,
   builtInCollections,
@@ -34,6 +35,7 @@ import {
   openingView,
   viewPath,
 } from "../features/workspace/workspaceTargets";
+import { useTablesQuery } from "../data/tableRegistryQueries";
 import { useSchemaPageTablesQuery } from "../data/workflowQueries";
 import { useCreateFirstViewMutation, useViewsQuery, useWorkspacePagesQuery } from "../data/workspaceQueries";
 const EducationWireframeView = lazy(() =>
@@ -339,10 +341,11 @@ function ViewRoute() {
   );
 }
 
-/** `/p/:pageId`: one workspace page (#668). */
+/** `/p/:pageId`: one workspace page (#668). A record's page opens on the record itself (#702). */
 function PageRoute() {
   const { pageId = "" } = useParams();
   const pages = useWorkspacePagesQuery();
+  const tables = useTablesQuery();
   const page = pages.data?.find((item) => item.pageID === pageId);
   if (!page && (pages.isPending || pages.isFetching)) return <p role="status">Loading page…</p>;
   if (!page && pages.isError)
@@ -351,7 +354,12 @@ function PageRoute() {
         <QueryFeedback query={pages} />
       </ShellPage>
     );
-  return page ? <WorkspacePageView page={page} /> : <NotFoundPage />;
+  if (!page) return <NotFoundPage />;
+  if (page.recordID && tables.isPending) return <p role="status">Loading page…</p>;
+  const table = tables.data?.find((item) => item.tableID === page.recordTableID);
+  if (page.recordID && table)
+    return <Navigate replace to={recordPath({ tableName: table.physicalName, recordID: page.recordID })} />;
+  return <WorkspacePageView page={page} />;
 }
 
 /**

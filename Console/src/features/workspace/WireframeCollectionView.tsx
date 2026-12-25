@@ -32,6 +32,7 @@ import { useViewAddress } from "./viewAddress";
 import { WireframePageView } from "./WireframePageView";
 import { AddRelationAction, RecordRelations } from "./RecordRelations";
 import { WireframeRecordPageView } from "./WireframeRecordPageView";
+import { RecordBacklinks } from "./PageBacklinks";
 import { WireframeRecordBody } from "./WireframeRecordBody";
 import { PropertyIcon } from "./PropertyIconPicker";
 import { PROPERTY_ICON_LIBRARY, getPropertyIconByName } from "./propertyIcons";
@@ -1010,6 +1011,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
         ) : null}
         <WireframeInspector node={config.inspector(selected, schemaProperties)} options={inspectorRenderOptions} />
       </WireframePropertyIconProvider>
+      {registryTable ? <RecordBacklinks tableID={registryTable.tableID} recordID={selected.id} /> : null}
       {registryTable ? (
         <RecordRelations
           key={selected.id}
@@ -1068,7 +1070,12 @@ export function WireframeCollectionView<T extends WireframeRecord>({
             />
           }
         >
-          <WireframeRecordBody tableName={presentationTableName} recordID={selected.id} />
+          <WireframeRecordBody
+            key={selected.id}
+            tableName={presentationTableName}
+            recordID={selected.id}
+            title={config.cardTitle(selected)}
+          />
           <div
             className="wireframe-inspector-resizer"
             aria-label="Resize record inspector"

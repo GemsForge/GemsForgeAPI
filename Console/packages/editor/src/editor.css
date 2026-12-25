@@ -150,16 +150,18 @@
   margin-top: 0.35rem;
 }
 
-.block-editor-page :is(p, h2, h3, h4, ul, ol, blockquote, figure, hr) {
+/* An App block's insides belong to the app, so the rules for text leave them alone. */
+
+.block-editor-page :is(p, h2, h3, h4, ul, ol, blockquote, figure, hr):not(:where([data-kind="App"] *)) {
   margin-bottom: 0;
 }
 
-.block-editor-page :is(p, blockquote, figure, li, ul, ol) {
+.block-editor-page :is(p, blockquote, figure, li, ul, ol):not(:where([data-kind="App"] *)) {
   margin-left: 0;
   margin-right: 0;
 }
 
-.block-editor-page :is(p, ul, ol, blockquote, figure, [data-kind]) {
+.block-editor-page :is(p, ul, ol, blockquote, figure, [data-kind]):not(:where([data-kind="App"] *)) {
   margin-top: 0.35rem;
 }
 
@@ -171,7 +173,7 @@
   pointer-events: none;
 }
 
-.block-editor-page :is(h2, h3, h4) {
+.block-editor-page :is(h2, h3, h4):not(:where([data-kind="App"] *)) {
   margin-top: 0.9rem;
   color: inherit;
   font-family: var(--block-editor-heading-font, inherit);
@@ -179,22 +181,44 @@
   line-height: 1.3;
 }
 
-.block-editor-page h2 {
+.block-editor-page h2:not(:where([data-kind="App"] *)) {
   font-size: var(--block-editor-heading-1-size, 1.6em);
 }
-.block-editor-page h3 {
+.block-editor-page h3:not(:where([data-kind="App"] *)) {
   font-size: var(--block-editor-heading-2-size, 1.3em);
 }
-.block-editor-page h4 {
+.block-editor-page h4:not(:where([data-kind="App"] *)) {
   font-size: var(--block-editor-heading-3-size, 1.1em);
 }
 
-.block-editor-page a {
+.block-editor-page a:not(:where([data-kind="App"] *)) {
   color: var(--_accent);
   text-decoration: underline;
 }
 
-.block-editor-page code {
+/* A page named in a line: its name now, or struck through when the page is gone. */
+.block-editor-page .block-editor-mention {
+  border-radius: 0.25rem;
+  padding: 0 0.15em;
+  font-weight: 600;
+}
+
+.block-editor-page a.block-editor-mention {
+  cursor: pointer;
+}
+
+.block-editor-page .block-editor-mention.is-gone {
+  color: var(--_muted);
+  cursor: text;
+  text-decoration: line-through;
+}
+
+.block-editor-page .block-editor-mention.ProseMirror-selectednode {
+  outline: 2px solid var(--_accent);
+  background: var(--_raised);
+}
+
+.block-editor-page code:not(:where([data-kind="App"] *)) {
   border-radius: 0.25rem;
   padding: 0.1em 0.3em;
   background: var(--_raised);
@@ -297,7 +321,7 @@
   display: none;
 }
 
-.block-editor-page blockquote {
+.block-editor-page blockquote:not(:where([data-kind="App"] *)) {
   border-left: 3px solid var(--_accent);
   padding: 0 0 0 0.9rem;
 }
@@ -318,7 +342,7 @@
   line-height: 1.6;
 }
 
-.block-editor-page hr {
+.block-editor-page hr:not(:where([data-kind="App"] *)) {
   height: 1px;
   margin: 0.9rem 0;
   border: 0;
@@ -336,7 +360,7 @@
   border-radius: var(--_radius);
 }
 
-.block-editor-page figcaption {
+.block-editor-page figcaption:not(:where([data-kind="App"] *)) {
   color: var(--_muted);
   font-size: var(--block-editor-caption-size, 0.85em);
 }
@@ -460,7 +484,7 @@
 }
 
 /* Placed from the cursor, in window coordinates. */
-.block-editor-menu.is-slash {
+.block-editor-menu.is-typed {
   position: fixed;
 }
 
@@ -479,6 +503,12 @@
 
 .block-editor-menu > [aria-selected="true"] {
   background: var(--_raised);
+}
+
+.block-editor-menu > [role="option"] > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .block-editor-menu kbd {

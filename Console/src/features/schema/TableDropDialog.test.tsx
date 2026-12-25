@@ -33,6 +33,7 @@ const preview = {
     tableColumnDefinitions: 0,
     recordPresentations: 0,
     recordBodies: 0,
+    recordPages: 0,
     trashEntries: 0,
     notionImportReferences: 2,
     attachmentReferences: 0,

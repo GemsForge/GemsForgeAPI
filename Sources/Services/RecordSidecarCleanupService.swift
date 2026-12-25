@@ -9,6 +9,8 @@ enum RecordSidecarCleanupService {
         on database: any Database
     ) async throws {
         try await database.transaction { transaction in
+            let recordPages = RecordPageService(hubID: hubID)
+            try await recordPages.delete(try await recordPages.pages(tableName: tableName, on: transaction), on: transaction)
             try await RecordBody.query(on: transaction)
                 .filter(\.$hubID == hubID)
                 .filter(\.$tableName == tableName)

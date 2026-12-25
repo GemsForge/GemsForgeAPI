@@ -1,13 +1,18 @@
 import type { QueryClient } from "@tanstack/react-query";
 import {
+  applyStep,
   EditorConflictError,
+  inReadingOrder,
   stableJSON,
   type EditorAdapter,
   type EditorBlock,
   type Placement,
   type SaveStep,
 } from "@gemsforge/editor";
-import { api, APIError, type WorkspaceBlock, type WorkspaceBlockWrite } from "../../api";
+import { api, APIError, type WorkspaceBlock, type WorkspaceBlockWrite, type WorkspacePage } from "../../api";
+import { recordBodyQueryKeys } from "../../data/recordBodyQueries";
+import { workspaceQueryKeys } from "../../data/workspaceQueries";
+import { markdownBlocks } from "./markdownBlocks";
 
 /** Pages closed with words that aren't saved yet. Leaving the app then asks first. */
 const unsavedPages = new Set<object>();
@@ -42,15 +47,22 @@ const links = (extra: Record<string, unknown> | undefined) =>
 class PageEditorAdapter implements EditorAdapter {
   private readonly serverIDs = new Map<string, string>();
   private readonly versions = new Map<string, number>();
-  private saving: Promise<void> = Promise.resolve();
+  protected saving: Promise<void> = Promise.resolve();
   private draft: EditorBlock[] | undefined;
   /** A step sent without an answer: it may or may not have been saved. */
   private unanswered: SaveStep | undefined;
 
-  constructor(private readonly pageID: string) {}
+  constructor(
+    protected readonly client: QueryClient,
+    protected pageID: string,
+  ) {}
 
   async load() {
     await this.saving;
+    return this.loadPage();
+  }
+
+  protected async loadPage() {
     const rows = await api.listPageBlocks(this.pageID);
     this.adoptUnanswered(rows);
     const editorIDs = new Map([...this.serverIDs].map(([editorID, serverID]) => [serverID, editorID]));
@@ -73,6 +85,7 @@ class PageEditorAdapter implements EditorAdapter {
   async apply(step: SaveStep) {
     try {
       await this.send(step);
+      this.changed("none");
     } catch (error) {
       if (error instanceof EditorConflictError) throw error;
       // No answer, a broken one or a server failure: the step may have been saved.
@@ -89,13 +102,17 @@ class PageEditorAdapter implements EditorAdapter {
     }
   }
 
-  async wasSaved(step: SaveStep) {
+  async wasSaved(step: SaveStep): Promise<boolean> {
     if (this.unanswered !== step) return false;
     return this.adoptUnanswered(await api.listPageBlocks(this.pageID));
   }
 
   async upload(file: File, kind: "Image" | "File") {
-    const saved = await api.uploadImage(file, kind === "Image" ? "image" : "file", "Page", this.pageID);
+    return this.uploadFor(file, kind, "Page", this.pageID);
+  }
+
+  protected async uploadFor(file: File, kind: "Image" | "File", ownerType: string, ownerID: string) {
+    const saved = await api.uploadImage(file, kind === "Image" ? "image" : "file", ownerType, ownerID);
     return { fileID: saved.id, name: saved.fileName ?? file.name, size: saved.byteSize ?? file.size };
   }
 
@@ -118,10 +135,19 @@ class PageEditorAdapter implements EditorAdapter {
   whileSaving(saving: Promise<void>) {
     this.saving = saving;
     markUnsaved(this, true);
-    void saving.finally(() => markUnsaved(this, this.draft !== undefined));
+    void saving.finally(() => {
+      markUnsaved(this, this.draft !== undefined);
+      // The next screen may have asked for these before the last words were saved.
+      this.changed("active");
+    });
   }
 
-  private remember(editorID: string, row: WorkspaceBlock) {
+  /** What other screens show of this page's text is old now. */
+  protected changed(refetchType: "none" | "active") {
+    void this.client.invalidateQueries({ queryKey: workspaceQueryKeys.backlinks, refetchType });
+  }
+
+  protected remember(editorID: string, row: WorkspaceBlock) {
     this.serverIDs.set(editorID, row.blockID);
     this.versions.set(editorID, row.version);
   }
@@ -131,7 +157,7 @@ class PageEditorAdapter implements EditorAdapter {
     this.serverIDs.delete(editorID);
   }
 
-  private serverID(editorID: string) {
+  protected serverID(editorID: string) {
     return this.serverIDs.get(editorID) ?? editorID;
   }
 
@@ -232,13 +258,161 @@ class PageEditorAdapter implements EditorAdapter {
   }
 }
 
+/**
+ * Connects the block editor to a record's text (#702). Until its first edit that is the record's Markdown
+ * body, shown as blocks and left as it is. The first edit makes the record's own page, with every block
+ * and the edit in one request; from then on it is a page like any other.
+ */
+export class RecordEditorAdapter extends PageEditorAdapter {
+  private title = "";
+  /** The Markdown body as blocks, while the record has no page. */
+  private start: { baseRevision: number; blocks: EditorBlock[] } | undefined;
+  /** A first edit sent without an answer: its page may or may not have been made. */
+  private unansweredPage: { step: SaveStep; blocks: EditorBlock[] } | undefined;
+
+  constructor(
+    client: QueryClient,
+    private readonly tableName: string,
+    private readonly recordID: string,
+  ) {
+    super(client, "");
+  }
+
+  /** What the record is called: its page takes this name. */
+  setTitle(title: string) {
+    // The API takes at most 500 characters.
+    this.title = title.trim().slice(0, 500);
+  }
+
+  override async load() {
+    await this.saving;
+    const body = await api.getRecordBody(this.tableName, this.recordID);
+    if (body.pageID) {
+      if (this.unansweredPage) await this.adoptPage(body.pageID);
+      return this.openPage(body.pageID);
+    }
+    this.pageID = "";
+    this.unansweredPage = undefined;
+    this.start = { baseRevision: body.revision, blocks: markdownBlocks(body.markdown) };
+    return this.start.blocks;
+  }
+
+  override async apply(step: SaveStep) {
+    if (!this.start) return super.apply(step);
+    const { baseRevision } = this.start;
+    const blocks = inReadingOrder(applyStep(this.start.blocks, step));
+    try {
+      const made = await api.createRecordPage(this.tableName, this.recordID, {
+        title: this.title || "Untitled",
+        baseRevision,
+        blocks: blocks.map(({ id, parentID, kind, content, props, extra }) => ({
+          id,
+          ...(parentID === null ? {} : { parentID }),
+          kind,
+          content,
+          props,
+          ...links(extra),
+        })),
+      });
+      this.usePage(made.page.pageID, blocks, made.blocks);
+      this.client.setQueryData<WorkspacePage[]>(workspaceQueryKeys.pages, (pages) => pages && [...pages, made.page]);
+      this.changed("none");
+    } catch (error) {
+      if (!(error instanceof APIError) || error.status === 0 || error.status >= 500)
+        this.unansweredPage = { step, blocks };
+      else if (error.status === 409) throw new EditorConflictError();
+      throw error;
+    }
+  }
+
+  override async wasSaved(step: SaveStep) {
+    if (this.unansweredPage?.step !== step) return super.wasSaved(step);
+    const { pageID } = await api.getRecordBody(this.tableName, this.recordID);
+    if (pageID) return this.adoptPage(pageID);
+    this.unansweredPage = undefined;
+    return false;
+  }
+
+  override async upload(file: File, kind: "Image" | "File") {
+    // A record's files belong to the record, which has no page yet when the first one is added.
+    return this.uploadFor(file, kind, `RecordBody.${this.tableName}`, this.recordID);
+  }
+
+  protected override changed(refetchType: "none" | "active") {
+    super.changed(refetchType);
+    void this.client.invalidateQueries({ queryKey: recordBodyQueryKeys.excerpts(this.tableName), refetchType });
+  }
+
+  private openPage(pageID: string) {
+    this.pageID = pageID;
+    this.start = undefined;
+    return this.loadPage();
+  }
+
+  /** Goes on with the page just made: the blocks keep the editor's IDs beside the API's. */
+  private usePage(pageID: string, blocks: readonly EditorBlock[], rows: readonly WorkspaceBlock[]) {
+    this.pageID = pageID;
+    this.start = undefined;
+    this.unansweredPage = undefined;
+    blocks.forEach((block, index) => this.remember(block.id, rows[index]));
+  }
+
+  /** After a lost answer, whether the record's page is the one this editor sent. */
+  private async adoptPage(pageID: string) {
+    const sent = this.unansweredPage?.blocks ?? [];
+    this.unansweredPage = undefined;
+    const rows = await api.listPageBlocks(pageID);
+    const saved = inReadingOrder(
+      rows.map(({ blockID, parentBlockID, kind, content, props }) => ({
+        id: blockID,
+        parentID: parentBlockID,
+        kind,
+        content,
+        props,
+      })),
+    );
+    const sentIDs = new Map(sent.map((block, index) => [block.id, saved[index]?.id]));
+    const isSame =
+      saved.length === sent.length &&
+      sent.every((block, index) => {
+        const row = saved[index];
+        return (
+          block.kind === row.kind &&
+          stableJSON(block.content) === stableJSON(row.content) &&
+          stableJSON(block.props) === stableJSON(row.props) &&
+          (block.parentID === null ? null : sentIDs.get(block.parentID)) === row.parentID
+        );
+      });
+    if (!isSame) return false;
+    const byID = new Map(rows.map((row) => [row.blockID, row]));
+    this.usePage(
+      pageID,
+      sent,
+      saved.map((block) => byID.get(block.id)!),
+    );
+    void this.client.invalidateQueries({ queryKey: workspaceQueryKeys.pages });
+    return true;
+  }
+}
+
 const adapters = new WeakMap<QueryClient, Map<string, PageEditorAdapter>>();
 
-/** The page's adapter. It outlives the screen, so unsaved words are still there when the page is opened again. */
-export function pageEditorAdapter(client: QueryClient, pageID: string): EditorAdapter {
-  const pages = adapters.get(client) ?? new Map<string, PageEditorAdapter>();
-  adapters.set(client, pages);
-  const adapter = pages.get(pageID) ?? new PageEditorAdapter(pageID);
-  pages.set(pageID, adapter);
+function keptAdapter<Adapter extends PageEditorAdapter>(client: QueryClient, key: string, make: () => Adapter) {
+  const kept = adapters.get(client) ?? new Map<string, PageEditorAdapter>();
+  adapters.set(client, kept);
+  const adapter = (kept.get(key) as Adapter | undefined) ?? make();
+  kept.set(key, adapter);
   return adapter;
 }
+
+/** The page's adapter. It outlives the screen, so unsaved words are still there when the page is opened again. */
+export const pageEditorAdapter = (client: QueryClient, pageID: string): EditorAdapter =>
+  keptAdapter(client, `page:${pageID}`, () => new PageEditorAdapter(client, pageID));
+
+/** The adapter for a record's text, kept in the same way. */
+export const recordEditorAdapter = (client: QueryClient, tableName: string, recordID: string): RecordEditorAdapter =>
+  keptAdapter(
+    client,
+    `record:${JSON.stringify([tableName, recordID])}`,
+    () => new RecordEditorAdapter(client, tableName, recordID),
+  );

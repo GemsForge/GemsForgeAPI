@@ -62,32 +62,32 @@ struct AttachmentReferenceService: Sendable {
         }
     }
 
-    /// Counts Markdown image links that still reference the file-content route.
+    /// Counts the page blocks that show the file, and the Markdown image links to its content route.
     func bodyReferenceCount(metadataID: String) async throws -> Int {
         guard let sql = database as? SQLDatabase else { return 0 }
-        let bodyTable = try await sql.raw(SQLQueryString(stringLiteral: """
-            SELECT 1 AS present FROM sqlite_master
-            WHERE type = 'table' AND name = 'RecordBodies'
-            LIMIT 1
-            """)).first()
-        guard bodyTable != nil else { return 0 }
-
-        var query = SQLQueryString("SELECT \(ident: "HubID"), \(ident: "Markdown") FROM \(ident: RecordBody.schema) WHERE ")
-        if let hubID {
-            query.appendInterpolation(ident: "HubID")
-            query.appendInterpolation(unsafeRaw: " = ")
-            query.appendInterpolation(bind: hubID)
-        } else {
-            query.appendInterpolation(unsafeRaw: "1 = 1")
+        // Empty when the file has no hub: then every hub's rows count.
+        let owner = try await find(id: metadataID)?.hubID ?? hubID ?? ""
+        var count = 0
+        if try await hasTable(Block.schema, on: sql) {
+            count += try await sql.raw("""
+                SELECT COUNT(*) AS "blockCount" FROM "Blocks" JOIN "Pages" ON "Pages"."PageID" = "Blocks"."PageID"
+                WHERE json_extract("Blocks"."Props", '$.fileId') = \(bind: metadataID)
+                AND (\(bind: owner) = '' OR "Pages"."HubID" = \(bind: owner))
+                """).first()?.decode(column: "blockCount", as: Int.self) ?? 0
         }
-        let rows = try await sql.raw(query).all()
-        let metadataHubID = try await find(id: metadataID)?.hubID
-        return try rows.reduce(into: 0) { count, row in
-            if let metadataHubID,
-               try row.decode(column: "HubID", as: String.self) != metadataHubID { return }
-            let markdown = try row.decode(column: "Markdown", as: String.self)
+        guard try await hasTable(RecordBody.schema, on: sql) else { return count }
+        let bodies = try await sql.raw("""
+            SELECT "Markdown" FROM "RecordBodies" WHERE \(bind: owner) = '' OR "HubID" = \(bind: owner)
+            """).all()
+        for body in bodies {
+            let markdown = try body.decode(column: "Markdown", as: String.self)
             count += recordBodyImageReferenceCount(in: markdown, metadataID: metadataID)
         }
+        return count
+    }
+
+    private func hasTable(_ name: String, on sql: any SQLDatabase) async throws -> Bool {
+        try await sql.raw("SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = \(bind: name)").first() != nil
     }
 
     private func find(id: String) async throws -> FileMetadata? {

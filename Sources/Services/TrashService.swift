@@ -192,6 +192,10 @@ struct TrashService: Sendable {
                 .filter(\.$tableName == entry.tableName)
                 .filter(\.$recordID == entry.recordID)
                 .delete()
+            let recordPages = RecordPageService(hubID: hubID)
+            if let page = try await recordPages.page(tableName: entry.tableName, recordID: entry.recordID, on: transaction) {
+                try await recordPages.delete([page], on: transaction)
+            }
             try await entry.delete(on: transaction)
         }
     }
