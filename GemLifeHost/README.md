@@ -150,17 +150,22 @@ dashboard page. The count also sits beside the menu bar icon. **Open dashboard**
 With several, the name is a picker; the choice is kept on this Mac, by page ID.
 
 **Colours:** each line's icon takes its card's status colour: red for blocked or over, gold for near or
-waiting, green for fine. A line whose card has no status stays grey. The words always say the same.
+waiting, green for fine. The card's own status word stands beside it, and VoiceOver reads it. A line whose
+card has no status stays grey.
 
 **Same numbers:** the Console works the summary out with the dashboard cards' own code
 (`Console/src/features/menu-bar/`) and hands plain text to the host. The host only draws it, and
 never holds the sign-in token. It needs no AI and no network beyond this Mac.
 
-**When it refreshes:** when the menu opens, after a save in the app, and every 5 minutes. A failed refresh
-keeps the last numbers, says so, and shows when they were read. Signing out clears them.
+**When it refreshes:** when the menu opens, after a record is saved, and every 5 minutes. Changing a
+dashboard's cards shows at the next of these. A failed refresh keeps the last numbers, says so, and shows when
+they were read. Signing out clears them. One card that can't be read says why on its own line.
 
-**Example:** the dashboard's Meter card says Eating out is at 91%, so the menu says "Eating out: 91%,
-near the limit".
+**Several windows:** it follows the signed-in window that saved last. When that one closes, it moves to
+another. Log and Open dashboard leave an open dialog alone, so nothing typed is lost.
+
+**Example:** the dashboard's Meter card says Eating out is at 91%, so the menu says "Key number · Near the
+limit" and "Eating out: 91%", with a gold icon.
 
 **Can't see it?** On a full menu bar, macOS puts the icon behind the `«` arrow or the camera notch. Hold
 Command and drag it to the right, or remove an icon you don't use.
