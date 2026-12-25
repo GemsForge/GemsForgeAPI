@@ -7,7 +7,7 @@ import { workspaceQueryKeys } from "../../data/workspaceQueries";
 import { recordsAnswer, tileQuestions, tilesAnswer, togetherQuestion } from "../dashboard-cards/cardAnswer";
 import { cardDefinition } from "../dashboard-cards/cardDefinitions";
 import { chooseFields, isCardBlock, readCardSettings, type CardSettings } from "../dashboard-cards/cardSettings";
-import type { CardBody, CardContent, CardKind, Tone } from "../dashboard-cards/cardTypes";
+import type { CardBody, CardContent, CardKind, CardStatus } from "../dashboard-cards/cardTypes";
 import { collectionEntries, collectionTitle } from "../workspace/workspaceTargets";
 
 /** Something the menu bar can list: a dashboard to read, or a table to log to. */
@@ -34,17 +34,22 @@ export interface MenuBarSummary {
   number?: string;
   /** From the first Day timeline or Countdown card. */
   next?: string;
-  /** The colour the dashboard gives each line's status. A line whose card has no status is left out. */
-  tones?: { needs?: Tone; number?: Tone; next?: Tone };
+  /** Each line's status, in the word and colour its card uses. A line whose card has no status is left out. */
+  status?: { needs?: CardStatus; number?: CardStatus; next?: CardStatus };
 }
 
 /** This older table can be read but has no New record, so Log leaves it out. */
 const readOnlyTable = "ServiceLogoAssets";
 
 /** The bridge carries at most 16 KB, so lists and names are kept short. */
-const limits = { dashboards: 20, tables: 30, title: 60, text: 200 } as const;
-const short = (text: string, limit: number = limits.title) =>
-  text.length > limit ? `${text.slice(0, limit - 1).trimEnd()}…` : text;
+const limits = { dashboards: 20, tables: 30, title: 60, word: 30, text: 200 } as const;
+/** Cut between whole characters: half an emoji makes the host reject the summary. */
+const short = (text: string, limit: number = limits.title) => {
+  const characters = [...text];
+  if (characters.length <= limit) return text;
+  const kept = characters.slice(0, limit - 1).join("");
+  return `${kept.trimEnd()}…`;
+};
 
 /**
  * Every read answers or fails at once. React Query holds a retry until its window is in view, so in a
@@ -52,13 +57,17 @@ const short = (text: string, limit: number = limits.title) =>
  */
 const atOnce = { staleTime: 0, retry: false } as const;
 
+const countText = (count: number) => count.toLocaleString("en-GB");
+const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
 const cardOf = (block: WorkspaceBlock) => ({
   kind: block.kind,
   props: block.props,
   extra: { viewID: block.viewID, notebookID: block.notebookID },
 });
 
-type Answer = { content: CardContent | null; problem?: string };
+/** `cut` says so when the card counts only a view's first records, and `failed` is a read that got no answer. */
+type Answer = { content: CardContent | null; problem?: string; cut?: string; failed?: true };
 
 /** Reads one card's views again, through the cache the dashboard's own cards read from. */
 async function readCard(
@@ -91,8 +100,16 @@ async function readCard(
   if (problem) return { content: null, problem };
   const question = togetherQuestion(settings, fields);
   const total = question ? await client.fetchQuery({ ...viewSummaryOptions(question), ...atOnce }) : undefined;
-  return { content: recordsAnswer(settings, records, fields, total, view.name, now) };
+  const isCut = records.rows.length < records.total && !settings.together;
+  return {
+    content: recordsAnswer(settings, records, fields, total, view.name, now),
+    ...(isCut ? { cut: ` (first ${countText(records.rows.length)} of ${countText(records.total)} records)` } : {}),
+  };
 }
+
+/** One card that can't be read says why on its own line, as on the dashboard, and the others still answer. */
+const readLine = (...card: Parameters<typeof readCard>): Promise<Answer> =>
+  readCard(...card).catch((error: unknown) => ({ content: null, problem: reasonOf(error), failed: true }));
 
 const bodyOf = <Kind extends CardKind>({ content }: Answer, kind: Kind) =>
   content?.body.kind === kind ? (content.body as Extract<CardBody, { kind: Kind }>) : undefined;
@@ -108,9 +125,7 @@ function needsLine(answer: Answer): MenuBarSummary["needs"] {
 function numberLine(kind: CardKind, answer: Answer): string {
   const [meter] = bodyOf(answer, "Meter")?.meters ?? [];
   if (meter)
-    return meter.percent === null
-      ? `${short(meter.title)}: ${meter.used}`
-      : `${short(meter.title)}: ${meter.percent}%, ${meter.status.word.toLowerCase()}`;
+    return meter.percent === null ? `${short(meter.title)}: ${meter.used}` : `${short(meter.title)}: ${meter.percent}%`;
   const tile = bodyOf(answer, "TileRow")?.tiles.find((item) => item.value !== null);
   if (tile) return `${short(tile.label)}: ${tile.value}`;
   return answer.problem ?? answer.content?.finding ?? cardDefinition(kind).empty;
@@ -126,15 +141,17 @@ function nextLine(kind: CardKind, answer: Answer): string {
 }
 
 /** The most urgent item's status. Nothing left to do is good news, but only once the card could be worked out. */
-function needsTone(answer: Answer): Tone | undefined {
+function needsStatus(answer: Answer): CardStatus | undefined {
   if (answer.problem) return undefined;
   const items = bodyOf(answer, "NeedsYou")?.items ?? [];
   // The card lists the most urgent first, so the first one speaks for the line.
-  return items.length === 0 ? "ok" : items[0].status?.tone;
+  return items.length === 0 ? { word: "All clear", tone: "ok" } : items[0].status;
 }
 
-const numberTone = (answer: Answer) => bodyOf(answer, "Meter")?.meters[0]?.status.tone;
-const nextTone = (answer: Answer) => bodyOf(answer, "Countdown")?.items[0]?.status.tone;
+const numberStatus = (answer: Answer) => bodyOf(answer, "Meter")?.meters[0]?.status;
+const nextStatus = (answer: Answer) => bodyOf(answer, "Countdown")?.items[0]?.status;
+/** A status word comes from the owner's own options, so it can be any length. */
+const shortStatus = (status: CardStatus | undefined) => status && { ...status, word: short(status.word, limits.word) };
 
 /** The dashboard to read: the chosen one, or the only one. Never a guess between several. */
 export function chosenDashboard(dashboards: readonly WorkspacePage[], chosenID: string): WorkspacePage | undefined {
@@ -189,23 +206,26 @@ export async function loadMenuBarSummary(
     const cards = (await api.listPageBlocks(page.pageID)).map(cardOf).filter(isCardBlock).map(readCardSettings);
     const first = (...kinds: CardKind[]) => cards.find((card) => kinds.includes(card.kind));
     const [needs, number, next] = [first("NeedsYou"), first("Meter", "TileRow"), first("DayTimeline", "Countdown")];
-    const read = (card: CardSettings | undefined) => card && readCard(client, card, views, now());
+    const read = (card: CardSettings | undefined) => card && readLine(client, card, views, now());
     const [needsAnswer, numberAnswer, nextAnswer] = await Promise.all([read(needs), read(number), read(next)]);
+    const answers = [needsAnswer, numberAnswer, nextAnswer].filter((answer) => answer !== undefined);
+    if (answers.length > 0 && answers.every((answer) => answer.failed))
+      return { ...lists, state: "failed", message: short(answers[0].problem ?? "", limits.text) };
     const needed = needsAnswer && needsLine(needsAnswer);
+    const line = (text: string, answer: Answer) => short(text, limits.text) + (answer.cut ?? "");
     return {
       ...lists,
       state: "ready",
-      ...(needed ? { needs: { ...needed, text: short(needed.text, limits.text) } } : {}),
-      ...(number && numberAnswer ? { number: short(numberLine(number.kind, numberAnswer), limits.text) } : {}),
-      ...(next && nextAnswer ? { next: short(nextLine(next.kind, nextAnswer), limits.text) } : {}),
-      tones: {
-        needs: needsAnswer && needsTone(needsAnswer),
-        number: numberAnswer && numberTone(numberAnswer),
-        next: nextAnswer && nextTone(nextAnswer),
+      ...(needed && needsAnswer ? { needs: { ...needed, text: line(needed.text, needsAnswer) } } : {}),
+      ...(number && numberAnswer ? { number: line(numberLine(number.kind, numberAnswer), numberAnswer) } : {}),
+      ...(next && nextAnswer ? { next: line(nextLine(next.kind, nextAnswer), nextAnswer) } : {}),
+      status: {
+        needs: shortStatus(needsAnswer && needsStatus(needsAnswer)),
+        number: shortStatus(numberAnswer && numberStatus(numberAnswer)),
+        next: shortStatus(nextAnswer && nextStatus(nextAnswer)),
       },
     };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    return { ...lists, state: "failed", message: short(reason, limits.text) };
+    return { ...lists, state: "failed", message: short(reasonOf(error), limits.text) };
   }
 }

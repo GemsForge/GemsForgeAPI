@@ -124,9 +124,13 @@ describe("loadMenuBarSummary", () => {
       dashboardID: "D1",
       dashboards: [{ id: "D1", title: "Page D1" }],
       needs: { count: 2, text: "2 items need you, and 1 of them is blocked." },
-      number: "Eating out: 91%, near the limit",
+      number: "Eating out: 91%",
       next: "Spanish at 3:00 PM",
-      tones: { needs: "bad", number: "watch", next: undefined },
+      status: {
+        needs: { word: "Blocked", tone: "bad" },
+        number: { word: "Near the limit", tone: "watch" },
+        next: undefined,
+      },
     });
     expect(summary.tables).toContainEqual({ id: "Education", title: "Education" });
     expect(summary.tables.map((table) => table.id)).not.toContain("ServiceLogoAssets");
@@ -150,7 +154,7 @@ describe("loadMenuBarSummary", () => {
     expect(summary.needs).toBeUndefined();
     expect(summary.number).toBeUndefined();
     expect(summary.next).toBe("Study block: today");
-    expect(summary.tones).toEqual({ needs: undefined, number: undefined, next: "watch" });
+    expect(summary.status).toEqual({ next: { word: "Due today", tone: "watch" } });
   });
 
   it("uses the empty and broken cards' own words", async () => {
@@ -161,7 +165,7 @@ describe("loadMenuBarSummary", () => {
       needs: { count: 0, text: "Nothing needs you right now" },
       number: "The view this card read is gone.",
       next: "Nothing scheduled today",
-      tones: { needs: "ok", number: undefined, next: undefined },
+      status: { needs: { word: "All clear", tone: "ok" }, number: undefined, next: undefined },
     });
   });
 
@@ -179,11 +183,36 @@ describe("loadMenuBarSummary", () => {
     expect(summary.needs).toBeUndefined();
   });
 
+  it("keeps the other lines when one card can't be read, as the dashboard does", async () => {
+    const read = vi.mocked(api.listViewRows).getMockImplementation()!;
+    vi.spyOn(api, "listViewRows").mockImplementation(async (viewID, ...rest) => {
+      if (viewID === "budget") throw new Error("This view has no table.");
+      return read(viewID, ...rest);
+    });
+    const summary = await load();
+    expect(summary).toMatchObject({ state: "ready", needs: { count: 2 }, number: "This view has no table." });
+    expect(summary.next).toBe("Spanish at 3:00 PM");
+    expect(summary.status?.number).toBeUndefined();
+  });
+
+  it("says when a card counts only a view's first records", async () => {
+    const read = vi.mocked(api.listViewRows).getMockImplementation()!;
+    vi.spyOn(api, "listViewRows").mockImplementation(async (...args) => ({ ...(await read(...args)), total: 1240 }));
+    blocks = [card("NeedsYou", "needs")];
+    expect((await load()).needs?.text).toMatch(/blocked\. \(first 3 of 1,240 records\)$/);
+  });
+
+  it("never cuts a name through the middle of an emoji", async () => {
+    pages = [{ ...page("D1"), title: `${"a".repeat(58)}💎💎💎` }];
+    expect((await load()).dashboards[0].title).toBe(`${"a".repeat(58)}💎…`);
+  });
+
   it("answers from a minimized window with no internet, after a failed read too", async () => {
     focusManager.setFocused(false);
     onlineManager.setOnline(false);
     try {
-      const read = vi.spyOn(api, "listViewRows").mockRejectedValueOnce(new Error("The API is not answering."));
+      const read = vi.spyOn(api, "listViewRows");
+      for (const _ of blocks) read.mockRejectedValueOnce(new Error("The API is not answering."));
       expect((await loadMenuBarSummary(queryClient, "", now)).state).toBe("failed");
       expect(read).toHaveBeenCalled();
       expect((await loadMenuBarSummary(queryClient, "", now)).state).toBe("ready");

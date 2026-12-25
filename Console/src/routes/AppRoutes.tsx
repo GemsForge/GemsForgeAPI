@@ -37,8 +37,11 @@ import {
 } from "../features/workspace/workspaceTargets";
 import { useSchemaPageTablesQuery } from "../data/workflowQueries";
 import { useCreateFirstViewMutation, useViewsQuery, useWorkspacePagesQuery } from "../data/workspaceQueries";
+/** It draws nothing, so if it can't load only the menu bar goes without, not the workspace. */
 const MenuBarLink = lazy(() =>
-  import("../features/menu-bar/MenuBarLink").then((module) => ({ default: module.MenuBarLink })),
+  import("../features/menu-bar/MenuBarLink")
+    .then((module) => ({ default: module.MenuBarLink }))
+    .catch(() => ({ default: () => null })),
 );
 const EducationWireframeView = lazy(() =>
   import("../features/education/EducationWireframeView").then((module) => ({ default: module.EducationWireframeView })),

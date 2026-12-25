@@ -47,7 +47,8 @@ export function MenuBarLink() {
     };
     const unsubscribe = subscribeToNative(({ type, payload }) => {
       if (type === "summary" && payload?.action === "refresh") void answer(payload.dashboard ?? "");
-      if (type !== "navigate") return;
+      // The host has brought the window forward; an open dialog may hold something not saved yet.
+      if (type !== "navigate" || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       if (payload?.page) void latestNavigate.current(pagePath(payload.page));
       else if (payload?.table) void log(payload.table);
     });
