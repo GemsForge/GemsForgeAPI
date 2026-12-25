@@ -1,5 +1,5 @@
 export type GemLifeBridgeMessageType =
-  "navigate" | "requestFile" | "requestImage" | "localFile" | "share" | "session" | "error";
+  "navigate" | "requestFile" | "requestImage" | "localFile" | "share" | "session" | "summary" | "error";
 
 export interface GemLifeBridgeMessage {
   type: GemLifeBridgeMessageType;
@@ -11,7 +11,9 @@ export function isBridgeMessage(value: unknown): value is GemLifeBridgeMessage {
   if (!value || typeof value !== "object") return false;
   const message = value as Partial<GemLifeBridgeMessage>;
   if (
-    !["navigate", "requestFile", "requestImage", "localFile", "share", "session", "error"].includes(message.type ?? "")
+    !["navigate", "requestFile", "requestImage", "localFile", "share", "session", "summary", "error"].includes(
+      message.type ?? "",
+    )
   )
     return false;
   if (message.requestID !== undefined && typeof message.requestID !== "string") return false;
@@ -37,6 +39,9 @@ declare global {
     };
   }
 }
+
+/** Whether the Console runs inside the Mac app. */
+export const hasNativeHost = () => window.webkit?.messageHandlers?.gemLife !== undefined;
 
 /** Sends a typed event to the native SwiftUI host when one is present. */
 export function sendToNative(message: GemLifeBridgeMessage): boolean {

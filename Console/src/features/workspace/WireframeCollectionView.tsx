@@ -28,7 +28,7 @@ import {
   useTableColumnDefinitionsQuery,
 } from "../../data/workflowQueries";
 import { useAppShell } from "./AppShell";
-import { useViewAddress } from "./viewAddress";
+import { useViewAddress, type ScreenState } from "./viewAddress";
 import { WireframePageView } from "./WireframePageView";
 import { AddRelationAction, RecordRelations } from "./RecordRelations";
 import { WireframeRecordPageView } from "./WireframeRecordPageView";
@@ -1033,6 +1033,13 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     if (hasRecordUtility) setNewRecordOpen(true);
     else createRecordRef.current?.();
   }, [hasRecordUtility]);
+  const asksForNewRecord = (location.state as ScreenState)?.newRecord === true;
+  useEffect(() => {
+    if (!asksForNewRecord || !canCreateRecord) return;
+    openNewRecord();
+    // Asked once: Back, or a reload, must not open the dialog again.
+    void navigate(location, { replace: true, state: { screenKey: location.pathname } satisfies ScreenState });
+  }, [asksForNewRecord, canCreateRecord, location, navigate, openNewRecord]);
   useAppShell(
     {
       title: tableTitle,

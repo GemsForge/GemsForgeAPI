@@ -23,6 +23,7 @@ import {
 import { QueryFeedback } from "../components/QueryFeedback";
 import { Notice } from "../components/Notice";
 import { LocalSession } from "../components/LocalSession";
+import { hasNativeHost } from "../bridge";
 import { RequireAuth } from "../auth/RequireAuth";
 import { SignInPage } from "../auth/SignInPage";
 import { AppShell, useAppShell } from "../features/workspace/AppShell";
@@ -38,6 +39,12 @@ import {
 import { useTablesQuery } from "../data/tableRegistryQueries";
 import { useSchemaPageTablesQuery } from "../data/workflowQueries";
 import { useCreateFirstViewMutation, useViewsQuery, useWorkspacePagesQuery } from "../data/workspaceQueries";
+/** It draws nothing, so if it can't load only the menu bar goes without, not the workspace. */
+const MenuBarLink = lazy(() =>
+  import("../features/menu-bar/MenuBarLink")
+    .then((module) => ({ default: module.MenuBarLink }))
+    .catch(() => ({ default: () => null })),
+);
 const EducationWireframeView = lazy(() =>
   import("../features/education/EducationWireframeView").then((module) => ({ default: module.EducationWireframeView })),
 );
@@ -461,6 +468,11 @@ export function AppRoutes() {
           element={
             <LocalSession>
               <WireframeCanvas />
+              {hasNativeHost() ? (
+                <Suspense fallback={null}>
+                  <MenuBarLink />
+                </Suspense>
+              ) : null}
             </LocalSession>
           }
         >

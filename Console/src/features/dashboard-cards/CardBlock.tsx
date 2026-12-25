@@ -2,12 +2,12 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Settings2 } from "lucide-react";
 import type { AppBlockChanges, EditorBlock } from "@gemsforge/editor";
-import type { ViewSummaryQuery, WorkspaceViewSummary } from "../../api";
+import type { WorkspaceViewSummary } from "../../api";
 import { CARD_ROWS_LIMIT, useCardRowsQuery, useViewSummaries } from "../../data/viewQueries";
 import { useViewsQuery } from "../../data/workspaceQueries";
 import { useNow } from "../../hooks/useNow";
 import { viewPath } from "../workspace/workspaceTargets";
-import { cardContent, meterContent, meterOf, tileRowContent } from "./cardData";
+import { recordsAnswer, tileQuestions, tilesAnswer, togetherQuestion } from "./cardAnswer";
 import { cardDefinition } from "./cardDefinitions";
 import { CardSettingsDialog } from "./CardSettingsDialog";
 import {
@@ -115,19 +115,11 @@ function RecordsCard({ settings, openSettings, common, kind }: Frame & { kind: E
     () => chooseFields(cardDefinition(kind).roles, settings.fields, data?.fields ?? []),
     [data, kind, settings.fields],
   );
-  const { usedField, totalField } = fields;
-  const [together] = useViewSummaries([
-    kind === "Meter" && settings.together && viewID && !isGone && usedField && totalField
-      ? { viewID, query: { function: "used", field: usedField.key, totalField: totalField.key } }
-      : null,
-  ]);
-  const content = useMemo(() => {
-    if (!data || problem) return null;
-    if (kind !== "Meter" || !settings.together) return cardContent(kind, data, fields, now.toDate());
-    if (!together.data || together.data.rowCount === 0) return null;
-    const { value, total } = together.data;
-    return meterContent([meterOf({ id: "all", title: view?.name || "Everything" }, value, total ?? null, usedField)]);
-  }, [data, fields, kind, now, problem, settings.together, together.data, usedField, view?.name]);
+  const [together] = useViewSummaries([isGone || problem ? null : togetherQuestion(settings, fields)]);
+  const content = useMemo(
+    () => (data && !problem ? recordsAnswer(settings, data, fields, together.data, view?.name, now.toDate()) : null),
+    [data, fields, now, problem, settings, together.data, view?.name],
+  );
 
   if (viewID === null || isGone)
     return (
@@ -173,27 +165,12 @@ function RecordsCard({ settings, openSettings, common, kind }: Frame & { kind: E
   );
 }
 
-/** The API's question for a tile, or null while its settings are unfinished. */
-export function tileQuery({ viewID, function: kind, field, equals }: TileSettings): ViewSummaryQuery | null {
-  if (!viewID) return null;
-  if (kind === "count") return { function: "count" };
-  if (!field) return null;
-  if (kind === "sum") return { function: "sum", field };
-  return equals ? { function: "used", field, equals } : null;
-}
-
 /** Several numbers, each worked out by the API over every record of its own view. */
 function TileRowCard({ settings, openSettings, common }: Frame) {
   const views = useViewsQuery();
   const { tiles } = settings;
   const viewOf = (tile: TileSettings) => views.data?.find((item) => item.viewID === tile.viewID);
-  const answers = useViewSummaries(
-    tiles.map((tile) => {
-      const query = tileQuery(tile);
-      // A view that is gone isn't asked again on every visit.
-      return query && (!views.data || viewOf(tile)) ? { viewID: tile.viewID, query } : null;
-    }),
-  );
+  const answers = useViewSummaries(tileQuestions(tiles, views.data));
   if (tiles.length === 0)
     return (
       <DashboardCard
@@ -207,21 +184,10 @@ function TileRowCard({ settings, openSettings, common }: Frame) {
       />
     );
   const isLoading = answers.some((answer) => answer.isLoading);
-  const content = tileRowContent(
-    tiles.map((tile, index) => ({
-      id: tile.id,
-      label: tile.label || viewOf(tile)?.name || "Untitled",
-      function: tile.function,
-      answer: answers[index].data ?? null,
-      note:
-        views.data && !viewOf(tile)
-          ? "Its view is gone"
-          : tileQuery(tile) === null
-            ? "Not set up yet"
-            : answers[index].isError
-              ? answers[index].error?.message
-              : undefined,
-    })),
+  const content = tilesAnswer(
+    tiles,
+    views.data,
+    answers.map(({ data, error }) => ({ data, error })),
   );
   const used = [...new Set(tiles.map(viewOf))].filter((view) => view !== undefined);
   return (

@@ -134,13 +134,58 @@ automatically. `swift run GemLife` is the convenient command for it and must
 be run from the `GemsForgeAPI` repository root, not from `Console/` or another
 repository.
 
+## Menu bar item
+
+**What it shows (#677):** how many things need you, one key number and what's next, from one
+dashboard page. The count also sits beside the menu bar icon. **Open dashboard** opens that page and
+**Log** opens New record in the table you choose.
+
+| Line       | Comes from                               |
+| ---------- | ---------------------------------------- |
+| Needs you  | the dashboard's first Needs you card     |
+| Key number | its first Meter or Tile row card         |
+| Next       | its first Day timeline or Countdown card |
+
+**Which dashboard:** a page whose layout is Dashboard, named at the top of the panel. With one, it is used.
+With several, the name is a picker; the choice is kept on this Mac, by page ID.
+
+**Colours:** each line's icon takes its card's status colour: red for blocked or over, gold for near or
+waiting, green for fine. The card's own status word stands beside it, and VoiceOver reads it. A line whose
+card has no status stays grey.
+
+**Same numbers:** the Console works the summary out with the dashboard cards' own code
+(`Console/src/features/menu-bar/`) and hands plain text to the host. The host only draws it, and
+never holds the sign-in token. It needs no AI and no network beyond this Mac.
+
+**When it refreshes:** when the menu opens, after a record is saved, and every 5 minutes. Changing a
+dashboard's cards shows at the next of these. A failed refresh keeps the last numbers, says so, and shows when
+they were read. Signing out clears them. One card that can't be read says why on its own
+line until the next refresh.
+
+**Several windows:** it follows the signed-in window that saved last. When that one closes, it moves to
+another. While a form such as New record is open, Log and Open dashboard only bring the window
+forward, so what was typed in it stays.
+
+**Example:** the dashboard's Meter card says Eating out is at 91%, so the menu says "Key number · Near the
+limit" and "Eating out: 91%", with a gold icon.
+
+**Can't see it?** On a full menu bar, macOS puts the icon behind the `«` arrow or the camera notch. Hold
+Command and drag it to the right, or remove an icon you don't use.
+
+**It lives with the app:** closing the window quits Gem Life, menu bar item included. Minimize or hide
+the window to keep it.
+
 ## Bridge boundary
 
 `GemLifeBridge.swift` registers one `gemLife` WebKit message handler and
 decodes the shared envelope. React uses `Console/src/bridge/index.ts` to send
 messages to the host and subscribe to native events. Declared envelope types
 include navigation, file/image requests, local-file results, sharing, session
-events, and native errors.
+events, the menu bar summary, and native errors.
+
+**Menu bar messages:** the Console sends `summary` with `action: changed` when it is ready and after a save,
+and `action: show` with the summary as JSON. The host sends `summary` with `action: refresh` and the chosen
+dashboard's ID, and `navigate` with a `page` ID or a `table` name.
 
 The envelope carries a stable type, an optional request ID, and string payload
 fields. Native code must return safe metadata or approved content handles; it
@@ -167,7 +212,10 @@ endpoint. Uploaded previews use file metadata IDs, never native paths. The API
 continues to validate content and storage paths independently. This boundary is
 not account authentication and does not secure an API exposed on the network.
 
-Verification: `swiftc -typecheck GemLifeHost/GemLifeBridge.swift
-GemLifeHost/GemLifeWebView.swift GemLifeHost/HostPolicy.swift`; compile
-HostPolicy.swift with Tests/GemLifeHostPolicyTests/main.swift to run policy
-assertions. Picker presentation itself requires a macOS UI smoke test.
+Verification: `swift build --product GemLifeHost`; then run the host policy and menu
+bar summary assertions with the command below. Picker and menu bar presentation
+require a macOS UI smoke test.
+
+```bash
+swiftc -swift-version 6 GemLifeHost/HostPolicy.swift GemLifeHost/MenuBarSummary.swift Tests/GemLifeHostPolicyTests/main.swift -o /tmp/gem-life-host-tests && /tmp/gem-life-host-tests
+```

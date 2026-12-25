@@ -1,4 +1,11 @@
-import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   api,
   type ViewRow,
@@ -62,11 +69,11 @@ export function useViewRowsQuery(viewID: string, query: ViewRowsQuery & { limit:
 export const CARD_ROWS_LIMIT = 1000;
 
 /** Every record of a view, up to `CARD_ROWS_LIMIT`. Cards that show the same view share one answer. */
-export function useCardRowsQuery(viewID: string | null) {
-  return useQuery({
-    queryKey: [...viewQueryKeys.rows(viewID ?? ""), "card"],
+export const cardRowsOptions = (viewID: string) =>
+  queryOptions({
+    queryKey: [...viewQueryKeys.rows(viewID), "card"],
     queryFn: async ({ signal }) => {
-      const page = (offset: number) => api.listViewRows(viewID!, { limit: VIEW_ROWS_LIMIT, offset }, signal);
+      const page = (offset: number) => api.listViewRows(viewID, { limit: VIEW_ROWS_LIMIT, offset }, signal);
       const first = await page(0);
       const offsets: number[] = [];
       for (let offset = VIEW_ROWS_LIMIT; offset < Math.min(first.total, CARD_ROWS_LIMIT); offset += VIEW_ROWS_LIMIT)
@@ -77,9 +84,10 @@ export function useCardRowsQuery(viewID: string | null) {
         for (const row of answer.rows) rows.set(`${row.sourceID ?? row.tableName}:${row.recordID}`, row);
       return { ...first, rows: [...rows.values()] };
     },
-    enabled: viewID !== null,
-    refetchOnMount: "always",
   });
+
+export function useCardRowsQuery(viewID: string | null) {
+  return useQuery({ ...cardRowsOptions(viewID ?? ""), enabled: viewID !== null, refetchOnMount: "always" });
 }
 
 /** The fields a view offers, without its records. */
@@ -92,12 +100,23 @@ export function useViewFieldsQuery(viewID: string | null) {
   });
 }
 
-/** One number for each question, worked out by the API over every record. A null question isn't asked. */
-export function useViewSummaries(questions: ReadonlyArray<{ viewID: string; query: ViewSummaryQuery } | null>) {
+export interface ViewQuestion {
+  viewID: string;
+  query: ViewSummaryQuery;
+}
+
+/** One number, worked out by the API over every record. */
+export const viewSummaryOptions = (question: ViewQuestion | null) =>
+  queryOptions({
+    queryKey: [...viewQueryKeys.rows(question?.viewID ?? ""), "summary", question?.query],
+    queryFn: ({ signal }) => api.getViewSummary(question!.viewID, question!.query, signal),
+  });
+
+/** One number for each question. A null question isn't asked. */
+export function useViewSummaries(questions: ReadonlyArray<ViewQuestion | null>) {
   return useQueries({
     queries: questions.map((question) => ({
-      queryKey: [...viewQueryKeys.rows(question?.viewID ?? ""), "summary", question?.query],
-      queryFn: ({ signal }: { signal: AbortSignal }) => api.getViewSummary(question!.viewID, question!.query, signal),
+      ...viewSummaryOptions(question),
       enabled: question !== null,
       refetchOnMount: "always" as const,
     })),
