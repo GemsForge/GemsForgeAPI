@@ -59,6 +59,19 @@ and Gallery keep their screen. `drawsFromRows` in `workspaceTargets.ts` decides.
   stay in memory and come back when the page is opened again, until the app is
   reloaded. The browser asks before leaving while any are left.
 
+**Connected pages (#702):** a page can show views, link to pages and notebooks, and mention
+pages. The storage is in [Workspace schema](../docs/Workspace.md#routes).
+
+- **Blocks from outside:** `workspaceBlocks.tsx` hands View, PageLink, Notebook and the
+  dashboard cards to the editor through `appBlocks`. `LinkedBlocks.tsx` draws the first three.
+- **Mentions:** `usePageMentions.ts` gives the editor the pages to offer after `@` through its
+  `mentions` prop. The package stores a page ID and a label, and never asks what a page is.
+- **Records in a view:** `ViewRecords.tsx` draws a view's records for both `/v/:viewId` and a
+  View block, so they can't drift apart.
+- **Record pages:** `WireframeRecordBody.tsx` opens a record's text with
+  `recordEditorAdapter`, which turns Markdown into blocks (`markdownBlocks.ts`) and makes the
+  record's page on the first edit. See [Record page bodies](../docs/Record-Bodies.md).
+
 **Dashboard cards (#674):** `features/dashboard-cards/` draws the 13 cards of the dashboard
 formula. The card reference is in [UI_STANDARDS.md](UI_STANDARDS.md#dashboard-cards).
 

@@ -49,6 +49,8 @@ flowchart TB
 
 **Example:** a notebook with 5 slots, one waiting on a vendor and one waiting on you, reads `"counts":{"slots":5,"blocked":1,"open":1,"proposed":0,"decided":3}`.
 
+**On a page (#702):** each notebook also has a `notebookID`. A page's Notebook block stores it and shows the notebook's title, purpose and counts; see [Connected pages](Workspace.md#routes).
+
 ## Endpoints
 
 | Call | Scope | What it does |
