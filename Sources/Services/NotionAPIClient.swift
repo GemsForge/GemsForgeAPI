@@ -125,6 +125,11 @@ struct NotionAPIClient: Sendable {
         try await paginate { cursor in try await search(kind: kind, cursor: cursor) }
     }
 
+    /// Reads one data source's own title and properties, without searching the workspace.
+    func dataSource(_ id: String) async throws -> NotionJSONValue {
+        try await send(.GET, uri: "\(Self.baseURL)/data_sources/\(Self.pathComponent(id))")
+    }
+
     func queryDataSource(_ id: String, cursor: String? = nil) async throws -> NotionAPIPage {
         var json: [String: Any] = ["page_size": 100]
         if let cursor { json["start_cursor"] = cursor }
@@ -209,20 +214,16 @@ struct NotionAPIClient: Sendable {
         return values
     }
 
-    private func send(_ method: HTTPMethod, path: String, json: [String: Any]) async throws -> NotionAPIPage {
+    private func send<Response: Decodable>(_ method: HTTPMethod, path: String, json: [String: Any]) async throws -> Response {
         let data = try JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])
         return try await send(method, uri: Self.baseURL + path, body: data)
     }
 
-    private func send(_ method: HTTPMethod, path: String) async throws -> NotionAPIPage {
-        try await send(method, uri: Self.baseURL + path, body: nil)
-    }
-
-    private func send(_ method: HTTPMethod, uri: String) async throws -> NotionAPIPage {
+    private func send<Response: Decodable>(_ method: HTTPMethod, uri: String) async throws -> Response {
         try await send(method, uri: uri, body: nil)
     }
 
-    private func send(_ method: HTTPMethod, uri: String, body: Data?) async throws -> NotionAPIPage {
+    private func send<Response: Decodable>(_ method: HTTPMethod, uri: String, body: Data?) async throws -> Response {
         var request = ClientRequest(method: method, url: URI(string: uri))
         request.headers.replaceOrAdd(name: "Authorization", value: "Bearer \(token)")
         request.headers.replaceOrAdd(name: "Notion-Version", value: Self.apiVersion)
@@ -237,7 +238,7 @@ struct NotionAPIClient: Sendable {
             if response.status == .ok,
                let bytes = response.body,
                let data = bytes.getData(at: bytes.readerIndex, length: bytes.readableBytes) {
-                do { return try JSONDecoder().decode(NotionAPIPage.self, from: data) }
+                do { return try JSONDecoder().decode(Response.self, from: data) }
                 catch { throw NotionAPIError.invalidResponse }
             }
             let retryAfter = response.headers.first(name: "Retry-After")

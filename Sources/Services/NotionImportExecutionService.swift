@@ -40,10 +40,11 @@ struct NotionImportExecutionService: Sendable {
     }
 
     static func allocateTargets(
-        for snapshot: NotionImportSnapshot, database: any Database, hubID: String, excluding: Set<String> = []
+        for snapshot: NotionImportSnapshot, database: any Database, hubID: String, excluding: Set<String> = [],
+        tableNames: [String: String] = [:]
     ) async throws -> [String: String] {
         try await NotionImportTableAllocator.allocate(
-            dataSources: snapshot.dataSources, database: database, hubID: hubID, excluding: excluding
+            dataSources: snapshot.dataSources, database: database, hubID: hubID, excluding: excluding, tableNames: tableNames
         )
     }
 
@@ -72,12 +73,23 @@ struct NotionImportExecutionService: Sendable {
     }
 }
 
+/// What a scoped import changes about the general one (#578).
+struct NotionImportOptions: Sendable {
+    /// Data source ID → table name.
+    var tableNames: [String: String] = [:]
+    /// Data source ID → column name → the data source whose records that column must point at.
+    var foreignKeys: [String: [String: String]] = [:]
+    /// Leaves out page contents, icons and covers.
+    var rowsOnly = false
+}
+
 struct NotionImportWriter: Sendable {
     let api: NotionAPIClient
     let database: any Database
     let hubID: String
     let backup: LiveDatabaseBackupResult
     let backupConfiguration: LiveDatabaseBackupConfiguration?
+    var options = NotionImportOptions()
 
     func run(_ snapshot: NotionImportSnapshot, excluding excluded: Set<String>) async throws -> NotionImportCommitResponse {
         var rows: [NotionImportRowResult] = []
@@ -86,7 +98,7 @@ struct NotionImportWriter: Sendable {
         let hub = try await Hub.find(hubID, on: database)
         guard let hub else { throw Abort(.unauthorized, reason: "The authenticated Hub is unavailable.") }
         let targets = try await NotionImportExecutionService.allocateTargets(
-            for: snapshot, database: database, hubID: hubID, excluding: excluded
+            for: snapshot, database: database, hubID: hubID, excluding: excluded, tableNames: options.tableNames
         )
         let tableMap = try await prepareCustomTables(snapshot, targets: targets, excluding: excluded)
 
@@ -181,7 +193,9 @@ struct NotionImportWriter: Sendable {
                         object, targetTable: target, schema: schema
                     )
                     unmapped.append(contentsOf: try await importFiles(object, tableName: target, recordID: recordID, schema: schema))
-                    unmapped.append(contentsOf: try await importBodyAndPresentation(object, tableName: target, recordID: recordID))
+                    if !options.rowsOnly {
+                        unmapped.append(contentsOf: try await importBodyAndPresentation(object, tableName: target, recordID: recordID))
+                    }
                     rows.append(.init(notionID: notionID, title: title, target: target, result: wasImported ? "updated" : "created", recordID: recordID, reason: nil))
                 } catch {
                     rows.append(.init(notionID: notionID, title: title, target: target, result: "failed", recordID: nil, reason: Self.safeReason(error)))
@@ -843,7 +857,8 @@ struct NotionImportWriter: Sendable {
         }
         // Every definition is validated before the first DDL or reference write.
         for (sourceID, target, definition, properties) in definitions {
-            try await sqlDatabase.raw(SQLQueryString(UserTableCreationService.buildCreateTableSQL(for: definition))).run()
+            let foreignKeys = (options.foreignKeys[sourceID] ?? [:]).compactMapValues { targets[$0] }
+            try await sqlDatabase.raw(SQLQueryString(UserTableCreationService.buildCreateTableSQL(for: definition, foreignKeys: foreignKeys))).run()
             try await RecordLinkTriggers.install(onTableNamed: target, database: database)
             let schema = try await LiveSchemaService(database: database).inspect()
             guard let table = schema.tables.first(where: { $0.name == target }) else { throw Abort(.internalServerError) }

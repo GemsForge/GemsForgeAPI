@@ -31,15 +31,38 @@ func registerNotionImportRoutes(
                 hubID: request.requireAuthenticatedHubID(),
                 backupConfiguration: backupConfiguration
             ).execute(input)
-        } catch let error as NotionImportExecutionError {
-            switch error {
-            case .confirmationRequired: throw Abort(.badRequest, reason: error.description)
-            case .previewExpired, .previewChanged: throw Abort(.conflict, reason: error.description)
-            case .backupNotConfigured, .sourceMapUnavailable: throw Abort(.serviceUnavailable, reason: error.description)
-            }
-        } catch let error as NotionAPIError {
-            let status: HTTPResponseStatus = if case .missingToken = error { .serviceUnavailable } else { .badGateway }
-            throw Abort(status, reason: error.description)
+        } catch { throw notionImportAbort(error) }
+    }
+
+    // The owner's GemsForge projects, goals, services and project board only (#578).
+    let gemsForge = app.grouped("notion-import", "gemsforge")
+    @Sendable func service(_ request: Request) throws -> GemsForgeImportService {
+        GemsForgeImportService(
+            api: try NotionAPIClient(client: request.client), database: request.db,
+            hubID: try request.requireAuthenticatedHubID(), backupConfiguration: backupConfiguration
+        )
+    }
+    gemsForge.post("preview") { request async throws -> GemsForgeImportPreviewResponse in
+        let input = try request.content.decode(GemsForgeImportRequest.self)
+        do { return try await service(request).preview(input) } catch { throw notionImportAbort(error) }
+    }
+    gemsForge.post("commit") { request async throws -> GemsForgeImportCommitResponse in
+        let input = try request.content.decode(GemsForgeImportCommitRequest.self)
+        do { return try await service(request).commit(input) } catch { throw notionImportAbort(error) }
+    }
+}
+
+private func notionImportAbort(_ error: any Error) -> any Error {
+    switch error {
+    case let error as NotionImportExecutionError:
+        switch error {
+        case .confirmationRequired: return Abort(.badRequest, reason: error.description)
+        case .previewExpired, .previewChanged: return Abort(.conflict, reason: error.description)
+        case .backupNotConfigured, .sourceMapUnavailable: return Abort(.serviceUnavailable, reason: error.description)
         }
+    case let error as NotionAPIError:
+        let status: HTTPResponseStatus = if case .missingToken = error { .serviceUnavailable } else { .badGateway }
+        return Abort(status, reason: error.description)
+    default: return error
     }
 }
