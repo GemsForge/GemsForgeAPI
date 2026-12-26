@@ -86,9 +86,13 @@ def main():
     r = Restore()
     log = []
     try:
+        # Saved before the format, so it goes back after it: changing the format can change the depth.
+        r.set(scene.render.image_settings, "color_depth", scene.render.image_settings.color_depth)
         r.set(scene.render.image_settings, "file_format", "PNG")
         r.set(scene.render.image_settings, "color_mode", "RGBA")
         r.set(scene.render, "resolution_percentage", 100)
+        r.set(scene.render, "resolution_x", scene.render.resolution_x)
+        r.set(scene.render, "resolution_y", scene.render.resolution_y)
         r.set(scene.render, "filepath", scene.render.filepath)
         r.set(scene, "camera", scene.camera)
         r.set(scene, "frame_current", scene.frame_current)
@@ -135,17 +139,19 @@ def main():
                     wear(outfits[0])
                     if poses[0]:
                         scene.frame_set(poses[0].frame)
-                    r.set(scene.render, "film_transparent", scene.render.film_transparent)
-                    scene.render.film_transparent = True
                     others = [o for o in scene.objects if o.type in {"MESH", "CURVE", "SURFACE", "META", "FONT", "VOLUME", "CURVES", "POINTCLOUD"}]
-                    for o in others:
-                        r.set(o, "is_holdout", o.is_holdout)
-                    for owner, members in units:
+                    # Put back after each camera, or the next camera's backgrounds come out transparent.
+                    cut = Restore()
+                    try:
+                        cut.set(scene.render, "film_transparent", True)
                         for o in others:
-                            o.is_holdout = o not in members
-                        render_to(scene, os.path.join(out, cname, "cutouts", slug(owner.name) + ".png"), log)
-                    for o in others:
-                        o.is_holdout = False
+                            cut.set(o, "is_holdout", o.is_holdout)
+                        for owner, members in units:
+                            for o in others:
+                                o.is_holdout = o not in members
+                            render_to(scene, os.path.join(out, cname, "cutouts", slug(owner.name) + ".png"), log)
+                    finally:
+                        cut.undo()
     finally:
         r.undo()
     verb = "Would render" if DRY_RUN else "Rendered"
