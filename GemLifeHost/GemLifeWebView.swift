@@ -36,6 +36,7 @@ struct GemLifeWebView: NSViewRepresentable {
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
+        webView.uiDelegate = context.coordinator
         context.coordinator.webView = webView
         webView.setValue(false, forKey: "drawsBackground")
         webView.load(URLRequest(url: consoleURL))
@@ -236,5 +237,40 @@ struct GemLifeWebView: NSViewRepresentable {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: retry)
         }
 
+    }
+}
+
+/// Shows what the page asks macOS for. Without these, WebKit ignores every file input and answers "no" to every
+/// `window.confirm`, and shows nothing.
+extension GemLifeWebView.Coordinator: WKUIDelegate {
+    /// Opens the file chooser for a file input. The page gets the files the owner picks, never a path.
+    func webView(
+        _ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo
+    ) async -> [URL]? {
+        guard isConsole(frame), picker == nil else { return nil }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = parameters.allowsDirectories
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        picker = panel
+        let response = await panel.begin()
+        picker = nil
+        return response == .OK ? panel.urls : nil
+    }
+
+    /// Asks a `window.confirm` question. Anything but OK is a "no".
+    func webView(
+        _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo
+    ) async -> Bool {
+        guard isConsole(frame), let window = webView.window else { return false }
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Cancel")
+        return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+    }
+
+    private func isConsole(_ frame: WKFrameInfo) -> Bool {
+        frame.isMainFrame && policy.trusts(frame.request.url)
     }
 }

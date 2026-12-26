@@ -79,6 +79,7 @@ enum EntryPoint {
         registerGemLifeProfileRoutes(app)
         registerClientTokenRoutes(app)
         registerNotebookRoutes(app)
+        registerDashboardRoutes(app)
         registerWorkspaceRoutes(app)
         registerLifeAreaRoutes(app)
         registerRelationRoutes(app)
