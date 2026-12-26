@@ -86,10 +86,15 @@ def main():
     r = Restore()
     log = []
     try:
-        # Saved before the format, so it goes back after it: changing the format can change the depth.
-        r.set(scene.render.image_settings, "color_depth", scene.render.image_settings.color_depth)
-        r.set(scene.render.image_settings, "file_format", "PNG")
-        r.set(scene.render.image_settings, "color_mode", "RGBA")
+        image = scene.render.image_settings
+        # Each of these limits the ones before it, so they go back in the opposite order:
+        # output type, then format, then colour depth and mode.
+        for attr in ("color_mode", "color_depth", "file_format"):
+            r.set(image, attr, getattr(image, attr))
+        if hasattr(image, "media_type"):  # Blender 5: PNG needs the output type set to image
+            r.set(image, "media_type", "IMAGE")
+        image.file_format = "PNG"
+        image.color_mode = "RGBA"
         r.set(scene.render, "resolution_percentage", 100)
         r.set(scene.render, "resolution_x", scene.render.resolution_x)
         r.set(scene.render, "resolution_y", scene.render.resolution_y)
