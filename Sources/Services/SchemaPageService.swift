@@ -226,7 +226,7 @@ struct SchemaPageService: Sendable {
         if let owned = values.keys.sorted().first(where: {
             HubOwnedCustomTablePolicy.isWorkflowOwned(column: $0, in: table.name)
         }) {
-            throw SchemaPageError.invalidRecord("\(owned) is set on the Life areas page.")
+            throw SchemaPageError.invalidRecord("\(owned) is set on the \(HubOwnedCustomTablePolicy.workflowPage(for: table.name)) page.")
         }
         let protected = Set(["HubID"])
         let generatedPrimaryKey = !primaryKey.dataType.uppercased().contains("INT")
@@ -340,7 +340,7 @@ struct SchemaPageService: Sendable {
         if let owned = values.keys.sorted().first(where: {
             HubOwnedCustomTablePolicy.isWorkflowOwned(column: $0, in: table.name)
         }) {
-            throw SchemaPageError.invalidRecord("\(owned) is set on the Life areas page.")
+            throw SchemaPageError.invalidRecord("\(owned) is set on the \(HubOwnedCustomTablePolicy.workflowPage(for: table.name)) page.")
         }
 
         let updateValue = try await database.transaction { transaction in
