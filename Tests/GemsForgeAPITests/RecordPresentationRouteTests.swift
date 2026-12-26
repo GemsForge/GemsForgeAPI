@@ -132,6 +132,37 @@ final class RecordPresentationRouteTests: XCTestCase {
                 XCTAssertEqual(response.status, .unprocessableEntity)
             }
 
+            // The Console sends the cover and the emoji together (#544, #807).
+            for (presentation, status) in [
+                (#"{"v":2,"cover":{"source":"gallery","presetId":"quiet-coast","position":{"x":50,"y":50}},"emoji":null}"#, HTTPStatus.ok),
+                (#"{"v":2,"cover":null,"emoji":"🌿"}"#, .ok),
+                (#"{"v":2,"cover":null,"emoji":"👩🏽‍💻"}"#, .ok),
+                (#"{"v":2,"cover":null,"emoji":null}"#, .badRequest),
+                (#"{"v":2}"#, .badRequest),
+                (#"{"v":3,"emoji":"🌿"}"#, .badRequest),
+                (#"{"v":2,"emoji":"  "}"#, .badRequest),
+                (#"{"v":2,"emoji":7}"#, .badRequest),
+                (#"{"v":2,"emoji":"far too long to be an emoji"}"#, .badRequest),
+                (#"{"v":2,"cover":"teal","emoji":"🌿"}"#, .badRequest),
+                (#"{"v":2,"cover":{"source":"nowhere"},"emoji":"🌿"}"#, .badRequest),
+                (#"{"v":2,"cover":{"source":"url","imageUrl":"file:///etc/hosts"}}"#, .badRequest),
+                (#"{"v":2,"cover":{"source":"upload","fileMetadataID":"FILE-B"},"emoji":"🌿"}"#, .unprocessableEntity),
+                (#"{"v":2,"cover":{"source":"upload","fileMetadataID":"FILE-A"},"emoji":"🌿"}"#, .ok),
+            ] {
+                try await app.test(.PUT, "record-presentations/Addresses/ADDR-A", beforeRequest: { request in
+                    request.headers.bearerAuthorization = .init(token: tokenA)
+                    try request.content.encode(RecordPresentationRequest(presentation: presentation))
+                }) { response in
+                    XCTAssertEqual(response.status, status, presentation)
+                }
+            }
+            try await app.test(.GET, "record-presentations/Addresses", beforeRequest: { $0.headers.bearerAuthorization = .init(token: tokenA) }) { response async throws in
+                XCTAssertEqual(
+                    try response.content.decode([RecordPresentationResponse].self).map(\.presentation),
+                    [#"{"v":2,"cover":{"source":"upload","fileMetadataID":"FILE-A"},"emoji":"🌿"}"#]
+                )
+            }
+
             try await app.test(.PUT, "record-presentations/Addresses/ADDR-B", beforeRequest: { request in
                 request.headers.bearerAuthorization = .init(token: tokenA)
                 try request.content.encode(RecordPresentationRequest(presentation: #"{"source":"color"}"#))
