@@ -73,7 +73,11 @@ struct FileSourceService: Sendable {
         case .moved(let place): (result, movedTo) = (.moved, place)
         case .missing: result = .missing
         case .unknown:
+            #if os(macOS)
             throw Abort(.conflict, reason: "Couldn't check. The drive may not be connected, or macOS may not let Gem Life look in that folder.")
+            #else
+            throw Abort(.conflict, reason: "Couldn't check. This Gem Life server can't see the files on your Mac.")
+            #endif
         }
         let sql = try quietSQL()
         // The path is matched too, so an answer about the old place is never saved for a new one.

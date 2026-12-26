@@ -229,8 +229,8 @@ struct LocalDatabaseService: Sendable {
             guard values.isRegularFile == true,
                   values.isSymbolicLink != true,
                   url.pathExtension.lowercased() == "sqlite",
-                  url.deletingLastPathComponent().standardizedFileURL == rootDirectory.standardizedFileURL,
-                  url.standardizedFileURL != configuration.protectedDatabaseURL?.standardizedFileURL
+                  url.deletingLastPathComponent().isSamePlace(as: rootDirectory),
+                  configuration.protectedDatabaseURL.map({ url.isSamePlace(as: $0) }) != true
             else { return nil }
 
             return LocalDatabaseSummaryResponse(

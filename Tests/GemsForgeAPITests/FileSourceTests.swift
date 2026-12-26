@@ -12,6 +12,14 @@ final class FileSourceTests: XCTestCase {
     private typealias S = NotebookTestSupport
     private typealias W = WorkspaceTestSupport
 
+    #if os(macOS)
+    private static let seesMacFiles = true
+    #else
+    /// A Linux server can't see the Mac's files, so a check never says found, moved or missing there (#800).
+    private static let seesMacFiles = false
+    #endif
+    private static let onlyOnMac = "Looks at the Mac's own files, which a Linux server can't see."
+
     private struct Context: Sendable {
         let app: Application
         let sql: any SQLDatabase
@@ -125,6 +133,7 @@ final class FileSourceTests: XCTestCase {
     }
 
     func testACheckSaysFoundThenMovedThenMissing() async throws {
+        try XCTSkipUnless(Self.seesMacFiles, Self.onlyOnMac)
         try await withFiles { c in
             let original = try c.file("Taxes/W-2.pdf")
             let saved = try await c.send(.PUT, "file-a/source", location: original.path)
@@ -159,6 +168,7 @@ final class FileSourceTests: XCTestCase {
     }
 
     func testAFileInTheTrashIsMissingAndAnUnconnectedDriveIsUnknown() async throws {
+        try XCTSkipUnless(Self.seesMacFiles, Self.onlyOnMac)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("FileSources-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let trash = folder.appendingPathComponent(".Trash")
@@ -196,7 +206,24 @@ final class FileSourceTests: XCTestCase {
         }
     }
 
+    func testAServerThatCannotSeeTheMacNeverCallsAFileMissing() async throws {
+        try XCTSkipIf(Self.seesMacFiles, "Covers a Linux server only.")
+        try await withFiles { c in
+            // Both paths, the one that exists on this machine too, are the Mac's, so neither gets an answer.
+            for path in [try c.file("a.pdf").path, "/Users/someone/Documents/a.pdf"] {
+                let saved = try await c.send(.PUT, "file-a/source", location: path)
+                XCTAssertNil(saved?.checkResult)
+                _ = try await c.send(.POST, "file-a/source/check", expect: .conflict)
+                _ = try await c.send(.POST, "file-a/source/reveal", expect: .conflict)
+                let after = try await c.send(.GET, "file-a/source")
+                XCTAssertEqual(after, saved)
+            }
+            XCTAssertEqual(c.revealed.withLockedValue { $0 }, [])
+        }
+    }
+
     func testRevealOpensOnlyTheSavedPathWhenTheFileIsThere() async throws {
+        try XCTSkipUnless(Self.seesMacFiles, Self.onlyOnMac)
         try await withFiles { c in
             _ = try await c.send(.POST, "file-a/source/reveal", expect: .conflict)
             let original = try c.file("a.pdf")
@@ -265,8 +292,8 @@ final class FileSourceTests: XCTestCase {
             let picked = try await Self.upload(c, token: c.owner, sourcePath: original.path)
             let source = try await c.send(.GET, "\(picked)/source")
             XCTAssertEqual(source?.location, original.path)
-            XCTAssertEqual(source?.checkResult, .found)
-            XCTAssertNotNil(source?.lastSeenAt)
+            XCTAssertEqual(source?.checkResult, Self.seesMacFiles ? .found : nil)
+            if Self.seesMacFiles { XCTAssertNotNil(source?.lastSeenAt) }
 
             let browser = try await Self.upload(c, token: c.owner, sourcePath: nil)
             let wrong = try await Self.upload(c, token: c.owner, sourcePath: "C:\\fakepath\\a.png")
@@ -290,7 +317,7 @@ final class FileSourceTests: XCTestCase {
             c.app.logger.logLevel = .trace
             let original = try c.file("private-name.pdf")
             _ = try await c.send(.PUT, "file-a/source", location: original.path)
-            _ = try await c.send(.POST, "file-a/source/reveal")
+            _ = try await c.send(.POST, "file-a/source/reveal", expect: Self.seesMacFiles ? .ok : .conflict)
             for path in ["file-metadata", "file-metadata/file-a"] {
                 try await c.app.test(.GET, path, beforeRequest: S.bearer(c.owner)) { response async in
                     XCTAssertEqual(response.status, .ok)

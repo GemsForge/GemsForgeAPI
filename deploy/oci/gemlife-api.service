@@ -1,0 +1,41 @@
+# The Gem Life API on its server (#802). Installed by bootstrap-host.sh; don't copy it by hand.
+# It listens on this machine only. Cloudflare Tunnel is the one way in.
+
+[Unit]
+Description=Gem Life API
+After=network-online.target
+Wants=network-online.target
+# A new server has no settings and no release yet. Skip the start instead of retrying forever.
+ConditionPathExists=/etc/gemlife/gemlife.env
+ConditionPathExists=/opt/gemlife/current/GemsForgeAPI
+
+[Service]
+Type=simple
+User=gemlife
+Group=gemlife
+UMask=0077
+WorkingDirectory=/opt/gemlife/current
+# systemd reads this file as root, so the service user can't open it.
+EnvironmentFile=/etc/gemlife/gemlife.env
+ExecStart=/opt/gemlife/current/GemsForgeAPI serve --env production --hostname 127.0.0.1 --port 8180
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+SyslogIdentifier=gemlife-api
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+ReadWritePaths=/var/lib/gemlife /var/backups/gemlife
+
+[Install]
+WantedBy=multi-user.target

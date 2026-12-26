@@ -78,10 +78,12 @@ visible columns and order without replacing saved queries or workspace state.
 
 Per-record visual presentation is stored separately in `RecordPresentations`,
 keyed by `(HubID, TableName, RecordID)`. `GET /record-presentations/:tableName`
-loads a Hub's saved covers, `PUT /record-presentations/:tableName/:recordID`
-creates or replaces one JSON presentation, and `DELETE` clears it. A `PUT`
-requires a supported cover `source`; send `DELETE` to remove the cover rather
-than sending an empty presentation object. Cover images
+loads a Hub's saved covers and emojis, `PUT /record-presentations/:tableName/:recordID`
+creates or replaces one JSON presentation, and `DELETE` clears it. The Console sends
+`{"v":2,"cover":{"source":"gallery","presetId":"quiet-coast"},"emoji":"🌿"}`; either part
+may be `null`, but not both, so send `DELETE` to clear the two together. A cover needs a
+supported `source`, and an emoji is 1 to 8 characters. A cover saved on its own, without
+`v`, is still accepted. Cover images
 use the existing file upload and content routes; the saved cover retains its
 `FileMetadataID`, while the Console fetches image bytes through authenticated
 API transport. Uploaded cover metadata must belong to the authenticated Hub and

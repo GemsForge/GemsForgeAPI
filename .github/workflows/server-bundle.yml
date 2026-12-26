@@ -1,0 +1,88 @@
+# Builds what the Gem Life server runs, and rehearses the server with it (#802).
+#
+# The Mac can't build for Linux, so deploy/oci/deploy.sh ships the bundle built here for the same
+# commit. The rehearsal sets up a throwaway machine with synthetic data. Nothing here reaches the real
+# server, and the bundle holds only code that is already public in this repository.
+name: Server bundle
+on:
+  pull_request:
+    paths:
+      - 'deploy/oci/**'
+      - '.github/workflows/server-bundle.yml'
+  # Every commit on these branches can be deployed, so none is skipped.
+  push:
+    branches: [staging, master]
+
+permissions:
+  contents: read
+
+jobs:
+  console:
+    name: Console
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci
+        working-directory: Console
+      - run: npm run build
+        working-directory: Console
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gemlife-console
+          path: Console/dist
+          retention-days: 1
+
+  api:
+    name: API for Linux arm64
+    needs: console
+    runs-on: ubuntu-24.04-arm
+    container: swift:6.4-noble
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The Swift runtime goes into the program, so the server needs no Swift.
+      - run: swift build -c release --product GemsForgeAPI --static-swift-stdlib
+      - uses: actions/download-artifact@v8
+        with:
+          name: gemlife-console
+          path: bundle/Console
+      - name: Pack the bundle
+        shell: bash
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          bin="$(swift build -c release --show-bin-path)"
+          cp "$bin/GemsForgeAPI" bundle/
+          strip --strip-debug bundle/GemsForgeAPI
+          find "$bin" -maxdepth 1 -name '*.resources' -exec cp -R {} bundle/ \;
+          echo "$COMMIT" > bundle/COMMIT
+          tar -C bundle -czf gemlife-server.tar.gz .
+          ls -lh gemlife-server.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gemlife-server-linux-arm64
+          path: gemlife-server.tar.gz
+          retention-days: 90
+
+  rehearsal:
+    name: Server rehearsal
+    needs: api
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: shellcheck deploy/oci/*.sh
+      - uses: actions/download-artifact@v8
+        with:
+          name: gemlife-server-linux-arm64
+      - run: deploy/oci/rehearse.sh gemlife-server.tar.gz
