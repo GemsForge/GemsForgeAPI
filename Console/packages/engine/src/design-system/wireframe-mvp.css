@@ -1444,6 +1444,13 @@
 }
 
 /* Places and what is in them (#709). They share the life areas' rows and headings. */
+.places-add button[type="submit"] {
+  /* Level with the fields, which keep space below them. */
+  margin-bottom: 0.8rem;
+}
+.places-match {
+  margin-top: 1.5rem;
+}
 .places-tree {
   margin: 0;
   padding: 0;
@@ -1560,6 +1567,10 @@ button.places-toggle:hover {
   gap: 0.75rem;
   margin-bottom: 0.75rem;
 }
+.places-plan-block .life-areas-list {
+  width: 100%;
+  max-width: 30rem;
+}
 .places-plan {
   position: relative;
   max-width: 48rem;
@@ -1596,6 +1607,10 @@ button.places-toggle:hover {
   border-style: dashed;
   cursor: move;
   touch-action: none;
+}
+/* The global eyebrow colour is too light on this surface. */
+.wireframe-app-shell .attachment-heading .eyebrow {
+  color: var(--gem-wireframe-muted);
 }
 .places-file summary {
   color: var(--gem-wireframe-text);

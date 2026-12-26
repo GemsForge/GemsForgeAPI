@@ -67,7 +67,7 @@ export function InventoryLocationsView() {
       ) : null}
       {groups.length && places.data ? (
         <>
-          <ul className="life-areas-list life-areas-domain">
+          <ul className="life-areas-list places-match">
             {groups.map((group) => (
               <li className="life-areas-row" key={group.location}>
                 <div className="life-areas-name">

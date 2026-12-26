@@ -35,7 +35,7 @@ export function AddPlaceForm({
 
   return (
     <form
-      className="life-areas-add"
+      className="life-areas-add places-add"
       noValidate
       onSubmit={(event) => void submit(event)}
       aria-label={parent ? `Add a place inside ${parent.name}` : "Add a place"}
@@ -66,7 +66,7 @@ export function AddPlaceForm({
           onChange={setParentID}
         />
       )}
-      <GemButton type="submit" disabled={pending} className="life-areas-add-button">
+      <GemButton type="submit" disabled={pending}>
         {pending ? "Adding…" : "Add place"}
       </GemButton>
     </form>

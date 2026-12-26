@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { ViewField, ViewRow, ViewRows } from "../../api";
 import { decodeMultiSelectValue } from "@gemsforge/ui-tamagui";
 import { formatRecordNumber, type LayoutRecord } from "../../table-kit";
-import { builtInCollection } from "./workspaceTargets";
+import { builtInCollection, isPlacesTable, placesPath } from "./workspaceTargets";
 import { fileIDs, formatRecordTime, phoneHref } from "./propertyDefinitions";
 
 const numberFormats = { Currency: "currency", Percent: "percent" } as const;
@@ -80,6 +80,7 @@ export function viewFieldValue(field: ViewField, row: ViewRow): ReactNode {
 
 /** The address of a record's page in its own table, whichever view it was opened from. */
 export function recordPath(row: Pick<ViewRow, "tableName" | "recordID">): string {
+  if (isPlacesTable(row.tableName)) return `${placesPath}/${encodeURIComponent(row.recordID)}`;
   const table = builtInCollection(row.tableName)?.path ?? `/schema/${encodeURIComponent(row.tableName)}`;
   return `${table}/record/${encodeURIComponent(row.recordID)}`;
 }

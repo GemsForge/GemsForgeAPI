@@ -53,7 +53,13 @@ export function FloorPlan({
 }) {
   const { url, failed } = usePlanImage(place.floorPlanFileID!);
   const [editing, setEditing] = useState(false);
-  const [moved, setMoved] = useState<Record<string, Point>>({});
+  const [moved, showMoved] = useState<Record<string, Point>>({});
+  /** The same positions for saves that wait their turn, which would otherwise read an old render's. */
+  const latest = useRef(moved);
+  const setMoved = (next: Record<string, Point>) => {
+    latest.current = next;
+    showMoved(next);
+  };
   const plan = useRef<HTMLDivElement>(null);
   const [focusPin, setFocusPin] = useState<string | null>(null);
   const pinned = inside.flatMap((child) => {
@@ -71,16 +77,27 @@ export function FloorPlan({
   }, [focusPin, inside]);
 
   const move = (child: Place, pin: Point) =>
-    setMoved((current) => ({ ...current, [child.placeID]: { x: clamp(pin.x), y: clamp(pin.y) } }));
-  const save = async (child: Place) => {
-    const pin = moved[child.placeID];
-    if (!pin) return;
-    await onPin(child, pin);
-    // Saved, the plan shows the stored pin. Refused, it goes back to where it was. A later move stays.
-    setMoved(({ [child.placeID]: latest, ...rest }) =>
-      latest && latest !== pin ? { ...rest, [child.placeID]: latest } : rest,
-    );
+    setMoved({ ...latest.current, [child.placeID]: { x: clamp(pin.x), y: clamp(pin.y) } });
+  // One save at a time: quick key presses would otherwise lock the database against each other.
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const inTurn = (action: () => Promise<boolean>) => {
+    const result = saving.current.then(action);
+    saving.current = result;
+    return result;
   };
+  const save = (child: Place) =>
+    inTurn(async () => {
+      const pin = latest.current[child.placeID];
+      // An earlier save in the queue already sent this position.
+      if (!pin) return true;
+      const saved = await onPin(child, pin);
+      // Saved, the plan shows the stored pin. Refused, it goes back to where it was. A later move stays.
+      if (latest.current[child.placeID] === pin) {
+        const { [child.placeID]: _done, ...rest } = latest.current;
+        setMoved(rest);
+      }
+      return saved;
+    });
 
   const onKeyDown = (event: KeyboardEvent, child: Place, pin: Point) => {
     const step = arrows[event.key];
@@ -145,9 +162,9 @@ export function FloorPlan({
                   <GemButton
                     density="compact"
                     tone="secondary"
-                    aria-label={`${isPinned ? "Remove the pin for" : "Pin"} ${child.name}`}
+                    aria-label={`${isPinned ? "Remove pin for" : "Pin"} ${child.name}`}
                     onClick={() =>
-                      void onPin(child, isPinned ? null : { x: 0.5, y: 0.5 }).then(
+                      void inTurn(() => onPin(child, isPinned ? null : { x: 0.5, y: 0.5 })).then(
                         (saved) => saved && !isPinned && setFocusPin(child.placeID),
                       )
                     }

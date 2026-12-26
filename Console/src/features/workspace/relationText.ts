@@ -1,3 +1,4 @@
+import { isPlacesTable, placesPath } from "@gemsforge/engine/features/workspace/workspaceTargets";
 /** `1 link`, `3 links`. */
 export function countOf(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -10,8 +11,8 @@ export function linkedRecordName(record: { recordID: string; title: string | nul
 
 /** The page a record opens on. A place has its own. */
 export function recordPath(tableName: string, recordID: string) {
-  return tableName === "Places"
-    ? `/places/${encodeURIComponent(recordID)}`
+  return isPlacesTable(tableName)
+    ? `${placesPath}/${encodeURIComponent(recordID)}`
     : `/schema/${encodeURIComponent(tableName)}/record/${encodeURIComponent(recordID)}`;
 }
 

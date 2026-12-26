@@ -219,8 +219,27 @@ describe("A place's page", () => {
     await waitFor(() => expect(patch).toHaveBeenCalledWith("cabinet", { pin: { x: 0.21, y: 0.45 } }));
     fireEvent.click(screen.getByRole("button", { name: "Pin Box" }));
     await waitFor(() => expect(patch).toHaveBeenLastCalledWith("box", { pin: { x: 0.5, y: 0.5 } }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove the pin for Cabinet A" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove pin for Cabinet A" }));
     await waitFor(() => expect(patch).toHaveBeenLastCalledWith("cabinet", { clearPin: true }));
+  });
+
+  it("saves quick key presses one at a time and ends where the pin is", async () => {
+    let finish = () => {};
+    const patch = vi
+      .spyOn(api, "patchPlace")
+      .mockImplementationOnce(() => new Promise((resolve) => (finish = () => resolve(cabinet))))
+      .mockResolvedValue(cabinet);
+    open("/places/office");
+    fireEvent.click(await screen.findByRole("button", { name: "Move pins" }, lazyScreen));
+    const pin = screen.getByRole("button", { name: /^Move Cabinet A/ });
+    for (let press = 0; press < 4; press++) {
+      fireEvent.keyDown(pin, { key: "ArrowRight" });
+      fireEvent.keyUp(pin, { key: "ArrowRight" });
+      await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    }
+    finish();
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+    expect(patch.mock.calls.map(([, input]) => input.pin?.x)).toEqual([0.21, 0.24]);
   });
 
   it("saves only the details that changed", async () => {
