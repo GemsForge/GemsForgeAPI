@@ -132,4 +132,28 @@ final class BasicEditorBlockKindTests: XCTestCase {
             }
         }
     }
+
+    /// A code block and the colours of words and blocks come back as they were saved (#705).
+    func testCodeAndColoursSaveAndReadBack() async throws {
+        typealias R = WorkspaceRouteSupport
+        try await R.withWorkspace { app, a, _ in
+            let page = try await R.send(app, .POST, "pages", token: a, body: PageWriteRequest(title: "Notes"), expect: .created, as: PageResponse.self)!
+            let code: WorkspaceJSON = .object(["text": .string("let beds = 4\n\n\tprint(\"<b>\")\n")])
+            let settings: WorkspaceJSON = .object(["language": .string("swift"), "lineNumbers": .bool(true)])
+            let mark: WorkspaceJSON = .object(["type": .string("highlight"), "attrs": .object(["color": .string("gold")])])
+            let words: WorkspaceJSON = .object([
+                "text": .string("beans"),
+                "rich": .array([.object(["type": .string("text"), "text": .string("beans"), "marks": .array([mark])])]),
+            ])
+            let colours: WorkspaceJSON = .object(["textColor": .string("blue"), "highlight": .string("mint")])
+            for body in [BlockWriteRequest(kind: .code, content: code, props: settings), BlockWriteRequest(kind: .text, content: words, props: colours)] {
+                let saved = try await R.send(app, .POST, "pages/\(page.pageID)/blocks", token: a, body: body, expect: .created, as: BlockResponse.self)!
+                XCTAssertEqual(saved.kind, body.kind)
+            }
+            let read = try await R.send(app, .GET, "pages/\(page.pageID)/blocks", token: a, expect: .ok, as: [BlockResponse].self)!
+            XCTAssertEqual(read.map(\.kind), [.code, .text])
+            XCTAssertEqual(read.map(\.content), [code, words])
+            XCTAssertEqual(read.map(\.props), [settings, colours])
+        }
+    }
 }
