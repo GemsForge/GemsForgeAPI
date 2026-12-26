@@ -360,6 +360,10 @@ Scripts and agents use named client tokens (`gfc_…`) whose scopes reach only
 See [`Notebooks.md`](Notebooks.md) for endpoints, sign-in and the import, and
 [`Tools/notebook-mcp/README.md`](../Tools/notebook-mcp/README.md) for the bridge's setup.
 
+The Owner Dashboard routes (#797) list projects, goals and GemsForge services and save goals.
+`Sources/Routes/DashboardRoutes.swift` holds the HTTP contract and `Sources/Services/DashboardService.swift`
+the fields it may send. See [`Owner-Dashboard-API.md`](Owner-Dashboard-API.md).
+
 The workspace schema (#665) adds spaces, pages, blocks, view sources and
 sidebar pins, registers every data table in `Tables`, and serves them to owner
 sessions and to client tokens with the `workspace:read` scope.

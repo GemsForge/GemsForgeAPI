@@ -108,7 +108,7 @@ PUT /notebooks/ai-workspace-suite/tools/workspace-sync
 |---|---|
 | **400** | Bad key in the URL, or `If-Match` isn't a number |
 | **401** | No token, or an unknown, expired or revoked one |
-| **403** | A client token without the scope, outside `/notebooks`, or on the import |
+| **403** | A client token without the scope the route needs, or on the import |
 | **404** | No such notebook, row or list (in your hub) |
 | **409** | `If-Match` doesn't match the row's version; the body is the current row. `If-Match: 0` means "only if it doesn't exist yet" |
 | **422** | A wrong status word (the message lists the allowed ones), an empty required field, or a new row missing fields |
@@ -142,7 +142,7 @@ flowchart TB
 | **API checks** | Notebook routes only | SHA-256 digest matched, not revoked, scope present |
 
 - **Scopes:** `notebooks:read` for GET, `notebooks:write` for PUT and DELETE. A PUT answers with the row it wrote (or, on a 409, the current row), but write alone can't list or read other rows: give both to a tool that reads.
-- **Where a token works:** only `/notebooks/*`, never the import, `/client-tokens` or any other route. The owner's session works as before.
+- **Where a token works:** a token with these scopes reaches only `/notebooks/*`, never the import, `/client-tokens` or any other route. Other scopes open other routes: `workspace:read` for [workspace reads](Workspace.md), `dashboard:read` and `dashboard:write` for the [Owner Dashboard](Owner-Dashboard-API.md). The owner's session works as before.
 - **Revoke:** `DELETE /client-tokens/{id}`. The token stops working at once.
 - **Never:** put a token in a page, a URL, a repo, a log or AI memory.
 

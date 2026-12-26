@@ -35,7 +35,7 @@ struct ClientTokenResponse: Content, Sendable {
 }
 
 /// Lets the signed-in owner create, list and revoke client tokens for their hub.
-/// A client token can't manage tokens: the middleware keeps it to `/notebooks`.
+/// A client token can't manage tokens: the middleware keeps it to the routes its scopes name.
 func registerClientTokenRoutes(_ app: Application) {
     let tokens = app.grouped("client-tokens")
 
@@ -49,7 +49,7 @@ func registerClientTokenRoutes(_ app: Application) {
             throw Abort(.unprocessableEntity, reason: "Name must be 1 to 80 characters.")
         }
         guard !input.scopes.isEmpty else {
-            throw Abort(.unprocessableEntity, reason: "Give at least one scope: notebooks:read, notebooks:write, workspace:read.")
+            throw Abort(.unprocessableEntity, reason: "Give at least one scope: \(ClientTokenScope.allCases.map(\.rawValue).joined(separator: ", ")).")
         }
         let (token, record) = try await ClientTokenService.issue(
             hubID: hubID,
