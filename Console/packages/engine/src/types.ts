@@ -709,6 +709,51 @@ export interface TableCSVImportResult {
   importedCount: number;
   status: string;
 }
+/** What the owner changed about one proposed column (#707). Anything left out keeps its proposal. */
+export interface NewTableCSVColumnChoice {
+  header: string;
+  isIncluded?: boolean;
+  name?: string;
+  type?: TableColumnPropertyType;
+  numberFormat?: TableColumnDisplayFormat;
+}
+export interface NewTableCSVRequest {
+  csv: string;
+  title?: string;
+  fileName?: string;
+  areaID?: string;
+  columns?: NewTableCSVColumnChoice[];
+}
+export interface NewTableCSVColumn {
+  header: string;
+  isIncluded: boolean;
+  name: string;
+  columnName: string;
+  type: TableColumnPropertyType;
+  numberFormat?: TableColumnDisplayFormat;
+  options: string[];
+  samples: string[];
+}
+export interface NewTableCSVPreview {
+  title: string;
+  tableName: string;
+  areaName: string;
+  columns: NewTableCSVColumn[];
+  rowCount: number;
+  rowErrors: { rowNumber: number; errors: string[] }[];
+  warnings: string[];
+  confirmationToken?: string;
+  expiresAt?: string;
+  readyToImport: boolean;
+}
+export interface NewTableCSVResult {
+  table: string;
+  title: string;
+  importedCount: number;
+  backupFileName: string;
+  backupSizeBytes: number;
+  status: string;
+}
 
 export interface LiveRepositoryMigrationPreview {
   migrationNames: string[];

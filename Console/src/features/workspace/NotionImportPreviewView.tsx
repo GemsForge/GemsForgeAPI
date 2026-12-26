@@ -44,6 +44,20 @@ export function reviewReportRows(preview: NotionImportPreview): string[] {
         ]),
       );
     }
+    for (const skipped of resource.skippedBlocks) {
+      rows.push(
+        cells([
+          resource.notionID,
+          resource.title,
+          resource.notionObject,
+          resource.target,
+          resource.rowCount,
+          skipped.page === resource.title ? "Page contents" : `Page contents of ${skipped.page}`,
+          skipped.kind,
+          `Not imported (${skipped.count})`,
+        ]),
+      );
+    }
     for (const property of resource.properties.filter((item) => item.requiresReview)) {
       rows.push(
         cells([
@@ -85,6 +99,9 @@ export function NotionImportPreviewView() {
   }
   const displayTitle = (resource: (typeof resources)[number]) =>
     (titleCounts.get(resource.title) ?? 0) > 1 ? `${resource.title} (…${resource.notionID.slice(-6)})` : resource.title;
+  const skippedCount = resources
+    .flatMap((resource) => resource.skippedBlocks)
+    .reduce((total, item) => total + item.count, 0);
   const matchingItemCounts = new Map<string, number>();
   const reviewItems = (preview.data?.unmappedProperties ?? [])
     .filter((item) => {
@@ -144,8 +161,9 @@ export function NotionImportPreviewView() {
             , and {preview.data.totalRows} proposed items found.
           </p>
           <p className="notion-import-note">
-            This is a read-only mapping preview. No GemLife records have been created from it. Relations can link one
-            mapped record per row; Notion rollup calculations need separate review.
+            This is a read-only mapping preview. No GemLife records have been created from it. Pages keep their place
+            under each other, and a row&rsquo;s contents go on that row&rsquo;s own page. Relations can link one mapped
+            record per row; Notion rollup calculations need separate review.
           </p>
           <button type="button" className="wireframe-system-action" onClick={() => downloadReviewReport(preview.data)}>
             Download review report (CSV)
@@ -157,6 +175,26 @@ export function NotionImportPreviewView() {
                 {reviewItems.map((item) => (
                   <li key={item.key}>{item.label}</li>
                 ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {skippedCount > 0 ? (
+            <div className="notion-import-message">
+              <strong>
+                {skippedCount} {skippedCount === 1 ? "block" : "blocks"} will not be imported
+              </strong>
+              <p>Gem Life has no place for these. They stay in Notion.</p>
+              <ul aria-label="Blocks that will not be imported">
+                {resources.flatMap((resource) =>
+                  resource.skippedBlocks.map((item) => (
+                    <li key={`${resource.notionID}-${item.page}-${item.kind}`}>
+                      {item.page === resource.title ? displayTitle(resource) : `${resource.title}, ${item.page}`}:{" "}
+                      {item.kind}
+                      {item.count > 1 ? ` (${item.count})` : ""}
+                    </li>
+                  )),
+                )}
               </ul>
             </div>
           ) : null}

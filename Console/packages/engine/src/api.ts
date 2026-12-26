@@ -35,6 +35,9 @@ import type {
   HomeInventoryCSVPreview,
   LiveSchema,
   ImportableSQLTables,
+  NewTableCSVPreview,
+  NewTableCSVRequest,
+  NewTableCSVResult,
   TableCSVImportPreview,
   TableCSVImportResult,
   SchemaPageTables,
@@ -412,6 +415,8 @@ export interface NotionImportPreview {
       requiresReview: boolean;
     }>;
     unmappedProperties: string[];
+    /** Page contents with no place in Gem Life, and the page or row they are in (#707). */
+    skippedBlocks: Array<{ page: string; kind: string; count: number }>;
   }>;
   totalRows: number;
   unmappedProperties: string[];
@@ -842,6 +847,13 @@ export const api = {
     request<TableCSVImportPreview>("/table-import/preview", { method: "POST", body: JSON.stringify(payload) }),
   commitTableCSVImport: (confirmationToken: string) =>
     request<TableCSVImportResult>("/table-import/commit", {
+      method: "POST",
+      body: JSON.stringify({ confirmationToken }),
+    }),
+  previewNewTableCSV: (payload: NewTableCSVRequest) =>
+    request<NewTableCSVPreview>("/table-import/new-table/preview", { method: "POST", body: JSON.stringify(payload) }),
+  commitNewTableCSV: (confirmationToken: string) =>
+    request<NewTableCSVResult>("/table-import/new-table/commit", {
       method: "POST",
       body: JSON.stringify({ confirmationToken }),
     }),
