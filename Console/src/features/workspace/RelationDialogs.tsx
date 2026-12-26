@@ -378,11 +378,14 @@ export function RecordLinkPicker({
   recordID,
   recordName,
   onClose,
+  fallbackFocus,
 }: {
   relation: TableRelation;
   recordID: string;
   recordName: string;
   onClose: () => void;
+  /** Where focus goes on closing when what opened this is gone, as it is after another dialog. */
+  fallbackFocus?: () => HTMLElement | null;
 }) {
   const [search, setSearch] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -423,6 +426,7 @@ export function RecordLinkPicker({
       title={`Link ${relation.name}`}
       description={`Choose records from ${relation.otherTableTitle} for ${recordName}. Each change saves at once.`}
       onClose={onClose}
+      fallbackFocus={fallbackFocus}
     >
       <GSearchField
         label={`Search ${relation.otherTableTitle}`}

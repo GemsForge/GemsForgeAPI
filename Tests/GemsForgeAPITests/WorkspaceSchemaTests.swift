@@ -599,7 +599,8 @@ final class WorkspaceSchemaTests: XCTestCase {
         try await AuthenticationAccount(id: "account-a").save(on: database)
         try await Hub(id: "hub-a", accountID: "account-a").save(on: database)
         try await WorkspaceTableRegistry(hubID: "hub-a").sync(on: database)
-        for name in WorkspaceTableRegistry.builtInTitles.keys {
+        // The other built-in titles belong to tables made after #710.
+        for name in ["Transactions", "Services"] {
             try await sql.raw(#"UPDATE "Tables" SET "Title" = \#(bind: WorkspaceTableRegistry.generatedTitle(for: name)) WHERE "PhysicalName" = \#(bind: name)"#).run()
         }
     }

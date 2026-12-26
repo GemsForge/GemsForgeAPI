@@ -17,7 +17,7 @@
 | **Turntable** | an empty called `Turntable`, with the avatar parented to it | used in Create My Gem |
 | **Clickable objects** | put them in a collection called `Clickable` | the bookshelf object; a child collection `SUV` for a car made of many parts |
 
-**Optional on a clickable object or collection:** custom properties `label` ("Bookshelf · Knowledge") and `link` ("/knowledge"). Add them in Object Properties › Custom Properties.
+**Optional on a clickable object or collection:** custom properties `label` ("Bookshelf · Knowledge"), `link` ("/knowledge") and `place` (the ID of one of your places, the last part of its address in the Console). Add them in Object Properties › Custom Properties.
 
 **Other sizes:** give a camera custom properties `res_x` and `res_y` to override its size.
 

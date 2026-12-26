@@ -74,7 +74,7 @@ final class SimpleTableBlockTests: XCTestCase {
             let after = try await AddViewRevisionTwoFields.currentDefinition(of: Block.schema, on: sql)
             XCTAssertEqual(after, before)
         }
-        XCTAssertEqual(LocalDatabaseProfile.gemLifeDevelopment.migrationNames.dropLast().last, "AddSimpleTables")
+        XCTAssertEqual(LocalDatabaseProfile.gemLifeDevelopment.migrationNames.dropLast(2).last, "AddSimpleTables")
     }
 
     func testTableSavesReadsBackAndLinksThePagesItsCellsMention() async throws {

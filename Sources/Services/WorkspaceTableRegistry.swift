@@ -215,7 +215,7 @@ struct WorkspaceTableRegistry: Sendable {
     /// Built-in tables the Console names differently from their physical name. A new registry
     /// row starts with this title, so the registry shows what the Console always showed (#710);
     /// `copyPresentation` gives it to never-edited rows registered before that (#720).
-    static let builtInTitles: [String: String] = ["Transactions": "Expense Tracker", "Services": "Service Catalog"]
+    static let builtInTitles: [String: String] = ["Transactions": "Expense Tracker", "Services": "Service Catalog", "LifePlaces": "Places"]
 
     /// The title a new registry row starts with: the built-in title, or the generated one.
     static func defaultTitle(for physicalName: String) -> String {

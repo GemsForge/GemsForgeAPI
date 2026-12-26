@@ -184,11 +184,14 @@ struct RecordLinkService: Sendable {
         }
         query.appendInterpolation(unsafeRaw: " ORDER BY \(other.recordTitle) COLLATE NOCASE, \(other.recordKey) LIMIT ")
         query.appendInterpolation(bind: min(max(limit, 1), Self.maximumRecordsPerRequest))
+        let places = try await placeTree(for: other)
         return try await sql.raw(query).all().map { row in
-            RelationOptionResponse(
-                recordID: try row.decode(column: "recordID", as: String.self),
+            let recordID = try row.decode(column: "recordID", as: String.self)
+            return RelationOptionResponse(
+                recordID: recordID,
                 title: try row.decode(column: "title", as: String?.self),
-                isLinked: try row.decode(column: "linked", as: Int.self) == 1
+                isLinked: try row.decode(column: "linked", as: Int.self) == 1,
+                path: places?.pathText(to: recordID)
             )
         }
     }
@@ -483,13 +486,133 @@ struct RecordLinkService: Sendable {
         query.appendInterpolation(unsafeRaw: side == .source
             ? " ORDER BY l.\"SortOrder\", l.\"LinkID\""
             : " ORDER BY \(other.recordTitle) COLLATE NOCASE, \(other.recordKey)")
+        let places = try await placeTree(for: other)
         return try await sqlDatabase().raw(query).all().map { row in
-            RecordLinkResponse(
+            let recordID = try row.decode(column: "recordID", as: String.self)
+            return RecordLinkResponse(
                 linkID: try row.decode(column: "linkID", as: String.self),
-                recordID: try row.decode(column: "recordID", as: String.self),
-                title: try row.decode(column: "title", as: String?.self)
+                recordID: recordID,
+                title: try row.decode(column: "title", as: String?.self),
+                path: places?.pathText(to: recordID)
             )
         }
+    }
+
+    /// How places nest, when `table` is the Places table; nil for any other table.
+    private func placeTree(for table: LinkTable) async throws -> PlaceTree? {
+        table.name == Place.schema ? try await PlaceTree.load(hubID: hubID, on: database) : nil
+    }
+
+    // MARK: One table's links
+
+    /// A link seen from a record in one table: that record, and the record at the other end.
+    struct LinkedRecord: Sendable, Equatable {
+        let linkID: String
+        let relationID: String
+        let recordID: String
+        let otherTableID: String
+        let otherTableName: String
+        let otherTableTitle: String
+        let otherTableIcon: String?
+        let otherRecordID: String
+        let otherTitle: String?
+    }
+
+    /// Every record linked to a record in the named table, in any relation and from either side.
+    /// Records in Trash are left out.
+    func recordsLinked(toTable name: String) async throws -> [LinkedRecord] {
+        guard try await Self.isReady(on: database) else { return [] }
+        let tables = try await linkTables()
+        var result: [LinkedRecord] = []
+        for relation in try await storedRelations() {
+            // A relation from a table to itself is read from both sides, so each record shows the other.
+            var sides: [RelationSide] = []
+            if relation.targetTableName == name { sides.append(.target) }
+            if relation.tableName == name { sides.append(.source) }
+            for side in sides {
+                guard let other = tables.first(where: { $0.name == (side == .target ? relation.tableName : relation.targetTableName) }) else { continue }
+                result += try await linkedRecords(relationID: relation.requireID(), side: side, other: other)
+            }
+        }
+        return result
+    }
+
+    private func linkedRecords(relationID: String, side: RelationSide, other: LinkTable) async throws -> [LinkedRecord] {
+        var query = SQLQueryString("""
+            SELECT l."LinkID" AS "linkID", l.\(ident: Self.recordColumn(side)) AS "ownID",
+                \(unsafeRaw: other.recordID) AS "recordID", \(unsafeRaw: other.recordTitle) AS "title"
+            FROM "RecordLinks" l JOIN \(unsafeRaw: other.source) ON \(unsafeRaw: other.recordKey) = l.\(ident: Self.recordColumn(side.opposite))
+            WHERE l."DefinitionID" = \(bind: relationID) AND l."HubID" = \(bind: hubID) AND t."HubID" = \(bind: hubID)
+            """)
+        appendNotInTrash(other, recordID: other.recordID, to: &query)
+        query.appendInterpolation(unsafeRaw: " ORDER BY \(other.recordTitle) COLLATE NOCASE, \(other.recordKey), l.\"LinkID\"")
+        return try await sqlDatabase().raw(query).all().map { row in
+            LinkedRecord(
+                linkID: try row.decode(column: "linkID", as: String.self), relationID: relationID,
+                recordID: try row.decode(column: "ownID", as: String.self),
+                otherTableID: other.id, otherTableName: other.name, otherTableTitle: other.title, otherTableIcon: other.icon,
+                otherRecordID: try row.decode(column: "recordID", as: String.self),
+                otherTitle: try row.decode(column: "title", as: String?.self)
+            )
+        }
+    }
+
+    /// The links that go when a record is deleted, counting those hidden because a record is in Trash.
+    func linkCount(toTable name: String, recordID: String) async throws -> Int {
+        guard try await Self.isReady(on: database),
+              let tableID = try await WorkspaceTable.query(on: database).filter(\.$hubID == hubID).filter(\.$physicalName == name).first()?.id
+        else { return 0 }
+        return try await RecordLink.query(on: database).filter(\.$hubID == hubID).group(.or) { either in
+            either.group(.and) { $0.filter(\.$sourceTableID == tableID).filter(\.$sourceRecordID == recordID) }
+            either.group(.and) { $0.filter(\.$targetTableID == tableID).filter(\.$targetRecordID == recordID) }
+        }.count()
+    }
+
+    /// The relation from a table to the named one as that one sees it, preferring the one called `name`.
+    /// Makes it when there is none, and shows it on the target when the caller needs that. Call it inside
+    /// a transaction.
+    func relation(fromTable sourceID: String, toTable targetName: String, name: String, showsOnTarget: Bool) async throws -> RelationResponse {
+        try await requireReady()
+        try await WorkspaceTableRegistry(hubID: hubID).sync(on: database)
+        let tables = try await linkTables()
+        let source = try table(sourceID, in: tables)
+        guard let target = tables.first(where: { $0.name == targetName }) else {
+            throw Abort(.serviceUnavailable, reason: "\(targetName) isn't in this database.")
+        }
+        let existing = try await storedRelations().filter { $0.tableName == source.name && $0.targetTableName == target.name }
+        let found = existing.first { $0.name.caseInsensitiveCompare(name) == .orderedSame } ?? existing.first
+        let relationID: String
+        if let found, found.showsOnTarget || !showsOnTarget {
+            relationID = try found.requireID()
+        } else {
+            // Either table may already have a property with the name.
+            let shownTitle = Self.unusedName(source.title, in: try await usedNames(on: target, excluding: found?.id))
+            let targetSideName = shownTitle == source.title ? nil : shownTitle
+            if let found {
+                relationID = try found.requireID()
+                _ = try await update(relationID, RelationUpdateRequest(showsOnTarget: true, targetSideName: targetSideName))
+            } else {
+                relationID = try await createRelation(RelationCreateRequest(
+                    sourceTableID: source.id, targetTableID: target.id,
+                    name: Self.unusedName(name, in: try await usedNames(on: source, excluding: nil)),
+                    showsOnTarget: true, targetSideName: targetSideName
+                )).relationID
+            }
+        }
+        return try response(
+            try await self.relation(relationID), side: .target, source: source, target: target,
+            linkCount: try await linkCounts()[relationID] ?? 0
+        )
+    }
+
+    private static func unusedName(_ base: String, in taken: Set<String>) -> String {
+        var candidate = base
+        var number = 2
+        while taken.contains(candidate.lowercased()) {
+            candidate = "\(base) \(number)"
+            number += 1
+        }
+        return candidate
     }
 
     private func appendNotInTrash(_ table: LinkTable, recordID: String, to query: inout SQLQueryString) {

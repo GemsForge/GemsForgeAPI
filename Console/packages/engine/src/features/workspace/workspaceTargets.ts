@@ -71,8 +71,13 @@ export function openingView(views: readonly WorkspaceViewSummary[] | undefined, 
 export const viewPath = (viewID: string) => `/v/${encodeURIComponent(viewID)}`;
 export const pagePath = (pageID: string) => `/p/${encodeURIComponent(pageID)}`;
 
+/** Places are a tree with a page each, not a table screen (#709). */
+export const placesPath = "/places";
+export const isPlacesTable = (tableName: string) => physicalTableName(tableName) === "LifePlaces";
+
 /** Where a table opens: its view, or the old address, which finds or creates one. */
 export function collectionPath(entry: CollectionEntry, views: readonly WorkspaceViewSummary[] | undefined) {
+  if (isPlacesTable(entry.tableName)) return placesPath;
   const view = openingView(views, entry.tableName);
   return view ? viewPath(view.viewID) : entry.path;
 }
