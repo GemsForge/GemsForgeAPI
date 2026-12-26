@@ -61,6 +61,8 @@ struct RecordLinkResponse: Content, Sendable, Equatable {
     let recordID: String
     /// Nil when the record has no title.
     let title: String?
+    /// Where the record sits, when it is a place: Home › Office › Cabinet A (#709).
+    var path: String? = nil
 }
 
 struct RecordRelationResponse: Content, Sendable, Equatable {
@@ -72,6 +74,8 @@ struct RelationOptionResponse: Content, Sendable, Equatable {
     let recordID: String
     let title: String?
     let isLinked: Bool
+    /// Where the record sits, when it is a place (#709).
+    var path: String? = nil
 }
 
 /// Links `recordID`, which is on `side` of the relation, to each of `linkedRecordIDs`.

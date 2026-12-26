@@ -1,8 +1,9 @@
 import { useSearchParams } from "react-router-dom";
+import { usePlacesQuery } from "@gemsforge/engine/data/placeQueries";
 import { useNow } from "@gemsforge/engine/hooks/useNow";
 import { gemLifeAssetUrl } from "../gem-life/assets";
 import { RoomTopBar } from "../gem-life/RoomTopBar";
-import { useSceneQuery, type Scene } from "../gem-life/scene";
+import { useSceneQuery, withPlaces, type Scene } from "../gem-life/scene";
 import { SceneList, SceneStage, type SceneStageProps } from "../gem-life/SceneStage";
 import { useAvatarManifestQuery } from "../my-gem/avatarManifest";
 
@@ -30,6 +31,9 @@ function useSceneAvatar(scene: Scene | undefined): SceneStageProps["avatar"] {
 /** My Space's room (#630): a picture whose objects open the workspace, or the same objects as a list. */
 export function RoomBlock() {
   const query = useSceneQuery("my-space");
+  // Without places, or when they can't be read, every object opens what the scene file says.
+  const places = usePlacesQuery();
+  const room = query.data && withPlaces(query.data, places.data ?? []);
   const now = useNow();
   const [search, setSearch] = useSearchParams();
   const listView = search.get("view") === "list";
@@ -48,9 +52,9 @@ export function RoomBlock() {
 
   return (
     <section className="gem-room" aria-label="Room">
-      {query.data ? (
+      {room ? (
         <div className="gem-room-main">
-          <RoomTopBar scene={query.data.scene} now={now}>
+          <RoomTopBar scene={room.scene} now={now}>
             <div className="gem-room-views" role="group" aria-label="View">
               <button
                 type="button"
@@ -65,7 +69,7 @@ export function RoomBlock() {
               </button>
             </div>
           </RoomTopBar>
-          {listView ? <SceneList scene={query.data.scene} /> : <SceneStage {...query.data} avatar={avatar} />}
+          {listView ? <SceneList scene={room.scene} /> : <SceneStage {...room} avatar={avatar} />}
         </div>
       ) : query.error ? (
         <div className="gem-room-main" role="alert">

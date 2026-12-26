@@ -49,6 +49,11 @@ The routes are registered under `/file-metadata`:
 The routes reject absolute paths, paths containing `..`, empty paths, invalid
 MIME types, negative byte sizes, and incomplete ownership pairs.
 
+## Where the paper original is kept (#709)
+
+**What it is:** `FilePlaces` links a file to one of your places. `GET`, `PUT` (`{"placeID": "…"}`) and `DELETE
+/file-metadata/:id/place` read, set and forget it. See [`Places.md`](Places.md).
+
 ## Where the original lives (#708)
 
 **What it is:** `FileSources` holds at most one row for each file: where the original lives, on the Mac, in

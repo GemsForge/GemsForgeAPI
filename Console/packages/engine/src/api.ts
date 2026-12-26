@@ -13,6 +13,13 @@ import type {
   FileSource,
   LifeArea,
   LifeAreaWrite,
+  FilePlace,
+  InventoryLocationMatch,
+  InventoryLocations,
+  Place,
+  PlaceContents,
+  PlaceRemoval,
+  PlaceWrite,
   RecordLink,
   RecordLinkAdd,
   RecordRelation,
@@ -747,6 +754,38 @@ export const api = {
     request<null>(`/relations/${encodeURIComponent(relationID)}/links/${encodeURIComponent(linkID)}`, {
       method: "DELETE",
     }),
+  listPlaces: (signal?: AbortSignal) => request<Place[]>("/places", { signal }),
+  createPlace: (payload: PlaceWrite) => request<Place>("/places", { method: "POST", body: JSON.stringify(payload) }),
+  patchPlace: (placeID: string, patch: PlaceWrite) =>
+    request<Place>(`/places/${encodeURIComponent(placeID)}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  getPlaceContents: (placeID: string, signal?: AbortSignal) =>
+    request<PlaceContents>(`/places/${encodeURIComponent(placeID)}/contents`, { signal }),
+  getPlaceRemoval: (placeID: string, signal?: AbortSignal) =>
+    request<PlaceRemoval>(`/places/${encodeURIComponent(placeID)}/removal`, { signal }),
+  removePlace: (placeID: string, expectedLinkCount: number) =>
+    request<null>(`/places/${encodeURIComponent(placeID)}?expectedLinkCount=${expectedLinkCount}`, {
+      method: "DELETE",
+    }),
+  /** The relation that shows a table's records on places, as the Places side sees it. Made when missing. */
+  ensurePlaceRelation: (tableID: string) =>
+    request<TableRelation>("/places/relations", { method: "POST", body: JSON.stringify({ tableID }) }),
+  getInventoryLocations: (signal?: AbortSignal) =>
+    request<InventoryLocations>("/places/inventory-locations", { signal }),
+  /** Backs up the database first, then links the items. */
+  matchInventoryLocations: (matches: InventoryLocationMatch[]) =>
+    request<{ linkedItemCount: number; backupFileName: string }>("/places/inventory-locations", {
+      method: "POST",
+      body: JSON.stringify({ matches }),
+    }),
+  getFilePlace: (fileID: string, signal?: AbortSignal) =>
+    request<FilePlace>(`/file-metadata/${encodeURIComponent(fileID)}/place`, { signal }),
+  saveFilePlace: (fileID: string, placeID: string) =>
+    request<FilePlace>(`/file-metadata/${encodeURIComponent(fileID)}/place`, {
+      method: "PUT",
+      body: JSON.stringify({ placeID }),
+    }),
+  removeFilePlace: (fileID: string) =>
+    request<void>(`/file-metadata/${encodeURIComponent(fileID)}/place`, { method: "DELETE" }),
   listExpenseSubcategories: (categoryID: number | null, signal?: AbortSignal) =>
     request<ExpenseSubcategory[]>(`/expense-subcategories${categoryID === null ? "" : `?categoryID=${categoryID}`}`, {
       signal,

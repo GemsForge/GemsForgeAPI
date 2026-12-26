@@ -5,7 +5,7 @@ enum HubOwnedCustomTablePolicy {
     static let liveRecordTables: Set<String> = [
         "Addresses", "Education", "Employment", "Transactions", "BudgetCategories",
         "BudgetSubcategories", "ForgeKeeper", "GemHues", "GemHueImages", "HomeInventory",
-        "Services", "ServiceLogoAssets",
+        "Services", "ServiceLogoAssets", "LifePlaces",
     ]
 
     /// Live tables already represented by a purpose-built Wireframe collection.
@@ -14,7 +14,18 @@ enum HubOwnedCustomTablePolicy {
 
     /// Columns that only their own workflow writes, because it checks rules the generic record tools
     /// don't (#699): a budget category's life area must be an active area in the same Hub.
-    static let workflowOwnedColumns: [String: Set<String>] = ["BudgetCategories": ["AreaID"]]
+    /// A place's nesting, files, pin and room object are checked the same way (#709).
+    static let workflowOwnedColumns: [String: Set<String>] = [
+        "BudgetCategories": ["AreaID"],
+        "LifePlaces": [
+            "ParentPlaceID", "Kind", "ImageFileMetadataID", "FloorPlanFileMetadataID", "PinX", "PinY", "SceneID", "SceneObjectID",
+        ],
+    ]
+
+    /// The Console page that sets a table's workflow-owned columns.
+    static func workflowPage(for table: String) -> String {
+        table == "LifePlaces" ? "Places" : "Life areas"
+    }
 
     /// Whether the generic record page and CSV import must leave this column alone.
     static func isWorkflowOwned(column: String, in table: String) -> Bool {
@@ -50,6 +61,8 @@ enum HubOwnedCustomTablePolicy {
         "LifeAreas", "RecordLinks",
         // Paths on the owner's Mac, shown only by the file's own routes (#708).
         "FileSources",
+        // Where a paper original is kept, shown by the file and its place (#709).
+        "FilePlaces",
     ]
 
     /// Tables created by repository migrations are never user-owned tables,
@@ -65,7 +78,7 @@ enum HubOwnedCustomTablePolicy {
         "GemLifeProfiles", "GemLifeLooks", "GemLifeCompanions",
         "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
-        "LifeAreas", "RecordLinks", "FileSources",
+        "LifeAreas", "RecordLinks", "FileSources", "LifePlaces", "FilePlaces",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {

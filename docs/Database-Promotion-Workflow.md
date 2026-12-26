@@ -319,6 +319,29 @@ PRAGMA foreign_key_check; -- no rows
 **Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
 **Rollback:** an older build ignores the table. To remove it, restore the pre-migration backup.
 
+## Places (#709)
+
+**What changes:** `CreatePlaces` creates two empty tables, `LifePlaces` and `FilePlaces`, with their indexes and one
+delete trigger. No existing row or table changes. Your own table named
+`Places`, if you have one, is left alone. The migration stops, changing nothing, only if you made a table named
+`LifePlaces` or `FilePlaces` yourself.
+
+**Order:** start a build that includes #709 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, **Places** says that the database needs its update.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "LifePlaces"; -- 0 right after the migration
+SELECT COUNT(*) FROM "HomeInventory"; -- same count as before
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Then, if you want:** match Home Inventory locations to places in the Console. That step takes its own backup.
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** an older build ignores both tables. To remove them, restore the pre-migration backup.
+
 ## Flexible record links (#700)
 
 **What changes:** `CreateRecordLinks` creates `RecordLinks`, adds `ShowsOnTarget` and

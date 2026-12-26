@@ -148,6 +148,8 @@ struct SessionAuthenticationMiddleware: AsyncMiddleware {
             "/table-import/new-table",
             "/file-metadata/migrate-legacy",
             "/file-metadata/legacy-images",
+            // Links items in bulk after a backup (#709).
+            "/places/inventory-locations",
         ]
         if operatorPrefixes.contains(where: { normalizedPath == $0 || normalizedPath.hasPrefix($0 + "/") }) {
             return true
