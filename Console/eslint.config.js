@@ -31,7 +31,8 @@ export default tseslint.config(
     },
   },
   {
-    // The editor package must run in any app, so it may only import itself, Tiptap and React (#701).
+    // The editor package must run in any app, so it may only import itself, Tiptap, React and
+    // the code colouring library (#701, #705).
     files: ["packages/editor/src/**/*.{ts,tsx}"],
     plugins: { "jsx-a11y": jsxA11y, "react-hooks": reactHooks },
     rules: {
@@ -43,7 +44,8 @@ export default tseslint.config(
         {
           patterns: [
             {
-              regex: "^(?!\\./|@tiptap/(core|pm|starter-kit)(/|$)|react$|react-dom|vitest$|@testing-library/).+",
+              regex:
+                "^(?!\\./|@tiptap/(core|pm|starter-kit)(/|$)|lowlight$|highlight\\.js(/lib/languages/|$)|react$|react-dom|vitest$|@testing-library/).+",
               message: "The editor package can't depend on an app. Pass what it needs through EditorAdapter.",
             },
           ],

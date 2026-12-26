@@ -47,7 +47,7 @@
   /* Field outlines must reach 3:1 (WCAG 1.4.11); border-strong stays a decorative line. */
   --gem-wireframe-field-border: #857f6b;
   --gem-wireframe-gold-light: #f3ead6;
-  /* Content highlights: the names and light values of @gemsforge/tokens (content.json), until this app uses it. */
+  /* Content and code colours: the names and light values of @gemsforge/tokens (content.json), until this app uses it. */
   --gem-highlight-gold: #f7ebc2;
   --gem-highlight-mint: #d4f1e8;
   --gem-highlight-blue: #dce8f8;
@@ -56,6 +56,25 @@
   --gem-highlight-orange: #fbe2cf;
   --gem-highlight-red: #fbdfdb;
   --gem-highlight-gray: #e7e9e7;
+  --gem-text-gold: #735400;
+  --gem-text-mint: #0e6656;
+  --gem-text-blue: #1c5aa0;
+  --gem-text-green: #2c6532;
+  --gem-text-purple: #673c9c;
+  --gem-text-orange: #924508;
+  --gem-text-red: #a2261c;
+  --gem-text-gray: #515854;
+  --gem-code-bg: #f6f8f6;
+  --gem-code-text: #1b2620;
+  --gem-code-comment: #5b6762;
+  --gem-code-keyword: #673c9c;
+  --gem-code-string: #2c6532;
+  --gem-code-number: #924508;
+  --gem-code-function: #1c5aa0;
+  --gem-code-type: #0e6656;
+  --gem-code-punctuation: #4a5450;
+  --gem-code-added: #2c6532;
+  --gem-code-removed: #a2261c;
   /* Life area hues (#699): a life area's HueToken names one of these. The sidebar dot, domain bar
      and breadcrumb dot use them, always beside the area's name, never as the only sign. */
   --gem-area-garnet: #a33b4a;

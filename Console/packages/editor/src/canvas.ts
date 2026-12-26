@@ -165,6 +165,7 @@ const kindNames: Readonly<Record<string, string>> = {
   note: "Sticky note",
   divider: "Divider",
   columns: "Columns",
+  codeBlock: "Code",
   image: "Image",
   file: "File",
   appBlock: "Block",

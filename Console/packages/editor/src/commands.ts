@@ -4,7 +4,7 @@ import { NodeSelection, TextSelection, type EditorState, type Transaction } from
 import type { AppBlockChoice } from "./appBlocks";
 import { readCanvasPlace, withCanvasPlace } from "./canvasPlace";
 import { containerKinds, defaultCalloutIcon, nodeNames } from "./convert";
-import { colourNames, newBlockID, type KnownBlockKind } from "./model";
+import { colourKinds, colourNames, newBlockID, readColour, type KnownBlockKind } from "./model";
 
 export type Dispatch = ((transaction: Transaction) => void) | undefined;
 export type BlockCommand = (state: EditorState, dispatch?: Dispatch) => boolean;
@@ -255,6 +255,9 @@ export const placesOf = ({ attrs }: ProseMirrorNode) => ({
   canvas: attrs.canvas as unknown,
 });
 
+const coloursOf = ({ attrs }: ProseMirrorNode) =>
+  Object.fromEntries(colourKinds.map((kind) => [kind, readColour(attrs[kind])]));
+
 const wordsOf = (node: ProseMirrorNode) => (isContainer(node) ? node.firstChild!.content : node.content);
 const nestedIn = (node: ProseMirrorNode) =>
   isContainer(node) ? Array.from({ length: node.childCount - 1 }, (_, at) => node.child(at + 1)) : [];
@@ -263,6 +266,23 @@ export interface BlockChoice {
   kind: KnownBlockKind;
   attrs?: Record<string, unknown>;
 }
+
+/** Words as a code block takes them: a line break is a character, and a mention is its page's name. */
+const wordsToCode = (words: Fragment, { schema }: EditorState) => {
+  const text = words.textBetween(0, words.size, undefined, (leaf) =>
+    leaf.type.name === "hardBreak" ? "\n" : (leaf.type.spec.leafText?.(leaf) ?? ""),
+  );
+  return text ? Fragment.from(schema.text(text)) : Fragment.empty;
+};
+const codeToWords = (code: ProseMirrorNode, { schema }: EditorState) =>
+  Fragment.from(
+    code.textContent
+      .split("\n")
+      .flatMap((line, index) => [
+        ...(index > 0 ? [schema.nodes.hardBreak.create()] : []),
+        ...(line ? [schema.text(line)] : []),
+      ]),
+  );
 
 /** Changes the block's kind, keeping its words, its ID and the blocks inside it. */
 export const turnInto =
@@ -274,15 +294,27 @@ export const turnInto =
     const { schema, selection } = state;
     if (!node.isTextblock && !isContainer(node)) return false;
     if (node.type.name === "image" || kind === "Image" || kind === "File") return false;
-    const words = wordsOf(node);
+    const isCode = node.type.name === "codeBlock";
+    if (isCode && kind === "Code") return false;
+    const words =
+      kind === "Code" ? wordsToCode(wordsOf(node), state) : isCode ? codeToWords(node, state) : wordsOf(node);
     const nested = nestedIn(node);
     const target = schema.nodes[nodeNames[kind]];
-    const settings = { id: node.attrs.id as string, ...placesOf(node), ...attrs };
+    const settings = {
+      id: node.attrs.id as string,
+      ...placesOf(node),
+      // Code has the theme's colours, a divider has none, and a sticky note's background is its own.
+      ...(kind === "Code" || kind === "Divider" ? {} : coloursOf(node)),
+      ...(kind === "Note" ? { highlight: null } : {}),
+      ...attrs,
+    };
     const nodes = containerKinds.has(kind)
       ? [target.create(settings, [schema.nodes.blockText.create(null, words), ...nested])]
       : kind === "Divider"
         ? [
-            ...(words.size > 0 ? [schema.nodes.paragraph.create({ id: node.attrs.id as string }, words)] : []),
+            ...(words.size > 0
+              ? [schema.nodes.paragraph.create({ id: node.attrs.id as string, ...coloursOf(node) }, words)]
+              : []),
             target.create(words.size > 0 ? null : settings),
             ...(nested.length > 0 ? nested : [schema.nodes.paragraph.create()]),
           ]
@@ -290,9 +322,13 @@ export const turnInto =
     if (dispatch) {
       const transaction = state.tr.replaceWith(pos, pos + node.nodeSize, nodes);
       const offset = kind === "Divider" ? sizeOf(nodes.slice(0, words.size > 0 ? 2 : 1)) : selection.$from.parentOffset;
+      const most = kind === "Divider" ? offset : words.size;
       const inner = kind === "Divider" ? 1 : containerKinds.has(kind) ? 2 : 1;
       dispatch(
-        transaction.setSelection(TextSelection.near(transaction.doc.resolve(pos + inner + offset))).scrollIntoView(),
+        transaction
+          // As code, a mention becomes its name, so the same place can be further on.
+          .setSelection(TextSelection.near(transaction.doc.resolve(pos + inner + Math.min(offset, most))))
+          .scrollIntoView(),
       );
     }
     return true;
@@ -410,7 +446,10 @@ export const splitBlockText: BlockCommand = (state, dispatch) => {
   const before = schema.nodes.blockText.create(null, words.cut(0, $from.parentOffset));
   const after = words.cut($to.parentOffset);
   const isList = listNodes.has(node.type.name);
-  const fresh = node.type.name === "bulletedList" ? { marker: node.attrs.marker as string } : null;
+  const fresh = {
+    ...coloursOf(node),
+    ...(node.type.name === "bulletedList" ? { marker: node.attrs.marker as string } : {}),
+  };
   let nodes: ProseMirrorNode[];
   let cursor: number;
   if (!isList) {
@@ -447,7 +486,7 @@ function endOfWords(node: ProseMirrorNode, pos: number): number | null {
       return pos + 1 + node.firstChild!.nodeSize - 1;
     return endOfWords(last, pos + node.nodeSize - 1 - last.nodeSize);
   }
-  return node.isTextblock && node.type.name !== "image" ? pos + node.nodeSize - 1 : null;
+  return node.isTextblock && !["image", "codeBlock"].includes(node.type.name) ? pos + node.nodeSize - 1 : null;
 }
 
 /** Backspace at the very start of a block. */
@@ -468,7 +507,13 @@ export const backspaceAtStart: BlockCommand = (state, dispatch) => {
   const end = above.type.name === "blockText" ? pos - 1 : endOfWords(above, abovePos);
   if (dispatch) {
     const transaction = state.tr;
-    if (end === null) {
+    const last = isContainer(above) ? above.lastChild! : above;
+    if (last.type.name === "codeBlock") {
+      // Words never run into code: an empty line goes away, and the cursor moves to the end of the code.
+      const target = pos - (isContainer(above) ? 2 : 1);
+      if (node.content.size === 0) transaction.delete(pos, pos + node.nodeSize);
+      transaction.setSelection(TextSelection.create(transaction.doc, target));
+    } else if (end === null) {
       // The block above has no words to join: select it, so a second Backspace removes it.
       if (node.content.size === 0) transaction.delete(pos, pos + node.nodeSize);
       const target = isContainer(above) ? abovePos + above.nodeSize - 1 - above.lastChild!.nodeSize : abovePos;
@@ -488,6 +533,8 @@ export const deleteAtEnd: BlockCommand = (state, dispatch) => {
   if (!empty || !$from.parent.isTextblock || $from.parentOffset < $from.parent.content.size) return false;
   const next = state.doc.resolve($from.after()).nodeAfter;
   if (!next || !isContainer(next)) return false;
+  // Formatted words can't go into code, so they stay where they are.
+  if ($from.parent.type.name === "codeBlock") return true;
   if (dispatch) {
     const at = $from.after();
     const transaction = state.tr
@@ -545,6 +592,7 @@ export const blockChoices: { label: string; hint?: string; words: string; choice
     words: "postit post-it memo card",
     choice: { kind: "Note", attrs: { color: colourNames[0] } },
   },
+  { label: "Code", hint: "```", words: "snippet program source", choice: { kind: "Code", attrs: { language: "" } } },
   { label: "Divider", hint: "---", words: "line rule separator", choice: { kind: "Divider" } },
 ];
 

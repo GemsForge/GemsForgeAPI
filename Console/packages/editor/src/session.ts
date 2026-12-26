@@ -14,6 +14,7 @@ import {
   shownBoxes,
 } from "./canvas";
 import { boundsOf, tidyPlace, type CanvasBox, type CanvasCamera, type CanvasPoint } from "./canvasPlace";
+import { CodeKeys, setCodeLanguage } from "./codeBlock";
 import {
   addBlockBelow,
   BlockKeys,
@@ -43,6 +44,12 @@ export interface TypedMenu {
   left: number;
   top: number;
   lineHeight: number;
+}
+
+/** The open list of code languages, under the button of the block it is for. */
+export interface LanguageMenu extends Pick<TypedMenu, "left" | "top" | "lineHeight"> {
+  id: string;
+  language: string;
 }
 
 /** Where a dragged block would land, with the line that shows it in window coordinates. */
@@ -83,6 +90,7 @@ export type ResizeHandle =
 export interface SessionState {
   status: SaveStatus;
   menu: TypedMenu | null;
+  languages: LanguageMenu | null;
   notice: { text: string; problem: boolean } | null;
   drop: DropPlace | null;
 }
@@ -112,6 +120,8 @@ function typedQuery(editor: Editor, sign: TypedMenu["sign"]): Omit<TypedMenu, "l
   const { selection } = editor.state;
   if (!(selection instanceof TextSelection) || !selection.empty || !selection.$from.parent.isTextblock) return null;
   const { $from } = selection;
+  // In code, these signs are part of the code.
+  if ($from.parent.type.spec.code) return null;
   const before = $from.parent.textBetween(0, $from.parentOffset, undefined, "\n");
   const match = menuWords[sign].exec(before);
   return match ? { sign, from: $from.pos - match[1].length - 1, to: $from.pos, query: match[1] } : null;
@@ -175,7 +185,7 @@ export class PageSession {
   /** Set while the page is shown as a canvas. */
   canvas: CanvasWindow | null = null;
   private readonly isAppBlock: IsAppBlock;
-  state: SessionState = { status: { state: "idle" }, menu: null, notice: null, drop: null };
+  state: SessionState = { status: { state: "idle" }, menu: null, languages: null, notice: null, drop: null };
   private readonly saver: BlockSaver;
   private previous: ReadonlyMap<string, EditorBlock>;
   private dragged: string | null = null;
@@ -205,9 +215,10 @@ export class PageSession {
       extensions: [
         ...editorExtensions(
           { readFile: (fileID) => adapter.readFile(fileID) },
-          { app, host: this.appBlocks, mentions },
+          { app, host: this.appBlocks, mentions, onPickLanguage: (id, button) => this.openLanguages(id, button) },
         ),
         ...(isCanvas ? [CanvasLayout.configure({ app })] : []),
+        CodeKeys.configure({ isCanvas }),
         BlockKeys.configure({ isCanvas }),
         Extension.create({ name: "pageEvents", priority: 1000, addProseMirrorPlugins: () => [this.events()] }),
       ],
@@ -301,6 +312,37 @@ export class PageSession {
     const node = schema.nodes.mention.create({ pageId: id, label });
     tr.replaceWith(menu.from, menu.to, [node, schema.text(" ")]);
     this.editor.view.dispatch(tr.scrollIntoView());
+    this.editor.view.focus();
+  }
+
+  private openLanguages(id: string, button: HTMLElement) {
+    const block = findBlock(this.editor.state.doc, id);
+    if (!block || !this.editor.isEditable) return;
+    const { left, bottom, height } = button.getBoundingClientRect();
+    const language = String(block.node.attrs.language);
+    this.set({ languages: { id, language, left, top: bottom, lineHeight: height } });
+  }
+
+  /** Opens the list for the code the cursor is in, for the keyboard. */
+  pickLanguage() {
+    const block = currentBlock(this.editor.state);
+    const shown = block && this.editor.view.nodeDOM(block.pos);
+    const button = shown instanceof HTMLElement && shown.querySelector<HTMLElement>("[aria-haspopup='listbox']");
+    if (button) this.openLanguages(String(block!.node.attrs.id), button);
+  }
+
+  /** Closes the list of languages and leaves the focus where it went. */
+  dismissLanguages() {
+    if (this.state.languages) this.set({ languages: null });
+  }
+
+  /** Closes the list of languages, with the one chosen from it, and goes on in the code. */
+  closeLanguages(chosen?: string) {
+    const { languages } = this.state;
+    if (!languages) return;
+    this.set({ languages: null });
+    if (currentBlock(this.editor.state)?.node.attrs.id !== languages.id) this.selectBlock(languages.id);
+    if (chosen !== undefined && chosen !== languages.language) this.apply(setCodeLanguage(chosen));
     this.editor.view.focus();
   }
 

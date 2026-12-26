@@ -3,10 +3,13 @@ import { readGridSize, withGridSize, type GridSize } from "./gridSize";
 import { readCanvasPlace, withCanvasPlace, type CanvasPlace } from "./canvasPlace";
 import {
   childrenByParent,
+  colourKinds,
   colourNames,
   isKnownKind,
   newBlockID,
+  readColour,
   safeLink,
+  withColours,
   type EditorBlock,
   type KnownBlockKind,
 } from "./model";
@@ -28,6 +31,7 @@ export const nodeNames: Record<KnownBlockKind, string> = {
   File: "file",
   Note: "note",
   Arrow: "arrow",
+  Code: "codeBlock",
 };
 const kindOfNode = new Map(Object.entries(nodeNames).map(([kind, node]) => [node, kind as KnownBlockKind]));
 
@@ -43,7 +47,8 @@ export const containerKinds: ReadonlySet<string> = new Set([
 ]);
 
 export const defaultCalloutIcon = "💡";
-const markNames = new Set(["bold", "italic", "underline", "strike", "code", "link"]);
+const colourMarks: ReadonlySet<string> = new Set(colourKinds);
+const markNames = new Set(["bold", "italic", "underline", "strike", "code", "link", ...colourKinds]);
 
 /** The settings each kind owns: how they are read into the editor, with a safe value when missing. */
 const propsToAttrs: Partial<Record<KnownBlockKind, (props: Record<string, unknown>) => Record<string, unknown>>> = {
@@ -66,6 +71,11 @@ const propsToAttrs: Partial<Record<KnownBlockKind, (props: Record<string, unknow
   Arrow: ({ from, to }) => ({
     from: typeof from === "string" ? from : "",
     to: typeof to === "string" ? to : "",
+  }),
+  // A language this version doesn't know keeps its name and shows as plain text.
+  Code: ({ language, lineNumbers }) => ({
+    language: typeof language === "string" ? language : "",
+    lineNumbers: lineNumbers === true,
   }),
 };
 const ownedProps = (kind: string | undefined) =>
@@ -118,12 +128,20 @@ function cleanMarks(nodes: readonly JSONContent[]): JSONContent[] {
     // Formatting across a line break marks the break too, which means nothing.
     if (node.type === "hardBreak") return { type: "hardBreak" };
     const mention = mentionOf(node);
-    if (mention) return { type: "mention", attrs: mention };
     const marks = (node.marks ?? []).flatMap((mark) => {
+      if (colourMarks.has(mark.type)) {
+        const color = readColour(mark.attrs?.color);
+        return color ? [{ type: mark.type, attrs: { color } }] : [];
+      }
       if (mark.type !== "link") return [{ type: mark.type }];
       const href = safeLink(mark.attrs?.href);
       return href ? [{ type: "link", attrs: { href } }] : [];
     });
+    if (mention) {
+      // It has a look of its own, so only a colour over the words around it covers it too.
+      const colours = marks.filter(({ type }) => colourMarks.has(type));
+      return { type: "mention", attrs: mention, ...(colours.length > 0 ? { marks: colours } : {}) };
+    }
     return marks.length > 0 ? { type: "text", text: node.text, marks } : { ...node, marks: undefined };
   });
 }
@@ -133,7 +151,11 @@ function inlineToContent(nodes: readonly JSONContent[]): Record<string, unknown>
   const text = inlineText(cleaned);
   if (!cleaned.some((node) => node.marks || node.type === "mention")) return { text };
   // A saved mention is flat, so an app can find the pages a block names without knowing the editor.
-  const rich = cleaned.map((node) => (node.type === "mention" ? { type: "mention", ...mentionOf(node) } : node));
+  const rich = cleaned.map((node) =>
+    node.type === "mention"
+      ? { type: "mention", ...mentionOf(node), ...(node.marks ? { marks: node.marks } : {}) }
+      : node,
+  );
   return { text, rich: JSON.parse(JSON.stringify(rich)) as unknown };
 }
 
@@ -249,6 +271,7 @@ export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlo
     const canvas = readCanvasPlace(block.props.canvas);
     const attrs = {
       id: block.id,
+      ...Object.fromEntries(colourKinds.map((kind) => [kind, readColour(block.props[kind])])),
       ...(grid ? { grid } : {}),
       ...(canvas ? { canvas } : {}),
       ...propsToAttrs[block.kind]?.(block.props),
@@ -256,6 +279,11 @@ export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlo
     const type = nodeNames[block.kind];
     if (block.kind === "Columns") return [{ type, attrs, content: columnNodes(groups.get(block.id) ?? []) }];
     const nested = (groups.get(block.id) ?? []).flatMap(toNodes);
+    if (block.kind === "Code") {
+      // Code is plain words, with its own line breaks.
+      const text = inlineText(inline);
+      return [{ type, attrs, ...(text ? { content: [{ type: "text", text }] } : {}) }, ...nested];
+    }
     if (containerKinds.has(block.kind))
       return [{ type, attrs, content: [{ type: "blockText", content: inline }, ...nested] }];
     // The other kinds can't hold blocks here, so anything saved inside one shows right after it.
@@ -287,7 +315,7 @@ export function docToBlocks(doc: JSONContent, previous: ReadonlyMap<string, Edit
   const blocks: EditorBlock[] = [];
   const withPlaces = (props: Record<string, unknown>, node: JSONContent) =>
     withCanvasPlace(
-      withGridSize(props, (node.attrs?.grid ?? null) as GridSize | null),
+      withGridSize(withColours(props, node.attrs), (node.attrs?.grid ?? null) as GridSize | null),
       (node.attrs?.canvas ?? null) as CanvasPlace | null,
     );
   const visit = (node: JSONContent, parentID: string | null) => {
@@ -332,7 +360,15 @@ export function docToBlocks(doc: JSONContent, previous: ReadonlyMap<string, Edit
     const otherContent = Object.fromEntries(
       Object.entries(old?.content ?? {}).filter(([key]) => key !== "text" && key !== "rich"),
     );
-    const { id: _id, grid: _grid, canvas: _canvas, label, ...attrs } = node.attrs ?? {};
+    const {
+      id: _id,
+      grid: _grid,
+      canvas: _canvas,
+      textColor: _text,
+      highlight: _highlight,
+      label,
+      ...attrs
+    } = node.attrs ?? {};
     const container = containerKinds.has(kind);
     const inline = container ? (node.content?.[0]?.content ?? []) : (node.content ?? []);
     const text =

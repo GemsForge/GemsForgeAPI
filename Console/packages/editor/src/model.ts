@@ -26,11 +26,33 @@ export const blockKinds = [
   "File",
   "Note",
   "Arrow",
+  "Code",
 ] as const;
 export type KnownBlockKind = (typeof blockKinds)[number];
 
 /** The shared colour names. A page saves the name, and the theme decides how it looks. */
 export const colourNames = ["gold", "mint", "blue", "green", "purple", "orange", "red", "gray"] as const;
+
+/** The two ways to colour words or a whole block. Both save one of `colourNames`. */
+export type ColourKind = "textColor" | "highlight";
+export const colourKinds = ["textColor", "highlight"] as const;
+
+export const readColour = (value: unknown) => (typeof value === "string" && value ? value : null);
+
+/**
+ * A block's props with the colours its node has now. A name this version doesn't know is kept, and so is
+ * a value that isn't a name at all.
+ */
+export function withColours(props: Record<string, unknown>, attrs: Record<string, unknown> | undefined) {
+  const next = { ...props };
+  for (const kind of colourKinds) {
+    if (attrs?.[kind] === undefined) continue;
+    const colour = readColour(attrs[kind]);
+    if (colour) next[kind] = colour;
+    else if (readColour(next[kind])) delete next[kind];
+  }
+  return next;
+}
 
 export const isKnownKind = (kind: string): kind is KnownBlockKind => (blockKinds as readonly string[]).includes(kind);
 

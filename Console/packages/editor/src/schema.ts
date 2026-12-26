@@ -1,4 +1,4 @@
-import { Extension, Node, mergeAttributes, type Editor, type NodeViewRenderer } from "@tiptap/core";
+import { Extension, Node, mergeAttributes, type Editor, type Mark, type NodeViewRenderer } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
@@ -6,6 +6,8 @@ import StarterKit from "@tiptap/starter-kit";
 import type { AppBlockChanges, AppBlockHost, AppBlocks } from "./appBlocks";
 import { ArrowEnds, arrowText, canvasArrows } from "./canvas";
 import { withCanvasPlace } from "./canvasPlace";
+import { CodeColours, codeBlock, type CodeOptions } from "./codeBlock";
+import { colourAttributes, Highlight, showColours, TextColour } from "./colours";
 import { findBlock, isArrow, isEmptyColumn } from "./commands";
 import { defaultCalloutIcon } from "./convert";
 import { gridColumns, gridStyle, readGridSize, withGridSize, type GridSize } from "./gridSize";
@@ -45,6 +47,7 @@ const blockAttributes = {
   },
   /** Its place on a canvas page. A copy has none, so it doesn't land on top of the first. */
   canvas: { default: null, rendered: false, keepOnSplit: false },
+  ...colourAttributes,
 };
 
 /** Arrows are always last, so the blocks they join are saved before them. */
@@ -149,6 +152,7 @@ function controlledView(
     dom.append(control, contentDOM);
     const refresh = (current: ProseMirrorNode) => {
       dom.dataset.id = String(current.attrs.id ?? "");
+      showColours(dom, current);
       update(current, dom);
     };
     refresh(node);
@@ -827,9 +831,20 @@ const Hint = Extension.create({
   },
 });
 
-export function editorExtensions(files: FileOptions, app: AppBlockOptions & MentionOptions = {}) {
+/** Inline code can take a colour, unlike in Tiptap, where code shuts out every other format. */
+const Formats = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) =>
+      extension.name === "code"
+        ? (extension as Mark).extend({ excludes: "code bold italic underline strike link" })
+        : extension,
+    );
+  },
+});
+
+export function editorExtensions(files: FileOptions, app: AppBlockOptions & MentionOptions & CodeOptions = {}) {
   return [
-    StarterKit.configure({
+    Formats.configure({
       document: false,
       paragraph: false,
       heading: false,
@@ -868,6 +883,10 @@ export function editorExtensions(files: FileOptions, app: AppBlockOptions & Ment
     Note,
     Arrow.configure({ app: app.app }),
     ArrowEnds,
+    codeBlock(blockAttributes).configure({ onPickLanguage: app.onPickLanguage }),
+    CodeColours,
+    TextColour,
+    Highlight,
     Divider,
     Columns,
     Column,

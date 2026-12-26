@@ -36,6 +36,7 @@ const samples: Record<(typeof singleKinds)[number], EditorBlock> = {
   Image: make("10", "Image", { fileId: "F1", name: "bean.png" }, "A bean"),
   Note: make("12", "Note", { color: "blue", canvas: { x: 20, y: -40, width: 220, height: 160 } }),
   Arrow: make("13", "Arrow", { from: "1", to: "2" }, "leads to"),
+  Code: make("14", "Code", { language: "swift", lineNumbers: true }, "let gem = 1\n\n  print(gem)\n"),
   File: make("11", "File", { fileId: "F2", name: "plan.pdf", size: 1200 }, "plan.pdf"),
 };
 

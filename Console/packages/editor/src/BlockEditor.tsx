@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import type { EditorAdapter } from "./adapter";
@@ -14,6 +15,8 @@ import type { AppBlocks } from "./appBlocks";
 import type { CanvasCamera } from "./canvasPlace";
 import { CanvasTools } from "./CanvasTools";
 import { CanvasView } from "./CanvasView";
+import { isCode } from "./codeBlock";
+import { canColour, colourBlock } from "./colours";
 import {
   addAppBlock,
   addBlockBelow,
@@ -41,8 +44,10 @@ import {
   resizeOnGrid,
   selectColumns,
 } from "./layout";
+import { LanguageList } from "./LanguageList";
 import type { PageMentions } from "./mentions";
-import { safeLink, type EditorBlock } from "./model";
+import { menuPlace } from "./menuPlace";
+import { colourNames, readColour, safeLink, type ColourKind, type EditorBlock } from "./model";
 import { outOfGrid, ResizeHandles, SizeStepper } from "./ResizeHandles";
 import type { SaveStatus } from "./saver";
 import { PageSession, type ResizeHandle, type SessionState, type TypedMenu } from "./session";
@@ -52,6 +57,11 @@ interface MenuItem {
   label: string;
   hint?: string;
   run: () => void;
+  disabled?: boolean;
+  /** Set on a choice between several, where one is the current one. */
+  isChecked?: boolean;
+  /** Shows what a colour looks like, beside its name. */
+  sample?: ReactNode;
 }
 
 const formats = [
@@ -61,6 +71,23 @@ const formats = [
   { mark: "strike", label: "Strikethrough", sign: "S", keys: "⌘⇧S" },
   { mark: "code", label: "Inline code", sign: "<>", keys: "⌘E" },
 ] as const;
+
+const colourLabels: Record<ColourKind, { label: string; none: string }> = {
+  textColor: { label: "Text colour", none: "Default" },
+  highlight: { label: "Highlight", none: "None" },
+};
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
+/** The letter that shows a colour, on words or behind them. */
+const ColourSample = ({ kind, colour }: { kind: ColourKind; colour?: string }) => (
+  <span
+    className={`block-editor-sample ${kind === "textColor" ? "is-words" : ""}`}
+    aria-hidden="true"
+    {...(colour ? { [kind === "textColor" ? "data-text-color" : "data-highlight"]: colour } : {})}
+  >
+    A
+  </span>
+);
 
 const statusText: Record<SaveStatus["state"], string> = {
   idle: "",
@@ -197,6 +224,7 @@ function LoadedPage({
   const [state, setState] = useState<SessionState>({
     status: { state: "idle" },
     menu: null,
+    languages: null,
     notice: null,
     drop: null,
   });
@@ -204,6 +232,8 @@ function LoadedPage({
   const [choosing, setChoosing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  /** The open list of colours, for the chosen words or for the whole block. */
+  const [colouring, setColouring] = useState<{ kind: ColourKind; isWhole: boolean } | null>(null);
   const [grip, setGrip] = useState<{ id: string; left: number; top: number } | null>(null);
   const [handles, setHandles] = useState<ResizeHandle[]>([]);
   const resizing = useRef(false);
@@ -289,6 +319,33 @@ function LoadedPage({
     disabled: !session?.can(command),
     run: () => session?.run(command),
   });
+  const inCode = block !== null && isCode(block.node);
+  const colourItems = (kind: ColourKind): MenuItem[] => {
+    if (!editor || colouring?.kind !== kind) return [];
+    const { isWhole } = colouring;
+    const now = readColour(isWhole ? block?.node.attrs[kind] : editor.getAttributes(kind).color);
+    const choose = (colour: string | null) => () => {
+      if (isWhole) return session?.run(colourBlock(kind, colour));
+      const chain = editor.chain().focus();
+      (colour ? chain.setMark(kind, { color: colour }) : chain.unsetMark(kind)).run();
+    };
+    return [
+      {
+        key: "none",
+        label: colourLabels[kind].none,
+        isChecked: now === null,
+        sample: <ColourSample kind={kind} />,
+        run: choose(null),
+      },
+      ...colourNames.map((colour) => ({
+        key: colour,
+        label: capital(colour),
+        isChecked: now === colour,
+        sample: <ColourSample kind={kind} colour={colour} />,
+        run: choose(colour),
+      })),
+    ];
+  };
   const blockActions = menuOpen
     ? [
         ...(marker
@@ -304,6 +361,13 @@ function LoadedPage({
         action("Nest", nestBlock, "Tab"),
         action("Un-nest", unnestBlock, "⇧Tab"),
         action("Delete", deleteBlock),
+        ...(inCode ? [{ key: "language", label: "Language of the code…", run: () => session?.pickLanguage() }] : []),
+        ...(["textColor", "highlight"] as const).map((kind) => ({
+          key: kind,
+          label: kind === "textColor" ? "Colour the whole block…" : "Highlight the whole block…",
+          disabled: !block || !canColour(block.node, kind),
+          run: () => setColouring({ kind, isWhole: true }),
+        })),
         ...(column
           ? [
               action("Add a column", addColumn),
@@ -345,7 +409,7 @@ function LoadedPage({
     setHandles([]);
   };
 
-  const { status, menu, notice, drop } = state;
+  const { status, menu, languages, notice, drop } = state;
   return (
     <div
       className={`block-editor is-${layout}${isReadOnly ? " is-read-only" : ""}`}
@@ -355,7 +419,7 @@ function LoadedPage({
         if (
           field !== editor?.view.dom &&
           !field.closest(
-            ".block-editor-link, .block-editor-check, .block-editor-canvas-tools, .block-editor-canvas-list",
+            ".block-editor-link, .block-editor-check, .block-editor-languages, .block-editor-canvas-tools, .block-editor-canvas-list",
           )
         )
           isFormUsed.current = true;
@@ -381,14 +445,17 @@ function LoadedPage({
           <button type="button" onClick={() => session?.openBlockMenu()}>
             <span aria-hidden="true">+</span> Add block
           </button>
-          <ActionsMenu
-            id={id}
+          <MenuButton
+            id={`${id}-actions`}
+            label="Block actions"
             open={menuOpen}
             onOpen={setMenuOpen}
             disabled={!block}
             items={blockActions}
             onClosed={() => editor?.view.focus()}
-          />
+          >
+            Block actions
+          </MenuButton>
           <span className="block-editor-formats" role="group" aria-label="Text format">
             {formats.map(({ mark, label: name, sign, keys }) => (
               <button
@@ -398,6 +465,7 @@ function LoadedPage({
                 aria-label={name}
                 title={`${name} (${keys})`}
                 aria-pressed={editor?.isActive(mark) ?? false}
+                disabled={inCode}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => editor?.chain().focus().toggleMark(mark).run()}
               >
@@ -408,11 +476,31 @@ function LoadedPage({
               type="button"
               aria-expanded={linkOpen}
               aria-pressed={editor?.isActive("link") ?? false}
-              disabled={!editor || (editor.state.selection.empty && !editor.isActive("link"))}
+              disabled={!editor || inCode || (editor.state.selection.empty && !editor.isActive("link"))}
               onClick={() => setLinkOpen((open) => !open)}
             >
               Link
             </button>
+            {(["textColor", "highlight"] as const).map((kind) => {
+              const isOpen = colouring?.kind === kind;
+              const { label: name } = colourLabels[kind];
+              return (
+                <MenuButton
+                  key={kind}
+                  id={`${id}-${kind}`}
+                  className="block-editor-colours"
+                  label={name}
+                  menuLabel={isOpen && colouring.isWhole ? `${name} of the whole block` : name}
+                  open={isOpen}
+                  onOpen={(open) => setColouring(open ? { kind, isWhole: false } : null)}
+                  disabled={!editor || inCode}
+                  items={colourItems(kind)}
+                  onClosed={() => editor?.view.focus()}
+                >
+                  <ColourSample kind={kind} colour={readColour(editor?.getAttributes(kind).color) ?? undefined} />
+                </MenuButton>
+              );
+            })}
           </span>
           {session ? <SizeTools session={session} app={appBlocks} isGrid={layout === "grid"} /> : null}
           <span className="block-editor-status" role="status">
@@ -549,6 +637,7 @@ function LoadedPage({
           }}
         />
       ) : null}
+      {session && languages ? <LanguageList key={languages.id} id={id} menu={languages} session={session} /> : null}
       {session && mentions && menu?.sign === "@" ? (
         <TypedMenuList
           key={menu.query}
@@ -762,17 +851,13 @@ function TypedMenuList({
   );
 }
 
-/** Under the cursor, or above it when the window ends first. The menu is 15rem wide and up to 20rem tall. */
-function menuPlace({ left, top, lineHeight }: TypedMenu) {
-  const fits = top + 330 < window.innerHeight || top < 360;
-  return {
-    left: Math.max(8, Math.min(left, window.innerWidth - 256)),
-    ...(fits ? { top: top + 4 } : { bottom: window.innerHeight - top + lineHeight + 12 }),
-  };
-}
-
-function ActionsMenu({
+/** A button that opens a list of things to do or to choose from. */
+function MenuButton({
   id,
+  label,
+  menuLabel = label,
+  className = "",
+  children,
   open,
   onOpen,
   disabled,
@@ -780,17 +865,23 @@ function ActionsMenu({
   onClosed,
 }: {
   id: string;
+  label: string;
+  /** What the open list is called, when it isn't the button's own name. */
+  menuLabel?: string;
+  className?: string;
+  children: ReactNode;
   open: boolean;
   onOpen: (open: boolean) => void;
   disabled: boolean;
-  items: (MenuItem & { disabled: boolean })[];
+  items: MenuItem[];
   onClosed: () => void;
 }) {
   const wrapper = useRef<HTMLSpanElement>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    list.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    const first = list.current?.querySelector<HTMLElement>('[aria-checked="true"]');
+    (first ?? list.current?.querySelector<HTMLElement>("button:not(:disabled)"))?.focus();
     const outside = (event: PointerEvent) => {
       if (!wrapper.current?.contains(event.target as Node)) onOpen(false);
     };
@@ -814,24 +905,26 @@ function ActionsMenu({
     }
   };
   return (
-    <span className="block-editor-actions" ref={wrapper}>
+    <span className={`block-editor-actions ${className}`} ref={wrapper}>
       <button
         type="button"
+        aria-label={label}
+        title={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-controls={open ? `${id}-actions` : undefined}
+        aria-controls={open ? id : undefined}
         disabled={disabled}
         onClick={() => onOpen(!open)}
       >
-        Block actions
+        {children}
       </button>
       {open ? (
         <div
-          id={`${id}-actions`}
+          id={id}
           ref={list}
           role="menu"
           tabIndex={-1}
-          aria-label="Block actions"
+          aria-label={menuLabel}
           className="block-editor-menu"
           onKeyDown={onKeyDown}
         >
@@ -839,7 +932,8 @@ function ActionsMenu({
             <button
               key={item.key}
               type="button"
-              role="menuitem"
+              role={item.isChecked === undefined ? "menuitem" : "menuitemradio"}
+              aria-checked={item.isChecked}
               tabIndex={-1}
               disabled={item.disabled}
               onClick={() => {
@@ -847,7 +941,11 @@ function ActionsMenu({
                 close();
               }}
             >
-              <span>{item.label}</span>
+              <span>
+                {item.sample}
+                {item.label}
+              </span>
+              {item.isChecked ? <span aria-hidden="true">✓</span> : null}
               {item.hint ? <kbd aria-hidden="true">{item.hint}</kbd> : null}
             </button>
           ))}
