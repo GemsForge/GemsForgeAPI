@@ -14,6 +14,7 @@ import { scrollByKey } from "./codeBlock";
 import { currentBlock, isArrow, moveArrows, placesOf, type BlockCommand } from "./commands";
 import { inlineToContent } from "./convert";
 import { newBlockID } from "./model";
+import { maxPastedCells } from "./pastedTables";
 
 export const isSimpleTable = (node: ProseMirrorNode) => node.type.name === "simpleTable";
 
@@ -181,6 +182,41 @@ const headerCells = () =>
     },
   });
 
+/** What a page can keep in one table. The API takes 200,000 bytes, and this leaves room to go on writing. */
+const maxTableBytes = 150_000;
+
+/** The cells of a slice or a table, and about how many bytes their words take when they are saved. */
+function sizeOf(content: Fragment) {
+  const encoder = new TextEncoder();
+  let bytes = 0;
+  content.descendants((node) => {
+    if (node.type.name !== "cellText") return true;
+    const saved = inlineToContent(node.toJSON().content ?? []);
+    bytes += encoder.encode(JSON.stringify(saved)).length + encoder.encode(JSON.stringify(saved.text)).length;
+    return false;
+  });
+  return bytes;
+}
+
+/** Whether pasting or dropping this would make a table that is too large to save. */
+export function isTooLarge(state: EditorState, slice: Slice): boolean {
+  const cells = isInTable(state) ? cellsIn(slice) : null;
+  if (cells) {
+    const { table, top, left } = selectedRect(state);
+    const rows = Math.max(table.childCount, top + cells.height);
+    const columns = Math.max(table.child(0).childCount, left + cells.width);
+    const bytes = sizeOf(table.content) + cells.rows.reduce((total, row) => total + sizeOf(row), 0);
+    return rows * columns > maxPastedCells || bytes > maxTableBytes;
+  }
+  let isLarge = false;
+  slice.content.descendants((node) => {
+    if (isSimpleTable(node))
+      isLarge ||= node.childCount * node.child(0).childCount > maxPastedCells || sizeOf(node.content) > maxTableBytes;
+    return !node.isTextblock;
+  });
+  return isLarge;
+}
+
 /** Copied blocks as the words of one cell: each block starts on a new line. */
 export function wordsForCell({ content }: Slice, schema: Schema): Fragment {
   const lines: Fragment[] = [];
@@ -241,6 +277,23 @@ const cellPaste = () =>
           transaction.setSelection(TextSelection.create(transaction.doc, start + words.size));
         } else transaction.replaceSelection(new Slice(words, 0, 0));
         view.dispatch(transaction.scrollIntoView().setMeta("paste", true).setMeta("uiEvent", "paste"));
+        return true;
+      },
+      // Dropped blocks become words of the cell too. Left to itself, the editor would split the table for them.
+      handleDrop: (view, event, slice, moved) => {
+        const { state } = view;
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        if (!at || slice.size === 0 || state.doc.resolve(at.pos).parent.type.name !== "cellText") return false;
+        const transaction = state.tr;
+        if (moved) transaction.deleteSelection();
+        const start = transaction.mapping.map(at.pos);
+        if (transaction.doc.resolve(start).parent.type.name !== "cellText") return false;
+        const words = wordsForCell(slice, state.schema);
+        transaction.insert(start, words);
+        transaction.setSelection(TextSelection.create(transaction.doc, start, start + words.size));
+        view.focus();
+        view.dispatch(transaction.setMeta("uiEvent", "drop"));
+        event.preventDefault();
         return true;
       },
     },

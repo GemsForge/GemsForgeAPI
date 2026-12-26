@@ -490,6 +490,24 @@ describe("reading copied cells", () => {
     );
   });
 
+  it("ignores the empty columns that only a merged title reaches", () => {
+    expect(tidy('<table><tr><td colspan="16384">Seeds</td></tr><tr><td>Bean</td><td>60</td></tr></table>')).toBe(
+      "<table><tbody><tr><td>Seeds</td><td></td></tr><tr><td>Bean</td><td>60</td></tr></tbody></table>",
+    );
+  });
+
+  it("keeps the blocks in a table of one cell, the lines of code in a cell and the caption of a layout", () => {
+    expect(tidy("<table><tr><td><h1>Title</h1><p>One</p><pre>a\n  b</pre></td></tr></table>")).toBe(
+      "<div><h1>Title</h1><p>One</p><pre>a\n  b</pre></div>",
+    );
+    expect(tidy("<table><tr><td><pre>a\nb\n</pre></td><td>x</td></tr></table>")).toBe(
+      "<table><tbody><tr><td>a<br>b</td><td>x</td></tr></tbody></table>",
+    );
+    expect(
+      tidy("<table><caption>Cap</caption><tr><td><table><tr><td>a</td><td>b</td></tr></table></td></tr></table>"),
+    ).toMatch(/^<p>Cap<\/p><div><table>/);
+  });
+
   it("takes a layout apart, keeps a caption and leaves one cell as words", () => {
     expect(tidy("<table><tr><td>Hello<table><tr><td>a</td><td>b</td></tr></table></td></tr></table>")).toBe(
       "<div>Hello<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table></div>",
@@ -631,7 +649,50 @@ describe("in the page", () => {
     act(() => void editor.commands.setTextSelection(editor.state.doc.content.size - 1));
     paste(page, { "text/plain": Array.from({ length: maxPastedCells / 2 + 1 }, () => "a\tb").join("\n") });
     expect(pasted()).toHaveLength(0);
-    expect(screen.getByRole("alert").textContent).toContain("2,002 cells");
+    expect(screen.getByRole("alert").textContent).toContain("up to 2,000 cells");
+  });
+
+  const alert = () => screen.queryByRole("alert")?.textContent ?? "";
+  it("refuses cells with more words than a page can save, and a table that would grow too large", async () => {
+    const { page } = await show([line("")]);
+    paste(page, {
+      "text/plain": Array.from({ length: 100 }, () => Array(10).fill("w".repeat(100)).join("\t")).join("\n"),
+    });
+    expect(pasted()).toHaveLength(0);
+    expect(alert()).toContain("too large");
+    cleanup();
+    const wide = await show([table([Array.from({ length: 30 }, (_, at) => `c${at}`)])]);
+    act(() => void putCursor("c0"));
+    paste(wide.page, { "text/plain": Array.from({ length: 100 }, () => "a\tb").join("\n") });
+    expect(rowsOf(pasted()[0])).toHaveLength(1);
+    expect(alert()).toContain("too large");
+  });
+
+  it("puts dropped paragraphs into the cell, and takes moved words away from where they were", async () => {
+    const { page } = await show([line("one"), line("two"), table(seeds)]);
+    const drop = (moves: boolean) => {
+      const { view, state } = editor;
+      const slice = state.doc.slice(1, 9);
+      act(() => {
+        view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, 1, 9)));
+        view.dragging = moves ? { slice, move: true } : null;
+        view.posAtCoords = () => ({ pos: cellPos("60") + 4, inside: 0 });
+        fireEvent.drop(page, {
+          dataTransfer: {
+            getData: (type: string) => (type === "text/html" ? "<p>one</p><p>two</p>" : ""),
+            files: [],
+            types: [],
+          },
+        });
+      });
+    };
+    drop(false);
+    expect(docToBlocks(editor.getJSON()).map(({ kind }) => kind)).toEqual(["Text", "Text", "SimpleTable"]);
+    expect(rowsOf(pasted()[0])[1]).toEqual(["Bean", "60one\ntwo"]);
+    act(() => void editor.commands.undo());
+    drop(true);
+    expect(rowsOf(pasted()[0])[1]).toEqual(["Bean", "60one\ntwo"]);
+    expect(docToBlocks(editor.getJSON())[0].content.text).toBe("");
   });
 
   it("can be scrolled by keyboard where nothing can be typed", async () => {

@@ -12,6 +12,14 @@ function flatten(cell: Element) {
     breaks.add(line);
     return line;
   };
+  // Code keeps its lines, which would otherwise become spaces.
+  for (const code of Array.from(cell.querySelectorAll("pre"))) {
+    const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) texts.push(walker.currentNode as Text);
+    for (const text of texts)
+      text.replaceWith(...text.data.split("\n").flatMap((line, at) => (at > 0 ? [lineBreak(), line] : [line])));
+  }
   for (const block of Array.from(cell.querySelectorAll(blockTags)))
     block.replaceWith(lineBreak(), ...Array.from(block.childNodes), lineBreak());
   // Of the breaks added here, only one between two pieces of content stays.
@@ -30,14 +38,26 @@ function flatten(cell: Element) {
 
 /**
  * Makes every pasted table a plain grid: merged cells are split, with the words in the first of them, and
- * each cell holds only words. A table that lays out other tables is taken apart, and a single cell copied
- * from a spreadsheet is just its words.
+ * each cell holds only words. A table that lays out other tables or a single cell of blocks is taken apart,
+ * and a single cell copied from a spreadsheet is just its words.
  */
 export function tidyTables(page: Document) {
   const isCopiedHere = page.querySelector("[data-pm-slice]") !== null;
   for (const table of Array.from(page.querySelectorAll("table"))) {
-    if (table.querySelector("table") || table.getAttribute("role") === "presentation") {
-      const cells = Array.from(table.rows).flatMap((row) => Array.from(row.cells));
+    // The paste is refused (`hasHugeTable`), so there is no need to spend seconds on reading it.
+    if (countIn(table) > maxPastedCells) {
+      table.remove();
+      continue;
+    }
+    const { caption } = table;
+    if (caption?.textContent?.trim()) {
+      const words = page.createElement("p");
+      words.append(...Array.from(caption.childNodes));
+      table.before(words);
+    }
+    const cells = Array.from(table.rows).flatMap((row) => Array.from(row.cells));
+    const isWrapper = !isCopiedHere && cells.length === 1 && cells[0].querySelector(blockTags) !== null;
+    if (isWrapper || table.querySelector("table") || table.getAttribute("role") === "presentation") {
       table.replaceWith(
         ...cells.map((cell) => {
           const block = page.createElement("div");
@@ -49,6 +69,8 @@ export function tidyTables(page: Document) {
     }
     const rows = Array.from(table.rows);
     const grid: Element[][] = rows.map(() => []);
+    // Up to the last column where a cell starts. A title can be merged over thousands of empty ones.
+    let width = 0;
     rows.forEach((row, top) => {
       let left = 0;
       for (const cell of Array.from(row.cells)) {
@@ -56,24 +78,17 @@ export function tidyTables(page: Document) {
         const isHeader = cell.nodeName === "TH" || row.parentElement?.nodeName === "THEAD";
         flatten(cell);
         const height = Math.min(cell.rowSpan || rows.length, rows.length - top);
-        // An untidy sheet can merge a title over thousands of empty columns.
-        const width = Math.min(cell.colSpan, 100);
+        const span = Math.min(cell.colSpan, 100);
+        width = Math.max(width, left + 1);
         for (let down = 0; down < height; down += 1)
-          for (let across = 0; across < width; across += 1) {
+          for (let across = 0; across < span; across += 1) {
             const part = page.createElement(isHeader ? "th" : "td");
             if (down === 0 && across === 0) part.append(...Array.from(cell.childNodes));
             grid[top + down][left + across] = part;
           }
-        left += width;
+        left += span;
       }
     });
-    const width = Math.max(0, ...grid.map((cells) => cells.length));
-    const { caption } = table;
-    if (caption?.textContent?.trim()) {
-      const words = page.createElement("p");
-      words.append(...Array.from(caption.childNodes));
-      table.before(words);
-    }
     if (width === 0 || (!isCopiedHere && width * grid.length === 1)) {
       const words = page.createElement("span");
       words.append(...Array.from(grid[0]?.[0]?.childNodes ?? []));
@@ -90,18 +105,14 @@ export function tidyTables(page: Document) {
   }
 }
 
-/** How many cells the largest table in some copied HTML has. */
-export const countCells = (html: string) =>
-  html.includes("<t")
-    ? Math.max(
-        0,
-        ...Array.from(new DOMParser().parseFromString(html, "text/html").querySelectorAll("table"), ({ rows }) =>
-          Array.from(rows)
-            .flatMap((row) => Array.from(row.cells))
-            .reduce((total, { colSpan }) => total + Math.min(colSpan, 100), 0),
-        ),
-      )
-    : 0;
+const countIn = ({ rows }: HTMLTableElement) => Array.from(rows).reduce((total, { cells }) => total + cells.length, 0);
+
+/** Whether copied HTML has a table with more cells than a page can take. */
+export const hasHugeTable = (html: string) =>
+  html.includes("<t") &&
+  Array.from(new DOMParser().parseFromString(html, "text/html").querySelectorAll("table")).some(
+    (table) => countIn(table) > maxPastedCells,
+  );
 
 /**
  * The cells in text copied from a spreadsheet: tabs between columns, and quotes around a cell that has a

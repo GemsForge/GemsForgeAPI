@@ -32,9 +32,9 @@ import { canResizeOnGrid, columnRange, gridSizeOf } from "./layout";
 import type { MentionChoice, PageMentions } from "./mentions";
 import { newBlockID, safeLink, stableJSON, type EditorBlock } from "./model";
 import { BlockSaver, type SaveStatus } from "./saver";
-import { countCells, maxPastedCells, readCells, tidyTables } from "./pastedTables";
+import { hasHugeTable, maxPastedCells, readCells, tidyTables } from "./pastedTables";
 import { editorExtensions } from "./schema";
-import { createTable, TableKeys } from "./simpleTable";
+import { createTable, isTooLarge, TableKeys } from "./simpleTable";
 
 /** The open menu under the cursor: `/` lists blocks and `@` lists pages. */
 export interface TypedMenu {
@@ -622,12 +622,12 @@ export class PageSession {
     return true;
   }
 
-  /** Refuses more cells than a page can keep, and says so, instead of a page that can't be saved. */
-  private isTooLarge(data: DataTransfer | null) {
-    const html = data?.getData("text/html") ?? "";
-    const cells = html ? countCells(html) : (readCells(data?.getData("text/plain") ?? "")?.flat().length ?? 0);
-    if (cells <= maxPastedCells || currentBlock(this.editor.state)?.node.type.spec.code) return false;
-    const text = `That table has ${cells.toLocaleString()} cells, and a page can take ${maxPastedCells.toLocaleString()}. Paste a smaller part of it.`;
+  /** Refuses a table that a page can't keep, and says so, instead of a page that can't be saved. */
+  private refuses(data: DataTransfer | null, slice: Slice) {
+    const { state } = this.editor;
+    if (currentBlock(state)?.node.type.spec.code) return false;
+    if (!hasHugeTable(data?.getData("text/html") ?? "") && !isTooLarge(state, slice)) return false;
+    const text = `That table is too large for a page, which takes up to ${maxPastedCells.toLocaleString("en")} cells, or fewer with many words. Paste a smaller part of it.`;
     this.set({ notice: { text, problem: true } });
     return true;
   }
@@ -652,15 +652,19 @@ export class PageSession {
           }
           return this.menuKey?.(event.key) ?? false;
         },
-        handlePaste: (_view, event) => {
-          if (this.isTooLarge(event.clipboardData)) return true;
+        handlePaste: (_view, event, slice) => {
+          if (this.refuses(event.clipboardData, slice)) return true;
           const files = Array.from(event.clipboardData?.files ?? []);
           // Copied text can carry a picture of itself; the words win.
           if (files.length === 0 || event.clipboardData?.getData("text/plain")) return false;
           void this.upload(files);
           return true;
         },
-        handleDrop: (view, event) => {
+        handleDrop: (view, event, slice, moved) => {
+          if (!moved && this.refuses(event.dataTransfer, slice)) {
+            event.preventDefault();
+            return true;
+          }
           const files = Array.from(event.dataTransfer?.files ?? []);
           if (files.length === 0) return false;
           event.preventDefault();

@@ -189,7 +189,7 @@ const adapter = createMemoryAdapter([
 
 - **Wide tables:** a table with no room scrolls inside itself, and the page doesn't.
 - **The last row and column stay.** Deleting the block removes the table.
-- **Pasting:** cells pasted into a table fill it from the cursor on, and it grows when it needs to. Merged cells are split, and their words stay in the first one. A paste of more than 2,000 cells is refused with a message.
+- **Pasting:** cells pasted into a table fill it from the cursor on, and it grows when it needs to. Merged cells are split, and their words stay in the first one. A paste that makes a table of more than 2,000 cells, or more words than one block can save, is refused with a message.
 - **Cells hold words only:** pasted paragraphs and lists become lines in the cell.
 
 **Example:** `{ "kind": "SimpleTable", "content": { "text": "Seed\tDays\nBean\t60", "rows": [[{ "text": "Seed" }, { "text": "Days" }], [{ "text": "Bean" }, { "text": "60" }]] }, "props": { "headerRow": true, "headerColumn": false } }`
