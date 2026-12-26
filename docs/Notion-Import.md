@@ -85,7 +85,7 @@ imported before #564 keeps its single date column on a repeat run.
 as `notion-import-references`. Apply it with the live database migration
 preview/execute routes before importing. File copying requires
 `ASSET_DIRECTORY`; files hosted by Notion are copied into GemLife storage and
-registered in `FileMetadata`. External attachments and unsupported mappings
+registered in `FileMetadata`, with a link to their Notion page as the original (#708). External attachments and unsupported mappings
 are reported. Single-target
 relations and select options are installed where their targets resolve. A
 `show_original` Notion rollup can become a GemLife lookup; aggregate rollup

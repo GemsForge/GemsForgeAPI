@@ -299,6 +299,26 @@ PRAGMA foreign_key_check; -- no rows
 **Rollback:** restore the pre-migration backup before running an older build, which
 can't read the new kind.
 
+## Where files come from (#708)
+
+**What changes:** `CreateFileSources` creates one empty table, `FileSources`, and its index. No existing row or
+table changes. Every file reads as `none` until a place is saved for it.
+
+**Order:** start a build that includes #708 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, files, uploads and imports work as before, and
+saving a file's place says that the database needs its update.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "FileSources"; -- 0 right after the migration
+SELECT COUNT(*) FROM "FileMetadata"; -- same count as before
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** an older build ignores the table. To remove it, restore the pre-migration backup.
+
 ## Flexible record links (#700)
 
 **What changes:** `CreateRecordLinks` creates `RecordLinks`, adds `ShowsOnTarget` and
