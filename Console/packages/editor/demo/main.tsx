@@ -13,6 +13,15 @@ const block = (
   parentID: string | null = null,
 ): EditorBlock => ({ id, parentID, kind, content: { text }, props });
 
+/** A simple table. `content.text` is the same words, with a tab between cells. */
+const table = (id: string, rows: string[][], props: Record<string, unknown>): EditorBlock => ({
+  ...block(id, "SimpleTable", rows.map((row) => row.join("\t")).join("\n"), props),
+  content: {
+    text: rows.map((row) => row.join("\t")).join("\n"),
+    rows: rows.map((row) => row.map((text) => ({ text }))),
+  },
+});
+
 // Made-up pages. A real app looks them up and opens them.
 const pages = new Map([
   ["garden", "Garden diary"],
@@ -74,6 +83,16 @@ const adapter = createMemoryAdapter([
     '// How much water a bed needs\nfunc litres(for area: Double, dry: Bool) -> Double {\n    let perMetre = dry ? 12.5 : 8\n    return area * perMetre\n}\n\nprint("Water: \\(litres(for: 4, dry: true)) l")',
     { language: "swift", lineNumbers: true },
   ),
+  table(
+    "beds",
+    [
+      ["Bed", "Seed", "Sow", "Days", "Water", "Notes"],
+      ["North", "Runner beans", "May", "60", "Every day", "By the fence"],
+      ["South", "Peas", "March", "70", "Twice a week", "Net them early"],
+      ["East", "Carrots", "April", "80", "Once a week", "Thin them in June"],
+    ],
+    { headerRow: true, headerColumn: true },
+  ),
   block("line", "Divider", ""),
   block("future", "Timeline", "A block kind this editor doesn't know"),
 ]);
@@ -102,6 +121,14 @@ const night = createMemoryAdapter([
     "interface Bed {\n  name: string;\n  litres: number;\n}\n\nconst dry = (beds: Bed[]) => beds.filter(({ litres }) => litres < 8); // too little",
     { language: "typescript" },
   ),
+  table(
+    "night-table",
+    [
+      ["Bed", "Litres"],
+      ["North", "50"],
+    ],
+    { headerRow: true },
+  ),
   block("night-old", "Code", "A language this editor doesn't know is plain text.", { language: "gemscript" }),
 ]);
 
@@ -118,6 +145,15 @@ const dashboard = createMemoryAdapter([
   { id: "beds-2", parentID: "beds", kind: "Columns", content: {}, props: { width: 4 } },
   block("south", "Heading", "South bed", { level: 2 }, "beds-2"),
   block("south-todo", "Todo", "Dig it over", { checked: false }, "beds-2"),
+  table(
+    "jobs",
+    [
+      ["Job", "Who", "When"],
+      ["Dig", "Ana", "Monday"],
+      ["Sow", "Ben", "Friday"],
+    ],
+    { headerRow: true, grid: { width: 6 } },
+  ),
 ]);
 
 // And as a canvas: blocks anywhere, with arrows between them. The last two have no place yet.
@@ -131,6 +167,15 @@ const canvas = createMemoryAdapter([
   block("glass", "Note", "Move the glass last", { color: "blue", ...at(340, 330, 220, 120) }),
   block("sand", "Todo", "Order sand and slabs", { checked: false }),
   block("help", "Todo", "Ask for two helpers", { checked: true }),
+  table(
+    "slabs",
+    [
+      ["Part", "Count"],
+      ["Slabs", "12"],
+      ["Sand, bags", "6"],
+    ],
+    { headerRow: true, ...at(640, 100, 300) },
+  ),
   { ...block("a1", "Arrow", "if it is level"), props: { from: "measure", to: "base" } },
   { ...block("a2", "Arrow", ""), props: { from: "base", to: "glass" } },
 ]);

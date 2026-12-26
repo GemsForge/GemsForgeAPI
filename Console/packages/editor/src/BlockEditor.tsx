@@ -51,6 +51,17 @@ import { colourNames, readColour, safeLink, type ColourKind, type EditorBlock } 
 import { outOfGrid, ResizeHandles, SizeStepper } from "./ResizeHandles";
 import type { SaveStatus } from "./saver";
 import { PageSession, type ResizeHandle, type SessionState, type TypedMenu } from "./session";
+import {
+  addRow,
+  addSimpleTable,
+  addTableColumn,
+  currentTable,
+  moveRows,
+  moveTableColumns,
+  removeRows,
+  removeTableColumns,
+  toggleHeader,
+} from "./simpleTable";
 
 interface MenuItem {
   key: string;
@@ -60,6 +71,8 @@ interface MenuItem {
   disabled?: boolean;
   /** Set on a choice between several, where one is the current one. */
   isChecked?: boolean;
+  /** Set on a setting that is on or off by itself. */
+  isOn?: boolean;
   /** Shows what a colour looks like, beside its name. */
   sample?: ReactNode;
 }
@@ -231,6 +244,7 @@ function LoadedPage({
   const [picking, setPicking] = useState<"Image" | "File">("Image");
   const [choosing, setChoosing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [tableOpen, setTableOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   /** The open list of colours, for the chosen words or for the whole block. */
   const [colouring, setColouring] = useState<{ kind: ColourKind; isWhole: boolean } | null>(null);
@@ -379,6 +393,25 @@ function LoadedPage({
       ]
     : [];
 
+  const table = editor && !isReadOnly ? currentTable(editor.state) : null;
+  const tableActions: MenuItem[] =
+    table && tableOpen
+      ? [
+          action("Add a row above", addRow("above")),
+          action("Add a row below", addRow("below")),
+          action("Move the row up", moveRows(-1)),
+          action("Move the row down", moveRows(1)),
+          action("Remove the row", removeRows),
+          action("Add a column on the left", addTableColumn("left")),
+          action("Add a column on the right", addTableColumn("right")),
+          action("Move the column left", moveTableColumns(-1)),
+          action("Move the column right", moveTableColumns(1)),
+          action("Remove the column", removeTableColumns),
+          { ...action("Header row", toggleHeader("headerRow")), isOn: table.attrs.headerRow === true },
+          { ...action("Header column", toggleHeader("headerColumn")), isOn: table.attrs.headerColumn === true },
+        ]
+      : [];
+
   const chooseVersion = async (version: "saved" | "mine") => {
     setChoosing(true);
     await session?.chooseVersion(version);
@@ -456,6 +489,20 @@ function LoadedPage({
           >
             Block actions
           </MenuButton>
+          {table ? (
+            <MenuButton
+              id={`${id}-table`}
+              label="Rows and columns"
+              className="block-editor-rows"
+              open={tableOpen}
+              onOpen={setTableOpen}
+              disabled={false}
+              items={tableActions}
+              onClosed={() => editor?.view.focus()}
+            >
+              Rows and columns
+            </MenuButton>
+          ) : null}
           <span className="block-editor-formats" role="group" aria-label="Text format">
             {formats.map(({ mark, label: name, sign, keys }) => (
               <button
@@ -753,6 +800,15 @@ function BlockMenu({
         onPickFile(kind);
       },
     })),
+    {
+      label: "Simple table",
+      hint: undefined,
+      words: "grid cells rows columns spreadsheet",
+      run: () => {
+        session.clearMenu();
+        session.run(addSimpleTable);
+      },
+    },
     ...[2, 3].map((count) => ({
       label: `${count} columns`,
       hint: undefined,
@@ -880,7 +936,7 @@ function MenuButton({
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const first = list.current?.querySelector<HTMLElement>('[aria-checked="true"]');
+    const first = list.current?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]');
     (first ?? list.current?.querySelector<HTMLElement>("button:not(:disabled)"))?.focus();
     const outside = (event: PointerEvent) => {
       if (!wrapper.current?.contains(event.target as Node)) onOpen(false);
@@ -932,8 +988,14 @@ function MenuButton({
             <button
               key={item.key}
               type="button"
-              role={item.isChecked === undefined ? "menuitem" : "menuitemradio"}
-              aria-checked={item.isChecked}
+              role={
+                item.isOn !== undefined
+                  ? "menuitemcheckbox"
+                  : item.isChecked === undefined
+                    ? "menuitem"
+                    : "menuitemradio"
+              }
+              aria-checked={item.isOn ?? item.isChecked}
               tabIndex={-1}
               disabled={item.disabled}
               onClick={() => {
@@ -945,7 +1007,7 @@ function MenuButton({
                 {item.sample}
                 {item.label}
               </span>
-              {item.isChecked ? <span aria-hidden="true">✓</span> : null}
+              {(item.isOn ?? item.isChecked) ? <span aria-hidden="true">✓</span> : null}
               {item.hint ? <kbd aria-hidden="true">{item.hint}</kbd> : null}
             </button>
           ))}

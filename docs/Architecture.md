@@ -375,6 +375,7 @@ sessions and to client tokens with the `workspace:read` scope.
   kinds (#701). The editor is `Console/packages/editor`.
 - `Sources/Migrations/AddCanvasPages.swift` adds the `Canvas` layout and the `Note` and
   `Arrow` kinds (#704).
+- `Sources/Migrations/AddSimpleTables.swift` adds the `SimpleTable` kind (#706).
 - `Tests/GemsForgeAPITests/WorkspaceSchemaTests.swift` and
   `WorkspaceRouteTests.swift` verify the schema, the move and hub isolation.
 

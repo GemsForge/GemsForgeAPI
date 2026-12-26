@@ -1,5 +1,5 @@
 import { Editor, Extension } from "@tiptap/core";
-import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { EditorState, NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorAdapter } from "./adapter";
 import { AppBlockHost, type AppBlocks } from "./appBlocks";
@@ -32,7 +32,9 @@ import { canResizeOnGrid, columnRange, gridSizeOf } from "./layout";
 import type { MentionChoice, PageMentions } from "./mentions";
 import { newBlockID, safeLink, stableJSON, type EditorBlock } from "./model";
 import { BlockSaver, type SaveStatus } from "./saver";
+import { hasHugeTable, maxPastedCells, readCells, tidyTables } from "./pastedTables";
 import { editorExtensions } from "./schema";
+import { createTable, isTooLarge, TableKeys } from "./simpleTable";
 
 /** The open menu under the cursor: `/` lists blocks and `@` lists pages. */
 export interface TypedMenu {
@@ -129,7 +131,7 @@ function typedQuery(editor: Editor, sign: TypedMenu["sign"]): Omit<TypedMenu, "l
 
 /**
  * Word processors put a paragraph inside each list item; its words belong to the item itself. A link that
- * could not be saved becomes plain words.
+ * could not be saved becomes plain words, and a table becomes a plain grid.
  */
 export function cleanPastedHTML(html: string): string {
   const page = new DOMParser().parseFromString(html, "text/html");
@@ -142,6 +144,7 @@ export function cleanPastedHTML(html: string): string {
     const first = Array.from(item.childNodes).find((child) => child.textContent?.trim());
     if (first instanceof Element && first.nodeName === "P") first.replaceWith(...first.childNodes);
   }
+  tidyTables(page);
   return page.body.innerHTML;
 }
 
@@ -219,6 +222,7 @@ export class PageSession {
         ),
         ...(isCanvas ? [CanvasLayout.configure({ app })] : []),
         CodeKeys.configure({ isCanvas }),
+        TableKeys.configure({ isCanvas }),
         BlockKeys.configure({ isCanvas }),
         Extension.create({ name: "pageEvents", priority: 1000, addProseMirrorPlugins: () => [this.events()] }),
       ],
@@ -618,6 +622,16 @@ export class PageSession {
     return true;
   }
 
+  /** Refuses a table that a page can't keep, and says so, instead of a page that can't be saved. */
+  private refuses(data: DataTransfer | null, slice: Slice) {
+    const { state } = this.editor;
+    if (currentBlock(state)?.node.type.spec.code) return false;
+    if (!hasHugeTable(data?.getData("text/html") ?? "") && !isTooLarge(state, slice)) return false;
+    const text = `That table is too large for a page, which takes up to ${maxPastedCells.toLocaleString("en")} cells, or fewer with many words. Paste a smaller part of it.`;
+    this.set({ notice: { text, problem: true } });
+    return true;
+  }
+
   private events() {
     return new Plugin({
       key: new PluginKey("pageEvents"),
@@ -638,14 +652,19 @@ export class PageSession {
           }
           return this.menuKey?.(event.key) ?? false;
         },
-        handlePaste: (_view, event) => {
+        handlePaste: (_view, event, slice) => {
+          if (this.refuses(event.clipboardData, slice)) return true;
           const files = Array.from(event.clipboardData?.files ?? []);
           // Copied text can carry a picture of itself; the words win.
           if (files.length === 0 || event.clipboardData?.getData("text/plain")) return false;
           void this.upload(files);
           return true;
         },
-        handleDrop: (view, event) => {
+        handleDrop: (view, event, slice, moved) => {
+          if (!moved && this.refuses(event.dataTransfer, slice)) {
+            event.preventDefault();
+            return true;
+          }
           const files = Array.from(event.dataTransfer?.files ?? []);
           if (files.length === 0) return false;
           event.preventDefault();
@@ -655,6 +674,12 @@ export class PageSession {
           return true;
         },
         transformPastedHTML: cleanPastedHTML,
+        // Only plain text comes here. When it isn't cells, the answer is nothing and it is pasted as usual.
+        clipboardTextParser: (text, _context, isPlain) => {
+          const cells = isPlain ? null : readCells(text);
+          if (!cells) return null as unknown as Slice;
+          return new Slice(Fragment.from(createTable(this.editor.schema, {}, cells)), 0, 0);
+        },
       },
     });
   }
