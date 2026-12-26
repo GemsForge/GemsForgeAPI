@@ -96,19 +96,31 @@ struct UserTableCreationService: Sendable {
         guard let definition = await approvals.consume(confirmationToken) else {
             throw UserTableCreationError.expiredOrUnknownToken
         }
-        guard let backupConfiguration else { throw UserTableCreationError.backupNotConfigured }
-        guard let sqlDatabase = database as? SQLDatabase else { throw UserTableCreationError.sqliteDatabaseRequired }
+        let backup = try await Self.create(definition, using: database, backupConfiguration: backupConfiguration)
+        return UserTableCreationResponse(table: definition.tableName, backupFileName: backup.backupFileName, backupSizeBytes: backup.backupSizeBytes, status: "created-and-verified")
+    }
 
-        let backup: LiveDatabaseBackupResult
+    /// Makes the table after a verified backup, and whatever `fill` adds to it, all or nothing.
+    static func create(
+        _ definition: ValidatedTableDefinition, using database: Database, backupConfiguration: LiveDatabaseBackupConfiguration?,
+        fill: @escaping @Sendable (any Database) async throws -> Void = { _ in }
+    ) async throws -> LiveDatabaseBackupResult {
+        guard let backupConfiguration else { throw UserTableCreationError.backupNotConfigured }
+        guard database is SQLDatabase else { throw UserTableCreationError.sqliteDatabaseRequired }
+
         do {
-            backup = try await VerifiedSchemaChangeExecutor.execute(
+            return try await VerifiedSchemaChangeExecutor.execute(
                 migrationName: "create-user-table-\(definition.tableName)",
                 using: database,
                 backupConfiguration: backupConfiguration,
                 verificationFailureDetails: "The expected table was not found after creation.",
                 apply: {
-                    try await sqlDatabase.raw(SQLQueryString(Self.buildCreateTableSQL(for: definition))).run()
-                    try await RecordLinkTriggers.install(onTableNamed: definition.tableName, database: database)
+                    try await database.transaction { transaction in
+                        guard let sql = transaction as? SQLDatabase else { throw UserTableCreationError.sqliteDatabaseRequired }
+                        try await sql.raw(SQLQueryString(Self.buildCreateTableSQL(for: definition))).run()
+                        try await RecordLinkTriggers.install(onTableNamed: definition.tableName, database: transaction)
+                        try await fill(transaction)
+                    }
                 },
                 verify: {
                     let schema = try await LiveSchemaService(database: database).inspect()
@@ -125,8 +137,6 @@ struct UserTableCreationService: Sendable {
                 throw UserTableCreationError.verificationFailed
             }
         }
-
-        return UserTableCreationResponse(table: definition.tableName, backupFileName: backup.backupFileName, backupSizeBytes: backup.backupSizeBytes, status: "created-and-verified")
     }
 
     /// - Parameter foreignKeys: column name → the table whose `ID` it points at. A record that
