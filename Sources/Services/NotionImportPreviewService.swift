@@ -112,17 +112,19 @@ actor NotionImportApprovals {
         let fingerprint: String
         /// The page contents the owner reviewed.
         let contents: NotionImportContents
+        /// When Notion was read for the preview. A change made after that is new to the next import.
+        let readAt: Date
         let expiresAt: Date
     }
     private var approvals: [String: Approval] = [:]
 
     func issue(
-        hubID: String, fingerprint: String, contents: NotionImportContents = .init(), now: Date = Date()
+        hubID: String, fingerprint: String, contents: NotionImportContents = .init(), readAt: Date = Date(), now: Date = Date()
     ) -> (token: String, expiresAt: Date) {
         approvals = approvals.filter { $0.value.expiresAt > now }
         let token = UUID().uuidString
         let expiresAt = now.addingTimeInterval(Self.lifetime)
-        approvals[token] = Approval(hubID: hubID, fingerprint: fingerprint, contents: contents, expiresAt: expiresAt)
+        approvals[token] = Approval(hubID: hubID, fingerprint: fingerprint, contents: contents, readAt: readAt, expiresAt: expiresAt)
         return (token, expiresAt)
     }
 
@@ -144,12 +146,13 @@ struct NotionImportPreviewService: Sendable {
     var tableNames: [String: String] = [:]
 
     func preview(now: Date = Date()) async throws -> NotionImportPreviewResponse {
-        let snapshot = try await loadSnapshot()
         let started = Date()
+        let snapshot = try await loadSnapshot()
         let contents = try await NotionImportContents.load(for: snapshot, api: api)
         // Reading every page takes a while; the approval's time starts when the preview is ready.
         let approval = await NotionImportApprovals.shared.issue(
-            hubID: hubID, fingerprint: snapshot.fingerprint, contents: contents, now: now.addingTimeInterval(Date().timeIntervalSince(started))
+            hubID: hubID, fingerprint: snapshot.fingerprint, contents: contents, readAt: started,
+            now: now.addingTimeInterval(Date().timeIntervalSince(started))
         )
         return try await response(for: snapshot, contents: contents, confirmationToken: approval.token, expiresAt: approval.expiresAt)
     }

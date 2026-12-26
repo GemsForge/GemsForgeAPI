@@ -179,6 +179,111 @@ final class NotionPageImportTests: XCTestCase {
         }
     }
 
+    func testTitlesFollowNotionOnlyWhenNotionChangesThem() async throws {
+        try await Self.withImport { importer, app, _ in
+            _ = try await importer.run()
+            let trail = try await Self.unwrap(Self.pages(app.db)["Trail notes"])
+            trail.title = "Mine"
+            try await trail.save(on: app.db)
+            importer.notion.edit { $0.trailEdited = "2099-01-01T00:00:00.000Z" }
+            _ = try await importer.run()
+            let kept = try await GemsForgeAPI.Page.find(trail.id, on: app.db)?.title
+            XCTAssertEqual(kept, "Mine")
+            importer.notion.edit { $0.titles["p-trail"] = "Trails" }
+            _ = try await importer.run()
+            let renamed = try await GemsForgeAPI.Page.find(trail.id, on: app.db)?.title
+            XCTAssertEqual(renamed, "Trails")
+        }
+    }
+
+    func testRenamingToOrFromADomainKeepsThePages() async throws {
+        try await Self.withImport { importer, app, sql in
+            _ = try await importer.run()
+            let before = try await Self.pages(app.db)
+            importer.notion.edit { $0.titles = ["p-interests": "Hobbies", "p-loose": "Family", "p-packing": "ForgeKeeper"] }
+            for _ in 0..<2 {
+                let result = try await importer.run()
+                XCTAssertEqual([result.failed, result.created], [0, 0], "\(result.rows)")
+            }
+            let after = try await Self.pages(app.db)
+            XCTAssertEqual(after["Hobbies"]?.id, before["Interests"]?.id)
+            XCTAssertEqual(after["Family"]?.id, before["Loose"]?.id)
+            XCTAssertEqual(after["ForgeKeeper"]?.id, before["Packing"]?.id)
+            let pages = try await W.count("Pages", on: sql)
+            XCTAssertEqual(pages, before.count)
+        }
+    }
+
+    func testADeletedDomainOrSpaceStaysDeletedAndItsPagesStillImport() async throws {
+        try await Self.withImport { importer, app, _ in
+            _ = try await importer.run()
+            let interests = try await Self.unwrap(Space.query(on: app.db).filter(\.$name == "Interests").first())
+            try await GemsForgeAPI.Page.query(on: app.db).set(\.$spaceID, to: interests.id).update()
+            try await Space.query(on: app.db).filter(\.$name == "Notion").delete()
+            try await LifeArea.query(on: app.db).filter(\.$name == "Interests").delete()
+            try await Domain.query(on: app.db).filter(\.$title == "Interests").delete()
+            let result = try await importer.run()
+            XCTAssertEqual(result.failed, 0, "\(result.rows)")
+            XCTAssertEqual(result.rows.first { $0.target == "Domains" }?.result, "skipped")
+            let spaces = try await Space.query(on: app.db).all().map(\.name)
+            XCTAssertEqual(spaces, ["Interests"])
+        }
+    }
+
+    func testABlockMovedInNotionIsAddedToItsNewPage() async throws {
+        try await Self.withImport { importer, app, _ in
+            _ = try await importer.run()
+            importer.notion.edit { $0.packingMoved = true }
+            let result = try await importer.run()
+            let note = "Loose: 1 block was moved here in Notion; the earlier copy stays on the other page"
+            XCTAssertTrue(result.unmappedProperties.contains(note), "\(result.unmappedProperties)")
+            let pages = try await Self.pages(app.db)
+            let loose = try await Self.blocks(of: XCTUnwrap(pages["Loose"]?.id), app.db)
+            XCTAssertEqual(loose.map(\.kind), ["Text", "PageLink"])
+            let trail = try await Self.blocks(of: XCTUnwrap(pages["Trail notes"]?.id), app.db)
+            XCTAssertTrue(trail.contains { $0.kind == "PageLink" })
+            _ = try await importer.run()
+            let again = try await Self.blocks(of: XCTUnwrap(pages["Loose"]?.id), app.db)
+            XCTAssertEqual(again.map(\.id), loose.map(\.id))
+        }
+    }
+
+    func testADroppedTableComesBackWithItsPageContents() async throws {
+        try await Self.withImport { importer, app, _ in
+            _ = try await importer.run()
+            let drops = TableDropWorkflowService(backupConfiguration: importer.backup)
+            let drop = try await drops.preview(tableName: "Gear", hubID: "hub-a", using: app.db)
+            _ = try await drops.confirm(
+                tableName: "Gear", hubID: "hub-a", request: .init(confirmationToken: drop.confirmationToken, typedTableName: "Gear"), using: app.db
+            )
+            let result = try await importer.run()
+            XCTAssertEqual(result.failed, 0, "\(result.rows)")
+            let tent = try await Self.unwrap(Self.pages(app.db)["Tent"]?.id)
+            let blocks = try await Self.blocks(of: tent, app.db)
+            XCTAssertEqual(blocks.map(\.content), [#"{"text":"Sleeps two"}"#])
+        }
+    }
+
+    func testAnEditWhileThePreviewWaitedIsPickedUpNextTime() async throws {
+        try await Self.withImport { importer, app, _ in
+            // Notion gives times to the minute, so the edit doesn't change what the approval compares.
+            let edited = ISO8601DateFormatter().string(from: Date())
+            importer.notion.edit { $0.trailEdited = edited }
+            let preview = try await importer.preview()
+            importer.notion.edit { $0.trailParagraph = "Later " }
+            _ = try await importer.commit(preview)
+            _ = try await importer.run()
+            let trail = try await Self.unwrap(Self.pages(app.db)["Trail notes"]?.id)
+            let words = try await Self.blocks(of: trail, app.db).map { WorkspaceJSON.decode($0.content)["text"] }
+            XCTAssertTrue(words.contains(.string("Later Packing")), "\(words)")
+            let approval = NotionImportApprovals.shared
+            let start = Date(timeIntervalSince1970: 1)
+            let token = await approval.issue(hubID: "hub-a", fingerprint: "f", readAt: start).token
+            let readAt = await approval.consume(token: token, hubID: "hub-a")?.readAt
+            XCTAssertEqual(readAt, start, "References are dated by the preview's reading, not the commit.")
+        }
+    }
+
     func testAChangeInNotionAfterThePreviewStopsTheImport() async throws {
         try await Self.withImport { importer, _, sql in
             let preview = try await importer.preview()
@@ -193,6 +298,8 @@ final class NotionPageImportTests: XCTestCase {
     }
 
     // MARK: - Support
+
+    private static func unwrap<T>(_ value: T?, line: UInt = #line) throws -> T { try XCTUnwrap(value, line: line) }
 
     private struct Importer: Sendable {
         let notion: FakeWorkspace
@@ -261,6 +368,8 @@ private final class FakeWorkspace: Client, @unchecked Sendable {
     var hasQuote = false
     var hasImage = true
     var refusesBlocks = false
+    var packingMoved = false
+    var titles: [String: String] = [:]
 
     init(eventLoop: any EventLoop) { self.eventLoop = eventLoop }
     func delegating(to eventLoop: any EventLoop) -> any Client { self }
@@ -293,7 +402,7 @@ private final class FakeWorkspace: Client, @unchecked Sendable {
 
     private func page(_ id: String, _ title: String, parent: [String: Any], edited: String = "2026-01-03T03:04:00.000Z") -> [String: Any] {
         ["object": "page", "id": id, "url": "https://notion.example/\(id)", "created_time": "2026-01-02T03:04:00.000Z", "last_edited_time": edited,
-         "parent": parent, "properties": ["Name": ["type": "title", "title": text(title)]]]
+         "parent": parent, "properties": ["Name": ["type": "title", "title": text(titles[id] ?? title)]]]
     }
 
     private func row(_ id: String, _ title: String) -> [String: Any] {
@@ -335,10 +444,11 @@ private final class FakeWorkspace: Client, @unchecked Sendable {
             "p-interests": [block("p-trail", "child_page", ["title": "Trail notes"], hasChildren: true), block("linked", "child_database", ["title": "Gear"])],
             "p-trail": trail,
             "t-list": [block("t-inner", "bulleted_list_item", ["rich_text": text("Inner")])],
-            "t-toggle": [block("p-packing", "child_page", ["title": "Packing"])],
+            "t-toggle": packingMoved ? [] : [block("p-packing", "child_page", ["title": "Packing"])],
             "t-table": [block("t-row", "table_row", ["cells": [text("Item"), text("Note")]])],
             "p-packing": [block("k-words", "paragraph", ["rich_text": text("Pack light")])],
-            "p-loose": [block("l-words", "paragraph", ["rich_text": text("Loose words")])],
+            "p-loose": [block("l-words", "paragraph", ["rich_text": text("Loose words")])]
+                + (packingMoved ? [block("p-packing", "child_page", ["title": "Packing"])] : []),
             "tent": [block("r-words", "paragraph", ["rich_text": text("Sleeps two")]), block("r-video", "video", [:])],
         ]
     }

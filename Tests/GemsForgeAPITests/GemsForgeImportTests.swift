@@ -93,6 +93,9 @@ final class GemsForgeImportTests: XCTestCase {
             let account = try await sql.raw(#"SELECT "Type", "MonthlyAmount" FROM "Services" WHERE "Service" = 'Paperly'"#).first()
             XCTAssertEqual(try account?.decode(column: "Type", as: String.self), "Tool")
             XCTAssertEqual(try account?.decode(column: "MonthlyAmount", as: Double.self), 4.5)
+            // Only rows: no page and no block (#707).
+            let written = try await [W.count("Pages", on: sql), W.count("Blocks", on: sql)]
+            XCTAssertEqual(written, [0, 0])
             let bodies = try await W.count("RecordBodies", on: sql)
             XCTAssertEqual(bodies, 0)
             let typeDefinition = try await TableColumnDefinitionService(database: app.db, hubID: "hub-a").definition(tableName: "Services", columnName: "Type")

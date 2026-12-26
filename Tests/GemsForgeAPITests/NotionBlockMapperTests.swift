@@ -139,6 +139,20 @@ final class NotionBlockMapperTests: XCTestCase {
         ])
     }
 
+    func testWhatNotionWontShareOrIsTooLargeIsListed() {
+        let columns = [block("column", hasChildren: true), block("column", ["children": [block("paragraph", ["rich_text": text("Open")])]])]
+        let result = map([
+            block("column_list", ["children": columns]), block("synced_block", ["synced_from": NSNull()], hasChildren: true),
+            block("code", ["rich_text": text(String(repeating: "x", count: 200_000)), "language": "swift"]),
+            block("toggle", ["rich_text": text(String(repeating: "y", count: 200_000)), "children": [block("paragraph", ["rich_text": text("Inside")])]]),
+        ])
+        XCTAssertEqual(result.blocks.filter { $0.kind == .text }.map { $0.content["text"] }, [.string("Open"), .string("Inside")])
+        XCTAssertFalse(result.blocks.contains { [.code, .toggle].contains($0.kind) })
+        XCTAssertEqual(result.skippedContent(page: "P"), [
+            .init(page: "P", kind: "Blocks nested where Notion doesn't share them", count: 2), .init(page: "P", kind: "Block too large for Gem Life", count: 2),
+        ])
+    }
+
     // MARK: - Support
 
     private var nextID = 0

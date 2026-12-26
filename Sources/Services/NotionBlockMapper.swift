@@ -101,7 +101,7 @@ struct NotionBlockMapper: Sendable {
         let children = payload["children"]?.arrayValue ?? []
         // A subpage and a database keep their own contents, and a synced copy has its own message.
         if object["has_children"]?.boolValue == true, payload["children"] == nil, !["child_page", "child_database", "synced_block"].contains(type) {
-            result.skip("Blocks nested where Notion doesn't share them")
+            result.skip(Self.unreadableChildren)
         }
         let colours = Self.colours(payload["color"]?.stringValue)
 
@@ -110,6 +110,10 @@ struct NotionBlockMapper: Sendable {
             _ kind: BlockKind, content: [String: WorkspaceJSON] = [:], props: [String: WorkspaceJSON] = [:],
             source: NotionMappedBlock.Source? = nil, holdsChildren: Bool = false
         ) {
+            guard Self.fits(content) else {
+                result.skip("Block too large for Gem Life")
+                return append(children, in: parentKey, keyPrefix: keyPrefix, to: &result)
+            }
             result.blocks.append(NotionMappedBlock(
                 key: key, parentKey: parentKey, lastEdited: lastEdited, kind: kind,
                 content: content, props: props.merging(colours) { own, _ in own }, source: source
@@ -179,6 +183,7 @@ struct NotionBlockMapper: Sendable {
             // The same Notion block shows in several places, so a copy's blocks get keys of their own.
             let isCopy = payload["synced_from"]?.objectValue != nil
             if isCopy, children.isEmpty { return result.skip("Synced block whose original can't be read") }
+            if !isCopy, object["has_children"]?.boolValue == true, payload["children"] == nil { result.skip(Self.unreadableChildren) }
             append(children, in: parentKey, keyPrefix: isCopy ? key + "/" : keyPrefix, to: &result)
         case "child_page":
             appendPageLink(to: id, key: key, in: parentKey, lastEdited: lastEdited, to: &result)
@@ -233,6 +238,9 @@ struct NotionBlockMapper: Sendable {
     ) {
         // The editor's rows have at most four columns; the last one takes what is in any others.
         let payloads = columns.map { $0.objectValue?["column"]?.objectValue ?? [:] }
+        for (column, payload) in zip(columns, payloads) where column.objectValue?["has_children"]?.boolValue == true && payload["children"] == nil {
+            result.skip(Self.unreadableChildren)
+        }
         if columns.count > Self.maximumColumns { result.skip("Column after the fourth (its blocks are in the fourth)") }
         guard columns.count > 1 else {
             append(payloads.first?["children"]?.arrayValue ?? [], in: parentKey, keyPrefix: keyPrefix, to: &result)
@@ -257,6 +265,14 @@ struct NotionBlockMapper: Sendable {
     }
 
     private static let maximumColumns = 4
+    private static let unreadableChildren = "Blocks nested where Notion doesn't share them"
+
+    /// The editor and the API both refuse a larger block.
+    static let maximumBlockBytes = 150_000
+
+    private static func fits(_ content: [String: WorkspaceJSON]) -> Bool {
+        ((try? JSONEncoder().encode(content).count) ?? .max) <= maximumBlockBytes
+    }
 
     /// Notion's shares of the width as twelfths, or nil for equal columns. Each column is at least two wide.
     static func widths(_ ratios: [Double?]) -> [Int]? {
@@ -273,9 +289,6 @@ struct NotionBlockMapper: Sendable {
 
     // MARK: - Tables
 
-    /// The editor and the API both refuse a larger block.
-    static let maximumTableBytes = 150_000
-
     private func simpleTable(
         _ payload: [String: NotionJSONValue], rows: [NotionJSONValue], _ result: inout Result
     ) -> (content: [String: WorkspaceJSON], props: [String: WorkspaceJSON])? {
@@ -290,7 +303,7 @@ struct NotionBlockMapper: Sendable {
             }.joined(separator: "\t")
         }.joined(separator: "\n")
         let content: [String: WorkspaceJSON] = ["text": .string(plain), "rows": .array(cells.map { .array($0.map { .object($0) }) })]
-        guard let size = try? JSONEncoder().encode(content).count, size <= Self.maximumTableBytes else { return nil }
+        guard Self.fits(content) else { return nil }
         for (kind, count) in notes.skipped { for _ in 0..<count { result.skip(kind) } }
         return (content, [
             "headerRow": .bool(payload["has_column_header"]?.boolValue == true),

@@ -101,31 +101,40 @@ struct NotionPageWriter: Sendable {
     // MARK: - Pages
 
     /// The page a Notion page becomes. Its contents are written later, once every page has an ID to link to.
-    func page(for object: [String: NotionJSONValue], key: String, spaceID: String) async throws -> Target {
+    ///
+    /// `standsForRecord` is a page that names a Domain or the Hub: its own ID belongs to that record. `space`
+    /// is asked only for a new page, so a repeat import never makes a Space the owner deleted.
+    func page(
+        for object: [String: NotionJSONValue], standsForRecord: Bool, space: @escaping @Sendable (any Database) async throws -> String
+    ) async throws -> Target {
         let title = Self.title(object)
+        let notionID = object["id"]?.stringValue ?? ""
         return try await database.transaction { transaction in
-            let reference = try await NotionImportReference.find(key, hubID: hubID, on: transaction)
-            if let reference, reference.tableName == Page.schema {
+            let own = try await NotionImportReference.find(notionID, hubID: hubID, on: transaction)
+            // Its title decides whether it stands for a Domain, and the title can change between imports.
+            let second = try await NotionImportReference.find(Self.pageKey(notionID), hubID: hubID, on: transaction)
+            if let reference = [own, second].compactMap({ $0 }).first(where: { $0.tableName == Page.schema }) {
                 guard let page = try await savedPage(reference.recordID, on: transaction) else { return .deleted }
-                if reference.isBehind(NotionBlockMapper.date(object["last_edited_time"]?.stringValue)) {
-                    if page.title != title {
-                        page.title = title
-                        page.version += 1
-                        try await page.save(on: transaction)
-                    }
-                    try await markRead([reference], on: transaction)
+                // Any edit to a page changes its time, so only a title that Notion itself changed is taken.
+                let isRenamed = try await titleChanged(title, notionID: notionID, on: transaction)
+                if isRenamed, page.title != title {
+                    page.title = title
+                    page.version += 1
+                    try await page.save(on: transaction)
                 }
                 return .page(page, isNew: false)
             }
 
+            let key = standsForRecord || [Domain.schema, Hub.schema].contains(own?.tableName) ? Self.pageKey(notionID) : notionID
             var legacyID: Int?
-            if let reference {
+            if let reference = own, key == notionID {
                 // An import before #707 made a ForgeKeeper record of it. The workspace move turns that into a page.
                 guard reference.tableName == ForgeKeeper.schema, let id = Int(reference.recordID) else {
                     throw Abort(.conflict, reason: "An earlier import saved this page in \(reference.tableName).")
                 }
                 if let moved = try await Page.query(on: transaction).filter(\.$hubID == hubID).filter(\.$forgeKeeperID == id).first() {
                     try await saveReference(key, tableName: Page.schema, recordID: moved.requireID(), on: transaction)
+                    _ = try await titleChanged(title, notionID: notionID, on: transaction)
                     return .page(moved, isNew: false)
                 }
                 guard try await ForgeKeeper.query(on: transaction).filter(\.$id == id).filter(\.$hubID == hubID).first() != nil else { return .deleted }
@@ -135,19 +144,34 @@ struct NotionPageWriter: Sendable {
                 legacyID = id
             }
             let page = Page(hubID: hubID, title: title, sortKey: try await RecordPageService(hubID: hubID).topLevelSortKey(on: transaction))
-            page.spaceID = spaceID
+            page.spaceID = try await space(transaction)
             page.forgeKeeperID = legacyID
             try await page.create(on: transaction)
             try await saveReference(key, tableName: Page.schema, recordID: page.requireID(), on: transaction)
+            _ = try await titleChanged(title, notionID: notionID, on: transaction)
             return .page(page, isNew: true)
         }
     }
 
-    /// The page that holds a record's text. A record keeps the words it already has.
-    func recordPage(for object: [String: NotionJSONValue], notionID: String, tableName: String, recordID: String) async throws -> Target {
+    /// Whether Notion's title differs from the one the last import saw, and remembers this one. Only its
+    /// checksum is kept, as the record ID of a reference of its own.
+    private func titleChanged(_ title: String, notionID: String, on database: any Database) async throws -> Bool {
+        let checksum = "__title__:" + SHA256.hash(data: Data(title.utf8)).map { String(format: "%02x", $0) }.joined()
+        let key = "\(notionID):title"
+        let earlier = try await NotionImportReference.find(key, hubID: hubID, on: database)
+        guard earlier?.recordID != checksum else { return false }
+        try await NotionImportReference.save(key, tableName: Page.schema, recordID: checksum, hubID: hubID, on: database)
+        return earlier != nil
+    }
+
+    /// The page that holds a record's text. A record keeps the words it already has. A record this import
+    /// just made can't have had its page deleted: the page of an earlier one went with its table.
+    func recordPage(
+        for object: [String: NotionJSONValue], notionID: String, tableName: String, recordID: String, isNewRecord: Bool
+    ) async throws -> Target {
         let service = RecordPageService(hubID: hubID)
         return try await database.transaction { transaction in
-            if let reference = try await NotionImportReference.find(Self.pageKey(notionID), hubID: hubID, on: transaction) {
+            if !isNewRecord, let reference = try await NotionImportReference.find(Self.pageKey(notionID), hubID: hubID, on: transaction) {
                 guard let page = try await savedPage(reference.recordID, on: transaction) else { return .deleted }
                 return .page(page, isNew: false)
             }
@@ -195,7 +219,7 @@ struct NotionPageWriter: Sendable {
     }
 
     /// The Space of a Domain, made when the workspace has none for it yet.
-    func space(forDomain domainID: String) async throws -> String {
+    func space(forDomain domainID: String, on database: any Database) async throws -> String {
         if let space = try await Space.query(on: database).filter(\.$hubID == hubID).filter(\.$domainID == domainID).first() {
             return try space.requireID()
         }
@@ -211,7 +235,8 @@ struct NotionPageWriter: Sendable {
     // MARK: - Blocks
 
     private enum Action: Sendable {
-        case create
+        /// With the reference to its copy on another page, when it was moved in Notion.
+        case create(NotionImportReference?)
         case update(Block, NotionImportReference)
         /// Unchanged in Notion since the last import, so whatever the owner did to it stays.
         case leave(Block)
@@ -219,8 +244,9 @@ struct NotionPageWriter: Sendable {
         case stayDeleted
     }
 
-    /// Writes a page's blocks, all or nothing, and says what the owner should know about them.
-    func write(_ mapped: [NotionMappedBlock], to page: Page, viewIDs: [String: String]) async throws -> [String] {
+    /// Writes a page's blocks, all or nothing, and says what the owner should know about them. Nothing on a
+    /// new page was deleted by the owner, whatever earlier references say.
+    func write(_ mapped: [NotionMappedBlock], to page: Page, isNew: Bool, viewIDs: [String: String]) async throws -> [String] {
         let pageID = try page.requireID()
         var references: [String: NotionImportReference] = [:]
         for keys in Self.chunks(mapped.map { Self.blockKey($0.key) }) {
@@ -232,21 +258,31 @@ struct NotionPageWriter: Sendable {
         if references.isEmpty, !saved.isEmpty, !mapped.isEmpty, try await !holdsImportedBlock(saved) { return [Self.keptReason] }
 
         let blocks = Dictionary(uniqueKeysWithValues: saved.compactMap { block in block.id.map { ($0, block) } })
+        var elsewhere: Set<String> = []
+        for ids in Self.chunks(references.values.map(\.recordID).filter { blocks[$0] == nil }) {
+            elsewhere.formUnion(try await Block.query(on: database).filter(\.$id ~~ ids).all().compactMap(\.id))
+        }
         var actions: [Action] = []
         var deletedKeys: Set<String> = []
+        var moved = 0
         for block in mapped {
             let reference = references[Self.blockKey(block.key)]
-            if block.parentKey.map(deletedKeys.contains) == true || (reference != nil && blocks[reference?.recordID ?? ""] == nil) {
+            let isDeleted = reference.map { blocks[$0.recordID] == nil && !elsewhere.contains($0.recordID) } ?? false
+            if block.parentKey.map(deletedKeys.contains) == true || (isDeleted && !isNew) {
                 deletedKeys.insert(block.key)
                 actions.append(.stayDeleted)
             } else if let reference, let existing = blocks[reference.recordID] {
                 actions.append(reference.isBehind(block.lastEdited) ? .update(existing, reference) : .leave(existing))
             } else {
-                actions.append(.create)
+                if let reference, elsewhere.contains(reference.recordID) { moved += 1 }
+                actions.append(.create(reference))
             }
         }
 
         var notes: [String] = []
+        if moved > 0 {
+            notes.append("\(moved) block\(moved == 1 ? " was" : "s were") moved here in Notion; the earlier cop\(moved == 1 ? "y stays" : "ies stay") on the other page")
+        }
         // Files are fetched before the transaction, which would otherwise hold the database meanwhile.
         var files: [String: FileMetadata] = [:]
         var newFiles: [FileMetadata] = []
@@ -315,25 +351,21 @@ struct NotionPageWriter: Sendable {
                     try await refreshLinks(of: block, hubID: hubID, on: database)
                 }
                 written.append(reference)
-            case .create:
+            case .create(let earlier):
                 if case .hostedFile? = source.source, files[source.key] == nil { continue }
                 let block = Block(pageID: pageID, parentBlockID: parentID, kind: source.kind, sortKey: "")
-                do {
-                    try await applyBlockFields(
-                        fields(of: source, props: props(of: source, files: files), viewIDs: viewIDs), to: block, hubID: hubID, on: database
-                    )
-                } catch let error as Abort where error.status == .payloadTooLarge {
-                    notes.append("a \(source.kind.rawValue) block is too large for Gem Life and was left out")
-                    continue
-                }
+                try await applyBlockFields(
+                    fields(of: source, props: props(of: source, files: files), viewIDs: viewIDs), to: block, hubID: hubID, on: database
+                )
                 block.sortKey = try order.place(block, in: parentID)
                 try await WorkspaceRules.saveNewValue(neededFor: source.kind.updateNeededFor) { try await block.create(on: database) }
                 try await createLinks(of: block, hubID: hubID, on: database)
                 storedIDs[source.key] = try block.requireID()
-                let reference = NotionImportReference(
-                    hubID: hubID, notionPageID: Self.blockKey(source.key), tableName: Block.schema, recordID: try block.requireID()
+                let reference = earlier ?? NotionImportReference(
+                    hubID: hubID, notionPageID: Self.blockKey(source.key), tableName: Block.schema, recordID: ""
                 )
-                try await reference.create(on: database)
+                reference.recordID = try block.requireID()
+                try await reference.save(on: database)
                 written.append(reference)
             }
         }

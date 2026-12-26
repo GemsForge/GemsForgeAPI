@@ -140,16 +140,20 @@ makes the page "Interests", "Trail notes" under it, and "Packing" under "Trail n
 - **In a line:** bold, italic, underline, strikethrough, inline code, links, page mentions, and named text and highlight colours.
 - **Linked database:** a View block, when its table is imported.
 - **Dashed lists:** Notion doesn't say which lists have dashes, so every one arrives with bullets.
+- **Toggle headings:** become toggles and lose their heading level. A fourth-level heading becomes a third-level one.
+- **Blocks indented under text:** follow it instead, because only lists, quotes, to-dos, toggles and callouts hold blocks.
 - **More than four columns:** the later columns' blocks go into the fourth, and the preview says so.
-- **Skipped:** embeds, videos, images on another website, page icons and covers, and anything Gem Life doesn't know. All but icons and covers are listed in the preview with their page and count.
+- **Skipped:** embeds, videos, images on another website, page icons and covers, blocks too large to save, and anything Gem Life doesn't know. All but icons and covers are listed in the preview with their page and count.
 
 ### Repeat imports
 
 - **Unchanged in Notion:** the block is left alone, so your Gem Life edits stay.
 - **Changed in Notion:** the block takes Notion's words again. A toggle keeps its open or closed state.
 - **New in Notion:** the block is added after the one it follows there.
+- **Moved to another page in Notion:** the block is added there. The earlier copy stays where it was, and the report says so.
+- **Page renamed in Notion:** the page takes the new title. A title you changed in Gem Life stays until Notion's own title changes.
 - **Deleted in Notion:** the Gem Life block stays.
-- **Deleted in Gem Life:** a page or block isn't brought back, and the report says so.
+- **Deleted in Gem Life:** a page, block, Domain or Space isn't brought back, and the report names the pages and Domains and counts the blocks.
 - **Your own text:** a page or record that already had text before its first import keeps it, and the report says so.
 
 **Example:** you fix a typo in a list item in Gem Life, and change a different paragraph in Notion. The next import
