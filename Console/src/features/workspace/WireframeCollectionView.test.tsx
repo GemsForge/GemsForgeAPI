@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   saveWorkspaceState: vi.fn(),
   updateTable: vi.fn(),
   saveDefinition: vi.fn(),
+  savePresentation: vi.fn(),
   definitions: [] as import("@gemsforge/engine/types").TableColumnDefinition[],
   schemaTables: [] as import("@gemsforge/engine/types").LiveSchemaTable[],
   savedViews: { List: null, Gallery: null, Table: null } as Record<string, unknown>,
@@ -56,7 +57,7 @@ vi.mock("@gemsforge/engine/data/presentationQueries", () => ({
     mutateAsync: mocks.saveWorkspaceState.mockResolvedValue(undefined),
   }),
   useRecordPresentationsQuery: () => ({ data: [] }),
-  useSaveRecordPresentationMutation: () => ({ mutateAsync: vi.fn() }),
+  useSaveRecordPresentationMutation: () => ({ mutateAsync: mocks.savePresentation }),
   useDeleteRecordPresentationMutation: () => ({ mutateAsync: vi.fn() }),
 }));
 
@@ -64,6 +65,7 @@ afterEach(() => {
   mocks.definitions = [];
   mocks.schemaTables = [];
   mocks.saveDefinition.mockReset();
+  mocks.savePresentation.mockReset();
 });
 
 describe("WireframeCollectionView multi-select filters", () => {
@@ -351,5 +353,59 @@ describe("newestLegacyTablePresentation", () => {
       tableIconSavedAt: "2026-11-01T00:00:00.000Z",
     });
     expect(newestLegacyTablePresentation([{ updatedAt: 1, state: {} }])).toEqual({});
+  });
+});
+
+describe("WireframeCollectionView record emoji", () => {
+  const config: WireframeCollectionConfig<{ id: string }> = {
+    tableName: "Things",
+    title: "Things",
+    description: "Test records",
+    activeCollection: "Things",
+    records: [{ id: "First" }, { id: "Second" }],
+    recordEmoji: "📦",
+    searchValues: (record) => [record.id],
+    cardTitle: (record) => record.id,
+    cardSubtitle: () => "",
+    cardStatus: () => "",
+    cardMeta: () => "",
+    inspector: () => null,
+  };
+  const enterEmoji = (emoji: string, finish: (input: HTMLElement) => void) => {
+    fireEvent.click(screen.getByTitle("Change emoji"));
+    const input = screen.getByPlaceholderText("Paste an emoji…");
+    fireEvent.change(input, { target: { value: emoji } });
+    finish(input);
+  };
+  const pressEnter = (input: HTMLElement) => fireEvent.keyDown(input, { key: "Enter" });
+  const message = "The emoji wasn't saved. The emoji must be 1 to 8 characters.";
+
+  it.each([
+    ["Enter", pressEnter],
+    ["clicking away", (input: HTMLElement) => fireEvent.blur(input)],
+  ])("says why an emoji wasn't saved after %s, until the next try", async (_, finish) => {
+    mocks.savePresentation.mockRejectedValueOnce(new Error("The emoji must be 1 to 8 characters."));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
+          <MemoryRouter>
+            <WireframeCollectionView config={config} />
+          </MemoryRouter>
+        </TamaguiProvider>
+      </QueryClientProvider>,
+    );
+    if (!screen.queryByTitle("Change emoji")) fireEvent.click(screen.getAllByText("First")[0]);
+    enterEmoji("not an emoji", finish);
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+
+    fireEvent.click(screen.getAllByText("Second")[0]);
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    fireEvent.click(screen.getAllByText("First")[0]);
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+
+    mocks.savePresentation.mockResolvedValueOnce(undefined);
+    enterEmoji("🌿", finish);
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    expect(mocks.savePresentation).toHaveBeenCalledTimes(2);
   });
 });
