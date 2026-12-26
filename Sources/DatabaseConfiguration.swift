@@ -43,13 +43,13 @@ enum DatabaseEnvironment: String, CaseIterable, Sendable {
 
         let databaseURL = URL(fileURLWithPath: databasePath).standardizedFileURL
         let backupURL = URL(fileURLWithPath: backupDirectory).standardizedFileURL
-        if environment == .prod && databaseURL == backupURL {
+        if environment == .prod && databaseURL.isSamePlace(as: backupURL) {
             throw DatabaseConfigurationError.productionBackupCollision
         }
         if environment != .prod,
            let productionPath = lookup("DATABASE_PATH_PROD")?.trimmingCharacters(in: .whitespacesAndNewlines),
            !productionPath.isEmpty,
-           databaseURL == URL(fileURLWithPath: productionPath).standardizedFileURL {
+           databaseURL.isSamePlace(as: URL(fileURLWithPath: productionPath)) {
             throw DatabaseConfigurationError.nonProductionPathCollision
         }
 

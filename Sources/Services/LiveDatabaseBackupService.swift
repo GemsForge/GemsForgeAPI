@@ -38,7 +38,7 @@ struct LiveDatabaseBackupConfiguration: Sendable {
             return false
         }
 
-        return sourceURL.standardizedFileURL != destinationDirectory.standardizedFileURL
+        return !sourceURL.isSamePlace(as: destinationDirectory)
     }
 }
 
@@ -145,7 +145,7 @@ struct LiveDatabaseBackupService: Sendable {
             throw LiveDatabaseBackupError.destinationDirectoryMissing
         }
 
-        guard configuration.sourceURL.standardizedFileURL != configuration.destinationDirectory.standardizedFileURL else {
+        guard !configuration.sourceURL.isSamePlace(as: configuration.destinationDirectory) else {
             throw LiveDatabaseBackupError.destinationIsSource
         }
     }

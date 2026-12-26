@@ -72,6 +72,14 @@ final class DatabaseConfigurationTests: XCTestCase {
         }
     }
 
+    /// `==` on two URLs answers differently on Linux when only one ends in a slash (#800).
+    func testTheSamePlaceIsRecognizedWithOrWithoutATrailingSlash() {
+        let folder = URL(fileURLWithPath: "/data/gemlife", isDirectory: false)
+        XCTAssertTrue(folder.isSamePlace(as: URL(fileURLWithPath: "/data/gemlife/", isDirectory: true)))
+        XCTAssertTrue(folder.isSamePlace(as: URL(fileURLWithPath: "/data/other/../gemlife")))
+        XCTAssertFalse(folder.isSamePlace(as: URL(fileURLWithPath: "/data/gemlife-2")))
+    }
+
     func testNonProductionEnvironmentCannotUseProductionDatabasePath() {
         XCTAssertThrowsError(try DatabaseEnvironment.resolve(
             "dev",
