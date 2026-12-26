@@ -463,6 +463,10 @@ FileMetadata feature files are organized with the other table-backed features:
 - `Sources/Models/Table/FileSource.swift`, `Services/FileSourceService.swift`,
   `Services/MacFileLocator.swift`, `Routes/FileSourceRoutes.swift` and
   `Migrations/CreateFileSources.swift` record where a file's original lives and check it (#708).
+- `Sources/Models/Workspace/Place.swift`, `Services/PlaceService.swift`,
+  `Services/InventoryLocationService.swift`, `Services/FilePlaceService.swift`,
+  `Routes/PlaceRoutes.swift` and `Migrations/CreatePlaces.swift` hold places, what is in them and
+  where a file's paper original is kept (#709). See [`Places.md`](Places.md).
 - `Tests/GemsForgeAPITests/FileMetadataRouteTests.swift` verifies the route
   contract and path/ownership validation.
 
