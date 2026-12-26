@@ -327,6 +327,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
   const archiveRecord = useArchiveRecordMutation();
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const [emojiEditing, setEmojiEditing] = useState(false);
+  const [emojiError, setEmojiError] = useState<{ recordID: string; message: string } | null>(null);
   const emojiInputRef = useRef<HTMLInputElement>(null);
   const emojiButtonRef = useRef<HTMLButtonElement>(null);
   // Set when Enter/Escape already decided the outcome, so the blur from moving focus doesn't save again.
@@ -612,7 +613,15 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     await persistPresentation(record, { cover });
     await config.onCoverChange?.(record, cover);
   };
-  const persistEmoji = (record: T, emoji: string | null) => persistPresentation(record, { emoji });
+  const persistEmoji = async (record: T, emoji: string | null) => {
+    setEmojiError(null);
+    try {
+      await persistPresentation(record, { emoji });
+    } catch (error) {
+      const reason = error instanceof Error ? ` ${error.message}` : "";
+      setEmojiError({ recordID: record.id, message: `The emoji wasn't saved.${reason}` });
+    }
+  };
   const uploadCover = async (record: T, file: File) => {
     const metadata = await uploadImageAsync({
       file,
@@ -1537,6 +1546,11 @@ export function WireframeCollectionView<T extends WireframeRecord>({
               {archiveError ? (
                 <p className="wireframe-system-error" role="alert">
                   {archiveError}
+                </p>
+              ) : null}
+              {emojiError?.recordID === selected.id ? (
+                <p className="wireframe-system-error" role="alert">
+                  {emojiError.message}
                 </p>
               ) : null}
               <div className="wireframe-inspector-cover-wrap">
