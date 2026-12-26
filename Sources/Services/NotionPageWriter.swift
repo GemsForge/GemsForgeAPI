@@ -271,7 +271,7 @@ struct NotionPageWriter: Sendable {
         }
         // Copies this page kept when their blocks moved away in Notion. A block that comes back takes its copy again.
         var leftBehind: [String: Block] = [:]
-        for keys in Self.chunks(references.filter { elsewhere.contains($0.value.recordID) }.keys.map { Self.copyKey($0, on: pageID) }) {
+        for keys in Self.chunks(references.filter { blocks[$0.value.recordID] == nil }.keys.map { Self.copyKey($0, on: pageID) }) {
             for copy in try await NotionImportReference.query(on: database).filter(\.$hubID == hubID).filter(\.$notionPageID ~~ keys).all() {
                 leftBehind[copy.notionPageID] = blocks[copy.recordID]
             }
@@ -281,13 +281,14 @@ struct NotionPageWriter: Sendable {
         var moved = 0
         for block in mapped {
             let reference = references[Self.blockKey(block.key)]
-            let isDeleted = reference.map { blocks[$0.recordID] == nil && !elsewhere.contains($0.recordID) } ?? false
+            let copy = reference.flatMap { leftBehind[Self.copyKey($0.notionPageID, on: pageID)] }
+            let isDeleted = copy == nil && reference.map { blocks[$0.recordID] == nil && !elsewhere.contains($0.recordID) } ?? false
             if block.parentKey.map(deletedKeys.contains) == true || isDeleted {
                 deletedKeys.insert(block.key)
                 actions.append(.stayDeleted)
             } else if let reference, let existing = blocks[reference.recordID] {
                 actions.append(reference.isBehind(block.lastEdited) ? .update(existing, reference) : .leave(existing))
-            } else if let reference, let copy = leftBehind[Self.copyKey(reference.notionPageID, on: pageID)] {
+            } else if let reference, let copy {
                 actions.append(.update(copy, reference))
             } else {
                 if let reference, elsewhere.contains(reference.recordID) { moved += 1 }
@@ -357,9 +358,9 @@ struct NotionPageWriter: Sendable {
             case .update(let block, let reference):
                 storedIDs[source.key] = try block.requireID()
                 order.passed(block, in: parentID)
-                try await point(reference, to: block, on: database)
                 // Without its new file, the block keeps the one it has and is tried again next time.
                 if case .hostedFile? = source.source, files[source.key] == nil { continue }
+                try await point(reference, to: block, on: database)
                 let before = (block.kind, block.content, block.props, block.viewID)
                 let keepsKind = block.kind == source.kind.rawValue
                 block.kind = source.kind.rawValue

@@ -249,13 +249,16 @@ final class NotionPageImportTests: XCTestCase {
             let again = try await Self.blocks(of: XCTUnwrap(pages["Loose"]?.id), app.db)
             XCTAssertEqual(again.map(\.id), loose.map(\.id))
 
-            // Moved back, it takes its first copy again.
+            // Moved back, it takes its first copy again, also when the owner deleted the later one.
+            try await loose[1].delete(on: app.db)
             importer.notion.edit { $0.packingMoved = false }
             _ = try await importer.run()
             let returned = try await Self.blocks(of: XCTUnwrap(pages["Trail notes"]?.id), app.db)
             XCTAssertEqual(returned.map(\.id), trail.map(\.id))
             let total = try await Block.query(on: app.db).filter(\.$kind == "PageLink").count()
-            XCTAssertEqual(total, 3, "One on Interests, one on Trail notes and the copy on Loose.")
+            XCTAssertEqual(total, 2, "One on Interests and one on Trail notes.")
+            let reference = try await NotionImportReference.find("block:p-packing", hubID: "hub-a", on: app.db)
+            XCTAssertTrue(trail.contains { $0.id == reference?.recordID }, "Later changes reach the copy that is still there.")
         }
     }
 
