@@ -37,6 +37,16 @@ const samples: Record<(typeof singleKinds)[number], EditorBlock> = {
   Note: make("12", "Note", { color: "blue", canvas: { x: 20, y: -40, width: 220, height: 160 } }),
   Arrow: make("13", "Arrow", { from: "1", to: "2" }, "leads to"),
   Code: make("14", "Code", { language: "swift", lineNumbers: true }, "let gem = 1\n\n  print(gem)\n"),
+  SimpleTable: {
+    ...make("15", "SimpleTable", { headerRow: true, headerColumn: false }),
+    content: {
+      text: "Seed\tDays\nBean\t60",
+      rows: [
+        [{ text: "Seed" }, { text: "Days" }],
+        [{ text: "Bean" }, { text: "60" }],
+      ],
+    },
+  },
   File: make("11", "File", { fileId: "F2", name: "plan.pdf", size: 1200 }, "plan.pdf"),
 };
 

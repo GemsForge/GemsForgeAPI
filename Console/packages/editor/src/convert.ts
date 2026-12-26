@@ -32,6 +32,7 @@ export const nodeNames: Record<KnownBlockKind, string> = {
   Note: "note",
   Arrow: "arrow",
   Code: "codeBlock",
+  SimpleTable: "simpleTable",
 };
 const kindOfNode = new Map(Object.entries(nodeNames).map(([kind, node]) => [node, kind as KnownBlockKind]));
 
@@ -76,6 +77,10 @@ const propsToAttrs: Partial<Record<KnownBlockKind, (props: Record<string, unknow
   Code: ({ language, lineNumbers }) => ({
     language: typeof language === "string" ? language : "",
     lineNumbers: lineNumbers === true,
+  }),
+  SimpleTable: ({ headerRow, headerColumn }) => ({
+    headerRow: headerRow === true,
+    headerColumn: headerColumn === true,
   }),
 };
 const ownedProps = (kind: string | undefined) =>
@@ -146,7 +151,7 @@ function cleanMarks(nodes: readonly JSONContent[]): JSONContent[] {
   });
 }
 
-function inlineToContent(nodes: readonly JSONContent[]): Record<string, unknown> {
+export function inlineToContent(nodes: readonly JSONContent[]): Record<string, unknown> {
   const cleaned = cleanMarks(nodes);
   const text = inlineText(cleaned);
   if (!cleaned.some((node) => node.marks || node.type === "mention")) return { text };
@@ -159,6 +164,51 @@ function inlineToContent(nodes: readonly JSONContent[]): Record<string, unknown>
   return { text, rich: JSON.parse(JSON.stringify(rich)) as unknown };
 }
 
+/**
+ * The words of a simple table's cells, or null when it holds something this editor doesn't know. Without
+ * `rows`, the plain words are read as lines of cells with tabs between them.
+ */
+function contentToRows({ rows, text }: Record<string, unknown>): JSONContent[][][] | null {
+  if (rows === undefined)
+    return (typeof text === "string" ? text : "")
+      .split(/\r\n|\r|\n/)
+      .map((line) => line.split("\t").map((cell) => textToInline(cell)));
+  if (!Array.isArray(rows)) return null;
+  const read = rows.map((row: unknown) => {
+    if (!Array.isArray(row)) return null;
+    const cells = row.map((cell: unknown) =>
+      cell && typeof cell === "object" && Object.keys(cell).every((key) => key === "text" || key === "rich")
+        ? contentToInline(cell as Record<string, unknown>)
+        : null,
+    );
+    return cells.every((cell) => cell !== null) ? cells : null;
+  });
+  return read.every((row) => row !== null) ? read : null;
+}
+
+/** A simple table as the editor's rows, each as long as the longest one. */
+function rowNodes(rows: JSONContent[][][]): JSONContent[] {
+  const width = Math.max(1, ...rows.map((row) => row.length));
+  return (rows.length > 0 ? rows : [[]]).map((row) => ({
+    type: "tableRow",
+    content: Array.from({ length: width }, (_, at) => ({
+      type: "tableCell",
+      content: [{ type: "cellText", content: row[at] ?? [] }],
+    })),
+  }));
+}
+
+/** The cells with their formatting, and the plain words of all of them with a tab between two cells. */
+function rowsToContent(rows: readonly JSONContent[]) {
+  const cells = rows.map((row) => (row.content ?? []).map((cell) => inlineToContent(cell.content?.[0]?.content ?? [])));
+  const plain = ({ text }: Record<string, unknown>) => String(text).replace(/\s+/g, " ");
+  return { text: cells.map((row) => row.map(plain).join("\t")).join("\n"), rows: cells };
+}
+
+/** The block's words can be shown and written back. */
+const isReadable = ({ kind, content }: EditorBlock) =>
+  (kind === "SimpleTable" ? contentToRows(content) : contentToInline(content)) !== null;
+
 /** Whether the app draws the block itself (`AppBlocks`). */
 export type IsAppBlock = (block: EditorBlock) => boolean;
 const noAppBlocks: IsAppBlock = () => false;
@@ -169,7 +219,7 @@ function descendants(block: EditorBlock, groups: Map<string | null, EditorBlock[
 
 /** Whether the editor can only show the block, with everything inside it, and not edit it. */
 const lockedUnless = (isAppBlock: IsAppBlock) => (block: EditorBlock) =>
-  !isAppBlock(block) && (!isKnownKind(block.kind) || contentToInline(block.content) === null);
+  !isAppBlock(block) && (!isKnownKind(block.kind) || !isReadable(block));
 
 /**
  * This page's blocks for replacing a page saved elsewhere, without losing what the editor can't write:
@@ -261,12 +311,12 @@ export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlo
       arrows.push({ type: "arrow", attrs: { id: block.id, label, ...propsToAttrs.Arrow!(block.props) } });
       return (groups.get(block.id) ?? []).flatMap(toNodes);
     }
-    const inline = isKnownKind(block.kind) ? contentToInline(block.content) : null;
-    if (!isKnownKind(block.kind) || inline === null) {
+    if (!isKnownKind(block.kind) || !isReadable(block)) {
       // Kept whole, with everything inside it, and handed back unchanged.
       const locked = [block, ...descendants(block, groups)];
       return [{ type: "unknownBlock", attrs: { id: block.id, kind: block.kind, blocks: locked } }];
     }
+    const inline = block.kind === "SimpleTable" ? [] : contentToInline(block.content)!;
     const grid = readGridSize(block.props.grid);
     const canvas = readCanvasPlace(block.props.canvas);
     const attrs = {
@@ -279,6 +329,8 @@ export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlo
     const type = nodeNames[block.kind];
     if (block.kind === "Columns") return [{ type, attrs, content: columnNodes(groups.get(block.id) ?? []) }];
     const nested = (groups.get(block.id) ?? []).flatMap(toNodes);
+    if (block.kind === "SimpleTable")
+      return [{ type, attrs, content: rowNodes(contentToRows(block.content)!) }, ...nested];
     if (block.kind === "Code") {
       // Code is plain words, with its own line breaks.
       const text = inlineText(inline);
@@ -358,7 +410,9 @@ export function docToBlocks(doc: JSONContent, previous: ReadonlyMap<string, Edit
     const owned = new Set([...ownedProps(kind), ...ownedProps(old?.kind)]);
     const otherProps = Object.fromEntries(Object.entries(old?.props ?? {}).filter(([key]) => !owned.has(key)));
     const otherContent = Object.fromEntries(
-      Object.entries(old?.content ?? {}).filter(([key]) => key !== "text" && key !== "rich"),
+      Object.entries(old?.content ?? {}).filter(
+        ([key]) => key !== "text" && key !== "rich" && !(key === "rows" && old?.kind === "SimpleTable"),
+      ),
     );
     const {
       id: _id,
@@ -376,7 +430,9 @@ export function docToBlocks(doc: JSONContent, previous: ReadonlyMap<string, Edit
         ? {}
         : kind === "File" || kind === "Arrow"
           ? { text: String((kind === "File" ? attrs.name : label) ?? "") }
-          : inlineToContent(inline);
+          : kind === "SimpleTable"
+            ? rowsToContent(node.content ?? [])
+            : inlineToContent(inline);
     blocks.push({
       id,
       parentID,

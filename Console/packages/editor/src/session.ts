@@ -1,5 +1,5 @@
 import { Editor, Extension } from "@tiptap/core";
-import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { Fragment, Slice, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { EditorState, NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorAdapter } from "./adapter";
 import { AppBlockHost, type AppBlocks } from "./appBlocks";
@@ -32,7 +32,9 @@ import { canResizeOnGrid, columnRange, gridSizeOf } from "./layout";
 import type { MentionChoice, PageMentions } from "./mentions";
 import { newBlockID, safeLink, stableJSON, type EditorBlock } from "./model";
 import { BlockSaver, type SaveStatus } from "./saver";
+import { countCells, maxPastedCells, readCells, tidyTables } from "./pastedTables";
 import { editorExtensions } from "./schema";
+import { createTable, TableKeys } from "./simpleTable";
 
 /** The open menu under the cursor: `/` lists blocks and `@` lists pages. */
 export interface TypedMenu {
@@ -129,7 +131,7 @@ function typedQuery(editor: Editor, sign: TypedMenu["sign"]): Omit<TypedMenu, "l
 
 /**
  * Word processors put a paragraph inside each list item; its words belong to the item itself. A link that
- * could not be saved becomes plain words.
+ * could not be saved becomes plain words, and a table becomes a plain grid.
  */
 export function cleanPastedHTML(html: string): string {
   const page = new DOMParser().parseFromString(html, "text/html");
@@ -142,6 +144,7 @@ export function cleanPastedHTML(html: string): string {
     const first = Array.from(item.childNodes).find((child) => child.textContent?.trim());
     if (first instanceof Element && first.nodeName === "P") first.replaceWith(...first.childNodes);
   }
+  tidyTables(page);
   return page.body.innerHTML;
 }
 
@@ -219,6 +222,7 @@ export class PageSession {
         ),
         ...(isCanvas ? [CanvasLayout.configure({ app })] : []),
         CodeKeys.configure({ isCanvas }),
+        TableKeys.configure({ isCanvas }),
         BlockKeys.configure({ isCanvas }),
         Extension.create({ name: "pageEvents", priority: 1000, addProseMirrorPlugins: () => [this.events()] }),
       ],
@@ -618,6 +622,16 @@ export class PageSession {
     return true;
   }
 
+  /** Refuses more cells than a page can keep, and says so, instead of a page that can't be saved. */
+  private isTooLarge(data: DataTransfer | null) {
+    const html = data?.getData("text/html") ?? "";
+    const cells = html ? countCells(html) : (readCells(data?.getData("text/plain") ?? "")?.flat().length ?? 0);
+    if (cells <= maxPastedCells || currentBlock(this.editor.state)?.node.type.spec.code) return false;
+    const text = `That table has ${cells.toLocaleString()} cells, and a page can take ${maxPastedCells.toLocaleString()}. Paste a smaller part of it.`;
+    this.set({ notice: { text, problem: true } });
+    return true;
+  }
+
   private events() {
     return new Plugin({
       key: new PluginKey("pageEvents"),
@@ -639,6 +653,7 @@ export class PageSession {
           return this.menuKey?.(event.key) ?? false;
         },
         handlePaste: (_view, event) => {
+          if (this.isTooLarge(event.clipboardData)) return true;
           const files = Array.from(event.clipboardData?.files ?? []);
           // Copied text can carry a picture of itself; the words win.
           if (files.length === 0 || event.clipboardData?.getData("text/plain")) return false;
@@ -655,6 +670,12 @@ export class PageSession {
           return true;
         },
         transformPastedHTML: cleanPastedHTML,
+        // Only plain text comes here. When it isn't cells, the answer is nothing and it is pasted as usual.
+        clipboardTextParser: (text, _context, isPlain) => {
+          const cells = isPlain ? null : readCells(text);
+          if (!cells) return null as unknown as Slice;
+          return new Slice(Fragment.from(createTable(this.editor.schema, {}, cells)), 0, 0);
+        },
       },
     });
   }

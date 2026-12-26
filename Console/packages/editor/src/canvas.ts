@@ -31,7 +31,13 @@ import type { EditorBlock } from "./model";
 /** How far one arrow key or Move button moves an item. With Shift it is one unit. */
 export const moveStep = 24;
 
-const usualWidths: Readonly<Record<string, number>> = { note: 220, columns: 640, image: 360, file: 280 };
+const usualWidths: Readonly<Record<string, number>> = {
+  note: 220,
+  columns: 640,
+  image: 360,
+  file: 280,
+  simpleTable: 480,
+};
 const appWidths = { S: 280, M: 420, L: 640 } as const;
 /** What a block counts as before the browser has measured it. */
 const unmeasured = 56;
@@ -166,6 +172,7 @@ const kindNames: Readonly<Record<string, string>> = {
   divider: "Divider",
   columns: "Columns",
   codeBlock: "Code",
+  simpleTable: "Simple table",
   image: "Image",
   file: "File",
   appBlock: "Block",

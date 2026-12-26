@@ -15,10 +15,10 @@ export interface CodeOptions {
 
 const lineCount = (node: ProseMirrorNode) => node.textContent.split("\n").length;
 
-/** Where nothing can be typed there is no cursor to scroll a long line with, so the code takes the focus. */
-function scrollByKey(pre: HTMLElement, isEditable: boolean) {
-  if (isEditable) pre.removeAttribute("tabindex");
-  else pre.tabIndex = 0;
+/** Where nothing can be typed there is no cursor to scroll with, so a long line or a wide table takes the focus. */
+export function scrollByKey(frame: HTMLElement, isEditable: boolean) {
+  if (isEditable) frame.removeAttribute("tabindex");
+  else frame.tabIndex = 0;
 }
 
 async function copyText(text: string) {

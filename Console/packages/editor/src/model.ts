@@ -27,6 +27,7 @@ export const blockKinds = [
   "Note",
   "Arrow",
   "Code",
+  "SimpleTable",
 ] as const;
 export type KnownBlockKind = (typeof blockKinds)[number];
 

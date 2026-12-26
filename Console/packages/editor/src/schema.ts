@@ -13,6 +13,7 @@ import { defaultCalloutIcon } from "./convert";
 import { gridColumns, gridStyle, readGridSize, withGridSize, type GridSize } from "./gridSize";
 import { columnWidths, gridSizeOf } from "./layout";
 import type { PageMentions } from "./mentions";
+import { simpleTableNodes } from "./simpleTable";
 import { colourNames, newBlockID, type EditorBlock } from "./model";
 
 const calloutIcons = [
@@ -885,6 +886,7 @@ export function editorExtensions(files: FileOptions, app: AppBlockOptions & Ment
     ArrowEnds,
     codeBlock(blockAttributes).configure({ onPickLanguage: app.onPickLanguage }),
     CodeColours,
+    ...simpleTableNodes(blockAttributes),
     TextColour,
     Highlight,
     Divider,

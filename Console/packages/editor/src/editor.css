@@ -581,6 +581,11 @@
   box-shadow: var(--block-editor-shadow, none);
 }
 
+/* Tall enough to show that the header choices are at the end. */
+.block-editor-rows > .block-editor-menu {
+  max-height: min(26rem, 70vh);
+}
+
 /* Placed from the cursor, in window coordinates. */
 .block-editor-menu.is-typed {
   position: fixed;
@@ -620,6 +625,15 @@
   .block-editor-formats {
     order: 1;
     flex-basis: 100%;
+  }
+
+  /* This button is on the right, so its menu lines up with the edge of the page tools. */
+  .block-editor-rows {
+    position: static;
+  }
+
+  .block-editor-rows > .block-editor-menu {
+    right: 0;
   }
 
   /* Everything is one column wide here, so there is no size to see change. */
@@ -884,6 +898,63 @@
 }
 .block-editor-code-removed {
   color: var(--block-editor-code-removed, inherit);
+}
+
+/* A simple table. Its cells keep room for words, so a wide one scrolls in its own frame and not the page. */
+.block-editor-page [data-kind="SimpleTable"] {
+  min-width: 0;
+}
+
+.block-editor-table {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.block-editor-table:focus-visible {
+  outline: 2px solid var(--_accent);
+  outline-offset: 1px;
+}
+
+.block-editor-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.block-editor-table :is(td, th) {
+  position: relative;
+  min-width: 7rem;
+  box-sizing: border-box;
+  border: 1px solid var(--_line);
+  padding: 0.35rem 0.6rem;
+  font-weight: inherit;
+  overflow-wrap: break-word;
+  text-align: left;
+  vertical-align: top;
+}
+
+.block-editor-table th {
+  background: var(--_raised);
+  font-weight: 650;
+}
+
+/* Cells chosen together. The browser's own selection would only show the words. */
+.block-editor-table .selectedCell::after {
+  position: absolute;
+  z-index: 1;
+  background: color-mix(in srgb, var(--_accent) 18%, transparent);
+  content: "";
+  inset: 0;
+  pointer-events: none;
+}
+
+.block-editor-table .selectedCell ::selection {
+  background: transparent;
+}
+
+/* An item on a canvas is as wide as it was made, so its cells share that width. */
+.is-canvas .block-editor-table :is(td, th) {
+  min-width: 3rem;
+  overflow-wrap: anywhere;
 }
 
 /* The languages scroll under their search field. */
