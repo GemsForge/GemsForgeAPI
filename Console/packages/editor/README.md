@@ -87,6 +87,32 @@ const adapter = createMemoryAdapter([
 
 **Example:** `{ "kind": "Callout", "props": { "icon": "📌", "grid": { "width": 4, "height": 3 } } }`
 
+## Canvas pages
+
+**What it is:** `layout="canvas"` shows the same blocks as free items on a page that pans and zooms, with sticky notes and labelled arrows. Changing the layout changes no words, order or grid size.
+
+| To                    | By mouse or finger                                       | By keyboard                                                      |
+| --------------------- | -------------------------------------------------------- | ---------------------------------------------------------------- |
+| Move the canvas       | Drag the background, or scroll; Space and drag           | Arrow keys on the canvas                                         |
+| Zoom, 25% to 200%     | Cmd or Ctrl and scroll, or pinch                         | `+`, `-`, and `0` to fit                                         |
+| Move an item          | Drag its handle, or the edge of a note, callout or image | Escape, then arrow keys; Shift moves by 1                        |
+| Resize an item        | Drag its corner                                          | **Width** and **Height**                                         |
+| Join two items        | Drag the ring beside an item onto another                | **Connect to…**                                                  |
+| Go to the next item   | Click it                                                 | Escape, then Alt and an arrow key                                |
+| Add a note or a block | **Sticky note**, **Add block**, or double-click a space  | The same buttons                                                 |
+| Delete an item        | **Block actions**                                        | Escape, then Delete                                              |
+| Read it as text       | **List**                                                 | **List**, which also places, joins, labels and deletes the items |
+
+**What is saved:**
+
+- **A place:** `props.canvas`, `{ "x", "y", "width", "height"? }`, in pixels at 100%. An app must not use it for anything else. An item without one stands under the item before it.
+- **A sticky note:** a `Note` block with `props.color`, one of eight names. The app gives each name its colour (see **Theme**).
+- **An arrow:** an `Arrow` block with `props.from` and `props.to`, the IDs of two items, and its label in `content.text`. **An adapter that gives blocks its own IDs must change these two as well.**
+
+**Rules:** deleting an item deletes its arrows in the same step, and one undo brings all of it back. An arrow to a missing item isn't drawn. On other pages an arrow is a line of words. The zoom and position aren't saved: a page opens fitted.
+
+**Example:** `{ "kind": "Arrow", "content": { "text": "if it is level" }, "props": { "from": "b1", "to": "b2" } }`
+
 ## Mentions
 
 **What it is:** `@` names another page inside a line. The block saves the page's ID with its name at the time, so the app can list which pages link to a page. The page shows the name it has now.
@@ -126,7 +152,8 @@ const adapter = createMemoryAdapter([
 
 - **Colours:** `--block-editor-ink`, `-muted`, `-surface`, `-raised`, `-line`, `-accent`, `-danger`, `-shadow`.
 - **Type:** `--block-editor-text-size`, `-caption-size`, `-heading-font`, `-heading-1-size`, `-heading-2-size`, `-heading-3-size`.
-- **Layout:** `--block-editor-radius`, and `--block-editor-bar-top` for a page with a fixed header.
+- **Sticky notes:** `--block-editor-highlight-<name>` for `mint`, `gold`, `blue`, `green`, `purple`, `orange`, `red` and `gray`.
+- **Layout:** `--block-editor-radius`, `--block-editor-canvas-height`, and `--block-editor-bar-top` for a page with a fixed header.
 
 ## Rules
 
@@ -150,6 +177,11 @@ const adapter = createMemoryAdapter([
 | `gridSize.ts`       | A block's size on a grid page                  |
 | `layout.ts`         | Columns, and resizing by command               |
 | `ResizeHandles.tsx` | Resizing by dragging, and the size buttons     |
+| `canvasPlace.ts`    | Places, zoom and arrow lines on a canvas       |
+| `canvas.ts`         | Placing, joining and deleting canvas items     |
+| `CanvasView.tsx`    | The canvas: panning, zooming and dragging      |
+| `CanvasTools.tsx`   | The page tools a canvas adds                   |
+| `CanvasList.tsx`    | The canvas as a list                           |
 | `commands.ts`       | Moving, nesting, splitting and changing blocks |
 | `session.ts`        | One open page: menu, uploads and dragging      |
 | `BlockEditor.tsx`   | The toolbar, menus and messages                |

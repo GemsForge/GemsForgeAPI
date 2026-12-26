@@ -71,7 +71,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "AddPropertyTypesToColumnDefinitions",
             "BackfillTableColumnDefinitions",
             "AddBasicEditorBlockKinds",
-            "CreateRecordLinks"
+            "CreateRecordLinks",
+            "AddCanvasPages"
         ]
     }
 
@@ -148,6 +149,7 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(AddBasicEditorBlockKinds())
             // Flexible relations (#700): additive, and last so every record table gets its trigger.
             app.migrations.add(CreateRecordLinks())
+            app.migrations.add(AddCanvasPages())
         }
     }
 }

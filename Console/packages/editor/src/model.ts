@@ -24,8 +24,13 @@ export const blockKinds = [
   "Columns",
   "Image",
   "File",
+  "Note",
+  "Arrow",
 ] as const;
 export type KnownBlockKind = (typeof blockKinds)[number];
+
+/** The shared colour names. A page saves the name, and the theme decides how it looks. */
+export const colourNames = ["gold", "mint", "blue", "green", "purple", "orange", "red", "gray"] as const;
 
 export const isKnownKind = (kind: string): kind is KnownBlockKind => (blockKinds as readonly string[]).includes(kind);
 

@@ -79,7 +79,7 @@ describe("blocks the app draws", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Add block" }));
     const menu = await screen.findByRole("listbox", { name: "Blocks" });
-    expect(within(menu).getAllByRole("option")).toHaveLength(17);
+    expect(within(menu).getAllByRole("option")).toHaveLength(18);
     fireEvent.click(within(menu).getByRole("option", { name: "Meter card" }));
     const button = await screen.findByRole("button", { name: "Card new" });
     expect(button.closest("[data-kind='App']")).toHaveAttribute("data-size", "M");

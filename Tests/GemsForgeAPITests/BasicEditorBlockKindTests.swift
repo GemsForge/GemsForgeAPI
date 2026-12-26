@@ -15,7 +15,7 @@ final class BasicEditorBlockKindTests: XCTestCase {
         let definition = try await AddViewRevisionTwoFields.currentDefinition(of: Block.schema, on: sql)
         try await SQLiteTableRebuild.rebuild(
             Block.schema,
-            definition: definition.replacingOccurrences(of: AddBasicEditorBlockKinds.kinds, with: AddBasicEditorBlockKinds.previousKinds),
+            definition: definition.replacingOccurrences(of: AddCanvasPages.kinds, with: AddBasicEditorBlockKinds.previousKinds),
             on: database
         )
     }
@@ -84,7 +84,7 @@ final class BasicEditorBlockKindTests: XCTestCase {
 
     func testEveryKindIsInTheDatabaseRule() {
         for kind in BlockKind.allCases {
-            XCTAssertTrue(AddBasicEditorBlockKinds.kinds.contains("'\(kind.rawValue)'"), kind.rawValue)
+            XCTAssertTrue(AddCanvasPages.kinds.contains("'\(kind.rawValue)'"), kind.rawValue)
         }
     }
 

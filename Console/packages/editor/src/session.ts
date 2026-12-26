@@ -4,11 +4,23 @@ import { EditorState, NodeSelection, Plugin, PluginKey, TextSelection } from "@t
 import type { EditorAdapter } from "./adapter";
 import { AppBlockHost, type AppBlocks } from "./appBlocks";
 import {
+  addItem,
+  CanvasLayout,
+  currentArrow,
+  currentItem,
+  drawnArrows,
+  endOfItems,
+  isItemSelected,
+  shownBoxes,
+} from "./canvas";
+import { boundsOf, tidyPlace, type CanvasBox, type CanvasCamera, type CanvasPoint } from "./canvasPlace";
+import {
   addBlockBelow,
   BlockKeys,
   currentBlock,
   findBlock,
   moveBlockTo,
+  placesOf,
   type BlockCommand,
   type DropSide,
 } from "./commands";
@@ -26,9 +38,10 @@ export interface TypedMenu {
   from: number;
   to: number;
   query: string;
-  /** Where the menu goes, in window coordinates. */
+  /** Where the menu goes, in window coordinates: under the line it was typed in, which is this tall. */
   left: number;
   top: number;
+  lineHeight: number;
 }
 
 /** Where a dragged block would land, with the line that shows it in window coordinates. */
@@ -73,6 +86,16 @@ export interface SessionState {
   drop: DropPlace | null;
 }
 
+/** What the session asks of the window onto a canvas page. */
+export interface CanvasWindow {
+  /** Where the canvas is now, or nothing before the page was first shown. */
+  camera(): CanvasCamera | undefined;
+  /** Where a new item goes, in canvas units. */
+  center(): CanvasPoint;
+  /** Moves the canvas just enough to show the cursor or the selected item. */
+  reveal(): void;
+}
+
 const messageOf = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
 
 /** What a menu's words look like after its sign. A page's name can have spaces in it, and slashes. */
@@ -82,7 +105,7 @@ const menuWords = {
 } as const;
 
 /** The words after a `/` or `@` typed at the start of a line or after a space. */
-function typedQuery(editor: Editor, sign: TypedMenu["sign"]): Omit<TypedMenu, "left" | "top"> | null {
+function typedQuery(editor: Editor, sign: TypedMenu["sign"]): Omit<TypedMenu, "left" | "top" | "lineHeight"> | null {
   const { selection } = editor.state;
   if (!(selection instanceof TextSelection) || !selection.empty || !selection.$from.parent.isTextblock) return null;
   const { $from } = selection;
@@ -146,6 +169,8 @@ export class PageSession {
   readonly editor: Editor;
   /** Where the app's own blocks are on the page now. */
   readonly appBlocks = new AppBlockHost();
+  /** Set while the page is shown as a canvas. */
+  canvas: CanvasWindow | null = null;
   private readonly isAppBlock: IsAppBlock;
   state: SessionState = { status: { state: "idle" }, menu: null, notice: null, drop: null };
   private readonly saver: BlockSaver;
@@ -165,6 +190,7 @@ export class PageSession {
     private readonly onChange: (state: SessionState) => void,
     private readonly app?: AppBlocks,
     private readonly mentions?: PageMentions,
+    private readonly isCanvas = false,
   ) {
     this.isAppBlock = (block) => app?.matches(block) ?? false;
     const draft = adapter.takeDraft?.();
@@ -178,7 +204,8 @@ export class PageSession {
           { readFile: (fileID) => adapter.readFile(fileID) },
           { app, host: this.appBlocks, mentions },
         ),
-        BlockKeys,
+        ...(isCanvas ? [CanvasLayout.configure({ app })] : []),
+        BlockKeys.configure({ isCanvas }),
         Extension.create({ name: "pageEvents", priority: 1000, addProseMirrorPlugins: () => [this.events()] }),
       ],
       content: blocksToDoc(shown, this.isAppBlock),
@@ -239,7 +266,7 @@ export class PageSession {
 
   /** Adds an empty line and types `/`, so the button and the keyboard open the same menu. */
   openBlockMenu() {
-    this.run(addBlockBelow);
+    this.run(this.isCanvas ? addItem("paragraph", this.canvas?.center() ?? { x: 0, y: 0 }) : addBlockBelow);
     this.editor.view.dispatch(this.editor.state.tr.insertText("/"));
   }
 
@@ -270,11 +297,11 @@ export class PageSession {
   /** Starts a new line under the last block, or goes to the empty one already there. */
   writeBelow() {
     const { doc, tr, schema } = this.editor.state;
-    const last = doc.lastChild!;
-    if (last.type.name !== "paragraph" || last.content.size > 0) {
-      tr.insert(doc.content.size, schema.nodes.paragraph.create());
-    }
-    this.editor.view.dispatch(tr.setSelection(TextSelection.atEnd(tr.doc)));
+    const end = endOfItems(doc);
+    const last = doc.resolve(end).nodeBefore!;
+    const isEmpty = last.type.name === "paragraph" && last.content.size === 0;
+    if (!isEmpty) tr.insert(end, schema.nodes.paragraph.create());
+    this.editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, isEmpty ? end - 1 : end + 1)));
     this.editor.view.focus();
   }
 
@@ -321,8 +348,50 @@ export class PageSession {
     if (this.state.drop) this.set({ drop: null });
   }
 
-  async upload(files: readonly File[], kind?: "Image" | "File") {
-    let target = currentBlock(this.editor.state)?.node.attrs.id as string | undefined;
+  /** Where the cursor or the selection is, in window coordinates. */
+  selectionBox(camera: CanvasCamera): CanvasBox | null {
+    const { view, state } = this.editor;
+    const arrow = currentArrow(state);
+    if (!arrow && !isItemSelected(state)) {
+      try {
+        const { left, top, bottom } = view.coordsAtPos(state.selection.head);
+        return { x: left, y: top, width: 2, height: bottom - top };
+      } catch {
+        return null; // No layout, as in tests.
+      }
+    }
+    const boxes = shownBoxes(state);
+    const drawn = arrow && drawnArrows(state.doc, boxes).find(({ id }) => id === arrow.id);
+    const ends = drawn ? [boxes.get(drawn.from!.id)!, boxes.get(drawn.to!.id)!] : [];
+    const own = boxes.get(currentItem(state)?.id ?? "");
+    const box = boundsOf(own ? [own] : ends);
+    const area = view.dom.closest(".block-editor-canvas")?.getBoundingClientRect();
+    if (!box || !area) return null;
+    return {
+      x: area.left + camera.x + box.x * camera.zoom,
+      y: area.top + camera.y + box.y * camera.zoom,
+      width: box.width * camera.zoom,
+      height: box.height * camera.zoom,
+    };
+  }
+
+  /** Connects the window onto the canvas. Returns how to stop. */
+  showCanvas(canvas: CanvasWindow) {
+    this.canvas = canvas;
+    return () => {
+      this.canvas = null;
+    };
+  }
+
+  /** Puts the open menu under the cursor again after the canvas moved. */
+  placeMenu() {
+    if (this.state.menu && !this.closed) this.set({ menu: this.findMenu() });
+  }
+
+  /** Adds files after the current block, or at a point of a canvas. */
+  async upload(files: readonly File[], kind?: "Image" | "File", at?: CanvasPoint) {
+    let target = at ? undefined : (currentBlock(this.editor.state)?.node.attrs.id as string | undefined);
+    let place = at && tidyPlace(at);
     for (const file of files) {
       const type = kind ?? (file.type.startsWith("image/") ? "Image" : "File");
       this.set({ notice: { text: `Uploading ${file.name}…`, problem: false } });
@@ -332,13 +401,15 @@ export class PageSession {
         // Writing may have gone on meanwhile, so find the block again.
         const { state, view } = this.editor;
         const block = target ? findBlock(state.doc, target) : null;
-        const end = block ? block.pos + block.node.nodeSize : state.doc.content.size;
+        const end = block ? block.pos + block.node.nodeSize : endOfItems(state.doc);
         const empty = block?.node.type.name === "paragraph" && block.node.content.size === 0;
         const start = block && empty ? block.pos : end;
+        const own = block && empty ? placesOf(block.node) : { canvas: place ?? null };
+        place = undefined;
         const node =
           type === "Image"
-            ? state.schema.nodes.image.create({ fileId: fileID, name })
-            : state.schema.nodes.file.create({ fileId: fileID, name, size });
+            ? state.schema.nodes.image.create({ ...own, fileId: fileID, name })
+            : state.schema.nodes.file.create({ ...own, fileId: fileID, name, size });
         const transaction = state.tr.replaceWith(start, end, node);
         view.dispatch(transaction.setSelection(NodeSelection.create(transaction.doc, start)).scrollIntoView());
         // The next file goes under this one.
@@ -423,7 +494,9 @@ export class PageSession {
     const box = page.getBoundingClientRect();
     // The pointer is often in the margin beside the handle, so look across the page at its height.
     const inside = Math.min(Math.max(x, box.left + 40), box.right - 4);
-    const last = page.lastElementChild;
+    const last = Array.from(page.children)
+      .filter((child) => child.hasAttribute("data-id"))
+      .at(-1);
     const found =
       blockUnder(page, x, y) ??
       blockBefore(page, x, y) ??
@@ -474,10 +547,10 @@ export class PageSession {
     if (!found || this.dismissedAt === found.from) return null;
     try {
       const caret = this.editor.view.coordsAtPos(found.from);
-      return { ...found, left: caret.left, top: caret.bottom };
+      return { ...found, left: caret.left, top: caret.bottom, lineHeight: caret.bottom - caret.top };
     } catch {
       // Without a layout (tests) the menu sits at the top.
-      return { ...found, left: 0, top: 0 };
+      return { ...found, left: 0, top: 0, lineHeight: 0 };
     }
   }
 
@@ -495,6 +568,12 @@ export class PageSession {
     return new Plugin({
       key: new PluginKey("pageEvents"),
       props: {
+        // The canvas moves to the cursor itself; scrolling it would shift everything drawn over it.
+        handleScrollToSelection: () => {
+          if (!this.isCanvas) return false;
+          this.canvas?.reveal();
+          return true;
+        },
         handleKeyDown: (_view, event) => {
           const { menu } = this.state;
           if (!menu) return this.openMention(event);

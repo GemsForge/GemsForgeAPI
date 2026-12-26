@@ -14,6 +14,7 @@ import { WireframePageView } from "./WireframePageView";
 const layouts = [
   { value: "Document", label: "Document" },
   { value: "Dashboard", label: "Dashboard" },
+  { value: "Canvas", label: "Canvas" },
 ] as const;
 
 /** A workspace page at `/p/:pageId`: its title and layout over the shared page blocks. */

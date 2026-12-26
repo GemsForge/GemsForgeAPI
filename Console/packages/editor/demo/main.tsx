@@ -73,11 +73,28 @@ const dashboard = createMemoryAdapter([
   block("south-todo", "Todo", "Dig it over", { checked: false }, "beds-2"),
 ]);
 
+// And as a canvas: blocks anywhere, with arrows between them. The last two have no place yet.
+const at = (x: number, y: number, width: number, height?: number) => ({
+  canvas: { x, y, width, ...(height ? { height } : {}) },
+});
+const canvas = createMemoryAdapter([
+  block("move", "Heading", "Moving the greenhouse", { level: 1, ...at(0, 0, 420) }),
+  block("measure", "Note", "Measure the new spot", { color: "gold", ...at(0, 100, 220, 120) }),
+  block("base", "Note", "Lay the base", { color: "mint", ...at(340, 100, 220, 120) }),
+  block("glass", "Note", "Move the glass last", { color: "blue", ...at(340, 330, 220, 120) }),
+  block("sand", "Todo", "Order sand and slabs", { checked: false }),
+  block("help", "Todo", "Ask for two helpers", { checked: true }),
+  { ...block("a1", "Arrow", "if it is level"), props: { from: "measure", to: "base" } },
+  { ...block("a2", "Arrow", ""), props: { from: "base", to: "glass" } },
+]);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <h1>Block editor demo</h1>
     <BlockEditor adapter={adapter} label="Demo page" mentions={mentions} />
     <h1>Dashboard demo</h1>
     <BlockEditor adapter={dashboard} label="Demo dashboard" layout="grid" />
+    <h1>Canvas demo</h1>
+    <BlockEditor adapter={canvas} label="Demo canvas" layout="canvas" />
   </StrictMode>,
 );

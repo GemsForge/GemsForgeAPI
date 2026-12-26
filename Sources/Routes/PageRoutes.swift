@@ -71,7 +71,7 @@ struct PageShareResponse: Content, Sendable {
 
 // MARK: - Routes
 
-/// Pages: documents and dashboards (#665). The public read route for shared links waits for
+/// Pages: documents, dashboards (#665) and canvases (#704). The public read route for shared links waits for
 /// hosting (#581) and the `docs/Deployment-Security.md` gate; sharing here only stores the mode
 /// and the token's hash.
 func registerPageRoutes(_ app: Application) {
@@ -120,7 +120,7 @@ func registerPageRoutes(_ app: Application) {
             }
             try await applyPage(input, to: page, hubID: hubID, isNew: true, on: database)
             do {
-                try await page.create(on: database)
+                try await WorkspaceRules.saveCanvasValue(page.layout == PageLayout.canvas.rawValue) { try await page.create(on: database) }
             } catch let error as any DatabaseError where error.isConstraintFailure {
                 throw Abort(.conflict, reason: "That record already has a page.")
             }
@@ -145,7 +145,7 @@ func registerPageRoutes(_ app: Application) {
             if let title = input.title { page.title = try WorkspaceRules.requireText(title, label: "Title") }
             try await applyPage(input, to: page, hubID: hubID, isNew: false, on: database)
             page.version += 1
-            try await page.save(on: database)
+            try await WorkspaceRules.saveCanvasValue(page.layout == PageLayout.canvas.rawValue) { try await page.save(on: database) }
             return page
         }
         return try PageResponse(page)

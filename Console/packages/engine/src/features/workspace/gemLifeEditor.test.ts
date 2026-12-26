@@ -111,6 +111,34 @@ describe("pageEditorAdapter", () => {
     expect(rows.find((item) => item.blockID === "S1")).toMatchObject({ version: 2, content: { text: "More" } });
   });
 
+  it("joins an arrow to blocks made in the same visit by the API's IDs, and keeps it joined", async () => {
+    const saved = await adapter.load();
+    const arrow = { ...block("arrow", null, "then"), kind: "Arrow", props: { from: "new", to: "B" } };
+    const next = [...saved, block("new"), arrow];
+    const current = await save(saved, next);
+    expect(rows.find((item) => item.kind === "Arrow")!.props).toEqual({ from: "S1", to: "B" });
+    expect(saveSteps(await adapter.load(), next)).toEqual([]);
+    await save(current, [...saved, block("new"), { ...arrow, props: { from: "B", to: "new" } }]);
+    expect(rows.find((item) => item.kind === "Arrow")!.props).toEqual({ from: "B", to: "S1" });
+    // Another window has only the API's IDs.
+    const other = pageEditorAdapter(new QueryClient(), "P1");
+    const shown = (await other.load()).find((item) => item.kind === "Arrow");
+    expect(shown!.props).toEqual({ from: "B", to: "S1" });
+  });
+
+  it("does not add an arrow twice when the answer to the first try was lost", async () => {
+    const saved = await adapter.load();
+    const current = await save(saved, [...saved, block("new")]);
+    const real = vi.mocked(api.createPageBlock).getMockImplementation()!;
+    vi.mocked(api.createPageBlock).mockImplementationOnce(async (...input) => {
+      await real(...input);
+      throw new APIError("Cannot reach Gem Life.", 0);
+    });
+    const arrow = { ...block("arrow", null, ""), kind: "Arrow", props: { from: "new", to: "A" } };
+    await saveAfterLostAnswer(current, [...current, arrow]);
+    expect(rows.filter((item) => item.kind === "Arrow")).toHaveLength(1);
+  });
+
   it("saves the view a block shows, and clears it", async () => {
     const saved = await adapter.load();
     const [first, ...rest] = saved;

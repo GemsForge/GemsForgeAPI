@@ -79,7 +79,7 @@ export const addColumns =
     if (dispatch) {
       const { columns, column, paragraph } = state.schema.nodes;
       const row = columns.create(
-        null,
+        at === pos ? { canvas: node.attrs.canvas as unknown } : null,
         Array.from({ length: count }, () => column.create(null, paragraph.create())),
       );
       const transaction = state.tr.replaceWith(at, end, row);

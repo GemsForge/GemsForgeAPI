@@ -605,8 +605,8 @@
   line-height: 1.6;
 }
 
-/* A dashboard uses the whole width; its own grid decides the columns. */
-.workspace-page-editor.is-dashboard {
+/* A dashboard or canvas uses the whole width and lays out its own blocks. */
+.workspace-page-editor.is-wide {
   max-width: none;
 }
 
@@ -661,6 +661,15 @@
   --block-editor-heading-3-size: var(--f-size-3);
   --block-editor-text-size: var(--f-size-3);
   --block-editor-caption-size: var(--f-size-2);
+  /* The colours of a sticky note, saved by name. */
+  --block-editor-highlight-gold: var(--gem-highlight-gold);
+  --block-editor-highlight-mint: var(--gem-highlight-mint);
+  --block-editor-highlight-blue: var(--gem-highlight-blue);
+  --block-editor-highlight-green: var(--gem-highlight-green);
+  --block-editor-highlight-purple: var(--gem-highlight-purple);
+  --block-editor-highlight-orange: var(--gem-highlight-orange);
+  --block-editor-highlight-red: var(--gem-highlight-red);
+  --block-editor-highlight-gray: var(--gem-highlight-gray);
 }
 
 /* The editor marks focus with a line beside the page; a ring around a whole page gets in the way. */

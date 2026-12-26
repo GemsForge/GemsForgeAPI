@@ -659,3 +659,344 @@
 .block-editor-bar[hidden] {
   display: none;
 }
+
+/* A coloured card. The page saves the colour's name; the app's theme says how it looks. */
+.block-editor-page [data-kind="Note"] {
+  box-sizing: border-box;
+  border-radius: var(--_radius);
+  padding: 0.75rem;
+  background: var(--_note, var(--_raised));
+}
+.block-editor-page [data-color="gold"] {
+  --_note: var(--block-editor-highlight-gold, var(--_raised));
+}
+.block-editor-page [data-color="mint"] {
+  --_note: var(--block-editor-highlight-mint, var(--_raised));
+}
+.block-editor-page [data-color="blue"] {
+  --_note: var(--block-editor-highlight-blue, var(--_raised));
+}
+.block-editor-page [data-color="green"] {
+  --_note: var(--block-editor-highlight-green, var(--_raised));
+}
+.block-editor-page [data-color="purple"] {
+  --_note: var(--block-editor-highlight-purple, var(--_raised));
+}
+.block-editor-page [data-color="orange"] {
+  --_note: var(--block-editor-highlight-orange, var(--_raised));
+}
+.block-editor-page [data-color="red"] {
+  --_note: var(--block-editor-highlight-red, var(--_raised));
+}
+.block-editor-page [data-color="gray"] {
+  --_note: var(--block-editor-highlight-gray, var(--_raised));
+}
+
+/* An arrow in words, on every page that isn't a canvas. */
+.block-editor-page > [data-kind="Arrow"] {
+  color: var(--_muted);
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+/*
+ * A canvas page. Everything on it is placed inside `.block-editor-world`, which moves and zooms; the menus
+ * and messages stay outside, because a transformed element would carry them along.
+ */
+.block-editor-canvas-bar,
+.block-editor-canvas-tools,
+.block-editor-canvas-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.35rem;
+}
+
+.block-editor-canvas-bar {
+  display: flex;
+  padding: 0.15rem 0;
+}
+
+.block-editor-canvas-bar button {
+  min-width: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.block-editor :is(.block-editor-canvas-tools, .block-editor-canvas-acts) :is(input, select) {
+  min-height: 2rem;
+  max-width: 11rem;
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  padding: 0.15rem 0.5rem;
+  background: var(--_surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor select:focus-visible,
+.block-editor-canvas:focus-visible {
+  outline: 2px solid var(--_accent);
+  outline-offset: 1px;
+}
+
+.block-editor-canvas {
+  position: relative;
+  /* `clip`, not `hidden`: the browser must never scroll it to the cursor. The canvas moves instead. */
+  overflow: clip;
+  height: var(--block-editor-canvas-height, clamp(20rem, 100dvh - 15rem, 60rem));
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  background: var(--_surface);
+  cursor: grab;
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+}
+
+/* A finger moves the canvas, not the page, so all of it fits under the taller tools of a phone. */
+@media (max-width: 47.99rem) {
+  .block-editor-canvas {
+    height: var(--block-editor-canvas-height, clamp(20rem, 100dvh - 22rem, 60rem));
+  }
+}
+
+.block-editor-canvas[hidden] {
+  display: none;
+}
+
+.block-editor-canvas.is-panning,
+.block-editor-canvas.is-panning * {
+  cursor: grab;
+}
+
+.block-editor-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+.is-canvas .block-editor-mount {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+.is-canvas .block-editor-page > * {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  cursor: text;
+  user-select: text;
+}
+
+/* The arrows are drawn, so their words are only for a screen reader. */
+.is-canvas .block-editor-page > [data-kind="Arrow"],
+.block-editor-unseen {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.is-canvas .block-editor-page > [data-kind="Note"] {
+  cursor: move;
+}
+
+.block-editor-arrows {
+  position: absolute;
+  overflow: visible;
+  width: 1px;
+  height: 1px;
+  fill: none;
+  pointer-events: none;
+  stroke: var(--_muted);
+  stroke-width: 2;
+}
+
+.block-editor-arrows .block-editor-arrow-head {
+  fill: var(--_muted);
+}
+
+.block-editor-arrows .is-chosen {
+  stroke: var(--_accent);
+  stroke-width: 3;
+}
+
+.block-editor-arrows .is-chosen .block-editor-arrow-head {
+  fill: var(--_accent);
+}
+
+.block-editor-arrows .block-editor-arrow-area {
+  cursor: pointer;
+  pointer-events: stroke;
+  stroke: transparent;
+  stroke-width: 16;
+}
+
+.block-editor-arrow-label {
+  position: absolute;
+  width: max-content;
+  max-width: 12rem;
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  padding: 0 0.4rem;
+  background: var(--_surface);
+  cursor: pointer;
+  font-size: var(--block-editor-caption-size, 0.85em);
+  transform: translate(-50%, -50%);
+}
+
+.block-editor-arrow-label.is-chosen {
+  border-color: var(--_accent);
+}
+
+/* The handles of an item, the same size at every zoom. */
+.block-editor-canvas-frame {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.block-editor-canvas-frame.is-target {
+  border-radius: var(--_radius);
+  outline: 2px solid var(--_accent);
+  outline-offset: 2px;
+}
+
+.block-editor-canvas-frame > span {
+  position: absolute;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  color: var(--_muted);
+  pointer-events: auto;
+}
+
+.block-editor-canvas-frame > [data-canvas-handle="move"] {
+  top: 0;
+  right: 100%;
+  cursor: move;
+}
+
+.block-editor-canvas-frame > [data-canvas-handle="connect"] {
+  top: calc(50% - 0.75rem);
+  left: 100%;
+  cursor: crosshair;
+}
+
+.block-editor-canvas-frame > [data-canvas-handle="connect"]::before {
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid var(--_accent);
+  border-radius: 50%;
+  background: var(--_surface);
+  content: "";
+}
+
+.block-editor-canvas-frame > [data-canvas-handle="resize"] {
+  right: -0.5rem;
+  bottom: -0.5rem;
+  width: 1rem;
+  height: 1rem;
+  border: solid var(--_muted);
+  border-width: 0 2px 2px 0;
+  border-radius: 0 0 0.25rem;
+  cursor: nwse-resize;
+}
+
+.block-editor-canvas-tip {
+  margin: 0.35rem 0;
+  color: var(--_muted);
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor-canvas-list h2 {
+  margin: 0.9rem 0 0.35rem;
+  font-family: var(--block-editor-heading-font, inherit);
+  font-size: var(--block-editor-heading-3-size, 1.1em);
+}
+
+.block-editor-canvas-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.block-editor-canvas-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  border-top: 1px solid var(--_line);
+  padding: 0.35rem 0;
+}
+
+.block-editor-canvas-name {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.block-editor-canvas-name button {
+  max-width: 100%;
+  text-align: left;
+}
+
+.block-editor :is(.block-editor-canvas-name, .block-editor-canvas-acts) button {
+  text-decoration: underline;
+}
+
+.block-editor-canvas-list :is(small, .block-editor-canvas-acts > span) {
+  color: var(--_muted);
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor-canvas-acts input[type="number"] {
+  width: 5.5rem;
+}
+
+@media (pointer: coarse) {
+  .block-editor-canvas-bar button,
+  .block-editor-canvas-list button,
+  .block-editor :is(.block-editor-canvas-tools, .block-editor-canvas-acts) :is(button, input, select) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .block-editor-canvas-frame > span {
+    width: 44px;
+    height: 44px;
+  }
+
+  .block-editor-canvas-frame > [data-canvas-handle="move"] {
+    top: -44px;
+    right: auto;
+    left: -8px;
+  }
+
+  .block-editor-canvas-frame > [data-canvas-handle="connect"] {
+    top: calc(50% - 22px);
+  }
+
+  .block-editor-canvas-frame > [data-canvas-handle="resize"] {
+    right: -22px;
+    bottom: -22px;
+    border: 0;
+  }
+
+  .block-editor-canvas-frame > [data-canvas-handle="resize"]::before {
+    width: 0.8rem;
+    height: 0.8rem;
+    border: solid var(--_muted);
+    border-width: 0 2px 2px 0;
+    content: "";
+  }
+}
