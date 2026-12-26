@@ -24,7 +24,7 @@
 
 **What it is:** `/p/:pageId` in the Console edits the page's blocks with `@gemsforge/editor`, a package with no Gem Life code in it. How it works, its shortcuts and its adapter: [the package README](../Console/packages/editor/README.md).
 
-**New kinds:** `Quote`, `BulletedList`, `NumberedList` and `Code`. The editor writes the first three; `Code` waits for #705.
+**New kinds:** `Quote`, `BulletedList`, `NumberedList` and `Code`. The editor writes all four (`Code` since #705).
 
 | Kind | `Content` | `Props` |
 |---|---|---|
@@ -47,9 +47,15 @@
 - **Place on a canvas (#704):** any block at the top level of the page may hold `canvas` in `Props`: `x`, `y`, `width` and, when it was set, `height`, in pixels at 100%. A block without it is shown under the one before it, so opening a page as a canvas saves nothing.
 - **Arrows:** they come last on the page. The editor deletes an arrow with the block it joins; the API doesn't check `from` and `to`, and an arrow to a missing block isn't drawn.
 - **Lists:** each item is one block; a nested item's parent is the item above it.
-- **Kinds the editor can't write yet** (`View`, `Metric`, `Notebook`, `PageLink`, `Code`): shown as a labelled box. Saving never changes them.
+- **Kinds the editor can't write yet** (`View`, `Metric`, `Notebook`, `PageLink`): shown as a labelled box. Saving never changes them.
 
 **Example:** `{"kind": "BulletedList", "content": {"text": "Sow beans"}, "props": {"marker": "dash"}}`
+
+**Colours (#705):** words save a `textColor` or `highlight` mark in `content.rich`, and a whole block saves `props.textColor` and `props.highlight`. Each is one of eight names, never a colour value.
+
+**Code (#705):** a `Code` block saves its code in `content.text`, and `props.language` and `props.lineNumbers`. The colours of the code are never saved.
+
+**Example:** `{"kind": "Code", "content": {"text": "let beds = 4"}, "props": {"language": "swift", "lineNumbers": true}}`
 
 **Example:** `{"kind": "Note", "content": {"text": "Lay the base"}, "props": {"color": "gold", "canvas": {"x": 460, "y": 170, "width": 220}}}`
 
