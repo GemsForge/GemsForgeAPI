@@ -661,7 +661,7 @@
   --block-editor-heading-3-size: var(--f-size-3);
   --block-editor-text-size: var(--f-size-3);
   --block-editor-caption-size: var(--f-size-2);
-  /* The colours of a sticky note, saved by name. */
+  /* The colours of words, highlights and sticky notes, saved by name. */
   --block-editor-highlight-gold: var(--gem-highlight-gold);
   --block-editor-highlight-mint: var(--gem-highlight-mint);
   --block-editor-highlight-blue: var(--gem-highlight-blue);
@@ -670,6 +670,25 @@
   --block-editor-highlight-orange: var(--gem-highlight-orange);
   --block-editor-highlight-red: var(--gem-highlight-red);
   --block-editor-highlight-gray: var(--gem-highlight-gray);
+  --block-editor-text-gold: var(--gem-text-gold);
+  --block-editor-text-mint: var(--gem-text-mint);
+  --block-editor-text-blue: var(--gem-text-blue);
+  --block-editor-text-green: var(--gem-text-green);
+  --block-editor-text-purple: var(--gem-text-purple);
+  --block-editor-text-orange: var(--gem-text-orange);
+  --block-editor-text-red: var(--gem-text-red);
+  --block-editor-text-gray: var(--gem-text-gray);
+  --block-editor-code-bg: var(--gem-code-bg);
+  --block-editor-code-text: var(--gem-code-text);
+  --block-editor-code-comment: var(--gem-code-comment);
+  --block-editor-code-keyword: var(--gem-code-keyword);
+  --block-editor-code-string: var(--gem-code-string);
+  --block-editor-code-number: var(--gem-code-number);
+  --block-editor-code-function: var(--gem-code-function);
+  --block-editor-code-type: var(--gem-code-type);
+  --block-editor-code-punctuation: var(--gem-code-punctuation);
+  --block-editor-code-added: var(--gem-code-added);
+  --block-editor-code-removed: var(--gem-code-removed);
 }
 
 /* The editor marks focus with a line beside the page; a ring around a whole page gets in the way. */

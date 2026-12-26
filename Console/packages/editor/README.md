@@ -129,6 +129,45 @@ const adapter = createMemoryAdapter([
 
 **Example:** `{ "type": "mention", "pageId": "p1", "label": "Garden diary" }` in a block's `content.rich`.
 
+## Colours
+
+**What it is:** eight colours, by name, for words, for the background behind them, or for a whole block. The app decides what each name looks like, so another theme changes the colours without changing the page.
+
+| To colour        | Use                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| The chosen words | **Text colour** (the coloured A) or **Highlight** (the A on a colour) above the page  |
+| A whole block    | **Block actions**, then **Colour the whole block…** or **Highlight the whole block…** |
+| Nothing any more | The first choice in the same list: **Default** or **None**                            |
+
+**What is saved:**
+
+- **On words:** a mark in `content.rich`, `{ "type": "textColor" | "highlight", "attrs": { "color": "blue" } }`.
+- **On a block:** `props.textColor` and `props.highlight`, each a name. An app must not use them for anything else.
+
+**Rules:** a name this version doesn't know looks plain and is kept. A code block takes no colours, and a sticky note has its own background, so it takes only a text colour.
+
+**Example:** `{ "kind": "Text", "content": { "text": "Cover the peas" }, "props": { "highlight": "gold" } }`
+
+## Code blocks
+
+**What it is:** a `Code` block shows plain text as code, coloured for one of 191 languages by [lowlight](https://github.com/wooorm/lowlight) (MIT). The editor never runs it.
+
+| To                   | By mouse                               | By keyboard                                                |
+| -------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| Add one              | `/` then **Code**                      | ` ``` ` then space, or ` ```swift ` then space             |
+| Choose the language  | The language's name above the code     | The same button, or **Block actions**, then type and Enter |
+| Number the lines     | **Line numbers**                       | The same button                                            |
+| Copy all of the code | **Copy**, which leaves the numbers out | The same button                                            |
+| Move lines in or out |                                        | Tab, Shift+Tab                                             |
+| Go on under the code | Click under it                         | Cmd or Ctrl+Enter, or ↓ at the end of the page             |
+| Leave the editor     | Click elsewhere                        | Escape, then Tab                                           |
+
+**What is saved:** the code in `content.text`, the language's ID in `props.language` (empty for plain text) and `props.lineNumbers`. Colours are never saved.
+
+**Rules:** a language this version doesn't know keeps its name and shows as plain text. Each language's rules are downloaded the first time a page uses it, so a page without code downloads none. Code over 100,000 characters, or with an unbroken run of 2,000, stays plain.
+
+**Example:** `{ "kind": "Code", "content": { "text": "let beds = 4" }, "props": { "language": "swift", "lineNumbers": true } }`
+
 ## Shortcuts
 
 | Type or press                          | Does                              |
@@ -136,6 +175,7 @@ const adapter = createMemoryAdapter([
 | `#`, `##`, `###` then space            | Heading 1, 2 or 3                 |
 | `*`, `-` or `1.` then space            | Bulleted, dashed or numbered list |
 | `>` then space, `[]` then space, `---` | Quote, to-do, divider             |
+| ` ``` ` then space                     | Code                              |
 | `/`                                    | Block menu                        |
 | `@`                                    | Page menu, to mention a page      |
 | Enter on a selected mention            | Open its page                     |
@@ -152,8 +192,12 @@ const adapter = createMemoryAdapter([
 
 - **Colours:** `--block-editor-ink`, `-muted`, `-surface`, `-raised`, `-line`, `-accent`, `-danger`, `-shadow`.
 - **Type:** `--block-editor-text-size`, `-caption-size`, `-heading-font`, `-heading-1-size`, `-heading-2-size`, `-heading-3-size`.
-- **Sticky notes:** `--block-editor-highlight-<name>` for `mint`, `gold`, `blue`, `green`, `purple`, `orange`, `red` and `gray`.
+- **Highlights and sticky notes:** `--block-editor-highlight-<name>` for `mint`, `gold`, `blue`, `green`, `purple`, `orange`, `red` and `gray`.
+- **Words:** `--block-editor-text-<name>` for the same eight names.
+- **Code:** `--block-editor-code-bg`, `-code-text`, and `--block-editor-code-<piece>` for `comment`, `keyword`, `string`, `number`, `function`, `type`, `punctuation`, `added` and `removed`.
 - **Layout:** `--block-editor-radius`, `--block-editor-canvas-height`, and `--block-editor-bar-top` for a page with a fixed header.
+
+**Example:** `demo/night.css` is a dark theme, shown under **Second theme demo**. Keep every text colour readable on every highlight.
 
 ## Rules
 
@@ -161,7 +205,7 @@ const adapter = createMemoryAdapter([
 - **Unknown settings:** extra keys in `content` and `props`, and everything in `extra`, are handed back as they came.
 - **Nesting:** list items, to-dos, quotes, toggles, callouts and columns hold other blocks. A block saved inside any other kind is shown right after it, and is saved there on the next edit.
 - **Links:** only `http`, `https` and `mailto`.
-- **Imports:** only Tiptap, React and this folder. The Console's lint checks it.
+- **Imports:** only Tiptap, React, lowlight with its highlight.js languages, and this folder. The Console's lint checks it.
 
 ## Files
 
@@ -183,5 +227,11 @@ const adapter = createMemoryAdapter([
 | `CanvasTools.tsx`   | The page tools a canvas adds                   |
 | `CanvasList.tsx`    | The canvas as a list                           |
 | `commands.ts`       | Moving, nesting, splitting and changing blocks |
+| `colours.ts`        | Coloured words and blocks                      |
+| `codeBlock.ts`      | Code blocks: their buttons, keys and colours   |
+| `codeColours.ts`    | Which piece of code gets which colour          |
+| `languages.ts`      | The code languages, and finding one by name    |
+| `LanguageList.tsx`  | The list of languages                          |
+| `menuPlace.ts`      | Where a menu opens in the window               |
 | `session.ts`        | One open page: menu, uploads and dragging      |
 | `BlockEditor.tsx`   | The toolbar, menus and messages                |

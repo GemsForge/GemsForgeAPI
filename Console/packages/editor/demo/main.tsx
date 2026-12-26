@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BlockEditor, createMemoryAdapter, type EditorBlock, type PageMentions } from "../src";
 import "../src/editor.css";
+import "./night.css";
 
 const block = (
   id: string,
@@ -54,8 +55,54 @@ const adapter = createMemoryAdapter([
   block("toggle", "Toggle", "What went wrong last year", { open: false }),
   block("slugs", "Text", "Slugs.", {}, "toggle"),
   block("tip", "Callout", "Water in the evening.", { icon: "💡" }),
+  {
+    ...block("colours", "Text", ""),
+    content: {
+      text: "Water the beans, never the leaves.",
+      rich: [
+        { type: "text", text: "Water the beans", marks: [{ type: "highlight", attrs: { color: "blue" } }] },
+        { type: "text", text: ", " },
+        { type: "text", text: "never", marks: [{ type: "bold" }, { type: "textColor", attrs: { color: "red" } }] },
+        { type: "text", text: " the leaves." },
+      ],
+    },
+  },
+  block("frost", "Text", "Cover the peas before a frost.", { textColor: "purple", highlight: "purple" }),
+  block(
+    "code",
+    "Code",
+    '// How much water a bed needs\nfunc litres(for area: Double, dry: Bool) -> Double {\n    let perMetre = dry ? 12.5 : 8\n    return area * perMetre\n}\n\nprint("Water: \\(litres(for: 4, dry: true)) l")',
+    { language: "swift", lineNumbers: true },
+  ),
   block("line", "Divider", ""),
   block("future", "Timeline", "A block kind this editor doesn't know"),
+]);
+
+// The same kinds of blocks under a second theme: the saved names stay, and the colours change.
+const night = createMemoryAdapter([
+  {
+    ...block("night-text", "Text", ""),
+    content: {
+      text: "The same names in a dark theme: gold, mint and a link.",
+      rich: [
+        { type: "text", text: "The same names in a dark theme: " },
+        { type: "text", text: "gold", marks: [{ type: "textColor", attrs: { color: "gold" } }] },
+        { type: "text", text: ", " },
+        { type: "text", text: "mint", marks: [{ type: "highlight", attrs: { color: "mint" } }] },
+        { type: "text", text: " and " },
+        { type: "text", text: "a link", marks: [{ type: "link", attrs: { href: "https://example.com/" } }] },
+        { type: "text", text: "." },
+      ],
+    },
+  },
+  block("night-block", "Callout", "A whole block in a colour.", { icon: "📌", highlight: "blue" }),
+  block(
+    "night-code",
+    "Code",
+    "interface Bed {\n  name: string;\n  litres: number;\n}\n\nconst dry = (beds: Bed[]) => beds.filter(({ litres }) => litres < 8); // too little",
+    { language: "typescript" },
+  ),
+  block("night-old", "Code", "A language this editor doesn't know is plain text.", { language: "gemscript" }),
 ]);
 
 // The same editor as a dashboard: blocks on a grid, each with its own size.
@@ -92,6 +139,10 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <h1>Block editor demo</h1>
     <BlockEditor adapter={adapter} label="Demo page" mentions={mentions} />
+    <h1>Second theme demo</h1>
+    <div className="demo-night">
+      <BlockEditor adapter={night} label="Demo night page" />
+    </div>
     <h1>Dashboard demo</h1>
     <BlockEditor adapter={dashboard} label="Demo dashboard" layout="grid" />
     <h1>Canvas demo</h1>

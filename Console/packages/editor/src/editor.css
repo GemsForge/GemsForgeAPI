@@ -665,31 +665,274 @@
   box-sizing: border-box;
   border-radius: var(--_radius);
   padding: 0.75rem;
-  background: var(--_note, var(--_raised));
+  background: var(--_tint, var(--_raised));
 }
-.block-editor-page [data-color="gold"] {
-  --_note: var(--block-editor-highlight-gold, var(--_raised));
+
+/*
+ * Coloured words, whole blocks and sticky notes. A name this version doesn't know looks like what is around
+ * it. The words in a highlight are never the link colour, which is too light for some of the backgrounds.
+ */
+.block-editor [data-text-color] {
+  --_words: currentColor;
+  color: var(--_words);
 }
-.block-editor-page [data-color="mint"] {
-  --_note: var(--block-editor-highlight-mint, var(--_raised));
+.block-editor [data-highlight] {
+  --_tint: transparent;
+  background: var(--_tint);
 }
-.block-editor-page [data-color="blue"] {
-  --_note: var(--block-editor-highlight-blue, var(--_raised));
+.block-editor mark[data-highlight] {
+  border-radius: 0.2em;
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
-.block-editor-page [data-color="green"] {
-  --_note: var(--block-editor-highlight-green, var(--_raised));
+.block-editor-page [data-kind][data-highlight],
+.block-editor-page :is(p, h2, h3, h4)[data-highlight] {
+  border-radius: var(--_radius);
+  padding-inline: 0.4rem;
 }
-.block-editor-page [data-color="purple"] {
-  --_note: var(--block-editor-highlight-purple, var(--_raised));
+.block-editor-page a > mark[data-highlight] {
+  color: var(--_ink);
 }
-.block-editor-page [data-color="orange"] {
-  --_note: var(--block-editor-highlight-orange, var(--_raised));
+.block-editor-page :is([data-highlight], [data-kind="Note"]) a:not(:where([data-kind="App"] *)) {
+  color: inherit;
 }
-.block-editor-page [data-color="red"] {
-  --_note: var(--block-editor-highlight-red, var(--_raised));
+.block-editor-page [data-highlight] code:not(:where([data-kind="Code"] *, [data-kind="App"] *)),
+.block-editor-page code:has(> mark[data-highlight]) {
+  background: transparent;
 }
-.block-editor-page [data-color="gray"] {
-  --_note: var(--block-editor-highlight-gray, var(--_raised));
+.block-editor [data-text-color="gold"] {
+  --_words: var(--block-editor-text-gold, currentColor);
+}
+.block-editor :is([data-color="gold"], [data-highlight="gold"]) {
+  --_tint: var(--block-editor-highlight-gold, var(--_raised));
+}
+.block-editor [data-text-color="mint"] {
+  --_words: var(--block-editor-text-mint, currentColor);
+}
+.block-editor :is([data-color="mint"], [data-highlight="mint"]) {
+  --_tint: var(--block-editor-highlight-mint, var(--_raised));
+}
+.block-editor [data-text-color="blue"] {
+  --_words: var(--block-editor-text-blue, currentColor);
+}
+.block-editor :is([data-color="blue"], [data-highlight="blue"]) {
+  --_tint: var(--block-editor-highlight-blue, var(--_raised));
+}
+.block-editor [data-text-color="green"] {
+  --_words: var(--block-editor-text-green, currentColor);
+}
+.block-editor :is([data-color="green"], [data-highlight="green"]) {
+  --_tint: var(--block-editor-highlight-green, var(--_raised));
+}
+.block-editor [data-text-color="purple"] {
+  --_words: var(--block-editor-text-purple, currentColor);
+}
+.block-editor :is([data-color="purple"], [data-highlight="purple"]) {
+  --_tint: var(--block-editor-highlight-purple, var(--_raised));
+}
+.block-editor [data-text-color="orange"] {
+  --_words: var(--block-editor-text-orange, currentColor);
+}
+.block-editor :is([data-color="orange"], [data-highlight="orange"]) {
+  --_tint: var(--block-editor-highlight-orange, var(--_raised));
+}
+.block-editor [data-text-color="red"] {
+  --_words: var(--block-editor-text-red, currentColor);
+}
+.block-editor :is([data-color="red"], [data-highlight="red"]) {
+  --_tint: var(--block-editor-highlight-red, var(--_raised));
+}
+.block-editor [data-text-color="gray"] {
+  --_words: var(--block-editor-text-gray, currentColor);
+}
+.block-editor :is([data-color="gray"], [data-highlight="gray"]) {
+  --_tint: var(--block-editor-highlight-gray, var(--_raised));
+}
+
+/* The letter beside a colour's name, and on the two colour buttons. */
+.block-editor-sample {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-right: 0.5rem;
+  border: 1px solid var(--_line);
+  border-radius: 0.25rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* A colour of words underlines the letter, and a highlight fills the box around it. */
+.block-editor-sample.is-words {
+  border-color: transparent;
+  border-bottom: 3px solid currentColor;
+  border-radius: 0;
+}
+
+.block-editor-colours > button > .block-editor-sample {
+  margin: 0;
+}
+
+/* These two are at the end of the row, so their lists open towards its start. */
+.block-editor-colours > .block-editor-menu {
+  right: 0;
+}
+
+/* Code. The theme gives each kind of word its colour; without a theme it is all the page's own. */
+.block-editor-page [data-kind="Code"] {
+  min-width: 0;
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  background: var(--block-editor-code-bg, var(--_raised));
+  color: var(--block-editor-code-text, var(--_ink));
+}
+
+.block-editor-code-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.15rem 0.25rem;
+  user-select: none;
+}
+
+.block-editor-code-name,
+.block-editor-code-said {
+  padding: 0 0.5rem;
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor-code-said {
+  margin-left: auto;
+}
+
+.block-editor:not(.is-read-only) .block-editor-code-name,
+.block-editor.is-read-only .block-editor-code-setting {
+  display: none;
+}
+
+.block-editor-code-frame {
+  display: flex;
+  padding: 0 0.75rem 0.6rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  line-height: 1.55;
+  tab-size: 4;
+}
+
+/* The editor resets the spaces of everything on the page that can't be typed in. */
+.block-editor-page .block-editor-code-frame .block-editor-code-lines {
+  flex: none;
+  margin-right: 0.75rem;
+  border-right: 1px solid var(--_line);
+  padding-right: 0.75rem;
+  color: var(--block-editor-code-comment, var(--_muted));
+  text-align: right;
+  user-select: none;
+  white-space: pre;
+}
+
+.block-editor-page .block-editor-code-frame .block-editor-code-lines[hidden] {
+  display: none;
+}
+
+/* A long line scrolls inside its block, so the numbers stay beside their lines. */
+.block-editor-code-frame pre {
+  overflow-x: auto;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  font: inherit;
+  overflow-wrap: normal;
+  white-space: pre;
+}
+
+.block-editor-page .block-editor-code-frame code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  border-radius: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  white-space: inherit;
+}
+
+.block-editor-code-comment {
+  color: var(--block-editor-code-comment, inherit);
+}
+.block-editor-code-keyword {
+  color: var(--block-editor-code-keyword, inherit);
+}
+.block-editor-code-string {
+  color: var(--block-editor-code-string, inherit);
+}
+.block-editor-code-number {
+  color: var(--block-editor-code-number, inherit);
+}
+.block-editor-code-function {
+  color: var(--block-editor-code-function, inherit);
+}
+.block-editor-code-type {
+  color: var(--block-editor-code-type, inherit);
+}
+.block-editor-code-punctuation {
+  color: var(--block-editor-code-punctuation, inherit);
+}
+.block-editor-code-added {
+  color: var(--block-editor-code-added, inherit);
+}
+.block-editor-code-removed {
+  color: var(--block-editor-code-removed, inherit);
+}
+
+/* The languages scroll under their search field. */
+.block-editor-languages {
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+}
+
+.block-editor-languages > input {
+  flex: none;
+  border: 1px solid var(--_line);
+  background: var(--_surface);
+  color: inherit;
+  cursor: text;
+  font: inherit;
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor-languages > [role="listbox"] {
+  display: block;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0.25rem 0 0;
+}
+
+.block-editor-languages [role="option"] {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: var(--_radius);
+  padding: 0.15rem 0.5rem;
+}
+
+.block-editor-languages [role="option"][aria-selected="true"] {
+  background: var(--_raised);
+}
+
+.block-editor-languages > p {
+  margin: 0;
+  color: var(--_muted);
+}
+
+@media (pointer: coarse) {
+  .block-editor-code-bar button,
+  .block-editor-languages :is(input, [role="option"]) {
+    min-height: 44px;
+  }
 }
 
 /* An arrow in words, on every page that isn't a canvas. */

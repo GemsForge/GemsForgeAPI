@@ -161,6 +161,10 @@ pixels wide. It moves by its handle, because a press inside it belongs to the ca
 **Sticky note colours:** a note saves a colour's name, and `workspace-shell.css` maps the eight names
 to the `--gem-highlight-*` tokens. Never save a colour value in a block.
 
+**Text, highlight and code colours (#705):** the page editor uses the same eight names for words and
+highlights. `workspace-shell.css` maps them to `--gem-text-*` and `--gem-highlight-*`, and the pieces
+of code to `--gem-code-*`. The values are the light ones of `@gemsforge/tokens` (GemsForge/ui#157).
+
 **To add a card kind:** add it to `cardTypes.ts`, describe it in `cardDefinitions.ts`, turn rows
 into its content in `cardData.ts`, draw it in `DashboardCard.tsx`, and add a sample to
 `cardSamples.ts` so the demo page and the tests cover it.
