@@ -35,6 +35,8 @@ function renderUI(element: ReactElement) {
 beforeEach(() => {
   vi.spyOn(api, "getFileMetadata").mockResolvedValue({ ...metadata });
   vi.spyOn(api, "getFileContent").mockResolvedValue(new Blob(["image"], { type: "image/png" }));
+  // Its own answers are in FileOriginal.test.tsx.
+  vi.spyOn(api, "getFileSource").mockReturnValue(new Promise(() => {}));
   vi.stubGlobal(
     "URL",
     class extends URL {

@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { api, APIError } from "@gemsforge/engine/api";
 import { useFileMetadataQuery } from "@gemsforge/engine/data/fileQueries";
+import { FileOriginal } from "@gemsforge/engine/features/workspace/FileOriginal";
 import type { FileMetadata } from "@gemsforge/engine/types";
 import { GemButton, GemEmptyState, GemLoadingState } from "@gemsforge/ui-tamagui";
 
 export interface FilePresentationProps {
   fileMetadataID?: string | null;
   label: string;
+  /** Off where the file is drawn inside a button, which can't hold the original's own buttons. */
+  showsOriginal?: boolean;
 }
 
 /** Shared presentation boundary for stored attachments, independent of selection. */
-export function FilePresentation({ fileMetadataID, label }: FilePresentationProps) {
+export function FilePresentation({ fileMetadataID, label, showsOriginal = true }: FilePresentationProps) {
   if (!fileMetadataID) {
     return (
       <div className="file-presentation">
@@ -19,10 +22,10 @@ export function FilePresentation({ fileMetadataID, label }: FilePresentationProp
     );
   }
   // A new attachment gets a new viewer, so late loads cannot affect another record.
-  return <StoredFile key={fileMetadataID} id={fileMetadataID} label={label} />;
+  return <StoredFile key={fileMetadataID} id={fileMetadataID} label={label} showsOriginal={showsOriginal} />;
 }
 
-function StoredFile({ id, label }: { id: string; label: string }) {
+function StoredFile({ id, label, showsOriginal }: { id: string; label: string; showsOriginal: boolean }) {
   const metadata = useFileMetadataQuery(id);
   if (metadata.isPending)
     return (
@@ -73,6 +76,7 @@ function StoredFile({ id, label }: { id: string; label: string }) {
           </div>
         </dl>
       </div>
+      {showsOriginal ? <FileOriginal fileID={id} name={name} /> : null}
     </div>
   );
 }

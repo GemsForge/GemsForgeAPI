@@ -124,6 +124,8 @@ export interface BlockEditorProps {
    * with arrows between them.
    */
   layout?: "document" | "grid" | "canvas";
+  /** Something the app can do with an Image or File block's file, offered under "Block actions". */
+  fileAction?: { label: string; run: (file: { fileID: string; name: string }) => void };
   /** Shows the page without the tools that change it. Links, toggles, to-dos and the app's own blocks still work. */
   isReadOnly?: boolean;
 }
@@ -219,6 +221,7 @@ function LoadedPage({
   appBlocks,
   mentions,
   layout = "document",
+  fileAction,
   isReadOnly,
   caret,
   camera,
@@ -334,6 +337,7 @@ function LoadedPage({
     run: () => session?.run(command),
   });
   const inCode = block !== null && isCode(block.node);
+  const fileID = block && ["image", "file"].includes(block.node.type.name) ? block.node.attrs.fileId : null;
   const colourItems = (kind: ColourKind): MenuItem[] => {
     if (!editor || colouring?.kind !== kind) return [];
     const { isWhole } = colouring;
@@ -375,6 +379,15 @@ function LoadedPage({
         action("Nest", nestBlock, "Tab"),
         action("Un-nest", unnestBlock, "⇧Tab"),
         action("Delete", deleteBlock),
+        ...(fileAction && fileID
+          ? [
+              {
+                key: "file",
+                label: fileAction.label,
+                run: () => fileAction.run({ fileID: String(fileID), name: String(block!.node.attrs.name ?? "File") }),
+              },
+            ]
+          : []),
         ...(inCode ? [{ key: "language", label: "Language of the code…", run: () => session?.pickLanguage() }] : []),
         ...(["textColor", "highlight"] as const).map((kind) => ({
           key: kind,

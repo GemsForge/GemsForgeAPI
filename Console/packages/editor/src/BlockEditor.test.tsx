@@ -157,6 +157,32 @@ describe("BlockEditor", () => {
     await waitFor(() => expect(adapter.blocks()[1]).toMatchObject({ kind: "Image", props: { name: "bean.png" } }));
   });
 
+  it("offers the app's file action on a block that has a file, and on no other", async () => {
+    const run = vi.fn();
+    const image = { ...block(""), kind: "Image" as const, props: { fileId: "file-1", name: "bean.png" } };
+    const { rerender } = render(
+      <BlockEditor
+        adapter={createMemoryAdapter([image])}
+        label="Page content"
+        fileAction={{ label: "Original…", run }}
+      />,
+    );
+    await screen.findByRole("textbox");
+    fireEvent.click(screen.getByRole("button", { name: "Block actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Original…" }));
+    expect(run).toHaveBeenCalledWith({ fileID: "file-1", name: "bean.png" });
+    rerender(
+      <BlockEditor
+        adapter={createMemoryAdapter([block("words")])}
+        label="Page content"
+        fileAction={{ label: "Original…", run }}
+      />,
+    );
+    await screen.findByText("words");
+    fireEvent.click(screen.getByRole("button", { name: "Block actions" }));
+    expect(screen.queryByRole("menuitem", { name: "Original…" })).toBeNull();
+  });
+
   it("loads a page again when coming back to it", async () => {
     const first = createMemoryAdapter([block("old")]);
     const second = createMemoryAdapter();
