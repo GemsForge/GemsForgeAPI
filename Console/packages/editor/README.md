@@ -164,7 +164,7 @@ const adapter = createMemoryAdapter([
 
 **What is saved:** the code in `content.text`, the language's ID in `props.language` (empty for plain text) and `props.lineNumbers`. Colours are never saved.
 
-**Rules:** a language this version doesn't know keeps its name and shows as plain text. Each language's rules are downloaded the first time a page uses it, so a page without code downloads none. Code over 100,000 characters stays plain.
+**Rules:** a language this version doesn't know keeps its name and shows as plain text. Each language's rules are downloaded the first time a page uses it, so a page without code downloads none. Code over 100,000 characters, or with an unbroken run of 2,000, stays plain.
 
 **Example:** `{ "kind": "Code", "content": { "text": "let beds = 4" }, "props": { "language": "swift", "lineNumbers": true } }`
 

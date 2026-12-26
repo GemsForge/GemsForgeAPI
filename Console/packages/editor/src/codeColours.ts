@@ -30,8 +30,12 @@ export interface ColouredRange {
 
 /** Longer code stays plain, so typing in it never waits. */
 const longest = 100_000;
+/** Some languages' rules take seconds over one very long run of letters, such as a picture saved as text. */
+const longRun = /[\w+/=]{2000}/;
 
 let library: ReturnType<typeof createLowlight> | undefined;
+/** Languages with the rules of every language they hold. */
+const ready = new Set<string>();
 /** The languages asked for so far. One whose file didn't arrive is asked for again by the next page. */
 const loads = new Map<string, Promise<void>>();
 
@@ -42,6 +46,7 @@ async function load(id: string): Promise<void> {
   const all = [language, ...language.holds.flatMap((name) => findLanguage(name) ?? [])];
   const grammars = await Promise.all(all.map(async (item) => [item.id, (await item.load()).default] as const));
   for (const [name, grammar] of grammars) if (!library.registered(name)) library.register(name, grammar);
+  ready.add(id);
 }
 
 /** Gets a language's rules ready. Answers whether there is something new to colour with. */
@@ -60,13 +65,13 @@ export function loadLanguage(name: string): Promise<boolean> {
   );
 }
 
-export const isLanguageReady = (name: string) => library?.registered(findLanguage(name)?.id ?? "") === true;
+export const isLanguageReady = (name: string) => ready.has(findLanguage(name)?.id ?? "");
 
 type Piece = ReturnType<ReturnType<typeof createLowlight>["highlight"]>["children"][number];
 
 /** The coloured pieces of some code, in order and never overlapping. Empty until its language is ready. */
 export function colourCode(name: string, code: string): ColouredRange[] {
-  if (!library || !isLanguageReady(name) || code.length > longest) return [];
+  if (!library || !isLanguageReady(name) || code.length > longest || longRun.test(code)) return [];
   const ranges: ColouredRange[] = [];
   let at = 0;
   const visit = (piece: Piece, around: CodeToken | null) => {

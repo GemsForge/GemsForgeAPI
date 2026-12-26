@@ -697,7 +697,7 @@
 .block-editor-page :is([data-highlight], [data-kind="Note"]) a:not(:where([data-kind="App"] *)) {
   color: inherit;
 }
-.block-editor-page [data-highlight] code:not(:where([data-kind="Code"] *)),
+.block-editor-page [data-highlight] code:not(:where([data-kind="Code"] *, [data-kind="App"] *)),
 .block-editor-page code:has(> mark[data-highlight]) {
   background: transparent;
 }

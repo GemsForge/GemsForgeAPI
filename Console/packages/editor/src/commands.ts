@@ -508,7 +508,7 @@ export const backspaceAtStart: BlockCommand = (state, dispatch) => {
   if (dispatch) {
     const transaction = state.tr;
     const last = isContainer(above) ? above.lastChild! : above;
-    if (last.type.name === "codeBlock") {
+    if (end === null && last.type.name === "codeBlock") {
       // Words never run into code: an empty line goes away, and the cursor moves to the end of the code.
       const target = pos - (isContainer(above) ? 2 : 1);
       if (node.content.size === 0) transaction.delete(pos, pos + node.nodeSize);
@@ -532,9 +532,14 @@ export const deleteAtEnd: BlockCommand = (state, dispatch) => {
   const { $from, empty } = state.selection;
   if (!empty || !$from.parent.isTextblock || $from.parentOffset < $from.parent.content.size) return false;
   const next = state.doc.resolve($from.after()).nodeAfter;
-  if (!next || !isContainer(next)) return false;
-  // Formatted words can't go into code, so they stay where they are.
-  if ($from.parent.type.name === "codeBlock") return true;
+  if (!next) return false;
+  if ($from.parent.type.name === "codeBlock") {
+    // Formatted words can't go into code, so they stay where they are. Only an empty line goes away.
+    const isEmptyLine = next.type.name === "paragraph" && next.content.size === 0;
+    if (isEmptyLine) dispatch?.(state.tr.delete($from.after(), $from.after() + next.nodeSize));
+    return true;
+  }
+  if (!isContainer(next)) return false;
   if (dispatch) {
     const at = $from.after();
     const transaction = state.tr

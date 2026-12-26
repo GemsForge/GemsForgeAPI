@@ -3,7 +3,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { colourCode, isLanguageReady, loadLanguage, type ColouredRange } from "./codeColours";
-import { currentBlock, turnInto, type BlockCommand } from "./commands";
+import { currentBlock, isArrow, turnInto, type BlockCommand } from "./commands";
 import { findLanguage, languageLabel } from "./languages";
 
 export const isCode = (node: ProseMirrorNode) => node.type.name === "codeBlock";
@@ -14,6 +14,12 @@ export interface CodeOptions {
 }
 
 const lineCount = (node: ProseMirrorNode) => node.textContent.split("\n").length;
+
+/** Where nothing can be typed there is no cursor to scroll a long line with, so the code takes the focus. */
+function scrollByKey(pre: HTMLElement, isEditable: boolean) {
+  if (isEditable) pre.removeAttribute("tabindex");
+  else pre.tabIndex = 0;
+}
 
 async function copyText(text: string) {
   try {
@@ -125,9 +131,7 @@ export const codeBlock = (blockAttributes: Record<string, object>) =>
         dom.append(bar, frame);
         const show = (next: ProseMirrorNode) => {
           current = next;
-          // Where nothing can be typed there is no cursor to scroll a long line with.
-          if (editor.isEditable) pre.removeAttribute("tabindex");
-          else pre.tabIndex = 0;
+          scrollByKey(pre, editor.isEditable);
           dom.dataset.id = String(next.attrs.id ?? "");
           const label = languageLabel(String(next.attrs.language));
           name.textContent = label;
@@ -218,6 +222,7 @@ export const CodeColours = Extension.create({
       props: { decorations: (state) => colourKey.getState(state) },
       view: (view) => {
         let isOpen = true;
+        let wasEditable = view.editable;
         const asked = new Set<string>();
         const get = (doc: ProseMirrorNode) => {
           for (const name of codeLanguagesIn(doc)) {
@@ -232,7 +237,12 @@ export const CodeColours = Extension.create({
         };
         get(view.state.doc);
         return {
-          update: ({ state }, before) => {
+          update: ({ state, editable, dom }, before) => {
+            if (editable !== wasEditable) {
+              // A page becomes read-only after its blocks are drawn, which draws none of them again.
+              wasEditable = editable;
+              dom.querySelectorAll<HTMLElement>("[data-kind='Code'] pre").forEach((pre) => scrollByKey(pre, editable));
+            }
             if (state.doc !== before.doc) get(state.doc);
           },
           destroy: () => {
@@ -306,7 +316,8 @@ const leaveBelow: BlockCommand = (state, dispatch) => {
   const code = codeAround(state);
   if (!code || code.from !== code.to || code.text.includes("\n", code.from)) return false;
   const { parent, index } = currentBlock(state)!;
-  return index === parent.childCount - 1 && leaveCode(state, dispatch);
+  for (let at = index + 1; at < parent.childCount; at += 1) if (!isArrow(parent.child(at))) return false;
+  return leaveCode(state, dispatch);
 };
 
 /** Changes a code block's language, saved by its name. */
@@ -331,7 +342,11 @@ export const CodeKeys = Extension.create<{ isCanvas: boolean }>({
   addKeyboardShortcuts() {
     const run = (command: BlockCommand) => () => command(this.editor.state, this.editor.view.dispatch);
     // After Escape, Tab goes on to the next control, so the keyboard is never trapped in the code.
-    const unlessLeaving = (command: BlockCommand) => () => !this.storage.isLeaving && run(command)();
+    const unlessLeaving = (command: BlockCommand) => () => {
+      const { isLeaving } = this.storage;
+      this.storage.isLeaving = false;
+      return !isLeaving && run(command)();
+    };
     return {
       Enter: run(newLineInCode),
       "Shift-Enter": run(newLineInCode),

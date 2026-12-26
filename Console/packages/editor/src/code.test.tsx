@@ -125,6 +125,41 @@ describe("writing code", () => {
     ]);
   });
 
+  it("keeps the words after code when Delete is pressed at its end", () => {
+    const rich = [{ type: "text", text: "bold", marks: [{ type: "bold" }] }];
+    const after = block("Text", "bold", {}, { rich });
+    open([code("one"), after], 3);
+    expect(run(deleteAtEnd)).toBe(true);
+    expect(saved()[1]).toEqual(after);
+    open([code("one"), block("Text", "")], 3);
+    run(deleteAtEnd);
+    expect(words()).toEqual([["Code", "one"]]);
+  });
+
+  it("joins words to a closed toggle's title, not to the code inside it", () => {
+    const toggle = block("Toggle", "More", { open: false });
+    open([toggle, { ...code("one"), parentID: toggle.id }, block("Text", "hello")]);
+    const at = editor.state.doc.firstChild!.nodeSize + 1;
+    editor.commands.setTextSelection(at);
+    run(backspaceAtStart);
+    expect(words()).toEqual([
+      ["Toggle", "Morehello"],
+      ["Code", "one"],
+    ]);
+  });
+
+  it("indents again after the keyboard left and came back", () => {
+    open([block("BulletedList", "item"), code("one")]);
+    editor.commands.setTextSelection(editor.state.doc.firstChild!.nodeSize + 1);
+    press("Escape");
+    expect(press("Tab")).toBe(true);
+    press("Tab");
+    expect(saved().map(({ parentID, content }) => [parentID, content.text])).toEqual([
+      [null, "item"],
+      [null, "  one"],
+    ]);
+  });
+
   it("removes an empty line under the code", () => {
     open([code("one"), block("Text", "")]);
     editor.commands.setTextSelection(6);
@@ -264,6 +299,21 @@ describe("the languages", () => {
     }
   });
 
+  it("waits for a language's own inner languages, even when another one brought it", async () => {
+    vi.resetModules();
+    const fresh = await import("./codeColours");
+    await fresh.loadLanguage("twig");
+    expect(fresh.isLanguageReady("xml")).toBe(false);
+    await fresh.loadLanguage("xml");
+    const html = "<script>let a = 1</script>";
+    expect(fresh.colourCode("xml", html).map(({ from, to }) => html.slice(from, to))).toContain("let");
+  });
+
+  it("leaves a very long run of letters plain", async () => {
+    await loadLanguage("typescript");
+    expect(colourCode("typescript", `let a = "${"A".repeat(5_000)}"`)).toEqual([]);
+  });
+
   it("shows an unknown language as plain text", async () => {
     expect(await loadLanguage("gemscript")).toBe(false);
     expect(colourCode("gemscript", "let a = 1")).toEqual([]);
@@ -338,6 +388,7 @@ describe("a code block on the page", () => {
 
   it("can't be changed on a page that is only shown", async () => {
     const { adapter, unmount } = await openPage([code("one")], true);
+    expect(document.querySelector("[data-kind='Code'] pre")?.getAttribute("tabindex")).toBe("0");
     fireEvent.click(screen.getByRole("button", { name: "Line numbers" }));
     fireEvent.click(screen.getByRole("button", { name: /^Language/ }));
     expect(screen.queryByRole("combobox")).toBeNull();
