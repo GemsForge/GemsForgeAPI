@@ -52,6 +52,14 @@ afterEach(() => {
 });
 
 describe("FilePresentation", () => {
+  it("leaves the original out where the file is drawn inside a button", async () => {
+    const { rerender } = renderUI(<FilePresentation fileMetadataID="file-1" label="Receipt image" />);
+    expect(await screen.findByText("Loading where the original is…")).toBeInTheDocument();
+    rerender(<FilePresentation fileMetadataID="file-1" label="Receipt image" showsOriginal={false} />);
+    expect(screen.getByText("receipt.png")).toBeInTheDocument();
+    expect(screen.queryByText("Loading where the original is…")).not.toBeInTheDocument();
+  });
+
   it("shows an empty state without requesting a file", () => {
     renderUI(<FilePresentation label="Receipt image" />);
     expect(screen.getByText("No file attached")).toBeInTheDocument();
