@@ -30,7 +30,7 @@
 
 **Check first:** set `DRY_RUN = True` at the top of `gemlife_render.py` to see the list of images without rendering. Open Window › Toggle System Console (or start Blender from Terminal) to see progress.
 
-**Your file is safe:** neither script saves your .blend, and every setting they change is put back afterwards.
+**Your file is safe:** none of the scripts saves your .blend, and they put back the settings they change, except the render size (see Known problems).
 
 ## What you get (example for a scene called "My Space")
 
@@ -52,7 +52,7 @@ gemlife_out/avatar/
 
 **Limits:** the click outline wraps the object's outer edge, so a hidden part still counts as clickable; the cut-out image is exact and can be used for precise hover. Render time depends on your engine settings (EEVEE is fast).
 
-**Known problems in `gemlife_render.py`:** with cut-outs on, every camera after the first gets a transparent background picture; and the render size isn't put back afterwards. Until they're fixed, set `RENDER_CUTOUTS = False` when you render backgrounds, and don't save the .blend after running it.
+**Known problems in `gemlife_render.py`:** with cut-outs on, every camera after the first gets a transparent background picture; and the render size stays changed afterwards. Until they're fixed, set `RENDER_CUTOUTS = False` when you render backgrounds, and don't save the .blend after running it.
 
 ## After you change a script
 
