@@ -6,11 +6,14 @@ import Vapor
 struct BackupExportOptions: Sendable {
     static let defaultKeepCount = 14
     static let keepCountKey = "LIVE_DATABASE_BACKUP_KEEP"
+    static let fileSourcesKey = "LIVE_DATABASE_BACKUP_INCLUDE_FILE_SOURCES"
 
     let environment: DatabaseEnvironment
     var keepCount = Self.defaultKeepCount
     /// A folder that syncs off the Mac, such as one in Google Drive. Nil means no copy.
     var offsiteDirectory: URL?
+    /// Whether the CSVs show the paths and links of files' originals (#708). Off unless the owner sets `true`.
+    var includesFileSources = false
 
     static func offsiteDirectoryKey(for environment: DatabaseEnvironment) -> String {
         let key = "LIVE_DATABASE_BACKUP_OFFSITE_DIRECTORY"
@@ -28,6 +31,7 @@ struct BackupExportOptions: Sendable {
             guard let count = Int(text), count >= 1 else { throw LiveDatabaseBackupError.invalidKeepCount }
             options.keepCount = count
         }
+        options.includesFileSources = value(fileSourcesKey)?.lowercased() == "true"
         if let path = value(offsiteDirectoryKey(for: environment)) {
             guard path.hasPrefix("/") else { throw LiveDatabaseBackupError.offsiteDirectoryUnusable }
             options.offsiteDirectory = URL(fileURLWithPath: path).standardizedFileURL
@@ -88,7 +92,7 @@ extension LiveDatabaseBackupService {
                 at: csvDirectory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]
             )
             let tables = try await Self.withSnapshot(snapshot.url, logger: logger) {
-                try await BackupCSVExporter(connection: $0).export(to: csvDirectory)
+                try await BackupCSVExporter(connection: $0, includesFileSources: options.includesFileSources).export(to: csvDirectory)
             }
             guard Dictionary(uniqueKeysWithValues: tables.map { ($0.name, $0.rowCount) }) == snapshot.counts else {
                 throw LiveDatabaseBackupError.exportFailed

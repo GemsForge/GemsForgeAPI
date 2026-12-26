@@ -15,6 +15,8 @@ struct BackupCSVExporter: Sendable {
     }
 
     let connection: SQLiteConnection
+    /// Whether the CSVs show where files' originals are (#708). The owner turns it on.
+    var includesFileSources = false
 
     /// Every table except SQLite's own.
     static func tableNames(using database: any SQLiteDatabase) async throws -> [String] {
@@ -38,7 +40,11 @@ struct BackupCSVExporter: Sendable {
         // table_xinfo also lists generated columns, which table_info leaves out; 1 marks a virtual table's hidden ones.
         let columns = try await connection.query("PRAGMA table_xinfo(\(quoted))", [])
             .filter { $0.column("hidden")?.integer != 1 }
-            .map { Column(name: $0.column("name")?.string ?? "", declaredType: $0.column("type")?.string ?? "") }
+            .map {
+                let name = $0.column("name")?.string ?? ""
+                let isHidden = !includesFileSources && table == FileSource.schema && FileSource.privateColumns.contains(name)
+                return Column(name: name, declaredType: $0.column("type")?.string ?? "", isWithheld: isHidden)
+            }
         let selection = columns.map { Self.quoteIdentifier($0.name) }.joined(separator: ", ")
         let valueIndex = columns.firstIndex { $0.name.lowercased() == "value" }
         let writer = try CSVFileWriter(url: url)
@@ -61,9 +67,9 @@ struct BackupCSVExporter: Sendable {
         let rule: BackupCSVRedaction.Rule
         let isDate: Bool
 
-        init(name: String, declaredType: String) {
+        init(name: String, declaredType: String, isWithheld: Bool = false) {
             self.name = name
-            rule = BackupCSVRedaction.rule(for: name)
+            rule = isWithheld ? .withhold : BackupCSVRedaction.rule(for: name)
             // Fluent declares its date-time columns REAL, so for those the name decides.
             let type = declaredType.uppercased()
             let words = BackupCSVRedaction.words(in: name)
