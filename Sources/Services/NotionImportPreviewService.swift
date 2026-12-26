@@ -187,10 +187,11 @@ struct NotionImportPreviewService: Sendable {
 
         let skipped = contents.map { Self.skippedContent(in: snapshot, contents: $0, tables: tableTargets) } ?? [:]
         var resources: [NotionImportPreviewResource] = []
+        let pageTargets = try await Self.pageTargets(in: snapshot, database: database, hubID: hubID)
         for page in pages {
             guard let object = page.objectValue, !Self.isDatabaseRow(object) else { continue }
             let title = Self.title(from: object)
-            let target = Self.target(for: title, object: "page", notionObject: object)
+            let target = pageTargets[object["id"]?.stringValue ?? ""] ?? Self.pageTarget
             resources.append(.init(
                 notionID: object["id"]?.stringValue ?? "",
                 title: title,
@@ -394,6 +395,23 @@ struct NotionImportPreviewService: Sendable {
     static func isDatabaseRow(_ object: [String: NotionJSONValue]) -> Bool {
         guard let parentType = object["parent"]?.objectValue?["type"]?.stringValue else { return false }
         return ["data_source_id", "database_id", "data_source", "database"].contains(parentType)
+    }
+
+    /// What each page that isn't a row becomes, by Notion ID. The first import goes by the title; after that
+    /// a page stays what it was, whatever it is renamed to.
+    static func pageTargets(in snapshot: NotionImportSnapshot, database: any Database, hubID: String) async throws -> [String: String] {
+        var targets: [String: String] = [:]
+        for object in snapshot.pages.compactMap(\.objectValue) where !isDatabaseRow(object) {
+            guard let id = object["id"]?.stringValue else { continue }
+            let earlier = try await NotionImportReference.find(id, hubID: hubID, on: database)?.tableName
+            switch earlier {
+            case Domain.schema: targets[id] = domainPageTarget
+            case Hub.schema: targets[id] = hubPageTarget
+            case Page.schema, ForgeKeeper.schema: targets[id] = pageTarget
+            default: targets[id] = target(for: title(from: object), object: "page", notionObject: object)
+            }
+        }
+        return targets
     }
 
     static func target(for title: String, object: String, notionObject: [String: NotionJSONValue] = [:]) -> String {

@@ -111,7 +111,6 @@ struct NotionPageWriter: Sendable {
         let notionID = object["id"]?.stringValue ?? ""
         return try await database.transaction { transaction in
             let own = try await NotionImportReference.find(notionID, hubID: hubID, on: transaction)
-            // Its title decides whether it stands for a Domain, and the title can change between imports.
             let second = try await NotionImportReference.find(Self.pageKey(notionID), hubID: hubID, on: transaction)
             if let reference = [own, second].compactMap({ $0 }).first(where: { $0.tableName == Page.schema }) {
                 guard let page = try await savedPage(reference.recordID, on: transaction) else { return .deleted }
@@ -125,7 +124,7 @@ struct NotionPageWriter: Sendable {
                 return .page(page, isNew: false)
             }
 
-            let key = standsForRecord || [Domain.schema, Hub.schema].contains(own?.tableName) ? Self.pageKey(notionID) : notionID
+            let key = standsForRecord ? Self.pageKey(notionID) : notionID
             var legacyID: Int?
             if let reference = own, key == notionID {
                 // An import before #707 made a ForgeKeeper record of it. The workspace move turns that into a page.
@@ -244,8 +243,7 @@ struct NotionPageWriter: Sendable {
         case stayDeleted
     }
 
-    /// Writes a page's blocks, all or nothing, and says what the owner should know about them. Nothing on a
-    /// new page was deleted by the owner, whatever earlier references say.
+    /// Writes a page's blocks, all or nothing, and says what the owner should know about them.
     func write(_ mapped: [NotionMappedBlock], to page: Page, isNew: Bool, viewIDs: [String: String]) async throws -> [String] {
         let pageID = try page.requireID()
         var references: [String: NotionImportReference] = [:]
@@ -255,12 +253,28 @@ struct NotionPageWriter: Sendable {
             }
         }
         let saved = try await Block.query(on: database).filter(\.$pageID == pageID).sort(\.$sortKey).all()
-        if references.isEmpty, !saved.isEmpty, !mapped.isEmpty, try await !holdsImportedBlock(saved) { return [Self.keptReason] }
+        let written = Self.writtenKey(pageID)
+        let wasWritten = try await NotionImportReference.find(written, hubID: hubID, on: database) != nil
+        if !wasWritten, !saved.isEmpty, !mapped.isEmpty { return [Self.keptReason] }
 
         let blocks = Dictionary(uniqueKeysWithValues: saved.compactMap { block in block.id.map { ($0, block) } })
         var elsewhere: Set<String> = []
         for ids in Self.chunks(references.values.map(\.recordID).filter { blocks[$0] == nil }) {
             elsewhere.formUnion(try await Block.query(on: database).filter(\.$id ~~ ids).all().compactMap(\.id))
+        }
+        // Nothing on a new page was deleted by the owner: its blocks went with a table or an earlier page.
+        if isNew {
+            for (key, reference) in references where blocks[reference.recordID] == nil && !elsewhere.contains(reference.recordID) {
+                try await reference.delete(on: database)
+                references[key] = nil
+            }
+        }
+        // Copies this page kept when their blocks moved away in Notion. A block that comes back takes its copy again.
+        var leftBehind: [String: Block] = [:]
+        for keys in Self.chunks(references.filter { elsewhere.contains($0.value.recordID) }.keys.map { Self.copyKey($0, on: pageID) }) {
+            for copy in try await NotionImportReference.query(on: database).filter(\.$hubID == hubID).filter(\.$notionPageID ~~ keys).all() {
+                leftBehind[copy.notionPageID] = blocks[copy.recordID]
+            }
         }
         var actions: [Action] = []
         var deletedKeys: Set<String> = []
@@ -268,11 +282,13 @@ struct NotionPageWriter: Sendable {
         for block in mapped {
             let reference = references[Self.blockKey(block.key)]
             let isDeleted = reference.map { blocks[$0.recordID] == nil && !elsewhere.contains($0.recordID) } ?? false
-            if block.parentKey.map(deletedKeys.contains) == true || (isDeleted && !isNew) {
+            if block.parentKey.map(deletedKeys.contains) == true || isDeleted {
                 deletedKeys.insert(block.key)
                 actions.append(.stayDeleted)
             } else if let reference, let existing = blocks[reference.recordID] {
                 actions.append(reference.isBehind(block.lastEdited) ? .update(existing, reference) : .leave(existing))
+            } else if let reference, let copy = leftBehind[Self.copyKey(reference.notionPageID, on: pageID)] {
+                actions.append(.update(copy, reference))
             } else {
                 if let reference, elsewhere.contains(reference.recordID) { moved += 1 }
                 actions.append(.create(reference))
@@ -303,7 +319,10 @@ struct NotionPageWriter: Sendable {
 
         do {
             notes += try await database.transaction { [files, actions] transaction in
-                try await write(mapped, actions: actions, pageID: pageID, saved: saved, files: files, viewIDs: viewIDs, on: transaction)
+                if !wasWritten, !mapped.isEmpty {
+                    try await NotionImportReference.save(written, tableName: Page.schema, recordID: pageID, hubID: hubID, on: transaction)
+                }
+                return try await write(mapped, actions: actions, pageID: pageID, saved: saved, files: files, viewIDs: viewIDs, on: transaction)
             }
         } catch {
             let store = NotionImportFileStore(database: database, hubID: hubID)
@@ -338,6 +357,7 @@ struct NotionPageWriter: Sendable {
             case .update(let block, let reference):
                 storedIDs[source.key] = try block.requireID()
                 order.passed(block, in: parentID)
+                try await point(reference, to: block, on: database)
                 // Without its new file, the block keeps the one it has and is tried again next time.
                 if case .hostedFile? = source.source, files[source.key] == nil { continue }
                 let before = (block.kind, block.content, block.props, block.viewID)
@@ -364,8 +384,7 @@ struct NotionPageWriter: Sendable {
                 let reference = earlier ?? NotionImportReference(
                     hubID: hubID, notionPageID: Self.blockKey(source.key), tableName: Block.schema, recordID: ""
                 )
-                reference.recordID = try block.requireID()
-                try await reference.save(on: database)
+                try await point(reference, to: block, on: database)
                 written.append(reference)
             }
         }
@@ -476,6 +495,12 @@ struct NotionPageWriter: Sendable {
     /// A subpage's block has the subpage's own ID, so blocks need keys of their own.
     private static func blockKey(_ key: String) -> String { "block:\(key)" }
 
+    /// The copy a page kept of a block that moved to another page in Notion.
+    private static func copyKey(_ blockKey: String, on pageID: String) -> String { "\(blockKey)@\(pageID)" }
+
+    /// Marks a page the import has written to. Text on any other page is the owner's own.
+    private static func writtenKey(_ pageID: String) -> String { "\(pageID):written" }
+
     static func title(_ object: [String: NotionJSONValue]) -> String {
         String(NotionImportPreviewService.title(from: object).prefix(500))
     }
@@ -496,12 +521,18 @@ struct NotionPageWriter: Sendable {
             .all().contains { !$0.markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
-    private func holdsImportedBlock(_ blocks: [Block]) async throws -> Bool {
-        for ids in Self.chunks(blocks.compactMap(\.id)) {
-            if try await NotionImportReference.query(on: database).filter(\.$hubID == hubID).filter(\.$tableName == Block.schema)
-                .filter(\.$recordID ~~ ids).first() != nil { return true }
+    /// Makes `block` the one this reference updates. When that was a block on another page, it is remembered
+    /// as that page's copy.
+    private func point(_ reference: NotionImportReference, to block: Block, on database: any Database) async throws {
+        let blockID = try block.requireID()
+        guard reference.recordID != blockID else { return }
+        if let left = try await Block.query(on: database).filter(\.$id == reference.recordID).first(), left.pageID != block.pageID {
+            try await NotionImportReference.save(
+                Self.copyKey(reference.notionPageID, on: left.pageID), tableName: Block.schema, recordID: reference.recordID, hubID: hubID, on: database
+            )
         }
-        return false
+        reference.recordID = blockID
+        try await reference.save(on: database)
     }
 
     private func saveReference(_ key: String, tableName: String, recordID: String, on database: any Database) async throws {

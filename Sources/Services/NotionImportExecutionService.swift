@@ -105,13 +105,8 @@ struct NotionImportWriter: Sendable {
 
         let pageObjects = snapshot.pages.compactMap(\.objectValue)
             .filter { !NotionImportPreviewService.isDatabaseRow($0) }
-        var domains: [[String: NotionJSONValue]] = []
-        for object in pageObjects {
-            let target = NotionImportPreviewService.target(for: Self.title(object), object: "page", notionObject: object)
-            let earlier = try await existingReference(object["id"]?.stringValue ?? "", on: database)?.tableName
-            // A Domain stays one when its page is renamed in Notion, and a page doesn't become one.
-            if earlier == Domain.schema || (target == NotionImportPreviewService.domainPageTarget && earlier != Page.schema) { domains.append(object) }
-        }
+        let pageTargets = options.rowsOnly ? [:] : try await NotionImportPreviewService.pageTargets(in: snapshot, database: database, hubID: hubID)
+        let domains = pageObjects.filter { pageTargets[$0["id"]?.stringValue ?? ""] == NotionImportPreviewService.domainPageTarget }
         /// Imported Domains by the Notion page that stands for them.
         var domainIDs: [String: String] = [:]
         for object in domains {
@@ -139,7 +134,9 @@ struct NotionImportWriter: Sendable {
         var pages = ImportedPages()
         if !options.rowsOnly {
             for object in pageObjects {
-                try await importPage(object, domainIDs: domainIDs, tree: tree, excluded: excluded, writer: writer, pages: &pages, rows: &rows)
+                try await importPage(
+                    object, standsForRecord: pageTargets[object["id"]?.stringValue ?? ""] != NotionImportPreviewService.pageTarget, domainIDs: domainIDs, tree: tree, excluded: excluded, writer: writer, pages: &pages, rows: &rows
+                )
             }
         }
         /// Rows with page contents, whose own pages are made once every table is registered.
@@ -220,15 +217,11 @@ struct NotionImportWriter: Sendable {
             unmapped.append(contentsOf: try await importContents(contents, pages: pages, tables: tables, writer: writer, rows: &rows))
         }
 
-        for object in pageObjects where NotionImportPreviewService.target(for: Self.title(object), object: "page", notionObject: object)
-            == NotionImportPreviewService.hubPageTarget {
+        for object in pageObjects where pageTargets[object["id"]?.stringValue ?? ""] == NotionImportPreviewService.hubPageTarget {
             let id = object["id"]?.stringValue ?? ""
             guard !excluded.contains(id) else { continue }
             rows.append(.init(notionID: id, title: Self.title(object), target: "Hub", result: "skipped", recordID: hubID, reason: "The authenticated Hub already exists; its name and account ownership are unchanged."))
-            // A page that was renamed to this keeps the reference to its page.
-            if try await existingReference(id, on: database)?.tableName != Page.schema {
-                try await saveReference(notionID: id, tableName: Hub.schema, recordID: hubID, on: database)
-            }
+            try await saveReference(notionID: id, tableName: Hub.schema, recordID: hubID, on: database)
         }
 
         let counts = Dictionary(grouping: rows, by: \.result)
@@ -296,7 +289,7 @@ struct NotionImportWriter: Sendable {
 
     /// Makes or finds the page. A Domain or the Hub also has a page, for the text it holds in Notion.
     private func importPage(
-        _ object: [String: NotionJSONValue], domainIDs: [String: String], tree: NotionPageTree, excluded: Set<String>,
+        _ object: [String: NotionJSONValue], standsForRecord: Bool, domainIDs: [String: String], tree: NotionPageTree, excluded: Set<String>,
         writer: NotionPageWriter, pages: inout ImportedPages, rows: inout [NotionImportRowResult]
     ) async throws {
         let id = object["id"]?.stringValue ?? ""
@@ -305,10 +298,9 @@ struct NotionImportWriter: Sendable {
             rows.append(.init(notionID: id, title: title, target: Page.schema, result: result, recordID: recordID, reason: reason))
         }
         guard !excluded.contains(id) else { return report("skipped", reason: "Excluded in the approved import request.") }
-        let target = NotionImportPreviewService.target(for: title, object: "page", notionObject: object)
         do {
             let foundID = ([NotionBlockMapper.id(id)] + tree.ancestors(of: id)).lazy.compactMap { domainIDs[$0] }.first
-            let page = try await writer.page(for: object, standsForRecord: target != NotionImportPreviewService.pageTarget) { transaction in
+            let page = try await writer.page(for: object, standsForRecord: standsForRecord) { transaction in
                 let domainID: String
                 if let foundID { domainID = foundID } else { domainID = try await ensureDefaultNotionDomain(on: transaction) }
                 return try await writer.space(forDomain: domainID, on: transaction)

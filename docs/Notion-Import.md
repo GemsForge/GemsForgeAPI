@@ -150,7 +150,7 @@ makes the page "Interests", "Trail notes" under it, and "Packing" under "Trail n
 - **Unchanged in Notion:** the block is left alone, so your Gem Life edits stay.
 - **Changed in Notion:** the block takes Notion's words again. A toggle keeps its open or closed state.
 - **New in Notion:** the block is added after the one it follows there.
-- **Moved to another page in Notion:** the block is added there. The earlier copy stays where it was, and the report says so.
+- **Moved to another page in Notion:** the block is added there. The earlier copy stays where it was, and the report says so. If the block moves back, that copy is used again.
 - **Page renamed in Notion:** the page takes the new title. A title you changed in Gem Life stays until Notion's own title changes.
 - **Deleted in Notion:** the Gem Life block stays.
 - **Deleted in Gem Life:** a page, block, Domain or Space isn't brought back, and the report names the pages and Domains and counts the blocks.

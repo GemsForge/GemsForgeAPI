@@ -202,7 +202,10 @@ final class NotionPageImportTests: XCTestCase {
             let before = try await Self.pages(app.db)
             importer.notion.edit { $0.titles = ["p-interests": "Hobbies", "p-loose": "Family", "p-packing": "ForgeKeeper"] }
             for _ in 0..<2 {
-                let result = try await importer.run()
+                let preview = try await importer.preview()
+                let targets = Dictionary(uniqueKeysWithValues: preview.resources.map { ($0.title, $0.target) })
+                XCTAssertEqual([targets["Hobbies"], targets["Family"], targets["ForgeKeeper"]], ["Domain and page", "Page", "Page"])
+                let result = try await importer.commit(preview)
                 XCTAssertEqual([result.failed, result.created], [0, 0], "\(result.rows)")
             }
             let after = try await Self.pages(app.db)
@@ -245,6 +248,47 @@ final class NotionPageImportTests: XCTestCase {
             _ = try await importer.run()
             let again = try await Self.blocks(of: XCTUnwrap(pages["Loose"]?.id), app.db)
             XCTAssertEqual(again.map(\.id), loose.map(\.id))
+
+            // Moved back, it takes its first copy again.
+            importer.notion.edit { $0.packingMoved = false }
+            _ = try await importer.run()
+            let returned = try await Self.blocks(of: XCTUnwrap(pages["Trail notes"]?.id), app.db)
+            XCTAssertEqual(returned.map(\.id), trail.map(\.id))
+            let total = try await Block.query(on: app.db).filter(\.$kind == "PageLink").count()
+            XCTAssertEqual(total, 3, "One on Interests, one on Trail notes and the copy on Loose.")
+        }
+    }
+
+    func testAPageWhoseBlocksAllMovedAwayStillImports() async throws {
+        try await Self.withImport { importer, app, _ in
+            _ = try await importer.run()
+            importer.notion.edit { $0.looseWordsMoved = true }
+            _ = try await importer.run()
+            importer.notion.edit { $0.looseExtra = "Fresh" }
+            let result = try await importer.run()
+            XCTAssertFalse(result.unmappedProperties.contains { $0.hasPrefix("Loose:") }, "\(result.unmappedProperties)")
+            let loose = try await Self.unwrap(Self.pages(app.db)["Loose"]?.id)
+            let words = try await Self.blocks(of: loose, app.db).map(\.content)
+            XCTAssertEqual(Set(words), [#"{"text":"Loose words"}"#, #"{"text":"Fresh"}"#])
+        }
+    }
+
+    func testAPageFromForgeKeeperStaysAPageWhenRenamedToADomain() async throws {
+        try await Self.withImport { importer, app, _ in
+            let moved = GemsForgeAPI.Page(hubID: "hub-a", title: "Loose", sortKey: "V")
+            let domain = Domain(id: "life", title: "Life", description: "")
+            domain.hubID = "hub-a"
+            try await domain.create(on: app.db)
+            let old = ForgeKeeper(parentID: nil, domainID: "life", title: "Loose", description: "")
+            old.hubID = "hub-a"
+            try await old.create(on: app.db)
+            moved.forgeKeeperID = try old.requireID()
+            try await moved.create(on: app.db)
+            try await NotionImportReference(hubID: "hub-a", notionPageID: "p-loose", tableName: "ForgeKeeper", recordID: "\(old.requireID())").create(on: app.db)
+            importer.notion.edit { $0.titles["p-loose"] = "Career" }
+            let result = try await importer.run()
+            XCTAssertEqual(result.failed, 0, "\(result.rows)")
+            XCTAssertEqual(result.rows.filter { $0.title == "Career" }.map(\.recordID), [moved.id])
         }
     }
 
@@ -253,6 +297,7 @@ final class NotionPageImportTests: XCTestCase {
             _ = try await importer.run()
             let drops = TableDropWorkflowService(backupConfiguration: importer.backup)
             let drop = try await drops.preview(tableName: "Gear", hubID: "hub-a", using: app.db)
+            importer.notion.edit { $0.refusesFiles = true }
             _ = try await drops.confirm(
                 tableName: "Gear", hubID: "hub-a", request: .init(confirmationToken: drop.confirmationToken, typedTableName: "Gear"), using: app.db
             )
@@ -261,6 +306,11 @@ final class NotionPageImportTests: XCTestCase {
             let tent = try await Self.unwrap(Self.pages(app.db)["Tent"]?.id)
             let blocks = try await Self.blocks(of: tent, app.db)
             XCTAssertEqual(blocks.map(\.content), [#"{"text":"Sleeps two"}"#])
+            // The file that failed is tried again; it was never deleted in Gem Life.
+            importer.notion.edit { $0.refusesFiles = false }
+            _ = try await importer.run()
+            let retried = try await Self.blocks(of: tent, app.db)
+            XCTAssertEqual(retried.map(\.kind), ["Text", "Image"])
         }
     }
 
@@ -369,6 +419,9 @@ private final class FakeWorkspace: Client, @unchecked Sendable {
     var hasImage = true
     var refusesBlocks = false
     var packingMoved = false
+    var looseWordsMoved = false
+    var looseExtra: String?
+    var refusesFiles = false
     var titles: [String: String] = [:]
 
     init(eventLoop: any EventLoop) { self.eventLoop = eventLoop }
@@ -377,6 +430,7 @@ private final class FakeWorkspace: Client, @unchecked Sendable {
 
     func send(_ request: ClientRequest) -> EventLoopFuture<ClientResponse> {
         if request.url.host?.hasSuffix(".amazonaws.com") == true {
+            if refusesFiles { return answer(ClientResponse(status: .forbidden)) }
             return answer(ClientResponse(status: .ok, headers: ["Content-Type": "image/png"], body: ByteBuffer(string: "not really a picture")))
         }
         let parts = request.url.path.replacingOccurrences(of: "/v1/", with: "").split(separator: "/").map(String.init)
@@ -426,6 +480,8 @@ private final class FakeWorkspace: Client, @unchecked Sendable {
         ["object": "block", "id": id, "type": type, type: payload, "has_children": hasChildren, "last_edited_time": edited]
     }
 
+    private var looseWords: [String: Any] { block("l-words", "paragraph", ["rich_text": text("Loose words")]) }
+
     private var children: [String: [[String: Any]]] {
         let mention: [String: Any] = ["type": "mention", "plain_text": "Packing", "mention": ["type": "page", "page": ["id": "p-packing"]]]
         var trail = [
@@ -446,10 +502,11 @@ private final class FakeWorkspace: Client, @unchecked Sendable {
             "t-list": [block("t-inner", "bulleted_list_item", ["rich_text": text("Inner")])],
             "t-toggle": packingMoved ? [] : [block("p-packing", "child_page", ["title": "Packing"])],
             "t-table": [block("t-row", "table_row", ["cells": [text("Item"), text("Note")]])],
-            "p-packing": [block("k-words", "paragraph", ["rich_text": text("Pack light")])],
-            "p-loose": [block("l-words", "paragraph", ["rich_text": text("Loose words")])]
+            "p-packing": [block("k-words", "paragraph", ["rich_text": text("Pack light")])] + (looseWordsMoved ? [looseWords] : []),
+            "p-loose": (looseWordsMoved ? [] : [looseWords]) + (looseExtra.map { [block("l-extra", "paragraph", ["rich_text": text($0)])] } ?? [])
                 + (packingMoved ? [block("p-packing", "child_page", ["title": "Packing"])] : []),
-            "tent": [block("r-words", "paragraph", ["rich_text": text("Sleeps two")]), block("r-video", "video", [:])],
+            "tent": [block("r-words", "paragraph", ["rich_text": text("Sleeps two")]), block("r-video", "video", [:]),
+                     block("r-image", "image", ["type": "file", "file": ["url": "https://files.s3.amazonaws.com/tent.png"]])],
         ]
     }
 }
