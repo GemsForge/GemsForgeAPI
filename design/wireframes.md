@@ -272,6 +272,26 @@ flowchart TB
 - **Live blocks:** the relation map and the field table read from the tables; they are not pasted text.
 - **Right rail:** the page outline and its backlinks.
 
+### Canvas layout (#704)
+
+**Not in the prototype:** the third choice beside Document and Dashboard. It has the same blocks, placed freely.
+
+```text
+| [Document] [Dashboard] [Canvas]                                                          |
+| + Add block  Block actions  B I U S <> Link                                        Saved |
+| - 100% +  Fit to page  List  Sticky note  [Gold v]  [Connect to... v]  Width  Height     |
+| +--------------------------------------------------------------------------------------+ |
+| |            # Moving the greenhouse              +------------------+                 | |
+| |  +----------------------+                       | Borrow a trailer |                 | |
+| |  | Measure the new spot |---- if it is level -->+------------------+                 | |
+| |  +----------------------+                       | Lay the base     |                 | |
+| +--------------------------------------------------------------------------------------+ |
+```
+
+- **Tools stay put:** the item tools sit beside the zoom, so choosing an item never moves the canvas.
+- **List:** every item and connection as text, with its place, for the keyboard, a screen reader or a phone.
+- **Phone:** opens fitted. One finger moves the canvas, two zoom, and an item moves by its handle.
+
 ## 6. Databases map
 
 **Story:** #673. **Artboard:** [Databases map](https://claude.ai/artifact/GHwLGmm3YFz6xpBEYPLj7N#artboard-Map).

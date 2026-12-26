@@ -67,7 +67,7 @@ export function AvatarScreen({ screen }: { screen: AvatarScreenDefinition }) {
       ) : page ? (
         <PageBlocks page={page} appBlocks={avatarAppBlocks} isReadOnly={!isEditing} />
       ) : (
-        <div className="workspace-page-editor is-dashboard">
+        <div className="workspace-page-editor is-wide">
           <BlockEditor adapter={original} label={screen.title} appBlocks={avatarAppBlocks} layout="grid" isReadOnly />
         </div>
       )}

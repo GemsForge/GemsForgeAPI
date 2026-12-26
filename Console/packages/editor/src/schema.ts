@@ -4,12 +4,14 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
 import type { AppBlockChanges, AppBlockHost, AppBlocks } from "./appBlocks";
-import { isEmptyColumn } from "./commands";
+import { ArrowEnds, arrowText, canvasArrows } from "./canvas";
+import { withCanvasPlace } from "./canvasPlace";
+import { findBlock, isArrow, isEmptyColumn } from "./commands";
 import { defaultCalloutIcon } from "./convert";
 import { gridColumns, gridStyle, readGridSize, withGridSize, type GridSize } from "./gridSize";
 import { columnWidths, gridSizeOf } from "./layout";
 import type { PageMentions } from "./mentions";
-import { newBlockID, type EditorBlock } from "./model";
+import { colourNames, newBlockID, type EditorBlock } from "./model";
 
 const calloutIcons = [
   ["💡", "Idea"],
@@ -41,7 +43,12 @@ const blockAttributes = {
     },
     keepOnSplit: false,
   },
+  /** Its place on a canvas page. A copy has none, so it doesn't land on top of the first. */
+  canvas: { default: null, rendered: false, keepOnSplit: false },
 };
+
+/** Arrows are always last, so the blocks they join are saved before them. */
+const Page = Node.create({ name: "doc", topNode: true, content: "block+ arrow*" });
 
 const Paragraph = Node.create({
   name: "paragraph",
@@ -266,6 +273,71 @@ const Callout = Node.create({
         },
       };
     }),
+});
+
+/** Words on a coloured card. The colour is saved by its name. */
+const Note = Node.create({
+  name: "note",
+  ...container,
+  addAttributes: () => ({
+    ...blockAttributes,
+    color: {
+      default: colourNames[0],
+      parseHTML: (element: HTMLElement) => element.dataset.color || colourNames[0],
+      renderHTML: ({ color }: Record<string, unknown>) => ({ "data-color": color }),
+    },
+  }),
+  parseHTML: () => [{ tag: 'div[data-kind="Note"]' }],
+  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-kind": "Note" }), 0],
+});
+
+/** An arrow between two blocks of the page. A canvas draws it; any other page says it in words. */
+const Arrow = Node.create<Pick<AppBlockOptions, "app">>({
+  name: "arrow",
+  atom: true,
+  addOptions: () => ({}),
+  addAttributes: () => ({
+    id: { default: null, parseHTML: (element: HTMLElement) => element.dataset.id, rendered: false },
+    ...Object.fromEntries(
+      ["from", "to", "label"].map((name) => [
+        name,
+        {
+          default: "",
+          parseHTML: (element: HTMLElement) => element.getAttribute(`data-${name}`) ?? "",
+          renderHTML: (attrs: Record<string, unknown>) => ({ [`data-${name}`]: attrs[name] }),
+        },
+      ]),
+    ),
+  }),
+  parseHTML: () => [{ tag: 'div[data-kind="Arrow"]' }],
+  renderHTML: ({ node, HTMLAttributes }) => [
+    "div",
+    mergeAttributes(HTMLAttributes, { "data-kind": "Arrow" }),
+    String(node.attrs.label || "→"),
+  ],
+  addNodeView() {
+    const { app } = this.options;
+    return ({ node, getPos, editor }) => {
+      const dom = document.createElement("div");
+      dom.dataset.kind = "Arrow";
+      dom.contentEditable = "false";
+      const show = () => {
+        const pos = getPos();
+        const arrow = canvasArrows(editor.state.doc).find((item) => item.pos === pos);
+        const text = arrow ? arrowText(arrow, app) : "";
+        if (dom.textContent !== text) dom.textContent = text;
+      };
+      // The names in it are the words of other blocks, which change on their own.
+      editor.on("transaction", show);
+      queueMicrotask(show);
+      return {
+        dom,
+        update: (next) => next.type === node.type,
+        ignoreMutation: () => true,
+        destroy: () => editor.off("transaction", show),
+      };
+    };
+  },
 });
 
 const Divider = Node.create({
@@ -527,7 +599,7 @@ export interface AppBlockOptions {
 }
 
 /** The app's blocks shown since it opened, so one that is cut or copied can be pasted whole. */
-const shownAppBlocks = new Map<string, unknown>();
+const shownAppBlocks = new Map<string, EditorBlock>();
 
 /** A block the app draws. The editor holds its data whole and gives React the element to draw it in. */
 const AppBlock = Node.create<AppBlockOptions>({
@@ -541,7 +613,7 @@ const AppBlock = Node.create<AppBlockOptions>({
       tag: 'div[data-kind="App"]',
       getAttrs: (element) => {
         const block = shownAppBlocks.get(element.getAttribute("data-id") ?? "");
-        return block ? { block } : false;
+        return block ? { block: { ...block, props: withCanvasPlace(block.props, null) } } : false;
       },
     },
   ],
@@ -572,11 +644,15 @@ const AppBlock = Node.create<AppBlockOptions>({
         if (pos === undefined || current?.type !== node.type || !editor.isEditable) return;
         const old = read(current);
         const block = { ...(current.attrs.block as EditorBlock), ...changes };
-        // The size on the page is the editor's to keep, until the app gives the block another size of its own.
+        // The place and the size on the page are the editor's to keep, until the app gives the block another size of its own.
         const size = readGridSize(old.props.grid);
         const resized = app.size({ ...old, ...changes }) !== app.size(old);
         block.props = withGridSize(
-          { ...block.props, ...(old.props.grid === undefined ? {} : { grid: old.props.grid }) },
+          {
+            ...block.props,
+            ...(old.props.grid === undefined ? {} : { grid: old.props.grid }),
+            ...(old.props.canvas === undefined ? {} : { canvas: old.props.canvas }),
+          },
           resized ? readGridSize({ height: size?.height }) : size,
         );
         editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "block", block));
@@ -662,20 +738,27 @@ const Mention = Node.create<MentionOptions>({
   },
 });
 
-/** Gives every block an ID, and a new one to a copy. */
+/** Gives every block an ID, and a new one to a copy, wherever the copy was put. */
 const BlockIDs = Extension.create({
   name: "blockIDs",
   addProseMirrorPlugins: () => [
     new Plugin({
       key: new PluginKey("blockIDs"),
-      appendTransaction: (transactions, _old, state) => {
+      appendTransaction: (transactions, before, state) => {
         if (!transactions.some((transaction) => transaction.docChanged)) return null;
+        /** Whether the block that had this ID before the change is another one, further on. */
+        const isCopy = (id: string, pos: number) => {
+          const old = findBlock(before.doc, id);
+          if (!old) return false;
+          const now = transactions.reduce((at, { mapping }) => mapping.map(at), old.pos);
+          return now > pos && state.doc.nodeAt(now)?.attrs.id === id;
+        };
         const seen = new Set<string>();
         const transaction = state.tr;
         state.doc.descendants((node, pos) => {
-          if (!node.type.isInGroup("block") && node.type.name !== "column") return false;
+          if (!node.type.isInGroup("block") && !["column", "arrow"].includes(node.type.name)) return false;
           const id = node.attrs.id as string | null;
-          if (!id || seen.has(id)) {
+          if (!id || seen.has(id) || isCopy(id, pos)) {
             const fresh = newBlockID();
             transaction.setNodeAttribute(pos, "id", fresh);
             seen.add(fresh);
@@ -701,6 +784,7 @@ const GridSizes = Extension.create<Pick<AppBlockOptions, "app">>({
           decorations: ({ doc }) => {
             const sizes: Decoration[] = [];
             doc.forEach((node, pos) => {
+              if (isArrow(node)) return;
               const { width, height } = gridSizeOf(node, app);
               if (width < gridColumns || height)
                 sizes.push(Decoration.node(pos, pos + node.nodeSize, { style: gridStyle(width, height) }));
@@ -746,6 +830,7 @@ const Hint = Extension.create({
 export function editorExtensions(files: FileOptions, app: AppBlockOptions & MentionOptions = {}) {
   return [
     StarterKit.configure({
+      document: false,
       paragraph: false,
       heading: false,
       blockquote: false,
@@ -770,6 +855,7 @@ export function editorExtensions(files: FileOptions, app: AppBlockOptions & Ment
           (/^(https?:\/\/|mailto:)/i.test(url) || !/^([a-z][a-z0-9+.-]*:|[/\\#?])/i.test(url)),
       },
     }),
+    Page,
     Paragraph,
     Heading,
     BlockText,
@@ -779,6 +865,9 @@ export function editorExtensions(files: FileOptions, app: AppBlockOptions & Ment
     Quote,
     Toggle,
     Callout,
+    Note,
+    Arrow.configure({ app: app.app }),
+    ArrowEnds,
     Divider,
     Columns,
     Column,

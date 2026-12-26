@@ -11,6 +11,9 @@ import {
 import { createPortal } from "react-dom";
 import type { EditorAdapter } from "./adapter";
 import type { AppBlocks } from "./appBlocks";
+import type { CanvasCamera } from "./canvasPlace";
+import { CanvasTools } from "./CanvasTools";
+import { CanvasView } from "./CanvasView";
 import {
   addAppBlock,
   addBlockBelow,
@@ -76,8 +79,11 @@ export interface BlockEditorProps {
   appBlocks?: AppBlocks;
   /** The app's pages, for `@` mentions. Keep it stable too. Without it a saved mention is plain words. */
   mentions?: PageMentions;
-  /** `grid` lays the page's blocks on 12, 6 or 1 columns, as its width allows. */
-  layout?: "document" | "grid";
+  /**
+   * `grid` lays the page's blocks on 12, 6 or 1 columns, as its width allows. `canvas` puts them anywhere,
+   * with arrows between them.
+   */
+  layout?: "document" | "grid" | "canvas";
   /** Shows the page without the tools that change it. Links, toggles, to-dos and the app's own blocks still work. */
   isReadOnly?: boolean;
 }
@@ -85,6 +91,7 @@ export interface BlockEditorProps {
 interface LoadedBlocks {
   adapter: EditorAdapter;
   isReadOnly: boolean;
+  isCanvas: boolean;
   blocks: EditorBlock[] | null;
 }
 
@@ -93,10 +100,13 @@ interface ReadingPlace {
   height: number;
   /** Where the cursor was, when the owner was in the page. */
   caret?: number;
+  camera?: CanvasCamera;
 }
 
 /** A page of blocks. Pass a stable `adapter`; a new one opens its page. */
 export function BlockEditor({ adapter, isReadOnly = false, ...page }: BlockEditorProps) {
+  // A canvas is another way of editing the page, so changing to or from it opens the saved page again.
+  const isCanvas = page.layout === "canvas";
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<LoadedBlocks | null>(null);
   const [place, setPlace] = useState<ReadingPlace>();
@@ -108,18 +118,19 @@ export function BlockEditor({ adapter, isReadOnly = false, ...page }: BlockEdito
   useEffect(() => {
     let cancelled = false;
     adapter.load().then(
-      (blocks) => !cancelled && setLoaded({ adapter, isReadOnly, blocks }),
-      () => !cancelled && setLoaded({ adapter, isReadOnly, blocks: null }),
+      (blocks) => !cancelled && setLoaded({ adapter, isReadOnly, isCanvas, blocks }),
+      () => !cancelled && setLoaded({ adapter, isReadOnly, isCanvas, blocks: null }),
     );
     return () => {
       cancelled = true;
       // Coming back to this page must load it again: these blocks are old by then.
       setLoaded(null);
     };
-  }, [adapter, attempt, isReadOnly]);
+  }, [adapter, attempt, isCanvas, isReadOnly]);
 
   // A page loaded for an earlier adapter, or before its last edits, is never shown under this one.
-  const current = loaded?.adapter === adapter && loaded.isReadOnly === isReadOnly ? loaded : null;
+  const current =
+    loaded?.adapter === adapter && loaded.isReadOnly === isReadOnly && loaded.isCanvas === isCanvas ? loaded : null;
   if (!current)
     // While a page loads again it keeps its height, so the screen doesn't jump.
     return (
@@ -143,6 +154,7 @@ export function BlockEditor({ adapter, isReadOnly = false, ...page }: BlockEdito
       isReadOnly={isReadOnly}
       blocks={current.blocks}
       caret={place?.caret}
+      camera={place?.camera}
       onOld={loadAgain}
     />
   );
@@ -169,8 +181,15 @@ function LoadedPage({
   layout = "document",
   isReadOnly,
   caret,
+  camera,
   onOld,
-}: BlockEditorProps & { blocks: EditorBlock[]; caret?: number; onOld: (place: ReadingPlace) => void }) {
+}: BlockEditorProps & {
+  blocks: EditorBlock[];
+  caret?: number;
+  camera?: CanvasCamera;
+  onOld: (place: ReadingPlace) => void;
+}) {
+  const isCanvas = layout === "canvas";
   const root = useRef<HTMLDivElement>(null);
   const mount = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -211,6 +230,7 @@ function LoadedPage({
       setState,
       appBlocks,
       mentions,
+      isCanvas,
     );
     opened.editor.setEditable(!isReadOnly, false);
     if (caret !== undefined && !isReadOnly) opened.editor.commands.focus(caret, { scrollIntoView: false });
@@ -226,7 +246,7 @@ function LoadedPage({
       window.removeEventListener("beforeunload", beforeLeaving);
       opened.close();
     };
-  }, [adapter, appBlocks, blocks, caret, id, isReadOnly, label, mentions]);
+  }, [adapter, appBlocks, blocks, caret, id, isCanvas, isReadOnly, label, mentions]);
 
   // Words typed in one of the app's blocks, such as a form, are only in that block: loading again would lose them.
   const isFormUsed = useRef(false);
@@ -239,6 +259,7 @@ function LoadedPage({
         onOld({
           height: root.current?.offsetHeight ?? 0,
           caret: editor.view.hasFocus() ? editor.state.selection.from : undefined,
+          camera: session.canvas?.camera(),
         });
       }),
     [adapter, onOld, session],
@@ -301,7 +322,7 @@ function LoadedPage({
   };
 
   const showGrip = (event: { clientX: number; clientY: number; target: EventTarget }) => {
-    if (isReadOnly) return;
+    if (isReadOnly || isCanvas) return;
     const writing = mount.current?.firstElementChild;
     const box = root.current?.getBoundingClientRect();
     const target = event.target as Element;
@@ -331,7 +352,12 @@ function LoadedPage({
       ref={root}
       onInputCapture={(event) => {
         const field = event.target as Element;
-        if (field !== editor?.view.dom && !field.closest(".block-editor-link, .block-editor-check"))
+        if (
+          field !== editor?.view.dom &&
+          !field.closest(
+            ".block-editor-link, .block-editor-check, .block-editor-canvas-tools, .block-editor-canvas-list",
+          )
+        )
           isFormUsed.current = true;
       }}
       onMouseMove={showGrip}
@@ -443,19 +469,35 @@ function LoadedPage({
         {mentions
           ? " Type an at sign to mention a page. Move onto a mention with an arrow key, then press Enter to open its page. "
           : " "}
-        Tab nests a block; press Escape, then Tab, to leave the page. Alt, Shift and an arrow key move a block, into and
-        out of columns too. {layout === "grid" ? "The page tools change its width and height." : null}
+        {isCanvas
+          ? "Escape selects the item around the cursor. Then the arrow keys move it, Alt and an arrow key go to the next item, Enter writes in it, Delete removes it and Tab leaves the page. The page tools connect it and change its size."
+          : "Tab nests a block; press Escape, then Tab, to leave the page. Alt, Shift and an arrow key move a block, into and out of columns too. "}
+        {layout === "grid" ? "The page tools change its width and height." : null}
       </p>
-      {/* A mouse shortcut: Add block does the same by keyboard, touch and screen reader. */}
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-      <div
-        className="block-editor-mount"
-        ref={mount}
-        onClick={(event) => {
-          if (event.target === mount.current && !isReadOnly) session?.writeBelow();
-        }}
-      />
-      {appBlocks ? <AppBlockViews app={appBlocks} session={session} /> : null}
+      {isCanvas ? (
+        <CanvasView
+          session={session}
+          app={appBlocks}
+          isReadOnly={isReadOnly ?? false}
+          camera={camera}
+          tools={session && !isReadOnly ? <CanvasTools session={session} app={appBlocks} /> : null}
+        >
+          <div className="block-editor-mount" data-canvas-back="" ref={mount} />
+          {/* In here, a press on one of the app's blocks reaches the canvas too. */}
+          {appBlocks ? <AppBlockViews app={appBlocks} session={session} /> : null}
+        </CanvasView>
+      ) : (
+        // A mouse shortcut: Add block does the same by keyboard, touch and screen reader.
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+        <div
+          className="block-editor-mount"
+          ref={mount}
+          onClick={(event) => {
+            if (event.target === mount.current && !isReadOnly) session?.writeBelow();
+          }}
+        />
+      )}
+      {appBlocks && !isCanvas ? <AppBlockViews app={appBlocks} session={session} /> : null}
       {grip && session ? (
         // A mouse shortcut too: Block actions does the same.
         <span
@@ -721,11 +763,11 @@ function TypedMenuList({
 }
 
 /** Under the cursor, or above it when the window ends first. The menu is 15rem wide and up to 20rem tall. */
-function menuPlace({ left, top }: TypedMenu) {
+function menuPlace({ left, top, lineHeight }: TypedMenu) {
   const fits = top + 330 < window.innerHeight || top < 360;
   return {
     left: Math.max(8, Math.min(left, window.innerWidth - 256)),
-    ...(fits ? { top: top + 4 } : { bottom: window.innerHeight - top + 32 }),
+    ...(fits ? { top: top + 4 } : { bottom: window.innerHeight - top + lineHeight + 12 }),
   };
 }
 

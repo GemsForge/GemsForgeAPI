@@ -52,6 +52,13 @@ const links = (extra: Record<string, unknown> | undefined) =>
     }),
   ) as Pick<WorkspaceBlockWrite, "viewID" | "notebookID">;
 
+/** An arrow names the two blocks it joins in its props, so they change with the IDs (#704). */
+function withEnds(props: Record<string, unknown>, idOf: (id: string) => string) {
+  const next = { ...props };
+  for (const end of ["from", "to"]) if (typeof props[end] === "string") next[end] = idOf(props[end]);
+  return next;
+}
+
 /**
  * Connects the block editor to a Gem Life page. The API names each new block itself, so this keeps
  * the editor's ID beside the API's, along with the version every change must name.
@@ -79,6 +86,9 @@ class PageEditorAdapter implements EditorAdapter {
     this.adoptUnanswered(rows);
     const editorIDs = new Map([...this.serverIDs].map(([editorID, serverID]) => [serverID, editorID]));
     const editorID = (serverID: string) => editorIDs.get(serverID) ?? serverID;
+    const saved = new Set(rows.map((row) => row.blockID));
+    // An end that is gone has no ID here, so an arrow kept by this window is saved again with its block's new one.
+    const endID = (serverID: string) => (saved.has(serverID) ? editorID(serverID) : "");
     this.versions.clear();
     return rows.map((row): EditorBlock => {
       const id = editorID(row.blockID);
@@ -88,7 +98,7 @@ class PageEditorAdapter implements EditorAdapter {
         parentID: row.parentBlockID === null ? null : editorID(row.parentBlockID),
         kind: row.kind,
         content: row.content,
-        props: row.props,
+        props: row.kind === "Arrow" ? withEnds(row.props, endID) : row.props,
         extra: { viewID: row.viewID, notebookID: row.notebookID },
       };
     });
@@ -199,9 +209,11 @@ class PageEditorAdapter implements EditorAdapter {
   }
 
   private write(step: Exclude<SaveStep, { type: "delete" }>): WorkspaceBlockWrite {
+    // Only an ID this page knows is changed, so the props of any other block go through as they are.
+    const toServer = (id: string) => this.serverID(id);
     if (step.type === "update") {
-      const { extra, ...changes } = step.changes;
-      return { ...changes, ...links(extra) };
+      const { extra, props, ...changes } = step.changes;
+      return { ...changes, ...(props ? { props: withEnds(props, toServer) } : {}), ...links(extra) };
     }
     const { parentID, afterID, beforeID } = step.place;
     const place = {
@@ -214,7 +226,7 @@ class PageEditorAdapter implements EditorAdapter {
     return {
       kind,
       content,
-      props,
+      props: withEnds(props, toServer),
       ...(typeof extra?.viewID === "string" ? { viewID: extra.viewID } : {}),
       ...(typeof extra?.notebookID === "string" ? { notebookID: extra.notebookID } : {}),
       ...place,

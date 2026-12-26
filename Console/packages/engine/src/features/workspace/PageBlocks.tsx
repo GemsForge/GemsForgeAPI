@@ -11,6 +11,8 @@ import { usePageMentions } from "./usePageMentions";
 import { workspaceBlocks } from "./workspaceBlocks";
 import { pagePath } from "./workspaceTargets";
 
+const editorLayouts = { Document: "document", Dashboard: "grid", Canvas: "canvas" } as const;
+
 /**
  * A workspace page under its title: its blocks, the pages inside it and the pages that link to it.
  * Every app draws a page with this, so a block looks and saves the same in each (#675).
@@ -29,16 +31,16 @@ export function PageBlocks({
   const mentions = usePageMentions();
   const editor = pageEditorAdapter(useQueryClient(), page.pageID);
   const children = pages.filter((item) => item.parentPageID === page.pageID);
-  const isDashboard = page.layout === "Dashboard";
+  const layout = editorLayouts[page.layout];
   return (
     <>
-      <div className={`workspace-page-editor${isDashboard ? " is-dashboard" : ""}`}>
+      <div className={`workspace-page-editor${layout === "document" ? "" : " is-wide"}`}>
         <BlockEditor
           adapter={editor}
           label="Page content"
           appBlocks={appBlocks}
           mentions={mentions}
-          layout={isDashboard ? "grid" : "document"}
+          layout={layout}
           isReadOnly={isReadOnly}
         />
       </div>

@@ -144,6 +144,18 @@ enum WorkspaceRules {
         return value
     }
 
+    /// Saves a page or block. A database that hasn't run `AddCanvasPages` refuses the canvas layout and its
+    /// blocks (#704), which is answered with what to do about it.
+    static func saveCanvasValue(_ needsCanvas: Bool, _ save: () async throws -> Void) async throws {
+        do {
+            try await save()
+        } catch {
+            guard needsCanvas, (error as? any DatabaseError)?.isConstraintFailure == true, String(reflecting: error).contains("CHECK")
+            else { throw error }
+            throw Abort(.serviceUnavailable, reason: "Canvas pages need a database update. Open Repository migrations, then run Confirm backup and migrate.")
+        }
+    }
+
     static func versionConflict(expected: Int?, current: Int) -> Abort? {
         guard let expected, expected != current else { return nil }
         return Abort(.conflict, reason: "The row is at version \(current), not \(expected). Read it again and retry.")

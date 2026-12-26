@@ -281,7 +281,7 @@ export interface WorkspacePage {
   icon: string | null;
   /** A picture's name, or the avatar screen this page is (`gem-life/my-space`, #675). */
   cover: string | null;
-  layout: "Document" | "Dashboard";
+  layout: "Document" | "Dashboard" | "Canvas";
   recordTableID: string | null;
   recordID: string | null;
   version: number;

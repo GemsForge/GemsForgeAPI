@@ -1,6 +1,15 @@
 import type { JSONContent } from "@tiptap/core";
 import { readGridSize, withGridSize, type GridSize } from "./gridSize";
-import { childrenByParent, isKnownKind, newBlockID, safeLink, type EditorBlock, type KnownBlockKind } from "./model";
+import { readCanvasPlace, withCanvasPlace, type CanvasPlace } from "./canvasPlace";
+import {
+  childrenByParent,
+  colourNames,
+  isKnownKind,
+  newBlockID,
+  safeLink,
+  type EditorBlock,
+  type KnownBlockKind,
+} from "./model";
 import { applyStep } from "./sync";
 
 /** The editor's node for each block kind, and back. */
@@ -17,6 +26,8 @@ export const nodeNames: Record<KnownBlockKind, string> = {
   Columns: "columns",
   Image: "image",
   File: "file",
+  Note: "note",
+  Arrow: "arrow",
 };
 const kindOfNode = new Map(Object.entries(nodeNames).map(([kind, node]) => [node, kind as KnownBlockKind]));
 
@@ -28,6 +39,7 @@ export const containerKinds: ReadonlySet<string> = new Set([
   "Quote",
   "Toggle",
   "Callout",
+  "Note",
 ]);
 
 export const defaultCalloutIcon = "💡";
@@ -48,6 +60,12 @@ const propsToAttrs: Partial<Record<KnownBlockKind, (props: Record<string, unknow
     fileId: typeof fileId === "string" ? fileId : null,
     name: typeof name === "string" ? name : "",
     size: typeof size === "number" ? size : null,
+  }),
+  // A colour this version doesn't know keeps its name and looks plain.
+  Note: ({ color }) => ({ color: typeof color === "string" && color ? color : colourNames[0] }),
+  Arrow: ({ from, to }) => ({
+    from: typeof from === "string" ? from : "",
+    to: typeof to === "string" ? to : "",
   }),
 };
 const ownedProps = (kind: string | undefined) =>
@@ -207,11 +225,19 @@ const readWidth = (width: unknown) => (typeof width === "number" && width > 0 ? 
 /** Turns a page's blocks into the editor's document. */
 export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlock = noAppBlocks): JSONContent {
   const groups = childrenByParent(blocks);
+  // They come after everything else, wherever they were saved.
+  const arrows: JSONContent[] = [];
   const toNodes = (block: EditorBlock): JSONContent[] => {
     if (isAppBlock(block)) {
       const { kind, content, props, extra } = block;
       const node = { type: "appBlock", attrs: { id: block.id, block: { kind, content, props, extra } } };
       return [node, ...(groups.get(block.id) ?? []).flatMap(toNodes)];
+    }
+    if (block.kind === "Arrow") {
+      const { text } = block.content;
+      const label = typeof text === "string" ? text : "";
+      arrows.push({ type: "arrow", attrs: { id: block.id, label, ...propsToAttrs.Arrow!(block.props) } });
+      return (groups.get(block.id) ?? []).flatMap(toNodes);
     }
     const inline = isKnownKind(block.kind) ? contentToInline(block.content) : null;
     if (!isKnownKind(block.kind) || inline === null) {
@@ -220,7 +246,13 @@ export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlo
       return [{ type: "unknownBlock", attrs: { id: block.id, kind: block.kind, blocks: locked } }];
     }
     const grid = readGridSize(block.props.grid);
-    const attrs = { id: block.id, ...(grid ? { grid } : {}), ...propsToAttrs[block.kind]?.(block.props) };
+    const canvas = readCanvasPlace(block.props.canvas);
+    const attrs = {
+      id: block.id,
+      ...(grid ? { grid } : {}),
+      ...(canvas ? { canvas } : {}),
+      ...propsToAttrs[block.kind]?.(block.props),
+    };
     const type = nodeNames[block.kind];
     if (block.kind === "Columns") return [{ type, attrs, content: columnNodes(groups.get(block.id) ?? []) }];
     const nested = (groups.get(block.id) ?? []).flatMap(toNodes);
@@ -244,7 +276,7 @@ export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlo
     );
   };
   const content = (groups.get(null) ?? []).flatMap(toNodes);
-  return { type: "doc", content: content.length > 0 ? content : [emptyLine()] };
+  return { type: "doc", content: [...(content.length > 0 ? content : [emptyLine()]), ...arrows] };
 }
 
 /**
@@ -253,7 +285,11 @@ export function blocksToDoc(blocks: readonly EditorBlock[], isAppBlock: IsAppBlo
  */
 export function docToBlocks(doc: JSONContent, previous: ReadonlyMap<string, EditorBlock> = new Map()): EditorBlock[] {
   const blocks: EditorBlock[] = [];
-  const sizeOf = (node: JSONContent) => (node.attrs?.grid ?? null) as GridSize | null;
+  const withPlaces = (props: Record<string, unknown>, node: JSONContent) =>
+    withCanvasPlace(
+      withGridSize(props, (node.attrs?.grid ?? null) as GridSize | null),
+      (node.attrs?.canvas ?? null) as CanvasPlace | null,
+    );
   const visit = (node: JSONContent, parentID: string | null) => {
     const id = typeof node.attrs?.id === "string" ? node.attrs.id : newBlockID();
     if (node.type === "unknownBlock") {
@@ -283,7 +319,7 @@ export function docToBlocks(doc: JSONContent, previous: ReadonlyMap<string, Edit
         parentID,
         kind: "Columns",
         content: old?.content ?? {},
-        props: withGridSize(props, sizeOf(node)),
+        props: withPlaces(props, node),
         ...(old?.extra ? { extra: old.extra } : {}),
       });
       for (const child of node.content ?? []) visit(child, id);
@@ -296,17 +332,21 @@ export function docToBlocks(doc: JSONContent, previous: ReadonlyMap<string, Edit
     const otherContent = Object.fromEntries(
       Object.entries(old?.content ?? {}).filter(([key]) => key !== "text" && key !== "rich"),
     );
-    const { id: _id, grid: _grid, ...attrs } = node.attrs ?? {};
+    const { id: _id, grid: _grid, canvas: _canvas, label, ...attrs } = node.attrs ?? {};
     const container = containerKinds.has(kind);
     const inline = container ? (node.content?.[0]?.content ?? []) : (node.content ?? []);
     const text =
-      kind === "Divider" ? {} : kind === "File" ? { text: String(attrs.name ?? "") } : inlineToContent(inline);
+      kind === "Divider"
+        ? {}
+        : kind === "File" || kind === "Arrow"
+          ? { text: String((kind === "File" ? attrs.name : label) ?? "") }
+          : inlineToContent(inline);
     blocks.push({
       id,
       parentID,
       kind,
       content: { ...otherContent, ...text },
-      props: withGridSize({ ...otherProps, ...(propsToAttrs[kind] ? attrs : {}) }, sizeOf(node)),
+      props: withPlaces({ ...otherProps, ...(propsToAttrs[kind] ? attrs : {}) }, node),
       ...(old?.extra ? { extra: old.extra } : {}),
     });
     if (container) for (const child of (node.content ?? []).slice(1)) visit(child, id);

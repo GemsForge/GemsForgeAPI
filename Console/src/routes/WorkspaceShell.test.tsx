@@ -243,7 +243,7 @@ describe("Addresses", () => {
     },
   );
 
-  it("switches a page between a document and a dashboard grid, and keeps its blocks", async () => {
+  it("switches a page between a document, a dashboard grid and a canvas, and keeps its blocks", async () => {
     let stored = plan;
     vi.mocked(api.listWorkspacePages).mockImplementation(async () => [stored]);
     const change = vi.spyOn(api, "setWorkspacePageLayout").mockImplementation(async (_, layout, version) => {
@@ -263,6 +263,11 @@ describe("Addresses", () => {
     );
     expect(change.mock.calls).toEqual([["P1", "Dashboard", 4]]);
     expect(screen.getByText("Sow the beans in May.")).toBeInTheDocument();
+
+    fireEvent.click(layout.getByRole("button", { name: "Canvas" }));
+    expect(await screen.findByRole("group", { name: "Canvas" })).toBeInTheDocument();
+    expect(change).toHaveBeenLastCalledWith("P1", "Canvas", 5);
+    expect(await screen.findByText("Sow the beans in May.")).toBeInTheDocument();
   });
 
   it("says so when the layout can't be changed", async () => {

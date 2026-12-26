@@ -34,12 +34,16 @@ const samples: Record<(typeof singleKinds)[number], EditorBlock> = {
   Callout: make("8", "Callout", { icon: "📌" }),
   Divider: make("9", "Divider"),
   Image: make("10", "Image", { fileId: "F1", name: "bean.png" }, "A bean"),
+  Note: make("12", "Note", { color: "blue", canvas: { x: 20, y: -40, width: 220, height: 160 } }),
+  Arrow: make("13", "Arrow", { from: "1", to: "2" }, "leads to"),
   File: make("11", "File", { fileId: "F2", name: "plan.pdf", size: 1200 }, "plan.pdf"),
 };
 
 describe("a page's blocks in the editor", () => {
   it.each(singleKinds)("keeps a %s block exactly", (kind) => {
-    expect(roundTrip([samples[kind]])).toEqual([samples[kind]]);
+    // A page of only arrows gets an empty line, so an arrow is checked with a block before it.
+    const blocks = kind === "Arrow" ? [samples.Text, samples.Arrow] : [samples[kind]];
+    expect(roundTrip(blocks)).toEqual(blocks);
   });
 
   it("keeps formatting, links and line breaks", () => {

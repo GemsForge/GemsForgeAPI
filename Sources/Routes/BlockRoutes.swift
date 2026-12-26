@@ -76,7 +76,7 @@ func registerBlockRoutes(_ app: Application) {
             let page = try await WorkspaceRules.page(pageID, hubID: hubID, on: database)
             let block = Block(pageID: try page.requireID(), kind: kind, sortKey: "V")
             try await applyBlock(input, to: block, page: page, hubID: hubID, isNew: true, on: database)
-            try await block.create(on: database)
+            try await WorkspaceRules.saveCanvasValue(kind.isForCanvas) { try await block.create(on: database) }
             try await refreshLinks(of: block, hubID: hubID, on: database)
             return block
         }
@@ -96,7 +96,7 @@ func registerBlockRoutes(_ app: Application) {
             if let kind = input.kind { block.kind = kind.rawValue }
             try await applyBlock(input, to: block, page: page, hubID: hubID, isNew: false, on: database)
             block.version += 1
-            try await block.save(on: database)
+            try await WorkspaceRules.saveCanvasValue(input.kind?.isForCanvas == true) { try await block.save(on: database) }
             try await refreshLinks(of: block, hubID: hubID, on: database)
             return block
         }

@@ -155,6 +155,12 @@ phone. A Document page stacks its cards.
 page, wins over S, M or L. A width under 6 takes half a tablet; any other takes all of it. Picking
 a new S, M or L in the card's settings starts again from that size.
 
+**On a canvas (#704):** a page with the Canvas layout starts a card at 280 (S), 420 (M) or 640 (L)
+pixels wide. It moves by its handle, because a press inside it belongs to the card.
+
+**Sticky note colours:** a note saves a colour's name, and `workspace-shell.css` maps the eight names
+to the `--gem-highlight-*` tokens. Never save a colour value in a block.
+
 **To add a card kind:** add it to `cardTypes.ts`, describe it in `cardDefinitions.ts`, turn rows
 into its content in `cardData.ts`, draw it in `DashboardCard.tsx`, and add a sample to
 `cardSamples.ts` so the demo page and the tests cover it.

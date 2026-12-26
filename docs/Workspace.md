@@ -8,8 +8,8 @@
 |---|---|
 | `Spaces` | Sidebar groups: name, icon, hue token, parent space, optional `DomainID`, sort order. |
 | `Tables` | One row per data table: physical name, title, icon, space, default life area (`AreaID`), `IsBuiltIn`. |
-| `Pages` | `Document` or `Dashboard` pages; a record page sets `RecordTableID` + `RecordID`; `ShareMode` is `Private` or `Link` with a hashed share token. |
-| `Blocks` | 17 block kinds, `Content` and `Props` JSON, fractional `SortKey`, `Version`, optional `ViewID` or `NotebookID`. |
+| `Pages` | `Document`, `Dashboard` or `Canvas` pages; a record page sets `RecordTableID` + `RecordID`; `ShareMode` is `Private` or `Link` with a hashed share token. |
+| `Blocks` | 19 block kinds, `Content` and `Props` JSON, fractional `SortKey`, `Version`, optional `ViewID` or `NotebookID`. |
 | `BlockLinks` | Page mentions and page links, rebuilt on each block write; they answer backlinks. |
 | `ViewSources` | A view's tables, each with an alias and a `FieldMap` JSON. |
 | `SidebarPins` | Favourites: a space, page or view, in order. |
@@ -38,14 +38,22 @@
 | File | `text`: the file's name | `fileId`, `name`, `size` |
 | Divider | empty | none |
 | Columns (#703) | empty | on a row: none; on a column inside it: `width`, of 12 |
+| Note (#704) | `text`, and `rich` when formatted | `color`: `mint`, `gold`, `blue`, `green`, `purple`, `orange`, `red` or `gray` |
+| Arrow (#704) | `text`: its label | `from`, `to`: the IDs of the two blocks it joins |
 
 - **Words:** `text` always holds the plain words, with a line break as `\n`. `rich` is the same words with their formatting. If something else changes only `text`, the editor uses `text`.
 - **Columns:** a row is a `Columns` block whose children are its columns, also `Columns` blocks. Each column's children are what is in it.
 - **Size on a dashboard:** any block at the top level of the page may hold `grid` in `Props`: `width` (3 to 12 columns) and `height` (at least 1 to 20 rows). No migration was needed.
+- **Place on a canvas (#704):** any block at the top level of the page may hold `canvas` in `Props`: `x`, `y`, `width` and, when it was set, `height`, in pixels at 100%. A block without it is shown under the one before it, so opening a page as a canvas saves nothing.
+- **Arrows:** they come last on the page. The editor deletes an arrow with the block it joins; the API doesn't check `from` and `to`, and an arrow to a missing block isn't drawn.
 - **Lists:** each item is one block; a nested item's parent is the item above it.
 - **Kinds the editor can't write yet** (`View`, `Metric`, `Notebook`, `PageLink`, `Code`): shown as a labelled box. Saving never changes them.
 
 **Example:** `{"kind": "BulletedList", "content": {"text": "Sow beans"}, "props": {"marker": "dash"}}`
+
+**Example:** `{"kind": "Note", "content": {"text": "Lay the base"}, "props": {"color": "gold", "canvas": {"x": 460, "y": 170, "width": 220}}}`
+
+**Before the migration:** saving a `Canvas` layout, a `Note` or an `Arrow` answers 503 and names the **Repository migrations** step. Everything else works as before. See [Database promotion](Database-Promotion-Workflow.md#canvas-pages-704).
 
 **Saving:** changes save about a second after typing stops, one block at a time, each with the block's version. If a block changed somewhere else, saving stops and the page asks: **Use saved** or **Keep mine**.
 

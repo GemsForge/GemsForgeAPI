@@ -104,6 +104,9 @@ and Gallery keep their screen. `drawsFromRows` in `workspaceTargets.ts` decides.
   the editor's colours and sizes from the Gem Life tokens.
 - **Columns and sizes (#703):** both belong to the package. `layout.ts` changes them,
   `gridSize.ts` reads and writes `props.grid`, and `ResizeHandles.tsx` is the dragging.
+- **Canvas (#704):** also the package's. `canvasPlace.ts` is the geometry, `canvas.ts` places and
+  joins items, and `CanvasView.tsx` pans and zooms. `gemLifeEditor.ts` changes the two block IDs
+  inside an arrow with every other ID, so an arrow to a block added in the same visit stays joined.
 - **Unsaved words:** if a page closes before its last change could be saved, the words
   stay in memory and come back when the page is opened again, until the app is
   reloaded. The browser asks before leaving while any are left.

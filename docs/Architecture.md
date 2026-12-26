@@ -373,6 +373,8 @@ sessions and to client tokens with the `workspace:read` scope.
   and `ViewRoutes.swift` expose the HTTP contract.
 - `Sources/Migrations/AddBasicEditorBlockKinds.swift` adds the page editor's block
   kinds (#701). The editor is `Console/packages/editor`.
+- `Sources/Migrations/AddCanvasPages.swift` adds the `Canvas` layout and the `Note` and
+  `Arrow` kinds (#704).
 - `Tests/GemsForgeAPITests/WorkspaceSchemaTests.swift` and
   `WorkspaceRouteTests.swift` verify the schema, the move and hub isolation.
 

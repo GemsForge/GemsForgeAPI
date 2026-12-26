@@ -250,6 +250,33 @@ PRAGMA foreign_key_check; -- no rows
 **Rollback:** restore the pre-migration backup before running an older build, which
 can't read the new kinds.
 
+## Canvas pages (#704)
+
+**What changes:** `AddCanvasPages` rebuilds two check rules: `Pages` also accepts the `Canvas` layout, and
+`Blocks` also accepts `Note` and `Arrow`. Pages, blocks, links and indexes stay as they are. It checks both
+rules first, and changes neither when one isn't what it expects.
+
+**Order:** start a build that includes #704 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, every existing page works, and choosing **Canvas**
+or adding a sticky note says that the database needs the update.
+
+**Example:** in a rehearsal on a copy of DEV with two sample blocks added, every row was the same afterwards, the
+integrity and foreign key checks were clean, and a second run changed nothing.
+
+**Verify:**
+
+```sql
+SELECT "Layout", COUNT(*) FROM "Pages" GROUP BY 1; -- same counts as before
+SELECT "Kind", COUNT(*) FROM "Blocks" GROUP BY 1; -- same counts as before
+SELECT "sql" LIKE '%''Canvas''%' FROM sqlite_master WHERE "name" = 'Pages'; -- 1
+SELECT "sql" LIKE '%''Arrow''%' FROM sqlite_master WHERE "name" = 'Blocks'; -- 1
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** restore the pre-migration backup before running an older build, which
+can't read the new layout or kinds.
+
 ## Flexible record links (#700)
 
 **What changes:** `CreateRecordLinks` creates `RecordLinks`, adds `ShowsOnTarget` and
