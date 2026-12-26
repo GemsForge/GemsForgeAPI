@@ -199,12 +199,18 @@ describe("A place's page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add things here" }, lazyScreen));
     const choose = await screen.findByRole("button", { name: "Choose records" });
     await waitFor(() => expect(choose).toBeEnabled());
+    choose.focus();
     fireEvent.click(choose);
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Sample lamp" }));
+    const lamp = await screen.findByRole("checkbox", { name: "Sample lamp" });
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+    fireEvent.click(lamp);
     expect(ensure).toHaveBeenCalledWith("T1");
     await waitFor(() =>
       expect(add).toHaveBeenCalledWith("R1", { side: "target", recordID: "office", linkedRecordIDs: ["item-2"] }),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add things here" })).toHaveFocus());
   });
 
   it("moves a pin with the arrow keys", async () => {
@@ -250,6 +256,23 @@ describe("A place's page", () => {
     fireEvent.change(notes, { target: { value: "Second door on the left" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(patch).toHaveBeenCalledWith("office", { notes: "Second door on the left" }));
+  });
+
+  it("keeps what is typed while the details save", async () => {
+    let finish = () => {};
+    const patch = vi
+      .spyOn(api, "patchPlace")
+      .mockImplementation(() => new Promise((resolve) => (finish = () => resolve({ ...office, notes: "First" }))));
+    open("/places/office");
+    const notes = await screen.findByLabelText("Notes", undefined, lazyScreen);
+    fireEvent.change(notes, { target: { value: "First" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(notes, { target: { value: "First and second" } });
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    finish();
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(notes).toHaveValue("First and second");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("deletes a place only with the number of links shown", async () => {

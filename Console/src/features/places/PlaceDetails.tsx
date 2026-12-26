@@ -76,7 +76,13 @@ export function PlaceDetails({
       const [sceneID, sceneObjectID] = draft.room === none ? ["", ""] : draft.room.split("/");
       Object.assign(patch, { sceneID, sceneObjectID });
     }
-    if (await onSave(patch)) setDraft({});
+    // Whatever was typed while this saved stays, still unsaved.
+    if (await onSave(patch))
+      setDraft((now) =>
+        Object.fromEntries(
+          Object.entries(now).filter(([field, value]) => value !== draft[field as keyof typeof draft]),
+        ),
+      );
   };
 
   return (

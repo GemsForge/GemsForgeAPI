@@ -14,6 +14,7 @@ import {
 } from "@gemsforge/engine/data/placeQueries";
 import { useRemoveRecordLinkMutation } from "@gemsforge/engine/data/relationQueries";
 import { useTablesQuery } from "@gemsforge/engine/data/tableRegistryQueries";
+import { isPlacesTable } from "@gemsforge/engine/features/workspace/workspaceTargets";
 import { WorkspaceDialog } from "@gemsforge/engine/features/workspace/WorkspaceDialog";
 import type { Place, PlaceItem, TableRelation } from "@gemsforge/engine/types";
 import { AttachmentControl } from "../../components/AttachmentControl";
@@ -154,7 +155,7 @@ function PlacePage({ place, places }: { place: Place; places: readonly Place[] }
           </div>
         ) : null}
         <div className="places-actions">
-          <GemButton tone="secondary" aria-haspopup="dialog" onClick={() => setAdding(true)}>
+          <GemButton id="place-add-things" tone="secondary" aria-haspopup="dialog" onClick={() => setAdding(true)}>
             Add things here
           </GemButton>
         </div>
@@ -209,7 +210,7 @@ function PlacePage({ place, places }: { place: Place; places: readonly Place[] }
           <summary>{place.floorPlanFileID ? "Change the floor plan" : "Add a floor plan"}</summary>
           <AttachmentControl
             fileMetadataID={place.floorPlanFileID}
-            ownerType="Places"
+            ownerType="LifePlaces"
             ownerID={place.placeID}
             label="Floor plan"
             onAttach={attach("floorPlanFileID")}
@@ -223,7 +224,7 @@ function PlacePage({ place, places }: { place: Place; places: readonly Place[] }
         </h3>
         <AttachmentControl
           fileMetadataID={place.photoFileID}
-          ownerType="Places"
+          ownerType="LifePlaces"
           ownerID={place.placeID}
           label="Place photo"
           onAttach={attach("photoFileID")}
@@ -291,13 +292,21 @@ function AddThingsDialog({ place, onClose }: { place: Place; onClose: () => void
   const tables = useTablesQuery();
   const ensure = useEnsurePlaceRelationMutation();
   const [relation, setRelation] = useState<TableRelation | null>(null);
-  const choices = (tables.data ?? []).filter((table) => table.physicalName !== "Places");
+  const choices = (tables.data ?? []).filter((table) => !isPlacesTable(table.physicalName));
   const [chosen, setChosen] = useState<string | null>(null);
   const tableID =
     chosen ?? choices.find((table) => table.physicalName === "HomeInventory")?.tableID ?? choices[0]?.tableID ?? "";
 
   if (relation)
-    return <RecordLinkPicker relation={relation} recordID={place.placeID} recordName={place.name} onClose={onClose} />;
+    return (
+      <RecordLinkPicker
+        relation={relation}
+        recordID={place.placeID}
+        recordName={place.name}
+        onClose={onClose}
+        fallbackFocus={() => document.getElementById("place-add-things")}
+      />
+    );
   return (
     <WorkspaceDialog
       title={`Add things to ${place.name}`}
