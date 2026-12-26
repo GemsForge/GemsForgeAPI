@@ -1,7 +1,7 @@
 # Gem Life Console design system
 
 This document is the working contract for the Console's visual foundations.
-Tamagui configuration is authoritative for React components. `src/styles.css`
+Tamagui configuration is authoritative for React components. `packages/engine/src/styles.css`
 bridges those values to older semantic HTML, the native host, and third-party
 table renderers while those surfaces migrate.
 
@@ -130,7 +130,7 @@ rooms, forms and dialogs keep standard sizes. Compact sizes come from
 `GemButton` and the field controls take `density="compact"`: 32px tall on a
 pointer device, and back to the 44px touch target on touch screens through the
 `gem-button--compact` and `gem-field-control--compact` rules in
-`src/styles.css`. Leaving `density` out
+`packages/engine/src/styles.css`. Leaving `density` out
 keeps standard sizes.
 
 Use semantic theme roles (`action`, `actionText`, `focus`, `success`,
@@ -187,6 +187,9 @@ flowchart LR
   navigation opens as a sheet. At 640px and below, the inspector becomes a bottom sheet,
   list properties stack below each title, view modes move into a touch-sized
   dropdown, and the remaining collection actions keep room in the toolbar.
+- Saved views (#667): Board columns scroll sideways inside the view. Below 768px,
+  Calendar and Timeline read as a list of days and lanes, so names are never cut to
+  a few letters.
 - The selected record uses the same quiet mint surface in list, table, and
   gallery views. Property labels and values share a compact readable size.
 
@@ -237,7 +240,7 @@ import { GemButton, GemCard, GemSectionHeading, gemSpacing } from "@gemsforge/ui
 The library owns reusable presentation, accessibility semantics, component
 props, and design values. Feature folders own domain-specific views, API calls,
 query hooks, record models, and save behavior. The Console imports
-`src/styles.css` once. It contains application layout, workspace rules, and
+`packages/engine/src/styles.css` once. It contains application layout, workspace rules, and
 compatibility CSS used by some shared controls, so the private package currently
 serves the Console only. Extracting a stylesheet contract is required before a
 second app can use it independently.
@@ -283,14 +286,14 @@ table region rather than widening the page.
 
 ## CSS compatibility boundary
 
-The root custom properties in `src/styles.css` mirror the Tamagui palette and
+The root custom properties in `packages/engine/src/styles.css` mirror the Tamagui palette and
 shared elevation roles for CSS consumers. The `.wireframe-demo` and `.wireframe-collection-page`
 scopes intentionally map workspace aliases to the light workspace palette. Other
 feature rules remain CSS-owned until their feature migration; table-library
 variables and geometry rules also stay in CSS because the grid and virtualized
 renderers consume CSS custom properties directly. The wireframe MVP's shared
 responsive layout and collection presentation live in
-`src/design-system/wireframe-mvp.css`, imported after the compatibility sheet.
+`packages/engine/src/design-system/wireframe-mvp.css`, imported after the compatibility sheet.
 
 When migrating a surface:
 

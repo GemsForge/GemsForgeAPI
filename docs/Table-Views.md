@@ -11,7 +11,15 @@ they never copy, mutate, or delete that table's canonical records.
 `TableViews` stores `ViewID`, `HubID`, `TableName`, `Name`, `ViewType`,
 `IsDefault`, `SortOrder`, `ConfigurationVersion`, optional `WorkspaceState`,
 `CreatedAt`, and `UpdatedAt`.
-`ViewType` is one of `Table`, `List`, `Gallery`, or `Grid`.
+`ViewType` is one of `Table`, `List`, `Gallery`, `Grid`, `Board`, `Calendar`, or
+`Timeline`. A Board groups by `GroupByField`; a Calendar and a Timeline place
+records by `DateField`.
+
+A view set up in the Console's View settings (#667) can read several tables. It
+names its fields by shared keys, and `GET /views` marks it with
+`readsSharedFields`. The older `/table-views/:tableName/:viewType` routes skip
+these views, so a table screen's autosave never changes one. See
+[Saved view rows](View-Query-Execution.md#saved-view-rows-667).
 
 `ViewColumnConfigurations` stores presentation metadata per View and Column:
 visibility, sibling order, and an optional pixel width. `(ViewID, ColumnName)`
@@ -83,7 +91,7 @@ storage.
 
 Markdown page bodies are stored separately in `RecordBodies` and are scoped
 by Hub, table, and record. See [Record page bodies](Record-Bodies.md) for the
-revisioned body API, supported Markdown, and attachment reference lifecycle.
+record's own page, the body API, supported Markdown, and attachment references.
 
 The owning Hub cascades to its Table Views, and a View cascades to both child
 configuration tables. A partial unique index permits at most one default View

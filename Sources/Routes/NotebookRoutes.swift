@@ -14,6 +14,8 @@ struct NotebookCounts: Content, Sendable {
 }
 
 struct NotebookResponse: Content, Sendable {
+    /// What a page's Notebook block points at (#702).
+    let notebookID: String
     let key: String
     let title: String
     let purpose: String
@@ -402,6 +404,7 @@ private func notebookResponse(_ notebook: Notebook, on database: any Database) a
         .filter(\.$notebookID == notebook.requireID())
         .all(\.$status)
     return NotebookResponse(
+        notebookID: try notebook.requireID(),
         key: notebook.key,
         title: notebook.title,
         purpose: notebook.purpose,

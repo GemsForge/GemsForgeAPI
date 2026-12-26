@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { api } from "../api";
+import { api } from "@gemsforge/engine/api";
 import { DatabaseRecordCollection } from "./DatabaseRecordCollection";
 import { useRecordUtilities } from "../hooks/useRecordUtilities";
-import type { RecordAdapter } from "../table-kit";
+import type { RecordAdapter } from "@gemsforge/engine/table-kit";
 
 interface ExampleRecord {
   id: string;

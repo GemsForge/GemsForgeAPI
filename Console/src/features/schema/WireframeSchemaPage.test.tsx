@@ -4,8 +4,8 @@ import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { MemoryRouter, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { api } from "../../api";
-import type { SchemaPageTable } from "../../types";
+import { api } from "@gemsforge/engine/api";
+import type { SchemaPageTable } from "@gemsforge/engine/types";
 import { WireframeSchemaPage } from "./WireframeSchemaPage";
 
 afterEach(() => {

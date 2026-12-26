@@ -4,8 +4,8 @@ import {
   formatRecordTimestamp,
   type EditableRecordField,
   type EditableValue,
-} from "../../components/EditableRecordFields";
-import type { ExpenseCategory, ExpenseSubcategory, ExpenseTransaction, Merchant } from "../../types";
+} from "@gemsforge/engine/components/EditableRecordFields";
+import type { ExpenseCategory, ExpenseSubcategory, ExpenseTransaction, Merchant } from "@gemsforge/engine/types";
 import { createTransactionFieldDefinitions, transactionMerchantOptions } from "./transactionCreateFields";
 import { withCurrentRecordOption } from "../../components/recordFieldOptions";
 

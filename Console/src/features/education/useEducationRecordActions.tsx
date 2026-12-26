@@ -1,9 +1,9 @@
-import type { TableActionsProps } from "../../table-kit";
+import type { TableActionsProps } from "@gemsforge/engine/table-kit";
 import type { ReactNode } from "react";
 import { createRecordImportActions } from "../../components/createRecordImportActions";
 import { EducationCreateForm } from "../create/RecordCreateForms";
-import { useCreateEducationMutation } from "../../data/recordQueries";
-import type { Address } from "../../types";
+import { useCreateEducationMutation } from "@gemsforge/engine/data/recordQueries";
+import type { Address } from "@gemsforge/engine/types";
 import type { RecordImportConfig } from "../../components/RecordImport";
 
 const educationImportConfig: RecordImportConfig = {

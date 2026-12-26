@@ -1,6 +1,6 @@
 import { isValidElement } from "react";
 import { describe, expect, it } from "vitest";
-import type { ServiceAccount } from "../../types";
+import type { ServiceAccount } from "@gemsforge/engine/types";
 import { AccountNumberReveal } from "../service-accounts/AccountNumberReveal";
 import { createServiceAccountTableAdapter } from "./recordTableAdapters";
 

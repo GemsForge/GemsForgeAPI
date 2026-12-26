@@ -1,6 +1,6 @@
 import type { GemPrimitiveType } from "@gemsforge/ui-tamagui";
-import type { RecordSelectOption } from "../../table-kit/recordContracts";
-import type { GemHueCreate } from "../../types";
+import type { RecordSelectOption } from "@gemsforge/engine/table-kit/recordContracts";
+import type { GemHueCreate } from "@gemsforge/engine/types";
 
 const options = (values: string[]): RecordSelectOption[] => values.map((value) => ({ value, label: value }));
 

@@ -3,8 +3,11 @@ import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { avatarAppPlugin } from "./vite/avatarApp";
+import { localAvatarPlugin } from "./vite/localAvatar";
 
-const apiPortFile = resolve(dirname(fileURLToPath(import.meta.url)), "../.build/gemlife-api-port");
+const consoleDirectory = dirname(fileURLToPath(import.meta.url));
+const apiPortFile = resolve(consoleDirectory, "../.build/gemlife-api-port");
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
@@ -23,8 +26,14 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: mode === "production" ? "/app/" : "/",
+    resolve: {
+      // The shared engine is imported file by file, so each screen loads only what it uses (#780).
+      alias: [{ find: /^@gemsforge\/engine\//, replacement: `${consoleDirectory}/packages/engine/src/` }],
+    },
     build: {
       rollupOptions: {
+        // Two apps, built together so they always share one version of the engine (#675).
+        input: { index: `${consoleDirectory}/index.html`, avatar: `${consoleDirectory}/avatar/index.html` },
         output: {
           manualChunks: {
             "design-system": ["tamagui", "@tamagui/config/v5"],
@@ -34,7 +43,8 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    plugins: [react()],
+    // The owner's own avatar stays in a local folder, outside Git and the build (#763).
+    plugins: [react(), avatarAppPlugin(), localAvatarPlugin(env.GEM_LIFE_AVATAR_DIRECTORY)],
     define: {
       "process.env.NODE_ENV": JSON.stringify(mode),
       "process.env.TAMAGUI_TARGET": JSON.stringify("web"),
@@ -88,6 +98,10 @@ export default defineConfig(({ mode }) => {
           "/gem-companions",
           // Life areas and the table registry (#699).
           "/life-areas",
+          // The Databases map (#673).
+          "/schema-map",
+          // Flexible relations and their links (#700).
+          "/relations",
           "/tables",
           // Spaces, pages, views and sidebar pins behind the compact shell (#668).
           "/spaces",
@@ -95,6 +109,8 @@ export default defineConfig(({ mode }) => {
           "/pages",
           "/blocks",
           "/views",
+          // Notebook blocks (#702).
+          "/notebooks",
         ].map((path) => [
           path,
           {

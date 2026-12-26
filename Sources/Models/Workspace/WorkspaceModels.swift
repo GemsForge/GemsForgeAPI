@@ -8,6 +8,8 @@ import Vapor
 enum PageLayout: String, Codable, CaseIterable, Sendable {
     case document = "Document"
     case dashboard = "Dashboard"
+    /// Blocks placed freely, with arrows between them (#704).
+    case canvas = "Canvas"
 }
 
 enum PageShareMode: String, Codable, CaseIterable, Sendable {
@@ -34,6 +36,20 @@ enum BlockKind: String, Codable, CaseIterable, Sendable {
     case numberedList = "NumberedList"
     /// Allowed by the database since #701; the editor's code block is #705.
     case code = "Code"
+    /// A sticky note, and an arrow that joins two blocks of the page (#704).
+    case note = "Note"
+    case arrow = "Arrow"
+    /// A small table kept inside the page. It isn't one of the workspace's `Tables` (#706).
+    case simpleTable = "SimpleTable"
+
+    /// What needs a database update before it can hold this kind (`AddCanvasPages`, `AddSimpleTables`).
+    var updateNeededFor: String? {
+        switch self {
+        case .note, .arrow: "Canvas pages"
+        case .simpleTable: "Simple tables"
+        default: nil
+        }
+    }
 }
 
 enum SidebarPinSection: String, Codable, CaseIterable, Sendable {
@@ -108,7 +124,7 @@ final class WorkspaceTable: Model, @unchecked Sendable {
     }
 }
 
-/// A document or dashboard. A record's own page sets `RecordTableID` and `RecordID`;
+/// A document, dashboard or canvas. A record's own page sets `RecordTableID` and `RecordID`;
 /// `ForgeKeeperID` remembers the legacy page it was moved from.
 final class Page: Model, @unchecked Sendable {
     static let schema = "Pages"

@@ -86,7 +86,7 @@ function makeRoot(editScript = (text) => text) {
 
   const release = join(root, "release-bin");
   executable(join(release, "GemsForgeAPI"), `#!/bin/sh\nexec node "${root}/stubs/api.mjs" "$@"\n`);
-  executable(join(release, "GemLifeHost"), `#!/bin/sh\nexec node "${root}/stubs/host.mjs"\n`);
+  executable(join(root, ".build/app/Gem Life.app/Contents/MacOS/GemLifeHost"), `#!/bin/sh\nexec node "${root}/stubs/host.mjs"\n`);
   executable(join(release, "GemsForgeAPI_GemLifeHost.bundle/Contents/Resources/Console/index.html"), "<!doctype html>");
   executable(join(root, "Console/node_modules/.bin/vite"), `#!/bin/sh\nexec node "${root}/stubs/vite.mjs"\n`);
   executable(

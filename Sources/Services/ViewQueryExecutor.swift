@@ -386,7 +386,8 @@ struct ViewQueryExecutor: Sendable {
         }
     }
 
-    private func appendFilterExpression(
+    /// Appends a validated filter tree. `CrossTableViewQuery` uses it for each of a view's tables.
+    func appendFilterExpression(
         _ node: ViewQueryValidationNode,
         depth: Int,
         children: [String: [ViewQueryValidationNode]],
@@ -481,7 +482,7 @@ struct ViewQueryExecutor: Sendable {
 
         switch operation {
         case .equals, .notEquals, .greaterThan, .greaterThanOrEqual, .lessThan, .lessThanOrEqual:
-            query.appendInterpolation(ident: columnName)
+            appendComparedColumn(node, columnName, to: &query)
             let op: String
             switch operation {
             case .equals: op = " = "
@@ -507,18 +508,18 @@ struct ViewQueryExecutor: Sendable {
             query.appendInterpolation(unsafeRaw: " COLLATE NOCASE ESCAPE '\\'")
         case .between:
             guard node.operands.count == 2 else { throw ViewQueryExecutorError.invalidQuery("Between requires two operands.") }
-            query.appendInterpolation(ident: columnName)
+            appendComparedColumn(node, columnName, to: &query)
             query.appendInterpolation(unsafeRaw: " >= ")
             try appendBoundValue(node.operands[0], to: &query)
             query.appendInterpolation(unsafeRaw: " AND ")
-            query.appendInterpolation(ident: columnName)
+            appendComparedColumn(node, columnName, to: &query)
             query.appendInterpolation(unsafeRaw: " <= ")
             try appendBoundValue(node.operands[1], to: &query)
         case .in:
             guard !node.operands.isEmpty, node.operands.count <= 100 else {
                 throw ViewQueryExecutorError.invalidQuery("In requires between 1 and 100 operands.")
             }
-            query.appendInterpolation(ident: columnName)
+            appendComparedColumn(node, columnName, to: &query)
             query.appendInterpolation(unsafeRaw: " IN (")
             for (index, operand) in node.operands.enumerated() {
                 if index > 0 { query.appendInterpolation(unsafeRaw: ", ") }
@@ -548,6 +549,18 @@ struct ViewQueryExecutor: Sendable {
                 query.appendInterpolation(unsafeRaw: " IS NOT NULL")
             }
         }
+    }
+
+    /// The column as a condition compares it. A date kept in a text column is compared by its day,
+    /// so a stored time doesn't push the last day out of a range (#667).
+    private func appendComparedColumn(_ node: ViewQueryValidationNode, _ columnName: String, to query: inout SQLQueryString) {
+        guard node.valueType == .date, node.columnDataType.map(isTextColumnType) == true else {
+            query.appendInterpolation(ident: columnName)
+            return
+        }
+        query.appendInterpolation(unsafeRaw: "substr(")
+        query.appendInterpolation(ident: columnName)
+        query.appendInterpolation(unsafeRaw: ", 1, 10)")
     }
 
     private func appendMultiSelectMatch(
@@ -601,7 +614,7 @@ struct ViewQueryExecutor: Sendable {
         termCount += 1
     }
 
-    private func maxFilterDepth(
+    func maxFilterDepth(
         _ node: ViewQueryValidationNode?,
         children: [String: [ViewQueryValidationNode]],
         byID: [String: ViewQueryValidationNode]
@@ -613,7 +626,7 @@ struct ViewQueryExecutor: Sendable {
         return 1 + nested
     }
 
-    private func escapeLike(_ value: String) -> String {
+    func escapeLike(_ value: String) -> String {
         value
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "%", with: "\\%")

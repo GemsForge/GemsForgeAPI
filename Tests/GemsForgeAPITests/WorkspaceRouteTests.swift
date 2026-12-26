@@ -6,7 +6,10 @@ import VaporTesting
 import XCTest
 @testable import GemsForgeAPI
 
-private enum R {
+private typealias R = WorkspaceRouteSupport
+
+/// Drives the workspace routes with two signed-in hubs.
+enum WorkspaceRouteSupport {
     typealias W = WorkspaceTestSupport
     typealias N = NotebookTestSupport
 

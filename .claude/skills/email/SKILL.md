@@ -5,7 +5,7 @@ metadata:
   layer: brand
   plugin: ai-workspace-kit/email
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/email/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/email/SKILL.md). Edit it there, not here. -->
 
 # GemsForge email
 

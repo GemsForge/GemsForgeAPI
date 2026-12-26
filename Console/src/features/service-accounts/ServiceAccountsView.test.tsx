@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ServiceAccountsView } from "./ServiceAccountsView";
-import type { ServiceAccount } from "../../types";
+import type { ServiceAccount } from "@gemsforge/engine/types";
 import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 
@@ -32,7 +32,7 @@ const mocks = vi.hoisted(() => ({
   } as ServiceAccount,
 }));
 
-vi.mock("../../data/recordQueries", () => ({
+vi.mock("@gemsforge/engine/data/recordQueries", () => ({
   useServiceAccountQuery: () => ({ data: mocks.account, isPending: false, isLoading: false, error: null }),
   useServiceAccountPatchMutation: () => ({ mutateAsync: mocks.patch, isPending: false, error: null }),
   useCreateServiceAccountMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),

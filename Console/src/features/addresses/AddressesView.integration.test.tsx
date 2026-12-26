@@ -2,11 +2,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TamaguiProvider } from "tamagui";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api } from "../../api";
-import { useAddressesQuery } from "../../data/lifeQueries";
+import { api } from "@gemsforge/engine/api";
+import { useAddressesQuery } from "@gemsforge/engine/data/lifeQueries";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { AddressesView } from "./AddressesView";
-import type { Address } from "../../types";
+import type { Address } from "@gemsforge/engine/types";
 
 const createdAddress: Address = {
   id: "ADDR-273",

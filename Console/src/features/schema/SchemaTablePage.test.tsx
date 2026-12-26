@@ -4,7 +4,7 @@ import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { APIError, api } from "../../api";
+import { APIError, api } from "@gemsforge/engine/api";
 import { SchemaTablePage } from "./SchemaTablePage";
 
 afterEach(() => {

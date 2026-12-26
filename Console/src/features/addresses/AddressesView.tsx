@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { useRecordUtilities } from "../../hooks/useRecordUtilities";
-import { useAddressQuery, useAddressAttachmentMutation, useAddressPatchMutation } from "../../data/recordQueries";
-import { QueryFeedback } from "../../components/QueryFeedback";
-import type { Address } from "../../types";
+import {
+  useAddressQuery,
+  useAddressAttachmentMutation,
+  useAddressPatchMutation,
+} from "@gemsforge/engine/data/recordQueries";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
+import type { Address } from "@gemsforge/engine/types";
 import { AttachmentControl } from "../../components/AttachmentControl";
 import { GemEmptyState, GemStatusPill } from "@gemsforge/ui-tamagui";
-import { EditableRecordFields } from "../../components/EditableRecordFields";
+import { EditableRecordFields } from "@gemsforge/engine/components/EditableRecordFields";
 import { addressEditableFields } from "./addressRecordFields";
 import { RecordImport } from "../../components/RecordImport";
 import { DatabaseRecordCollection } from "../../components/DatabaseRecordCollection";
@@ -126,7 +130,7 @@ function AddressDetail({
   onPatch,
 }: {
   record: Address;
-  onAttachment: (metadata: import("../../types").FileMetadata | null) => Promise<void>;
+  onAttachment: (metadata: import("@gemsforge/engine/types").FileMetadata | null) => Promise<void>;
   onPatch: (values: Partial<Address>) => Promise<void>;
 }) {
   return (

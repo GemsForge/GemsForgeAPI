@@ -1,8 +1,8 @@
 import { useRef } from "react";
 import { useAttachmentWorkflow } from "../hooks/useAttachmentWorkflow";
-import type { FileMetadata } from "../types";
+import type { FileMetadata } from "@gemsforge/engine/types";
 import { FilePresentation } from "./FilePresentation";
-import { hasNativeFilePicker, IMAGE_FILE_ACCEPT, pickNativeFile } from "../bridge/filePicker";
+import { hasNativeFilePicker, IMAGE_FILE_ACCEPT, pickNativeFile } from "@gemsforge/engine/bridge/filePicker";
 
 interface AttachmentControlProps {
   fileMetadataID: string | null | undefined;

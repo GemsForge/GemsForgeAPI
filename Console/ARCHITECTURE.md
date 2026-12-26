@@ -10,6 +10,53 @@ The Console is the React and TypeScript client for developing and verifying the 
 
 ## Application boundary
 
+### The shared engine (#780)
+
+`packages/engine` holds what any Gem Life app needs to show the owner's data the same way:
+the HTTP client and sign-in, the queries, the table kit, page blocks, dashboard cards, the
+menu bar summary and the workspace stylesheets. The Console keeps its shell, its routes and
+its own screens in `src`.
+
+- **Import:** by file, as `@gemsforge/engine/<path under src>`. There is no index file, so a
+  screen still loads only what it uses.
+- **Boundary:** the engine never imports an app. `packages/engine/src/boundary.test.ts` fails
+  if a file reaches outside the package, so anything an app must supply comes in as a prop.
+- **A page's contents:** `PageBlocks` draws the blocks, the pages inside and the pages that
+  link here. The app draws the title and the frame around it.
+- **Short paths:** `features/…`, `data/…`, `table-kit/…` and `api.ts` below may be in either
+  place; the lists in `packages/engine/README.md` say which moved.
+
+**Example:** `import { PageBlocks } from "@gemsforge/engine/features/workspace/PageBlocks";`
+
+### Two apps on one hub (#675)
+
+The Console (`src`) and the avatar app (`avatar`) are built together and served together, on
+the same API and sign-in. Neither imports the other. Both draw a workspace page with `PageBlocks`.
+
+| App        | Address in the packaged app | On the dev server | Holds                                               |
+| ---------- | --------------------------- | ----------------- | --------------------------------------------------- |
+| Console    | `/app/`                     | `/`               | Tables, views, pages and settings                   |
+| Avatar app | `/app/avatar/`              | `/avatar/`        | My Space, Create My Gem, Health and Wellness, Pages |
+
+- **Build:** `npm run build` writes both. `vite/avatarApp.ts` places the avatar app and serves
+  its addresses in development; `GemLifeAssetRoutes.swift` does it in the packaged app.
+- **From one app to the other:** `features/apps/` opens the same address in the other app and
+  carries the navigation state across. The Console's old `/my-space`, `/my-gem` and
+  `/health-wellness` open the avatar app. An address the avatar app doesn't have opens in the
+  Console, so a room's objects can link anywhere.
+- **An edit in one shows in the other:** `data/hubRefresh.ts` reads shown data again every 10
+  seconds while the window is visible, when it comes to the front, and after the app's own save.
+  It waits while the owner is typing or a save is running.
+- **A room is a page:** `avatar/src/screens/avatarScreens.ts` lists each screen's blocks. Nothing is
+  saved until **Arrange**, which makes a Dashboard page with the same blocks and marks it with the
+  cover `gem-life/<screen>`. **Use the original layout** removes the mark and keeps the page.
+- **Avatar blocks:** a `Metric` block with `props.avatar`, such as `room`. The avatar app draws it;
+  the Console shows its name and a link, and can move, size or delete it.
+- **To add a screen:** add it to `avatarScreens.ts`. To add a block, name it in the engine's
+  `features/workspace/avatarBlocks.tsx` and draw it in `avatar/src/screens/avatarAppBlocks.tsx`.
+
+**Example:** `{ "kind": "Metric", "props": { "avatar": "room", "grid": { "width": 9 } } }`
+
 ### React route ownership
 
 `src/routes/AppRoutes.tsx` declares exact routes rather than copying the current
@@ -35,6 +82,19 @@ table needs no new route.
   tables, views and pages into paths, titles and icons for the sidebar, breadcrumb,
   search and recent list.
 
+**Saved views (#667):** a Board, Calendar or Timeline, and every view set up in View
+settings, opens in `features/workspace/SavedViewScreen.tsx`. A table's own Table, List
+and Gallery keep their screen. `drawsFromRows` in `workspaceTargets.ts` decides.
+
+- **Data:** `data/viewQueries.ts` reads `/views/:viewID/rows`, a page at a time.
+- **Settings:** `ViewSettingsDialog.tsx` creates, changes and deletes a view.
+  `viewSettings.ts` holds the rules without React: matching columns, filters, and
+  reading and writing the saved configuration.
+- **Drawing:** `table-kit/layouts.tsx` draws Board, Calendar, Timeline and cards.
+- **Address:** the month and the search are in the query
+  (`/v/<view ID>?day=2027-01-01`), so Back from a record returns to the same place.
+- **Records:** open at their own table's address, never under the view's.
+
 **Page editor (#701):** `/p/:pageId` writes with `packages/editor`.
 
 - **Boundary:** the package may import only Tiptap, React and its own files; a lint rule
@@ -42,9 +102,67 @@ table needs no new route.
 - **Gem Life's side:** `features/workspace/gemLifeEditor.ts` loads, saves and uploads
   through `api.ts`, and keeps each block's API ID and version. `workspace-shell.css` sets
   the editor's colours and sizes from the Gem Life tokens.
+- **Columns and sizes (#703):** both belong to the package. `layout.ts` changes them,
+  `gridSize.ts` reads and writes `props.grid`, and `ResizeHandles.tsx` is the dragging.
+- **Canvas (#704):** also the package's. `canvasPlace.ts` is the geometry, `canvas.ts` places and
+  joins items, and `CanvasView.tsx` pans and zooms. `gemLifeEditor.ts` changes the two block IDs
+  inside an arrow with every other ID, so an arrow to a block added in the same visit stays joined.
 - **Unsaved words:** if a page closes before its last change could be saved, the words
   stay in memory and come back when the page is opened again, until the app is
   reloaded. The browser asks before leaving while any are left.
+
+**Connected pages (#702):** a page can show views, link to pages and notebooks, and mention
+pages. The storage is in [Workspace schema](../docs/Workspace.md#routes).
+
+- **Blocks from outside:** `workspaceBlocks.tsx` hands View, PageLink, Notebook and the
+  dashboard cards to the editor through `appBlocks`. `LinkedBlocks.tsx` draws the first three.
+- **Mentions:** `usePageMentions.ts` gives the editor the pages to offer after `@` through its
+  `mentions` prop. The package stores a page ID and a label, and never asks what a page is.
+- **Records in a view:** `ViewRecords.tsx` draws a view's records for both `/v/:viewId` and a
+  View block, so they can't drift apart.
+- **Record pages:** `WireframeRecordBody.tsx` opens a record's text with
+  `recordEditorAdapter`, which turns Markdown into blocks (`markdownBlocks.ts`) and makes the
+  record's page on the first edit. See [Record page bodies](../docs/Record-Bodies.md).
+
+**Dashboard cards (#674):** `features/dashboard-cards/` draws the 13 cards of the dashboard
+formula. The card reference is in [UI_STANDARDS.md](UI_STANDARDS.md#dashboard-cards).
+
+- **Storage:** a card is a `Metric` block. `props.card` names its kind, `props` holds its
+  question, size and fields, and the block's `viewID` is the view it reads.
+- **In the editor:** `cardBlocks.tsx` hands the cards to the page editor through its
+  `appBlocks` prop, so the editor package knows nothing about Gem Life.
+- **Data:** `cardData.ts` turns a view's rows into a card without React, and `cardAnswer.ts` does it from
+  a card's settings, for a page and the menu bar alike. `data/viewQueries.ts` reads up to 1,000 rows,
+  and asks the API for a tile's totals.
+- **Drawing:** `DashboardCard.tsx` only draws, so the widget host (#677) can use it at its own
+  sizes. `/cards-demo.html` shows every card on the dev server without the API.
+
+**Mac menu bar (#677):** `features/menu-bar/` answers the native host's menu bar item.
+
+- **Summary:** `menuBarSummary.ts` reads the chosen Dashboard page's cards through the same queries and
+  `cardAnswer.ts`, so the menu shows the dashboard's numbers.
+- **Link:** `MenuBarLink.tsx` is mounted only in the Mac app, inside the signed-in workspace. It draws nothing.
+  Messages are in the [host README](../GemLifeHost/README.md#bridge-boundary).
+- **Log:** opens a table's address with `newRecord` in the navigation state, which opens New record once.
+
+**Flexible relations (#700):** `features/workspace/RecordRelations.tsx` shows a record's
+links in the inspector and on its page, and adds **+ Relation** to a table's toolbar.
+
+- **Dialogs:** `RelationDialogs.tsx` holds create, settings and the record picker.
+- **Data:** `data/relationQueries.ts`. One change refreshes both sides, so a link made on a
+  course shows on the job at once.
+
+**Databases map (`/databases-map`, #673):** `features/databases-map/` draws `GET /schema-map`
+as a Map, a Table list and a Fields tab, with the relationships to review beside them.
+
+- **Layout:** `schemaMapLayout.ts` places linked tables side by side. Boxes the owner moves are
+  kept in this browser under `gemsforge:databases-map`, by table ID, so each hub has its own.
+- **Lines:** SVG drawn with the workspace's tokens, with no diagram library. Lines are hidden
+  from screen readers; the panel and the other two tabs list the same links as text.
+- **Building:** + Field and + Table are in `SchemaDialogs.tsx`; + Relation reuses
+  `CreateRelationDialog`. Each shows a preview, and nothing changes until it is confirmed.
+- **Fresh data:** `data/schemaMapQueries.ts` waits for `/tables`, which registers new tables,
+  and reads the map again each time it opens.
 
 Hub-owned custom SQL tables with a stable primary key and text `HubID` column
 can be registered as `/schema/:tableName` Table Kit pages. New tables created
@@ -69,8 +187,8 @@ renames, reorders (Move up and Move down buttons), archives and restores areas,
 and sets each table's and budget category's area. An area's `HueToken` names a
 `--gem-area-*` colour in `styles.css`.
 
-**Create My Gem (`/my-gem`, #621):** a bespoke screen, an exception to the table
-workspace, because a live 3D avatar is not a table. `features/my-gem/AvatarViewer`
+**Create My Gem (avatar app, `/my-gem`, #621):** a bespoke block, an exception to the table
+workspace, because a live 3D avatar is not a table. `avatar/src/features/my-gem/AvatarViewer`
 wraps `<model-viewer>` (`@google/model-viewer`, loaded only on this screen). Its
 outfits, files and framing come from the avatar manifest,
 `public/gem-life/avatar/avatar.json` (#627), which follows
@@ -79,7 +197,10 @@ Paths in the manifest are relative to the app's base path. To add an outfit, put
 its GLB and still in the folder and add an entry, with no code change. The
 still shows while loading, without WebGL and on load errors. Auto-spin follows
 the manifest and is always off under reduced motion. Rooms stay rendered images
-(owner decision, 16 Dec 2026). The shipped files are CC0 placeholders.
+(owner decision, 16 Dec 2026). The shipped files are CC0 placeholders. The owner's
+own avatar lives in a local folder named by `GEM_LIFE_AVATAR_DIRECTORY` (#763), whose
+files the API and `vite/localAvatar.ts` serve in place of the shipped ones. A room
+that names an outfit the avatar doesn't have shows its default outfit.
 
 Beside the avatar are five of the survey's sections (#632). Their questions come
 from `schemas/gem-life/profile/questions.json` at build time, so the survey and the
@@ -99,23 +220,31 @@ screen can't differ. `useProfileDraft` keeps unsaved answers and saves them:
 - **A new look on the model** needs a new render. The page says so when the
   manifest's `built_for_look` differs from the saved look.
 
-**Rooms (`/my-space`, #630):** a room is a picture with real links over it, and
-every link opens an existing route. `features/gem-life/` holds the shared parts:
+**Rooms (avatar app, `/my-space`, #630):** a room is a picture with real links over it, and
+every link opens an existing route. `avatar/src/features/gem-life/` holds the shared parts:
 `scene.ts` reads a room's files, `SceneStage` draws the picture, the phone chips
 and the List view. Each room's files are in `public/gem-life/<room>/`:
 
 - `scene.json` names the pictures, the objects, what each opens and the outfit.
   Tab follows the order of its `objects`.
 - `hotspots.json` places each object on the desktop and phone pictures.
-- **To swap the gradients for renders:** put the new PNG or WebP files in the same
+- **To change a room's pictures:** put the new PNG or WebP files in the same
   folder, update `backgrounds` in `scene.json` (path, type, size) and replace
   `hotspots.json` with the one exported for that render. No code changes.
-- A new room also needs a route in `AppRoutes` and an entry in `sceneRoutes`.
+- **Your Gem in the room (#776):** an outfit's `room_pictures` in the avatar manifest
+  are transparent pictures the size of the background, drawn over it, so their light,
+  shadow and mirror reflection match. Remake them when the background changes. An
+  outfit without them shows its still, placed by `.gem-room-avatar`.
+- **Names:** an object shows its icon, and its name on hover and focus, when the
+  picture is under 860 px wide or its area is under 7% of the picture. Keep areas at
+  least 44 px and apart from each other when the picture is 680 px wide.
+- **An object the phone picture leaves out** keeps its chip under the picture.
+- A new room also needs a screen in `avatarScreens.ts` and an entry in `sceneRoutes`.
 
 My Space's Today panel reads the same query hooks as the Workspace and stores
 nothing of its own.
 
-**Health and Wellness (`/health-wellness`, #633):** the log and the targets are one
+**Health and Wellness (avatar app, `/health-wellness`, #633):** the log and the targets are one
 ordinary Schema Builder table, `WellnessLog`, read and written through the same
 `/schema-builder/tables` routes as the Workspace. The API has no code for it. The
 screen creates the table only after the owner previews and confirms it.
@@ -186,12 +315,12 @@ no-op. Views only render those hooks and forward user actions.
 
 ### Server data conventions
 
-`src/api.ts` owns HTTP transport. JSON, upload, and binary requests preserve
+`packages/engine/src/api.ts` owns HTTP transport. JSON, upload, and binary requests preserve
 HTTP status in `APIError`; status 0 means the local API could not be reached.
 Cancellation is propagated without replacing it with a connection error.
 Never put credentials in this client or persist personal query data to storage.
 
-`src/data` owns list/detail query keys, cancellation signals, loading/error
+`packages/engine/src/data` owns list/detail query keys, cancellation signals, loading/error
 state, and mutations. Detail keys include the record ID so selecting another
 record cannot replace the current selection with a late response. Use
 `QueryFeedback` for initial loading and retryable failures. Query results, not
@@ -205,7 +334,7 @@ URLs remain viewer-owned and are revoked on change/unmount.
 These patterns follow [TanStack mutation invalidation guidance](https://tanstack.com/query/latest/docs/framework/react/guides/invalidations-from-mutations).
 
 **Table titles and icons (#710):** a table's title and icon live only in the
-table registry. `src/data/tableRegistryQueries.ts` reads them from `GET /tables`
+table registry. `packages/engine/src/data/tableRegistryQueries.ts` reads them from `GET /tables`
 and saves them with `PATCH /tables/:id`, finding a table's row through its
 Console alias (`ExpenseTransaction` → `Transactions`). A view's `WorkspaceState`
 keeps view settings only. The `title` and `tableIcon` keys in views saved
@@ -267,7 +396,7 @@ React communicates with Vapor through the typed API client. Components should no
 ## Native bridge boundary
 
 The native host registers one `gemLife` WebKit message handler. React sends a
-typed envelope through `Console/src/bridge/index.ts`, and SwiftUI decodes the
+typed envelope through `Console/packages/engine/src/bridge/index.ts`, and SwiftUI decodes the
 same message types in `GemLifeHost/GemLifeBridge.swift`. Messages use stable
 identifiers and optional string payloads for navigation, file/image requests,
 local-file results, sharing, session events, and native errors. The bridge

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { GemButton, GemTextField, GSelectField } from "@gemsforge/ui-tamagui";
 import type { TamaguiElement } from "tamagui";
-import { APIError } from "../../api";
-import { QueryFeedback } from "../../components/QueryFeedback";
-import { presentError } from "../../components/errorPresentation";
-import { useDomainsQuery } from "../../data/domainQueries";
-import { useExpenseCategoriesQuery } from "../../data/lifeQueries";
+import { APIError } from "@gemsforge/engine/api";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
+import { presentError } from "@gemsforge/engine/components/errorPresentation";
+import { useDomainsQuery } from "@gemsforge/engine/data/domainQueries";
+import { useExpenseCategoriesQuery } from "@gemsforge/engine/data/lifeQueries";
 import {
   useArchiveLifeAreaMutation,
   useCreateLifeAreaMutation,
@@ -14,11 +14,11 @@ import {
   usePatchLifeAreaMutation,
   useSetCategoryAreaMutation,
   useSetTableAreaMutation,
-} from "../../data/lifeAreaQueries";
-import { useTablesQuery } from "../../data/tableRegistryQueries";
-import type { Domain, LifeArea } from "../../types";
+} from "@gemsforge/engine/data/lifeAreaQueries";
+import { useTablesQuery } from "@gemsforge/engine/data/tableRegistryQueries";
+import type { Domain, LifeArea } from "@gemsforge/engine/types";
 import { WireframeSystemPage } from "../workspace/WireframeSystemPages";
-import { lifeAreaHue, lifeAreaHues } from "../workspace/lifeAreaGroups";
+import { lifeAreaHue, lifeAreaHues } from "@gemsforge/engine/features/workspace/lifeAreaGroups";
 
 /** GSelectField can't hold an empty value, so "no area" and "no hue" use this. */
 const none = "none";

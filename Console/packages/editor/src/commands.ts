@@ -1,8 +1,10 @@
 import { Extension, InputRule } from "@tiptap/core";
 import { Fragment, type Node as ProseMirrorNode, type ResolvedPos } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import type { AppBlockChoice } from "./appBlocks";
+import { readCanvasPlace, withCanvasPlace } from "./canvasPlace";
 import { containerKinds, defaultCalloutIcon, nodeNames } from "./convert";
-import type { KnownBlockKind } from "./model";
+import { colourKinds, colourNames, newBlockID, readColour, type KnownBlockKind } from "./model";
 
 export type Dispatch = ((transaction: Transaction) => void) | undefined;
 export type BlockCommand = (state: EditorState, dispatch?: Dispatch) => boolean;
@@ -20,6 +22,15 @@ export interface FoundBlock {
 const isBlock = (node: ProseMirrorNode) => node.type.isInGroup("block");
 const containerNodes = new Set([...containerKinds].map((kind) => nodeNames[kind as KnownBlockKind]));
 export const isContainer = (node: ProseMirrorNode) => containerNodes.has(node.type.name);
+/** An arrow between two blocks. It isn't a block to write in or move, and all arrows are at the end of the page. */
+export const isArrow = (node: ProseMirrorNode) => node.type.name === "arrow";
+export const isColumn = (node: ProseMirrorNode) => node.type.name === "column";
+const isEmptyLine = (node: ProseMirrorNode) => node.type.name === "paragraph" && node.content.size === 0;
+export const isEmptyColumn = (node: ProseMirrorNode) =>
+  isColumn(node) && node.childCount === 1 && isEmptyLine(node.firstChild!);
+/** A page and a column always hold at least one block, so their last one leaves an empty line behind. */
+const isLastIn = ({ parent }: FoundBlock) =>
+  (parent.type.name === "doc" || isColumn(parent)) && (parent.childCount === 1 || isArrow(parent.child(1)));
 const listNodes = new Set(["bulletedList", "numberedList", "todo"]);
 
 function found($pos: ResolvedPos, node: ProseMirrorNode): FoundBlock {
@@ -78,16 +89,61 @@ function keepSelection(state: EditorState, transaction: Transaction, oldPos: num
   );
 }
 
-/** Moves the block one place among its neighbours, or out of its parent at either end. */
+/** Takes the block out of the page, ready to be put somewhere else. */
+function takeOut(transaction: Transaction, block: FoundBlock) {
+  const end = block.pos + block.node.nodeSize;
+  if (isLastIn(block)) transaction.replaceWith(block.pos, end, transaction.doc.type.schema.nodes.paragraph.create());
+  else transaction.delete(block.pos, end);
+}
+
+/** Puts the block at `pos`, or in place of the empty line of an empty column. Returns where it is. */
+function putIn(transaction: Transaction, pos: number, node: ProseMirrorNode): number {
+  const $pos = transaction.doc.resolve(pos);
+  if (!isEmptyColumn($pos.parent)) {
+    transaction.insert(pos, node);
+    return pos;
+  }
+  transaction.replaceWith($pos.start(), $pos.end(), node);
+  return $pos.start();
+}
+
+/** Where a move up or down goes when it enters, leaves or crosses columns, or null when it does none of these. */
+function placeAcrossColumns(state: EditorState, block: FoundBlock, direction: -1 | 1): number | null {
+  const { node, pos, parent, parentPos, index } = block;
+  const neighbour = parent.maybeChild(index + direction);
+  const end = pos + node.nodeSize;
+  // Columns pass each other whole: they would only end up inside one another.
+  if (neighbour?.type.name === "columns" && node.type.name !== "columns") return direction < 0 ? pos - 2 : end + 2;
+  if (neighbour || !isColumn(parent)) return null;
+  const $column = state.doc.resolve(parentPos);
+  const isOutermost = direction < 0 ? $column.index() === 0 : $column.index() === $column.parent.childCount - 1;
+  if (direction < 0) return isOutermost ? $column.before() : parentPos - 1;
+  return isOutermost ? $column.after() : parentPos + parent.nodeSize + 1;
+}
+
+/**
+ * Moves the block one place among its neighbours, or out of its parent at either end. Columns are walked
+ * through in reading order, so a block can reach every one of them by keyboard.
+ */
 export const moveBlock =
   (direction: -1 | 1): BlockCommand =>
   (state, dispatch) => {
     const block = currentBlock(state);
     if (!block) return false;
     const { node, pos, parent, parentPos, index } = block;
+    const place = placeAcrossColumns(state, block, direction);
+    if (place !== null) {
+      if (dispatch) {
+        const transaction = state.tr;
+        takeOut(transaction, block);
+        const at = putIn(transaction, transaction.mapping.map(place), node);
+        dispatch(keepSelection(state, transaction, pos, at).scrollIntoView());
+      }
+      return true;
+    }
     const first = isContainer(parent) ? 1 : 0;
     const other = index + direction;
-    if (other >= first && other < parent.childCount) {
+    if (other >= first && other < parent.childCount && !isArrow(parent.child(other))) {
       const neighbour = parent.child(other);
       const from = direction < 0 ? pos - neighbour.nodeSize : pos;
       const pair = direction < 0 ? [node, neighbour] : [neighbour, node];
@@ -139,9 +195,8 @@ export const moveBlockTo =
       const transaction = state.tr;
       if (side === "inside" && target.node.type.name === "toggle")
         transaction.setNodeAttribute(target.pos, "open", true);
-      transaction.delete(block.pos, end);
-      const at = transaction.mapping.map(to);
-      transaction.insert(at, block.node);
+      takeOut(transaction, block);
+      const at = putIn(transaction, transaction.mapping.map(to), block.node);
       dispatch(
         transaction.setSelection(
           block.node.isAtom
@@ -194,6 +249,15 @@ export const unnestBlock: BlockCommand = (state, dispatch) => {
   return true;
 };
 
+/** Where the block is on a grid page and on a canvas, for the block that takes its place. */
+export const placesOf = ({ attrs }: ProseMirrorNode) => ({
+  grid: attrs.grid as unknown,
+  canvas: attrs.canvas as unknown,
+});
+
+const coloursOf = ({ attrs }: ProseMirrorNode) =>
+  Object.fromEntries(colourKinds.map((kind) => [kind, readColour(attrs[kind])]));
+
 const wordsOf = (node: ProseMirrorNode) => (isContainer(node) ? node.firstChild!.content : node.content);
 const nestedIn = (node: ProseMirrorNode) =>
   isContainer(node) ? Array.from({ length: node.childCount - 1 }, (_, at) => node.child(at + 1)) : [];
@@ -202,6 +266,23 @@ export interface BlockChoice {
   kind: KnownBlockKind;
   attrs?: Record<string, unknown>;
 }
+
+/** Words as a code block takes them: a line break is a character, and a mention is its page's name. */
+const wordsToCode = (words: Fragment, { schema }: EditorState) => {
+  const text = words.textBetween(0, words.size, undefined, (leaf) =>
+    leaf.type.name === "hardBreak" ? "\n" : (leaf.type.spec.leafText?.(leaf) ?? ""),
+  );
+  return text ? Fragment.from(schema.text(text)) : Fragment.empty;
+};
+const codeToWords = (code: ProseMirrorNode, { schema }: EditorState) =>
+  Fragment.from(
+    code.textContent
+      .split("\n")
+      .flatMap((line, index) => [
+        ...(index > 0 ? [schema.nodes.hardBreak.create()] : []),
+        ...(line ? [schema.text(line)] : []),
+      ]),
+  );
 
 /** Changes the block's kind, keeping its words, its ID and the blocks inside it. */
 export const turnInto =
@@ -213,15 +294,27 @@ export const turnInto =
     const { schema, selection } = state;
     if (!node.isTextblock && !isContainer(node)) return false;
     if (node.type.name === "image" || kind === "Image" || kind === "File") return false;
-    const words = wordsOf(node);
+    const isCode = node.type.name === "codeBlock";
+    if (isCode && kind === "Code") return false;
+    const words =
+      kind === "Code" ? wordsToCode(wordsOf(node), state) : isCode ? codeToWords(node, state) : wordsOf(node);
     const nested = nestedIn(node);
     const target = schema.nodes[nodeNames[kind]];
-    const settings = { id: node.attrs.id as string, ...attrs };
+    const settings = {
+      id: node.attrs.id as string,
+      ...placesOf(node),
+      // Code has the theme's colours, a divider has none, and a sticky note's background is its own.
+      ...(kind === "Code" || kind === "Divider" ? {} : coloursOf(node)),
+      ...(kind === "Note" ? { highlight: null } : {}),
+      ...attrs,
+    };
     const nodes = containerKinds.has(kind)
       ? [target.create(settings, [schema.nodes.blockText.create(null, words), ...nested])]
       : kind === "Divider"
         ? [
-            ...(words.size > 0 ? [schema.nodes.paragraph.create({ id: node.attrs.id as string }, words)] : []),
+            ...(words.size > 0
+              ? [schema.nodes.paragraph.create({ id: node.attrs.id as string, ...coloursOf(node) }, words)]
+              : []),
             target.create(words.size > 0 ? null : settings),
             ...(nested.length > 0 ? nested : [schema.nodes.paragraph.create()]),
           ]
@@ -229,9 +322,13 @@ export const turnInto =
     if (dispatch) {
       const transaction = state.tr.replaceWith(pos, pos + node.nodeSize, nodes);
       const offset = kind === "Divider" ? sizeOf(nodes.slice(0, words.size > 0 ? 2 : 1)) : selection.$from.parentOffset;
+      const most = kind === "Divider" ? offset : words.size;
       const inner = kind === "Divider" ? 1 : containerKinds.has(kind) ? 2 : 1;
       dispatch(
-        transaction.setSelection(TextSelection.near(transaction.doc.resolve(pos + inner + offset))).scrollIntoView(),
+        transaction
+          // As code, a mention becomes its name, so the same place can be further on.
+          .setSelection(TextSelection.near(transaction.doc.resolve(pos + inner + Math.min(offset, most))))
+          .scrollIntoView(),
       );
     }
     return true;
@@ -240,12 +337,10 @@ export const turnInto =
 export const deleteBlock: BlockCommand = (state, dispatch) => {
   const block = currentBlock(state);
   if (!block) return false;
-  const { pos, node, parent } = block;
+  const { pos } = block;
   if (dispatch) {
-    const transaction =
-      parent.type.name === "doc" && parent.childCount === 1
-        ? state.tr.replaceWith(pos, pos + node.nodeSize, state.schema.nodes.paragraph.create())
-        : state.tr.delete(pos, pos + node.nodeSize);
+    const transaction = state.tr;
+    takeOut(transaction, block);
     const near = transaction.doc.resolve(Math.min(pos, transaction.doc.content.size));
     dispatch(transaction.setSelection(TextSelection.near(near, -1)).scrollIntoView());
   }
@@ -264,6 +359,45 @@ export const addBlockBelow: BlockCommand = (state, dispatch) => {
   }
   return true;
 };
+
+/** Joins a block's arrows to the one that takes its place, in the same step. */
+export function moveArrows(transaction: Transaction, from: unknown, to: string) {
+  transaction.doc.forEach((node, pos) => {
+    if (!isArrow(node)) return;
+    for (const end of ["from", "to"]) if (node.attrs[end] === from) transaction.setNodeAttribute(pos, end, to);
+  });
+  return transaction;
+}
+
+/** Puts one of the app's blocks after the current one, or in place of it when it is an empty line. */
+export const addAppBlock =
+  ({ content = {}, ...block }: AppBlockChoice["block"]): BlockCommand =>
+  (state, dispatch) => {
+    const current = currentBlock(state);
+    if (!current) return false;
+    const { node, pos } = current;
+    const end = pos + node.nodeSize;
+    const empty = node.type.name === "paragraph" && node.content.size === 0;
+    if (dispatch) {
+      const at = empty ? pos : end;
+      const id = newBlockID();
+      const transaction = state.tr.replaceWith(
+        at,
+        end,
+        state.schema.nodes.appBlock.create({
+          id,
+          block: {
+            ...block,
+            content,
+            props: withCanvasPlace(block.props, empty ? readCanvasPlace(node.attrs.canvas) : null),
+          },
+        }),
+      );
+      if (empty) moveArrows(transaction, node.attrs.id, id);
+      dispatch(transaction.setSelection(NodeSelection.create(transaction.doc, at)).scrollIntoView());
+    }
+    return true;
+  };
 
 /** Switches the whole run of bulleted items around this one between bullets and dashes. */
 export const setListMarker =
@@ -312,7 +446,10 @@ export const splitBlockText: BlockCommand = (state, dispatch) => {
   const before = schema.nodes.blockText.create(null, words.cut(0, $from.parentOffset));
   const after = words.cut($to.parentOffset);
   const isList = listNodes.has(node.type.name);
-  const fresh = node.type.name === "bulletedList" ? { marker: node.attrs.marker as string } : null;
+  const fresh = {
+    ...coloursOf(node),
+    ...(node.type.name === "bulletedList" ? { marker: node.attrs.marker as string } : {}),
+  };
   let nodes: ProseMirrorNode[];
   let cursor: number;
   if (!isList) {
@@ -349,7 +486,7 @@ function endOfWords(node: ProseMirrorNode, pos: number): number | null {
       return pos + 1 + node.firstChild!.nodeSize - 1;
     return endOfWords(last, pos + node.nodeSize - 1 - last.nodeSize);
   }
-  return node.isTextblock && node.type.name !== "image" ? pos + node.nodeSize - 1 : null;
+  return node.isTextblock && !["image", "codeBlock"].includes(node.type.name) ? pos + node.nodeSize - 1 : null;
 }
 
 /** Backspace at the very start of a block. */
@@ -370,7 +507,13 @@ export const backspaceAtStart: BlockCommand = (state, dispatch) => {
   const end = above.type.name === "blockText" ? pos - 1 : endOfWords(above, abovePos);
   if (dispatch) {
     const transaction = state.tr;
-    if (end === null) {
+    const last = isContainer(above) ? above.lastChild! : above;
+    if (end === null && last.type.name === "codeBlock") {
+      // Words never run into code: an empty line goes away, and the cursor moves to the end of the code.
+      const target = pos - (isContainer(above) ? 2 : 1);
+      if (node.content.size === 0) transaction.delete(pos, pos + node.nodeSize);
+      transaction.setSelection(TextSelection.create(transaction.doc, target));
+    } else if (end === null) {
       // The block above has no words to join: select it, so a second Backspace removes it.
       if (node.content.size === 0) transaction.delete(pos, pos + node.nodeSize);
       const target = isContainer(above) ? abovePos + above.nodeSize - 1 - above.lastChild!.nodeSize : abovePos;
@@ -389,7 +532,14 @@ export const deleteAtEnd: BlockCommand = (state, dispatch) => {
   const { $from, empty } = state.selection;
   if (!empty || !$from.parent.isTextblock || $from.parentOffset < $from.parent.content.size) return false;
   const next = state.doc.resolve($from.after()).nodeAfter;
-  if (!next || !isContainer(next)) return false;
+  if (!next) return false;
+  if ($from.parent.type.name === "codeBlock") {
+    // Formatted words can't go into code, so they stay where they are. Only an empty line goes away.
+    const isEmptyLine = next.type.name === "paragraph" && next.content.size === 0;
+    if (isEmptyLine) dispatch?.(state.tr.delete($from.after(), $from.after() + next.nodeSize));
+    return true;
+  }
+  if (!isContainer(next)) return false;
   if (dispatch) {
     const at = $from.after();
     const transaction = state.tr
@@ -442,12 +592,42 @@ export const blockChoices: { label: string; hint?: string; words: string; choice
   { label: "Quote", hint: ">", words: "blockquote", choice: { kind: "Quote" } },
   { label: "Toggle", words: "collapse fold details", choice: { kind: "Toggle" } },
   { label: "Callout", words: "note tip info", choice: { kind: "Callout", attrs: { icon: defaultCalloutIcon } } },
+  {
+    label: "Sticky note",
+    words: "postit post-it memo card",
+    choice: { kind: "Note", attrs: { color: colourNames[0] } },
+  },
+  { label: "Code", hint: "```", words: "snippet program source", choice: { kind: "Code", attrs: { language: "" } } },
   { label: "Divider", hint: "---", words: "line rule separator", choice: { kind: "Divider" } },
 ];
 
-export const BlockKeys = Extension.create({
+/**
+ * On a canvas the block before this one in the page can be anywhere, so its words are never joined with it.
+ * A line that still follows the one above it is part of the same text, and joins as on any page.
+ */
+const staysApart = ({ selection, doc }: EditorState, direction: -1 | 1) => {
+  const { $from, empty } = selection;
+  if (!empty || !(selection instanceof TextSelection) || $from.depth === 0) return false;
+  const isAtEdge = direction < 0 ? $from.pos === firstWord($from) : $from.pos === lastWord($from);
+  if (!isAtEdge) return false;
+  const next = direction < 0 ? $from.node(1) : doc.resolve($from.after(1)).nodeAfter;
+  return !next || isArrow(next) || next.type.name !== "paragraph" || next.attrs.canvas !== null;
+};
+const firstWord = ($pos: ResolvedPos) => $pos.before(1) + $pos.depth;
+const lastWord = ($pos: ResolvedPos) => $pos.after(1) - $pos.depth;
+
+/** Backspace at the start of an item: an empty one goes away, and any other keeps its words to itself. */
+const backspaceOnCanvas: BlockCommand = (state, dispatch) => {
+  if (!staysApart(state, -1)) return backspaceAtStart(state, dispatch);
+  const item = state.selection.$from.node(1);
+  if (item.type.name !== "paragraph") return backspaceAtStart(state, dispatch);
+  return item.content.size === 0 ? deleteBlock(state, dispatch) : true;
+};
+
+export const BlockKeys = Extension.create<{ isCanvas: boolean }>({
   name: "blockKeys",
   priority: 200,
+  addOptions: () => ({ isCanvas: false }),
   addInputRules: () =>
     shortcuts.map(
       ([find, choice]) =>
@@ -466,6 +646,7 @@ export const BlockKeys = Extension.create({
         }),
     ),
   addKeyboardShortcuts() {
+    const { isCanvas } = this.options;
     // After Escape, Tab leaves the editor instead of nesting, so the keyboard is never trapped.
     let leaving = false;
     const run = (command: BlockCommand) => () => {
@@ -473,7 +654,8 @@ export const BlockKeys = Extension.create({
       return command(this.editor.state, this.editor.view.dispatch);
     };
     const nest = (command: BlockCommand) => () => {
-      if (leaving) {
+      // On a canvas an item isn't nested in another by Tab, which goes on to the next control instead.
+      if (leaving || (isCanvas && currentBlock(this.editor.state)?.parent.type.name === "doc")) {
         leaving = false;
         return false;
       }
@@ -481,8 +663,8 @@ export const BlockKeys = Extension.create({
     };
     return {
       Enter: run(splitBlockText),
-      Backspace: run(backspaceAtStart),
-      Delete: run(deleteAtEnd),
+      Backspace: run(isCanvas ? backspaceOnCanvas : backspaceAtStart),
+      Delete: run(isCanvas ? (state, dispatch) => staysApart(state, 1) || deleteAtEnd(state, dispatch) : deleteAtEnd),
       Tab: nest(nestBlock),
       "Shift-Tab": nest(unnestBlock),
       Escape: () => {

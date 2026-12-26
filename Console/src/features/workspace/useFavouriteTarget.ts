@@ -1,6 +1,6 @@
 import { useCallback } from "react";
-import { useSidebarPinsQuery, useToggleSidebarPinMutation } from "../../data/workspaceQueries";
-import { targetFromPath } from "./workspaceTargets";
+import { useSidebarPinsQuery, useToggleSidebarPinMutation } from "@gemsforge/engine/data/workspaceQueries";
+import { targetFromPath } from "@gemsforge/engine/features/workspace/workspaceTargets";
 
 export type FavouriteTarget = { pinned: boolean; toggle: () => void };
 

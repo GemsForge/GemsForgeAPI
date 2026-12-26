@@ -5,7 +5,7 @@ metadata:
   layer: brand
   plugin: ai-workspace-kit/posts
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/posts/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/posts/SKILL.md). Edit it there, not here. -->
 
 # GemsForge posts from recaps
 

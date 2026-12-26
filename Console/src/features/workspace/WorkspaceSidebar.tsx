@@ -1,4 +1,4 @@
-import { useEffect, useId, type CSSProperties, type ReactNode, type Ref } from "react";
+import { Fragment, useEffect, useId, type CSSProperties, type ReactNode, type Ref } from "react";
 import {
   ChevronRight,
   FileText,
@@ -13,27 +13,35 @@ import {
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { GemLogo } from "@gemsforge/ui-tamagui";
-import type { WorkspacePage } from "../../api";
-import { LocalSessionStatus } from "../../components/LocalSession";
-import { findRegistryTable } from "../../data/tableRegistryQueries";
-import { useSidebarPinsQuery } from "../../data/workspaceQueries";
-import { parseStringList, useStoredState } from "../../hooks/useStoredState";
-import { groupByArea, lifeAreaHue, useLifeAreaCatalog, type AreaSection } from "./lifeAreaGroups";
-import { getPropertyIconByName } from "./propertyIcons";
+import type { WorkspacePage } from "@gemsforge/engine/api";
+import { LocalSessionStatus } from "@gemsforge/engine/components/LocalSession";
+import { findRegistryTable } from "@gemsforge/engine/data/tableRegistryQueries";
+import { useSidebarPinsQuery } from "@gemsforge/engine/data/workspaceQueries";
+import { parseStringList, useStoredState } from "@gemsforge/engine/hooks/useStoredState";
+import {
+  groupByArea,
+  lifeAreaHue,
+  useLifeAreaCatalog,
+  type AreaSection,
+} from "@gemsforge/engine/features/workspace/lifeAreaGroups";
+import { getPropertyIconByName } from "@gemsforge/engine/features/workspace/propertyIcons";
 import { useBuiltInRecordCounts, useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import { SidebarRow, type RowIcon } from "./SidebarRow";
+import { viewLayoutIcon } from "@gemsforge/engine/features/workspace/viewLayoutIcons";
 import { WireframePageLinks } from "./WireframePageLinks";
+import { workspaceScreens } from "./consoleScreens";
 import {
   collectionPath,
   collectionTitle,
   orderedSpaces,
   pagePath,
   resolveTarget,
+  savedViewsForTable,
   targetFromPath,
-  workspaceScreens,
+  viewPath,
   type CollectionEntry,
   type ResolvedTarget,
-} from "./workspaceTargets";
+} from "@gemsforge/engine/features/workspace/workspaceTargets";
 
 const targetIcons: Record<ResolvedTarget["kind"], RowIcon> = {
   table: Table2,
@@ -121,7 +129,16 @@ function PageRows({
     ));
 }
 
-const moreScreens = new Set(["/", "/my-space", "/workspace", "/domains", "/life-areas", "/forgekeeper"]);
+const moreScreens = new Set([
+  "/",
+  "/my-space",
+  "/my-gem",
+  "/workspace",
+  "/domains",
+  "/life-areas",
+  "/databases-map",
+  "/forgekeeper",
+]);
 
 type WorkspaceSidebarProps = {
   ref?: Ref<HTMLElement>;
@@ -226,17 +243,27 @@ export function WorkspaceSidebar({
             const active = entry.label === activeCollection;
             const icon = findRegistryTable(tables, entry.tableName)?.icon;
             return (
-              <SidebarRow
-                key={entry.tableName}
-                to={collectionPath(entry, views)}
-                label={collectionTitle(entry.tableName, tables)}
-                icon={
-                  active && activeCollectionIcon ? activeCollectionIcon : getPropertyIconByName(icon || "Folder").icon
-                }
-                hue={area.hue}
-                count={active ? recordCount : counts[entry.tableName]}
-                active={active}
-              />
+              <Fragment key={entry.tableName}>
+                <SidebarRow
+                  to={collectionPath(entry, views)}
+                  label={collectionTitle(entry.tableName, tables)}
+                  icon={
+                    active && activeCollectionIcon ? activeCollectionIcon : getPropertyIconByName(icon || "Folder").icon
+                  }
+                  hue={area.hue}
+                  count={active ? recordCount : counts[entry.tableName]}
+                  active={active}
+                />
+                {savedViewsForTable(views, entry.tableName).map((view) => (
+                  <SidebarRow
+                    key={view.viewID}
+                    to={viewPath(view.viewID)}
+                    label={view.name}
+                    icon={viewLayoutIcon(view.viewType)}
+                    depth={1}
+                  />
+                ))}
+              </Fragment>
             );
           })}
         </div>

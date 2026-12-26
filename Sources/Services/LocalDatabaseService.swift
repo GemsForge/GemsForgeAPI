@@ -70,7 +70,10 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "CreateLifeAreas",
             "AddPropertyTypesToColumnDefinitions",
             "BackfillTableColumnDefinitions",
-            "AddBasicEditorBlockKinds"
+            "AddBasicEditorBlockKinds",
+            "CreateRecordLinks",
+            "AddCanvasPages",
+            "AddSimpleTables"
         ]
     }
 
@@ -145,6 +148,10 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(BackfillTableColumnDefinitions())
             // Page editor block kinds (#701): a wider check on Blocks.Kind only.
             app.migrations.add(AddBasicEditorBlockKinds())
+            // Flexible relations (#700): additive, and last so every record table gets its trigger.
+            app.migrations.add(CreateRecordLinks())
+            app.migrations.add(AddCanvasPages())
+            app.migrations.add(AddSimpleTables())
         }
     }
 }

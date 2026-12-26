@@ -168,6 +168,7 @@ flowchart TB
 
 - **Same shell:** only the area under the view bar changes.
 - **Columns:** one per Status value, with its count. Each card shows the record name and its next step.
+- **As built (#667):** a card shows its first four visible fields. Saved views sit under their table in the sidebar and in ⌘K instead of in tabs, because a view can read several tables.
 
 ## 3. Command bar
 
@@ -232,6 +233,7 @@ flowchart TB
 - **Grid in the prototype:** "What needs me?" spans 5 columns beside the tile row and budget (7); the day timeline spans 7 beside the course status table (5).
 - **Each section:** a question as its heading, one finding line, one card and its source.
 - **Sources:** every number shows `counted`, `you-logged`, `measured` or `your-target`.
+- **Built in #674:** the 13 cards, their settings, and a Document or Dashboard switch above the blocks. Dragging a corner to resize, and columns on any page, were built in #703.
 - **Share:** the toolbar's Share button stays off until hosting exists (#581).
 
 ## 5. Doc page built from blocks
@@ -270,6 +272,26 @@ flowchart TB
 - **Live blocks:** the relation map and the field table read from the tables; they are not pasted text.
 - **Right rail:** the page outline and its backlinks.
 
+### Canvas layout (#704)
+
+**Not in the prototype:** the third choice beside Document and Dashboard. It has the same blocks, placed freely.
+
+```text
+| [Document] [Dashboard] [Canvas]                                                          |
+| + Add block  Block actions  B I U S <> Link                                        Saved |
+| - 100% +  Fit to page  List  Sticky note  [Gold v]  [Connect to... v]  Width  Height     |
+| +--------------------------------------------------------------------------------------+ |
+| |            # Moving the greenhouse              +------------------+                 | |
+| |  +----------------------+                       | Borrow a trailer |                 | |
+| |  | Measure the new spot |---- if it is level -->+------------------+                 | |
+| |  +----------------------+                       | Lay the base     |                 | |
+| +--------------------------------------------------------------------------------------+ |
+```
+
+- **Tools stay put:** the item tools sit beside the zoom, so choosing an item never moves the canvas.
+- **List:** every item and connection as text, with its place, for the keyboard, a screen reader or a phone.
+- **Phone:** opens fitted. One finger moves the canvas, two zoom, and an item moves by its handle.
+
 ## 6. Databases map
 
 **Story:** #673. **Artboard:** [Databases map](https://claude.ai/artifact/GHwLGmm3YFz6xpBEYPLj7N#artboard-Map).
@@ -304,6 +326,7 @@ flowchart TB
 - **Two line styles:** a Relation property shows in views; a database link only does not. The difference is drawn, not left to colour.
 - **Inspector:** lists relationships to review and the selected table's links. It is 330 px wide.
 - **Build actions:** + Field, + Relation and + Table sit in the view bar.
+- **As built (#673):** the panel is 288 px wide and moves below the map on narrow screens. It also has Move buttons, for touch and for anyone who can't drag. Boxes you move are remembered in that browser, not in the database, because storing them there would need a migration.
 
 ## 7. Phone
 
@@ -351,6 +374,7 @@ flowchart TB
 
 - **Widget sizes:** each dashboard block has S, M and L sizes. The prototype shows a Meter (S), Needs you (M) and a Day timeline (L).
 - **Menu bar:** a count of things that need you, the next item, and Log and Open dashboard buttons.
+- **As built (#677):** the menu bar item also shows when its numbers were read, the dashboard's name (a picker when there is more than one), and each line in its card's status colour. Widgets moved to #772: they need the host packaged as an app bundle.
 - **Share sheet:** "Anyone with the link can view"; only the owner edits. It stays off until hosting exists (#581).
 
 ## Keeping this file current

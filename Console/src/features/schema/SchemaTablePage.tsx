@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
-import { QueryFeedback } from "../../components/QueryFeedback";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
 import { DatabaseRecordCollection } from "../../components/DatabaseRecordCollection";
 import { RecordFields } from "../../components/RecordFields";
 import { GemEmptyState } from "@gemsforge/ui-tamagui";
-import { useSchemaPageRecordsQuery, useSchemaPageTablesQuery } from "../../data/workflowQueries";
+import { useSchemaPageRecordsQuery, useSchemaPageTablesQuery } from "@gemsforge/engine/data/workflowQueries";
 import { useRecordUtilities } from "../../hooks/useRecordUtilities";
-import { createLiveSchemaProperties, type RecordAdapter, type RecordPropertyDefinition } from "../../table-kit";
+import {
+  createLiveSchemaProperties,
+  type RecordAdapter,
+  type RecordPropertyDefinition,
+} from "@gemsforge/engine/table-kit";
 
 type SchemaRecord = Record<string, unknown> & { id: string };
 

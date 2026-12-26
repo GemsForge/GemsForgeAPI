@@ -1,7 +1,7 @@
-import type { TableActionsProps } from "../../table-kit";
+import type { TableActionsProps } from "@gemsforge/engine/table-kit";
 import type { ReactNode } from "react";
 import { AddressCreateForm } from "../create/RecordCreateForms";
-import { useCreateAddressMutation } from "../../data/recordQueries";
+import { useCreateAddressMutation } from "@gemsforge/engine/data/recordQueries";
 import { createRecordImportActions } from "../../components/createRecordImportActions";
 import type { RecordImportConfig } from "../../components/RecordImport";
 

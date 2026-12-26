@@ -104,6 +104,15 @@ func registerWorkspaceRoutes(_ app: Application) {
     registerPageRoutes(app)
     registerBlockRoutes(app)
     registerViewRoutes(app)
+    registerSchemaMapRoute(app)
+}
+
+/// The hub's tables, fields and links in one answer, for the Databases map (#673). Client tokens can't
+/// read it: it isn't one of the `workspace:read` routes.
+private func registerSchemaMapRoute(_ app: Application) {
+    app.get("schema-map") { request async throws -> SchemaMapResponse in
+        try await SchemaMapService(database: request.db, hubID: try request.requireAuthenticatedHubID()).map()
+    }
 }
 
 private func registerSpaceRoutes(_ app: Application) {
@@ -201,6 +210,13 @@ private func registerWorkspaceTableRoutes(_ app: Application) {
     tables.get(":tableID") { request async throws -> WorkspaceTableResponse in
         let hubID = try request.requireAuthenticatedHubID()
         return try WorkspaceTableResponse(try await WorkspaceRules.table(try WorkspaceRules.requireParameter(request, "tableID"), hubID: hubID, on: request.db))
+    }
+
+    /// The table's fields and what a view can do with each, for choosing them in a view's settings (#667).
+    tables.get(":tableID", "fields") { request async throws -> [ViewFieldResponse] in
+        let hubID = try request.requireAuthenticatedHubID()
+        let table = try await WorkspaceRules.table(try WorkspaceRules.requireParameter(request, "tableID"), hubID: hubID, on: request.db)
+        return try await ViewFieldResolver(database: request.db, hubID: hubID).fields(of: table)
     }
 
     tables.patch(":tableID") { request async throws -> WorkspaceTableResponse in

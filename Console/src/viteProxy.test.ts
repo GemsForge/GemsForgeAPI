@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // An unproxied API path silently returns the dev server's index.html, so the
 // request "succeeds" with HTML and the query fails JSON parsing.
-const apiSource = readFileSync(resolve(__dirname, "api.ts"), "utf8");
+const apiSource = readFileSync(resolve(__dirname, "../packages/engine/src/api.ts"), "utf8");
 const viteSource = readFileSync(resolve(__dirname, "../vite.config.ts"), "utf8");
 
 describe("Vite dev proxy", () => {

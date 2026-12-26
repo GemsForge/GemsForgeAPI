@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef } from "react";
-import { useUploadImageMutation } from "../data/workflowQueries";
-import type { FileMetadata } from "../types";
-import { validateImageFile } from "../bridge/filePicker";
+import { useUploadImageMutation } from "@gemsforge/engine/data/workflowQueries";
+import type { FileMetadata } from "@gemsforge/engine/types";
+import { validateImageFile } from "@gemsforge/engine/bridge/filePicker";
 
 interface State {
   busy: boolean;

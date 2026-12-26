@@ -21,7 +21,9 @@ const make = (id: string, kind: string, props = {}, text = "Words", parentID: st
   props,
 });
 
-const samples: Record<(typeof blockKinds)[number], EditorBlock> = {
+/** Columns are more than one block; `layout.test.tsx` covers them. */
+const singleKinds = blockKinds.filter((kind) => kind !== "Columns");
+const samples: Record<(typeof singleKinds)[number], EditorBlock> = {
   Text: make("1", "Text"),
   Heading: make("2", "Heading", { level: 3 }),
   BulletedList: make("3", "BulletedList", { marker: "dash" }),
@@ -32,12 +34,27 @@ const samples: Record<(typeof blockKinds)[number], EditorBlock> = {
   Callout: make("8", "Callout", { icon: "📌" }),
   Divider: make("9", "Divider"),
   Image: make("10", "Image", { fileId: "F1", name: "bean.png" }, "A bean"),
+  Note: make("12", "Note", { color: "blue", canvas: { x: 20, y: -40, width: 220, height: 160 } }),
+  Arrow: make("13", "Arrow", { from: "1", to: "2" }, "leads to"),
+  Code: make("14", "Code", { language: "swift", lineNumbers: true }, "let gem = 1\n\n  print(gem)\n"),
+  SimpleTable: {
+    ...make("15", "SimpleTable", { headerRow: true, headerColumn: false }),
+    content: {
+      text: "Seed\tDays\nBean\t60",
+      rows: [
+        [{ text: "Seed" }, { text: "Days" }],
+        [{ text: "Bean" }, { text: "60" }],
+      ],
+    },
+  },
   File: make("11", "File", { fileId: "F2", name: "plan.pdf", size: 1200 }, "plan.pdf"),
 };
 
 describe("a page's blocks in the editor", () => {
-  it.each(blockKinds)("keeps a %s block exactly", (kind) => {
-    expect(roundTrip([samples[kind]])).toEqual([samples[kind]]);
+  it.each(singleKinds)("keeps a %s block exactly", (kind) => {
+    // A page of only arrows gets an empty line, so an arrow is checked with a block before it.
+    const blocks = kind === "Arrow" ? [samples.Text, samples.Arrow] : [samples[kind]];
+    expect(roundTrip(blocks)).toEqual(blocks);
   });
 
   it("keeps formatting, links and line breaks", () => {
@@ -176,11 +193,11 @@ describe("safeLink", () => {
     });
 
     it("keeps a block that was moved out of a locked one elsewhere", () => {
-      const base = [block("col", "Columns"), block("c", "Text", "col"), block("z")];
-      const saved = [block("col", "Columns"), block("c"), block("z")];
+      const base = [block("col", "Embed"), block("c", "Text", "col"), block("z")];
+      const saved = [block("col", "Embed"), block("c"), block("z")];
       expect(
-        keepLockedBlocks([block("col", "Columns"), block("c", "Text", "col"), block("z", "Quote")], base, saved),
-      ).toEqual([block("col", "Columns"), block("c"), block("z", "Quote")]);
+        keepLockedBlocks([block("col", "Embed"), block("c", "Text", "col"), block("z", "Quote")], base, saved),
+      ).toEqual([block("col", "Embed"), block("c"), block("z", "Quote")]);
     });
 
     it("leaves out a block that was deleted here", () => {

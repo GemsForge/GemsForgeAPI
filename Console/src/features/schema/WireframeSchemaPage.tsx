@@ -12,12 +12,12 @@ import {
   useTablePropertyDefinitionsQuery,
   useTablePropertyValuesBatchQuery,
   useRelatedRecordOptionsQuery,
-} from "../../data/workflowQueries";
-import { createLiveSchemaProperties, type RecordPropertyDefinition } from "../../table-kit";
-import type { SchemaPageRecords } from "../../types";
+} from "@gemsforge/engine/data/workflowQueries";
+import { createLiveSchemaProperties, type RecordPropertyDefinition } from "@gemsforge/engine/table-kit";
+import type { SchemaPageRecords } from "@gemsforge/engine/types";
 import { createSchemaRecordOptions } from "./SchemaRecordActions";
 import { WireframeCollectionView, type WireframeRecord } from "../workspace/WireframeCollectionView";
-import { applyPropertyDefinition } from "../workspace/propertyDefinitions";
+import { applyPropertyDefinition } from "@gemsforge/engine/features/workspace/propertyDefinitions";
 import { WireframeSchemaInspector } from "../workspace/WireframeSchemaInspector";
 import { TableDropDialog } from "./TableDropDialog";
 

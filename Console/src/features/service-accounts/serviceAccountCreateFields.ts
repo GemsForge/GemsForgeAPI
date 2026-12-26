@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { CreateFieldWidth } from "../../components/forms/CreateForm";
-import type { RecordSelectOption } from "../../table-kit/recordContracts";
+import type { CreateFieldWidth } from "@gemsforge/engine/components/forms/CreateForm";
+import type { RecordSelectOption } from "@gemsforge/engine/table-kit/recordContracts";
 
 /** Raw Service Account values owned by React Hook Form before API normalization. */
 export type ServiceAccountCreateFormValues = {

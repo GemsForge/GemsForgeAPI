@@ -89,7 +89,8 @@ schemas/gem-life/
 ### avatar
 
 - **Top level:** **`schema_version`**, **`id`**, **`alt_text`**, `built_for_look`, **`default_outfit`**, **`outfits`**, `viewer`, `source`.
-- **`outfits[]` (`outfit`):** **`id`**, **`label`**, **`model`** (`.glb`), **`still`** (fallback image), `animations`, `scenes`.
+- **`outfits[]` (`outfit`):** **`id`**, **`label`**, **`model`** (`.glb`), **`still`** (fallback image), `animations`, `scenes`, `room_pictures`.
+- **`room_pictures`:** the outfit drawn for a room, by scene id, with a transparent **`desktop`** and **`phone`** picture the same size as that room's background. Example: `{ "my-space": { "desktop": …, "phone": … } }`.
 - **`viewer`:** `camera_target_height_m`, `camera_distance_m`, `turntable`, `auto_rotate`.
 - **`source`:** `tool`, `tool_version`, `blend_file`, `exporter`, `exported_at`.
 - **Example:** outfit `cardigan` has `gem-life/avatar/cardigan.glb` and `gem-life/avatar/cardigan.png`.
@@ -122,7 +123,7 @@ schemas/gem-life/
 - **`constraints`:** `time`, `money`, `food`, `health`, `other`.
 - **Example:** `look.skin_depth` is one of `light` to `deepest`; the avatar's `built_for_look` reuses it.
 
-**Kept current:** `npm test -- src/contracts` fails when a schema field is missing from this section.
+**Kept current:** `npm test -- avatar/src/contracts` fails when a schema field is missing from this section.
 
 ## How the files fit together
 
@@ -148,7 +149,7 @@ flowchart LR
 
 ## Rules the schemas enforce
 
-- **3D avatar, still fallback:** every outfit needs a `.glb` model and a still image. Rooms use `still`; Create My Gem uses `live` (decided 16 Dec 2026). **Example:** `outfits[0].model = gem-life/avatar/cardigan.glb`.
+- **3D avatar, still fallback:** every outfit needs a `.glb` model and a still image. Rooms use `still`, or the outfit's `room_pictures` when it has them; Create My Gem uses `live` (decided 16 Dec 2026). **Example:** `outfits[0].model = gem-life/avatar/cardigan.glb`.
 - **Looks stay in the profile:** `built_for_look` reuses the profile's `look` section, so the avatar can't invent a value the profile doesn't allow. **Example:** `skin_depth: "grey"` fails.
 - **Every number shows its source:** a measure says `measured` or `you-logged`, and its target is always `your-target`. **Example:** "6,200 of 8,000 steps · measured".
 - **No invented scores:** a percentage is allowed only when a device measured it, and there are no currency, level or score widgets. **Example:** `unit: "%"` with `source: "you-logged"` fails.
@@ -167,6 +168,6 @@ flowchart LR
 
 ## Check them
 
-**Command:** `cd Console && npm test -- src/contracts` validates every schema in strict mode, checks each example, and checks the rules above with failing cases.
+**Command:** `cd Console && npm test -- avatar/src/contracts` validates every schema in strict mode, checks each example, and checks the rules above with failing cases.
 
 **Versions:** each file's `$id` is its own path, so relative `$ref`s resolve the same way in any validator. A breaking change raises `schema_version`.

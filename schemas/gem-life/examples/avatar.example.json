@@ -15,6 +15,12 @@
       "label": "Everyday cardigan",
       "model": { "relative_path": "gem-life/avatar/cardigan.glb", "mime_type": "model/gltf-binary", "byte_size": 8400000 },
       "still": { "relative_path": "gem-life/avatar/cardigan.png", "mime_type": "image/png" },
+      "room_pictures": {
+        "my-space": {
+          "desktop": { "relative_path": "gem-life/avatar/cardigan-my-space-desktop.webp", "mime_type": "image/webp" },
+          "phone": { "relative_path": "gem-life/avatar/cardigan-my-space-phone.webp", "mime_type": "image/webp" }
+        }
+      },
       "scenes": ["my-space", "create-my-gem"]
     },
     {

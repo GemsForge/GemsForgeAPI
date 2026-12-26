@@ -40,10 +40,11 @@ struct NotionImportExecutionService: Sendable {
     }
 
     static func allocateTargets(
-        for snapshot: NotionImportSnapshot, database: any Database, hubID: String, excluding: Set<String> = []
+        for snapshot: NotionImportSnapshot, database: any Database, hubID: String, excluding: Set<String> = [],
+        tableNames: [String: String] = [:]
     ) async throws -> [String: String] {
         try await NotionImportTableAllocator.allocate(
-            dataSources: snapshot.dataSources, database: database, hubID: hubID, excluding: excluding
+            dataSources: snapshot.dataSources, database: database, hubID: hubID, excluding: excluding, tableNames: tableNames
         )
     }
 
@@ -72,12 +73,23 @@ struct NotionImportExecutionService: Sendable {
     }
 }
 
+/// What a scoped import changes about the general one (#578).
+struct NotionImportOptions: Sendable {
+    /// Data source ID → table name.
+    var tableNames: [String: String] = [:]
+    /// Data source ID → column name → the data source whose records that column must point at.
+    var foreignKeys: [String: [String: String]] = [:]
+    /// Leaves out page contents, icons and covers.
+    var rowsOnly = false
+}
+
 struct NotionImportWriter: Sendable {
     let api: NotionAPIClient
     let database: any Database
     let hubID: String
     let backup: LiveDatabaseBackupResult
     let backupConfiguration: LiveDatabaseBackupConfiguration?
+    var options = NotionImportOptions()
 
     func run(_ snapshot: NotionImportSnapshot, excluding excluded: Set<String>) async throws -> NotionImportCommitResponse {
         var rows: [NotionImportRowResult] = []
@@ -86,7 +98,7 @@ struct NotionImportWriter: Sendable {
         let hub = try await Hub.find(hubID, on: database)
         guard let hub else { throw Abort(.unauthorized, reason: "The authenticated Hub is unavailable.") }
         let targets = try await NotionImportExecutionService.allocateTargets(
-            for: snapshot, database: database, hubID: hubID, excluding: excluded
+            for: snapshot, database: database, hubID: hubID, excluding: excluded, tableNames: options.tableNames
         )
         let tableMap = try await prepareCustomTables(snapshot, targets: targets, excluding: excluded)
 
@@ -171,12 +183,19 @@ struct NotionImportWriter: Sendable {
                     let schema: LiveSchemaTableResponse
                     if let prepared = tableMap[target] { schema = prepared }
                     else { schema = try await schemaTable(target) }
-                    let wasImported = try await existingReference(notionID, on: database) != nil
+                    let earlier = try await existingReference(notionID, on: database)
+                    if let earlier, try await !recordExists(earlier.recordID, in: schema) {
+                        rows.append(.init(notionID: notionID, title: title, target: target, result: "skipped", recordID: earlier.recordID, reason: "This record was deleted in Gem Life after an earlier import."))
+                        continue
+                    }
+                    let wasImported = earlier != nil
                     let recordID = try await importDatabaseRow(
                         object, targetTable: target, schema: schema
                     )
                     unmapped.append(contentsOf: try await importFiles(object, tableName: target, recordID: recordID, schema: schema))
-                    unmapped.append(contentsOf: try await importBodyAndPresentation(object, tableName: target, recordID: recordID))
+                    if !options.rowsOnly {
+                        unmapped.append(contentsOf: try await importBodyAndPresentation(object, tableName: target, recordID: recordID))
+                    }
                     rows.append(.init(notionID: notionID, title: title, target: target, result: wasImported ? "updated" : "created", recordID: recordID, reason: nil))
                 } catch {
                     rows.append(.init(notionID: notionID, title: title, target: target, result: "failed", recordID: nil, reason: Self.safeReason(error)))
@@ -347,7 +366,8 @@ struct NotionImportWriter: Sendable {
 
     private func updateRow(_ object: [String: NotionJSONValue], tableName: String, schema: LiveSchemaTableResponse, recordID: String, on database: any Database) async throws {
         guard let sql = database as? SQLDatabase, let primaryKey = schema.columns.first(where: \.primaryKey) else { throw Abort(.serviceUnavailable) }
-        var values = Self.mappedValues(object, schema: schema)
+        // Defaults are for new rows only: here they would replace what the owner chose since.
+        var values = Self.mappedValues(object, schema: schema, fillsDefaults: false)
         if tableName == ExpenseSubcategory.schema || tableName == ExpenseTransaction.schema {
             values["CategoryID"] = .integer(try await resolveCategoryID(object, on: database))
         }
@@ -370,7 +390,7 @@ struct NotionImportWriter: Sendable {
         try await sql.raw(query).run()
     }
 
-    static func mappedValues(_ object: [String: NotionJSONValue], schema: LiveSchemaTableResponse) -> [String: ImportScalar] {
+    static func mappedValues(_ object: [String: NotionJSONValue], schema: LiveSchemaTableResponse, fillsDefaults: Bool = true) -> [String: ImportScalar] {
         let columns = Dictionary(schema.columns.map { (Self.normalized($0.name), $0.name) }, uniquingKeysWith: { first, _ in first })
         var values: [String: ImportScalar] = [:]
         let title = Self.title(object)
@@ -426,14 +446,14 @@ struct NotionImportWriter: Sendable {
         if schema.columns.contains(where: { $0.name == "NotionPage" }), let url = object["url"]?.stringValue {
             values["NotionPage"] = .text(url)
         }
-        for (column, fallback) in [
+        if fillsDefaults { for (column, fallback) in [
             ("FirstReceiptItem", ImportScalar.bool(false)), ("Quantity", .number(1)),
             ("EmployerType", .text("Organization")), ("EmploymentType", .text("Employee")),
             ("EmploymentStatus", .text("Imported")), ("EducationType", .text("Education")),
             ("Status", .text("Imported")),
         ] where schema.columns.contains(where: { $0.name == column }) && values[column] == nil {
             values[column] = fallback
-        }
+        } }
         let propertiesByName = Dictionary(object["properties"]?.objectValue?.map { (Self.normalized($0.key), $0.value) } ?? [], uniquingKeysWith: { first, _ in first })
         let displayFallbacks: [(String, [String])] = [
             ("Item", ["item", "title"]), ("Category", ["category", "title"]),
@@ -451,12 +471,12 @@ struct NotionImportWriter: Sendable {
         if schema.columns.contains(where: { $0.name == "EducationType" }) {
             let allowed = ["Education", "Certification", "Training", "Other"]
             if case let .text(value)? = values["EducationType"], !allowed.contains(value) { values["EducationType"] = .text("Education") }
-            if values["EducationType"] == nil { values["EducationType"] = .text("Education") }
+            if fillsDefaults, values["EducationType"] == nil { values["EducationType"] = .text("Education") }
         }
         if schema.columns.contains(where: { $0.name == "EmploymentStatus" }) {
             // EmploymentStatus is free-form in the repository model; retain any
             // supplied Notion value and use the migration's safe default only when absent.
-            if values["EmploymentStatus"] == nil { values["EmploymentStatus"] = .text("Imported") }
+            if fillsDefaults, values["EmploymentStatus"] == nil { values["EmploymentStatus"] = .text("Imported") }
         }
         return values
     }
@@ -632,6 +652,14 @@ struct NotionImportWriter: Sendable {
         try await sql.raw(query).run()
     }
 
+    private func recordExists(_ recordID: String, in table: LiveSchemaTableResponse) async throws -> Bool {
+        guard let sql = database as? SQLDatabase, let key = table.columns.first(where: \.primaryKey) else { return false }
+        return try await sql.raw("""
+            SELECT 1 AS found FROM \(ident: table.name)
+            WHERE CAST(\(ident: key.name) AS TEXT) = \(bind: recordID) AND "HubID" = \(bind: hubID)
+            """).first() != nil
+    }
+
     private func resolveRelationValues(_ snapshot: NotionImportSnapshot, targets: [String: String]) async throws -> [String] {
         var unmapped: [String] = []
         for source in snapshot.dataSources {
@@ -653,6 +681,7 @@ struct NotionImportWriter: Sendable {
                     let ids = property.objectValue?["relation"]?.arrayValue?.compactMap { $0.objectValue?["id"]?.stringValue } ?? []
                     guard ids.count == 1,
                           let targetReference = try await existingReference(ids[0], on: database),
+                          try await recordExists(targetReference.recordID, in: schemaTable(targetReference.tableName)),
                           let column = Self.column(for: propertyName, in: properties, schema: rowSchema) else {
                         unmapped.append("\(Self.title(object)): \(propertyName) relation needs review")
                         continue
@@ -737,6 +766,11 @@ struct NotionImportWriter: Sendable {
                         continue
                     }
                     _ = try await SchemaPageService(database: database, hubID: hubID).createPage(tableName: targetTable)
+                    // A repeat import keeps the saved relation, and any lookup that uses it.
+                    if let saved = requests.first(where: { $0.kind == .relation && $0.sourceColumnName == sourceColumn.name }) {
+                        relationIDs[name] = saved.id
+                        continue
+                    }
                     let id = UUID().uuidString
                     relationIDs[name] = id
                     requests.append(TablePropertyDefinitionRequest(
@@ -748,6 +782,7 @@ struct NotionImportWriter: Sendable {
                     ))
                 }
                 for (name, property) in rawProperties where property.objectValue?["type"]?.stringValue == "rollup" {
+                    if requests.contains(where: { $0.kind == .lookup && $0.name == name }) { continue }
                     let rollup = property.objectValue?["rollup"]?.objectValue ?? [:]
                     guard rollup["function"]?.stringValue == "show_original" else {
                         unmapped.append("\(sourceTitle): \(name) rollup aggregation is not supported by GemLife lookups")
@@ -822,7 +857,9 @@ struct NotionImportWriter: Sendable {
         }
         // Every definition is validated before the first DDL or reference write.
         for (sourceID, target, definition, properties) in definitions {
-            try await sqlDatabase.raw(SQLQueryString(UserTableCreationService.buildCreateTableSQL(for: definition))).run()
+            let foreignKeys = (options.foreignKeys[sourceID] ?? [:]).compactMapValues { targets[$0] }
+            try await sqlDatabase.raw(SQLQueryString(UserTableCreationService.buildCreateTableSQL(for: definition, foreignKeys: foreignKeys))).run()
+            try await RecordLinkTriggers.install(onTableNamed: target, database: database)
             let schema = try await LiveSchemaService(database: database).inspect()
             guard let table = schema.tables.first(where: { $0.name == target }) else { throw Abort(.internalServerError) }
             result[target] = table
@@ -1061,6 +1098,7 @@ struct NotionImportWriter: Sendable {
         case "unique_id":
             let id = value.objectValue?["number"]
             if case .number(let number) = id { return .integer(Int64(number)) }
+            if id == .null { return .null }
         case "created_time", "last_edited_time": return .text(value.stringValue ?? "")
         case "relation": return .text(value.arrayValue?.compactMap { $0.objectValue?["id"]?.stringValue }.joined(separator: ";") ?? "")
         case "formula":

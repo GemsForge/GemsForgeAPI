@@ -1,0 +1,36 @@
+import {
+  Boxes,
+  Database,
+  DatabaseZap,
+  Dumbbell,
+  Gem,
+  Hammer,
+  House,
+  Layers,
+  Network,
+  Settings2,
+  ShieldCheck,
+  Sofa,
+  Trash2,
+  Upload,
+  Waypoints,
+} from "lucide-react";
+
+/** Screens that aren't a table view or a page. The sidebar's More section and ⌘K list them. */
+export const workspaceScreens = [
+  { label: "Home", path: "/", icon: House },
+  { label: "My Space", path: "/my-space", icon: Sofa },
+  { label: "Create My Gem", path: "/my-gem", icon: Gem },
+  { label: "Health and Wellness", path: "/health-wellness", icon: Dumbbell },
+  { label: "Workspace", path: "/workspace", icon: Boxes },
+  { label: "Domains", path: "/domains", icon: Network },
+  { label: "Life areas", path: "/life-areas", icon: Layers },
+  { label: "Databases map", path: "/databases-map", icon: Waypoints },
+  { label: "ForgeKeeper", path: "/forgekeeper", icon: ShieldCheck },
+  { label: "Local Databases", path: "/local-databases", icon: Database },
+  { label: "Schema Builder", path: "/schema-builder", icon: Hammer },
+  { label: "Live Database", path: "/live-database", icon: DatabaseZap },
+  { label: "Import data", path: "/import", icon: Upload },
+  { label: "Trash", path: "/trash", icon: Trash2 },
+  { label: "Application Settings", path: "/application-settings", icon: Settings2 },
+] as const;

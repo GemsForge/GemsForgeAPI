@@ -5,14 +5,14 @@
   "description": "Your living room. Each object opens part of your Workspace.",
   "backgrounds": {
     "desktop": {
-      "relative_path": "gem-life/my-space/desktop/gradient.png",
-      "mime_type": "image/png",
-      "byte_size": 5338
+      "relative_path": "gem-life/my-space/desktop/living-room.webp",
+      "mime_type": "image/webp",
+      "byte_size": 154822
     },
     "phone": {
-      "relative_path": "gem-life/my-space/phone/gradient.png",
-      "mime_type": "image/png",
-      "byte_size": 6532
+      "relative_path": "gem-life/my-space/phone/living-room.webp",
+      "mime_type": "image/webp",
+      "byte_size": 106854
     }
   },
   "hotspots": {

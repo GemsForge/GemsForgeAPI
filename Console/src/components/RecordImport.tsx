@@ -1,9 +1,12 @@
 import { useState, type ChangeEvent } from "react";
 import { GemButton } from "@gemsforge/ui-tamagui";
 import { GemTextArea } from "@gemsforge/ui-tamagui";
-import type { SchemaPageTable } from "../types";
-import { parseCsv, parseJson } from "../table-kit/import";
-import { useCommitTableCSVImportMutation, usePreviewTableCSVImportMutation } from "../data/workflowQueries";
+import type { SchemaPageTable } from "@gemsforge/engine/types";
+import { parseCsv, parseJson } from "@gemsforge/engine/table-kit/import";
+import {
+  useCommitTableCSVImportMutation,
+  usePreviewTableCSVImportMutation,
+} from "@gemsforge/engine/data/workflowQueries";
 
 type Row = Record<string, unknown>;
 

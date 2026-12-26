@@ -8,8 +8,8 @@
 |---|---|
 | `Spaces` | Sidebar groups: name, icon, hue token, parent space, optional `DomainID`, sort order. |
 | `Tables` | One row per data table: physical name, title, icon, space, default life area (`AreaID`), `IsBuiltIn`. |
-| `Pages` | `Document` or `Dashboard` pages; a record page sets `RecordTableID` + `RecordID`; `ShareMode` is `Private` or `Link` with a hashed share token. |
-| `Blocks` | 17 block kinds, `Content` and `Props` JSON, fractional `SortKey`, `Version`, optional `ViewID` or `NotebookID`. |
+| `Pages` | `Document`, `Dashboard` or `Canvas` pages; a record page sets `RecordTableID` + `RecordID`; `ShareMode` is `Private` or `Link` with a hashed share token. |
+| `Blocks` | 19 block kinds, `Content` and `Props` JSON, fractional `SortKey`, `Version`, optional `ViewID` or `NotebookID`. |
 | `BlockLinks` | Page mentions and page links, rebuilt on each block write; they answer backlinks. |
 | `ViewSources` | A view's tables, each with an alias and a `FieldMap` JSON. |
 | `SidebarPins` | Favourites: a space, page or view, in order. |
@@ -24,7 +24,7 @@
 
 **What it is:** `/p/:pageId` in the Console edits the page's blocks with `@gemsforge/editor`, a package with no Gem Life code in it. How it works, its shortcuts and its adapter: [the package README](../Console/packages/editor/README.md).
 
-**New kinds:** `Quote`, `BulletedList`, `NumberedList` and `Code`. The editor writes the first three; `Code` waits for #705.
+**New kinds:** `Quote`, `BulletedList`, `NumberedList` and `Code`. The editor writes all four (`Code` since #705).
 
 | Kind | `Content` | `Props` |
 |---|---|---|
@@ -37,12 +37,33 @@
 | Image | the caption, as above | `fileId`, `name` |
 | File | `text`: the file's name | `fileId`, `name`, `size` |
 | Divider | empty | none |
+| Columns (#703) | empty | on a row: none; on a column inside it: `width`, of 12 |
+| Note (#704) | `text`, and `rich` when formatted | `color`: `mint`, `gold`, `blue`, `green`, `purple`, `orange`, `red` or `gray` |
+| Arrow (#704) | `text`: its label | `from`, `to`: the IDs of the two blocks it joins |
 
 - **Words:** `text` always holds the plain words, with a line break as `\n`. `rich` is the same words with their formatting. If something else changes only `text`, the editor uses `text`.
+- **Columns:** a row is a `Columns` block whose children are its columns, also `Columns` blocks. Each column's children are what is in it.
+- **Size on a dashboard:** any block at the top level of the page may hold `grid` in `Props`: `width` (3 to 12 columns) and `height` (at least 1 to 20 rows). No migration was needed.
+- **Place on a canvas (#704):** any block at the top level of the page may hold `canvas` in `Props`: `x`, `y`, `width` and, when it was set, `height`, in pixels at 100%. A block without it is shown under the one before it, so opening a page as a canvas saves nothing.
+- **Arrows:** they come last on the page. The editor deletes an arrow with the block it joins; the API doesn't check `from` and `to`, and an arrow to a missing block isn't drawn.
 - **Lists:** each item is one block; a nested item's parent is the item above it.
-- **Kinds the editor can't write yet** (`View`, `Metric`, `Notebook`, `Columns`, `PageLink`, `Code`): shown as a labelled box. Saving never changes them.
+- **Kinds the editor can't write yet** (`View`, `Metric`, `Notebook`, `PageLink`): shown as a labelled box. Saving never changes them.
 
 **Example:** `{"kind": "BulletedList", "content": {"text": "Sow beans"}, "props": {"marker": "dash"}}`
+
+**Colours (#705):** words save a `textColor` or `highlight` mark in `content.rich`, and a whole block saves `props.textColor` and `props.highlight`. Each is one of eight names, never a colour value.
+
+**Code (#705):** a `Code` block saves its code in `content.text`, and `props.language` and `props.lineNumbers`. The colours of the code are never saved.
+
+**Example:** `{"kind": "Code", "content": {"text": "let beds = 4"}, "props": {"language": "swift", "lineNumbers": true}}`
+
+**Simple tables (#706):** a `SimpleTable` block holds a small table inside the page. It isn't one of the workspace's `Tables`. `content.rows` is a list of rows, each a list of cells with `text` and, when formatted, `rich`; `content.text` is the same words with a tab between cells. `props.headerRow` and `props.headerColumn` say which cells are headers. A page mentioned in a cell counts as a link, as in any block.
+
+**Example:** `{"kind": "SimpleTable", "content": {"text": "Seed\tDays", "rows": [[{"text": "Seed"}, {"text": "Days"}]]}, "props": {"headerRow": true, "headerColumn": false}}`
+
+**Example:** `{"kind": "Note", "content": {"text": "Lay the base"}, "props": {"color": "gold", "canvas": {"x": 460, "y": 170, "width": 220}}}`
+
+**Before the migration:** saving a `Canvas` layout, a `Note`, an `Arrow` or a `SimpleTable` answers 503 and names the **Repository migrations** step. Everything else works as before. See Database promotion for [canvas pages](Database-Promotion-Workflow.md#canvas-pages-704) and [simple tables](Database-Promotion-Workflow.md#simple-tables-706).
 
 **Saving:** changes save about a second after typing stops, one block at a time, each with the block's version. If a block changed somewhere else, saving stops and the page asks: **Use saved** or **Keep mine**.
 
@@ -62,10 +83,28 @@
 | `/tables` | List (`?spaceID`), read, rename, re-icon, move to a space, set its life area (`areaID`). |
 | `/pages` | List (by space, parent, record), CRUD with `If-Match`, `/:id/backlinks`, `PUT /:id/share`. |
 | `/pages/:pageID/blocks`, `/blocks/:blockID` | Block CRUD with `If-Match` and `afterID`/`beforeID` placement. |
+| `/tables/:tableID/fields` | The fields a table offers to views (#667). |
 | `/views` | Views by ID: create, read, save, delete, `PUT /:id/default`, `GET`/`PUT /:id/sources`. |
+| `/views/:viewID/rows`, `/views/:viewID/summary` | A view's records from every table it reads, and one number for a widget. See [Saved view rows](View-Query-Execution.md#saved-view-rows-667). |
 | `/sidebar-pins` | List, pin, `PUT /order`, unpin. |
 
-**Client tokens:** the `workspace:read` scope allows `GET` on these routes only, for read-only apps such as the avatar app.
+**Connected pages (#702):** four block kinds point outside their page, and a page's text can mention other pages.
+
+| Block | Points at | Stored in |
+|---|---|---|
+| `View` | A saved table, board or any other view, shown with its records | `viewID` |
+| `Metric` | A dashboard card's view (#674) | `viewID` |
+| `PageLink` | Another page | `props.pageId` |
+| `Notebook` | A [project notebook](Notebooks.md), shown with its decision counts | `notebookID` |
+
+- **Mentions:** typing `@` in a page's text stores `{"type": "mention", "pageId", "label"}` in the block's `content.rich`. The Console shows the page's current name; `label` is only used when the page is gone.
+- **Backlinks:** `GET /pages/:id/backlinks` lists every page that mentions the page or links to it. A page whose record is in Trash is left out.
+- **Record pages:** see [A record's own page](Record-Bodies.md#a-records-own-page-702).
+- **Migration:** none. The first workspace schema already allowed all four kinds.
+
+**Example:** "Moving plan" mentions "Packing list" in a sentence and shows the board "Trips by status". Packing list then shows "Linked from: Moving plan".
+
+**Client tokens:** the `workspace:read` scope allows `GET` on these routes only, for read-only apps such as the avatar app. Since #667 that includes record values, through `/views/:viewID/rows`, `/summary` and `/tables/:tableID/fields`: one engine answers the Console and other apps (owner decision, 18 Dec 2026, recorded in #667).
 
 **Sharing:** `PUT /pages/:id/share` with `Link` returns a `gfs_` token once and stores only its SHA-256. The public read route waits for hosting (#581).
 
@@ -103,6 +142,58 @@
 **Example:** create "Career" in a Domain, then `PATCH /tables/<Employment's TableID>` with `{"areaID": "<Career's AreaID>"}`. Employment moves under Career in the sidebar; archiving Career moves it to "No area yet" and keeps its link.
 
 **Migration:** `CreateLifeAreas` runs after `RegisterBuiltInWorkspaceTables`. It is additive and safe to run twice. No area is seeded; the owner adds areas in the app.
+
+## Flexible relations (#700)
+
+**What it is:** a relation the owner adds between any two tables in the app, with **+ Relation**. It adds no column to either table; each link is a row. It is separate from the older relations that read a foreign key column.
+
+| Table or column | Holds |
+|---|---|
+| `TablePropertyDefinitions` | One `Relation` row with no source column: name, both tables, order. |
+| `ShowsOnTarget`, `TargetSideName` | Whether the other table shows it too, and under which name. An empty name means the source table's title. |
+| `RecordLinks` | One row per linked pair: relation, source and target table and record, order. |
+
+**Routes** (owner sessions only; another hub's relation answers 404):
+
+| Route | Does |
+|---|---|
+| `GET /relations?tableID=` | The relations a table shows, from both sides. |
+| `POST /relations/preview`, `POST /relations` | Check without saving, then create. |
+| `PATCH /relations/:id` | Rename, or change how the other table shows it. |
+| `GET /relations/:id/removal`, `DELETE /relations/:id?expectedLinkCount=` | Count the links, then remove the relation and its links. A changed count answers 409. |
+| `GET /relations/records?tableID=&recordID=` | One record's relations and linked records. |
+| `GET /relations/:id/options` | Records that can be linked, with search. |
+| `POST /relations/:id/links`, `DELETE /relations/:id/links/:linkID` | Link and unlink. |
+| `PUT /relations/:id/links/order` | Reorder a source record's links. The Console has no control for this yet. |
+
+**Rules:**
+- **Names:** a relation's name can't match a column or another relation on the table that shows it.
+- **Order:** the source side keeps its own order; the other side sorts by title.
+- **Trash:** a record in Trash hides its links and restoring brings them back. Deleting it for good removes them.
+- **Before the migration:** lists are empty and changes answer 503.
+
+**Example:** on Courses, add "Led to" pointing at Jobs, shown there as "Learned from". Link the course "Northview School" to the job "Fern & Co". Opening Fern & Co shows Northview School under "Learned from".
+
+**Why no foreign key on record IDs:** see [Database relationship integrity](Database-Relationship-Integrity.md#flexible-record-links-700). **Running the migration:** see [Database promotion](Database-Promotion-Workflow.md#flexible-record-links-700).
+
+## Schema map (#673)
+
+**What it is:** `GET /schema-map` returns the signed-in hub's tables, their fields and their links in one answer. The Console's Databases map draws it. It only reads, and it needs no migration.
+
+| Link kind | Means |
+|---|---|
+| `Relation` | A Relation property, whether it reads a column or keeps its links in rows (#700). |
+| `Database` | A column holding another table's record IDs, with no Relation property on it. |
+| `File` | A column holding a file's ID. It has no target table. |
+
+**Rules:**
+- **Tables:** only tables in the hub's registry that still exist. System tables, and links to them, are left out.
+- **One line per column:** a column with a Relation property is listed as that relation only.
+- **Known links without a foreign key:** a transaction's category and subcategory count as `Database` links, as they do in views across tables (#667).
+- **Fields:** every column except `HubID`, plus flexible relations and lookups, which have no column.
+- **Access:** client tokens can't read it.
+
+**Example:** `Quotes.ContractorID` references `Contractors`, so it is a `Database` link. Once it gets a Relation property named *Contractor*, the same column is listed once, as a `Relation`.
 
 ## Moving existing data
 

@@ -1,10 +1,20 @@
-import { Extension, Node, mergeAttributes, type Editor, type NodeViewRenderer } from "@tiptap/core";
+import { Extension, Node, mergeAttributes, type Editor, type Mark, type NodeViewRenderer } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import StarterKit from "@tiptap/starter-kit";
+import type { AppBlockChanges, AppBlockHost, AppBlocks } from "./appBlocks";
+import { ArrowEnds, arrowText, canvasArrows } from "./canvas";
+import { withCanvasPlace } from "./canvasPlace";
+import { CodeColours, codeBlock, type CodeOptions } from "./codeBlock";
+import { colourAttributes, Highlight, showColours, TextColour } from "./colours";
+import { findBlock, isArrow, isEmptyColumn } from "./commands";
 import { defaultCalloutIcon } from "./convert";
-import { newBlockID } from "./model";
+import { gridColumns, gridStyle, readGridSize, withGridSize, type GridSize } from "./gridSize";
+import { columnWidths, gridSizeOf } from "./layout";
+import type { PageMentions } from "./mentions";
+import { simpleTableNodes } from "./simpleTable";
+import { colourNames, newBlockID, type EditorBlock } from "./model";
 
 const calloutIcons = [
   ["💡", "Idea"],
@@ -15,7 +25,7 @@ const calloutIcons = [
   ["💚", "Heart"],
 ] as const;
 
-const idAttribute = {
+const blockAttributes = {
   id: {
     default: null,
     parseHTML: (element: HTMLElement) => element.getAttribute("data-id"),
@@ -23,14 +33,33 @@ const idAttribute = {
     // Splitting a block leaves its ID on the first half; `BlockIDs` names the second.
     keepOnSplit: false,
   },
+  /** Its size on a grid page. A new line after the block starts at the full width. */
+  grid: {
+    default: null,
+    parseHTML: (element: HTMLElement) => {
+      const [width, height] = (element.getAttribute("data-grid") ?? "").split("x").map(Number);
+      return readGridSize({ width, height });
+    },
+    renderHTML: ({ grid }: Record<string, unknown>) => {
+      const size = grid as GridSize | null;
+      return size ? { "data-grid": `${size.width ?? ""}x${size.height ?? ""}` } : {};
+    },
+    keepOnSplit: false,
+  },
+  /** Its place on a canvas page. A copy has none, so it doesn't land on top of the first. */
+  canvas: { default: null, rendered: false, keepOnSplit: false },
+  ...colourAttributes,
 };
+
+/** Arrows are always last, so the blocks they join are saved before them. */
+const Page = Node.create({ name: "doc", topNode: true, content: "block+ arrow*" });
 
 const Paragraph = Node.create({
   name: "paragraph",
   priority: 1000,
   group: "block",
   content: "inline*",
-  addAttributes: () => idAttribute,
+  addAttributes: () => blockAttributes,
   parseHTML: () => [{ tag: "p" }],
   renderHTML: ({ HTMLAttributes }) => ["p", HTMLAttributes, 0],
 });
@@ -40,7 +69,7 @@ const Heading = Node.create({
   group: "block",
   content: "inline*",
   defining: true,
-  addAttributes: () => ({ ...idAttribute, level: { default: 1, rendered: false } }),
+  addAttributes: () => ({ ...blockAttributes, level: { default: 1, rendered: false } }),
   // The page's title is the h1, so a page's headings start at h2.
   parseHTML: () =>
     [1, 2, 3, 4, 5, 6].map((tag) => ({
@@ -70,7 +99,7 @@ const BulletedList = Node.create({
   name: "bulletedList",
   ...container,
   addAttributes: () => ({
-    ...idAttribute,
+    ...blockAttributes,
     marker: {
       default: "bullet",
       parseHTML: (element: HTMLElement) =>
@@ -89,7 +118,7 @@ const BulletedList = Node.create({
 const NumberedList = Node.create({
   name: "numberedList",
   ...container,
-  addAttributes: () => idAttribute,
+  addAttributes: () => blockAttributes,
   parseHTML: () => [
     { tag: "li", priority: 60, getAttrs: (element) => (element.parentElement?.nodeName === "OL" ? {} : false) },
   ],
@@ -116,13 +145,15 @@ function controlledView(
     const { control, update } = build(editor, (attrs) => {
       const pos = getPos();
       const current = pos === undefined ? null : editor.state.doc.nodeAt(pos);
-      if (pos === undefined || !current || !editor.isEditable) return;
+      // On a page that is only shown, a toggle still opens and a to-do can still be ticked.
+      if (pos === undefined || !current || (!editor.isEditable && kind === "Callout")) return;
       editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...current.attrs, ...attrs }));
     });
     control.contentEditable = "false";
     dom.append(control, contentDOM);
     const refresh = (current: ProseMirrorNode) => {
       dom.dataset.id = String(current.attrs.id ?? "");
+      showColours(dom, current);
       update(current, dom);
     };
     refresh(node);
@@ -146,7 +177,7 @@ const Todo = Node.create({
   name: "todo",
   ...container,
   addAttributes: () => ({
-    ...idAttribute,
+    ...blockAttributes,
     checked: {
       default: false,
       parseHTML: (element: HTMLElement) => element.dataset.checked === "true",
@@ -177,7 +208,7 @@ const Todo = Node.create({
 const Quote = Node.create({
   name: "quote",
   ...container,
-  addAttributes: () => idAttribute,
+  addAttributes: () => blockAttributes,
   parseHTML: () => [{ tag: "blockquote" }],
   renderHTML: ({ HTMLAttributes }) => ["blockquote", mergeAttributes(HTMLAttributes, { "data-kind": "Quote" }), 0],
 });
@@ -186,7 +217,7 @@ const Toggle = Node.create({
   name: "toggle",
   ...container,
   addAttributes: () => ({
-    ...idAttribute,
+    ...blockAttributes,
     open: {
       default: true,
       parseHTML: (element: HTMLElement) => element.dataset.open !== "false",
@@ -218,7 +249,7 @@ const Callout = Node.create({
   name: "callout",
   ...container,
   addAttributes: () => ({
-    ...idAttribute,
+    ...blockAttributes,
     icon: {
       default: defaultCalloutIcon,
       parseHTML: (element: HTMLElement) => element.dataset.icon || defaultCalloutIcon,
@@ -249,13 +280,138 @@ const Callout = Node.create({
     }),
 });
 
+/** Words on a coloured card. The colour is saved by its name. */
+const Note = Node.create({
+  name: "note",
+  ...container,
+  addAttributes: () => ({
+    ...blockAttributes,
+    color: {
+      default: colourNames[0],
+      parseHTML: (element: HTMLElement) => element.dataset.color || colourNames[0],
+      renderHTML: ({ color }: Record<string, unknown>) => ({ "data-color": color }),
+    },
+  }),
+  parseHTML: () => [{ tag: 'div[data-kind="Note"]' }],
+  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-kind": "Note" }), 0],
+});
+
+/** An arrow between two blocks of the page. A canvas draws it; any other page says it in words. */
+const Arrow = Node.create<Pick<AppBlockOptions, "app">>({
+  name: "arrow",
+  atom: true,
+  addOptions: () => ({}),
+  addAttributes: () => ({
+    id: { default: null, parseHTML: (element: HTMLElement) => element.dataset.id, rendered: false },
+    ...Object.fromEntries(
+      ["from", "to", "label"].map((name) => [
+        name,
+        {
+          default: "",
+          parseHTML: (element: HTMLElement) => element.getAttribute(`data-${name}`) ?? "",
+          renderHTML: (attrs: Record<string, unknown>) => ({ [`data-${name}`]: attrs[name] }),
+        },
+      ]),
+    ),
+  }),
+  parseHTML: () => [{ tag: 'div[data-kind="Arrow"]' }],
+  renderHTML: ({ node, HTMLAttributes }) => [
+    "div",
+    mergeAttributes(HTMLAttributes, { "data-kind": "Arrow" }),
+    String(node.attrs.label || "→"),
+  ],
+  addNodeView() {
+    const { app } = this.options;
+    return ({ node, getPos, editor }) => {
+      const dom = document.createElement("div");
+      dom.dataset.kind = "Arrow";
+      dom.contentEditable = "false";
+      const show = () => {
+        const pos = getPos();
+        const arrow = canvasArrows(editor.state.doc).find((item) => item.pos === pos);
+        const text = arrow ? arrowText(arrow, app) : "";
+        if (dom.textContent !== text) dom.textContent = text;
+      };
+      // The names in it are the words of other blocks, which change on their own.
+      editor.on("transaction", show);
+      queueMicrotask(show);
+      return {
+        dom,
+        update: (next) => next.type === node.type,
+        ignoreMutation: () => true,
+        destroy: () => editor.off("transaction", show),
+      };
+    };
+  },
+});
+
 const Divider = Node.create({
   name: "divider",
   group: "block",
   atom: true,
-  addAttributes: () => idAttribute,
+  addAttributes: () => blockAttributes,
   parseHTML: () => [{ tag: "hr" }],
   renderHTML: ({ HTMLAttributes }) => ["hr", HTMLAttributes],
+});
+
+/** Blocks side by side. The outer element is what `editor.css` measures to decide if they fit. */
+const Columns = Node.create({
+  name: "columns",
+  group: "block",
+  content: "column+",
+  isolating: true,
+  addAttributes: () => blockAttributes,
+  parseHTML: () => [{ tag: 'div[data-kind="Columns"]' }],
+  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-kind": "Columns" }), 0],
+  addNodeView:
+    () =>
+    ({ node }) => {
+      const dom = document.createElement("div");
+      dom.dataset.kind = "Columns";
+      const contentDOM = document.createElement("div");
+      contentDOM.className = "block-editor-columns";
+      dom.append(contentDOM);
+      const show = (current: ProseMirrorNode) => {
+        dom.dataset.id = String(current.attrs.id ?? "");
+        dom.dataset.count = String(current.childCount);
+        contentDOM.style.setProperty(
+          "--_columns",
+          columnWidths(current)
+            .map((width) => `minmax(0, ${width}fr)`)
+            .join(" "),
+        );
+      };
+      show(node);
+      return {
+        dom,
+        contentDOM,
+        update: (next) => {
+          if (next.type !== node.type) return false;
+          show(next);
+          return true;
+        },
+        ignoreMutation: (mutation) =>
+          !contentDOM.contains(mutation.target) || (mutation.type === "attributes" && mutation.target === contentDOM),
+      };
+    },
+});
+
+/** One column. It isn't a block to pick up on its own: the blocks in it are, and so are all the columns. */
+const Column = Node.create({
+  name: "column",
+  content: "block+",
+  isolating: true,
+  selectable: false,
+  addAttributes: () => ({
+    id: { default: null, rendered: false },
+    width: {
+      default: null,
+      parseHTML: (element: HTMLElement) => Number(element.dataset.width) || null,
+      renderHTML: ({ width }: Record<string, unknown>) => (width ? { "data-width": width } : {}),
+    },
+  }),
+  parseHTML: () => [{ tag: "div[data-column]" }],
+  renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-column": "" }), 0],
 });
 
 export interface FileOptions {
@@ -284,7 +440,7 @@ const Image = Node.create<FileOptions>({
   content: "inline*",
   isolating: true,
   addOptions: () => ({ readFile: () => Promise.reject(new Error("No files here.")) }),
-  addAttributes: () => ({ ...idAttribute, ...fileAttributes(["fileId", "name"]) }),
+  addAttributes: () => ({ ...blockAttributes, ...fileAttributes(["fileId", "name"]) }),
   parseHTML: () => [{ tag: 'figure[data-kind="Image"]', contentElement: "figcaption" }],
   renderHTML: ({ HTMLAttributes }) => [
     "figure",
@@ -360,7 +516,7 @@ const File = Node.create<FileOptions>({
   group: "block",
   atom: true,
   addOptions: () => ({ readFile: () => Promise.reject(new Error("No files here.")) }),
-  addAttributes: () => ({ ...idAttribute, ...fileAttributes(["fileId", "name", "size"]) }),
+  addAttributes: () => ({ ...blockAttributes, ...fileAttributes(["fileId", "name", "size"]) }),
   parseHTML: () => [{ tag: 'div[data-kind="File"]' }],
   renderHTML: ({ node, HTMLAttributes }) => [
     "div",
@@ -418,7 +574,7 @@ const UnknownBlock = Node.create({
   group: "block",
   atom: true,
   addAttributes: () => ({
-    ...idAttribute,
+    ...blockAttributes,
     kind: { default: "", rendered: false },
     blocks: { default: [], rendered: false },
   }),
@@ -442,20 +598,172 @@ const UnknownBlock = Node.create({
   },
 });
 
-/** Gives every block an ID, and a new one to a copy. */
+export interface AppBlockOptions {
+  app?: AppBlocks;
+  host?: AppBlockHost;
+}
+
+/** The app's blocks shown since it opened, so one that is cut or copied can be pasted whole. */
+const shownAppBlocks = new Map<string, EditorBlock>();
+
+/** A block the app draws. The editor holds its data whole and gives React the element to draw it in. */
+const AppBlock = Node.create<AppBlockOptions>({
+  name: "appBlock",
+  group: "block",
+  atom: true,
+  addOptions: () => ({}),
+  addAttributes: () => ({ ...blockAttributes, block: { default: null, rendered: false } }),
+  parseHTML: () => [
+    {
+      tag: 'div[data-kind="App"]',
+      getAttrs: (element) => {
+        const block = shownAppBlocks.get(element.getAttribute("data-id") ?? "");
+        return block ? { block: { ...block, props: withCanvasPlace(block.props, null) } } : false;
+      },
+    },
+  ],
+  renderHTML({ node, HTMLAttributes }) {
+    const { id, block } = node.attrs as { id: string | null; block: EditorBlock };
+    if (id) shownAppBlocks.set(id, block);
+    return ["div", mergeAttributes(HTMLAttributes, { "data-kind": "App" }), this.options.app?.text(block) ?? ""];
+  },
+  addNodeView() {
+    const { app, host } = this.options;
+    if (!app || !host) return null;
+    return ({ node, getPos, editor }) => {
+      const dom = document.createElement("div");
+      dom.dataset.kind = "App";
+      dom.contentEditable = "false";
+      const read = (current: ProseMirrorNode): EditorBlock => ({
+        ...(current.attrs.block as EditorBlock),
+        id: String(current.attrs.id ?? ""),
+        parentID: null,
+      });
+      const mark = (block: EditorBlock) => {
+        dom.dataset.id = block.id;
+        dom.dataset.size = app.size(block);
+      };
+      const change = (changes: AppBlockChanges) => {
+        const pos = getPos();
+        const current = pos === undefined ? null : editor.state.doc.nodeAt(pos);
+        if (pos === undefined || current?.type !== node.type || !editor.isEditable) return;
+        const old = read(current);
+        const block = { ...(current.attrs.block as EditorBlock), ...changes };
+        // The place and the size on the page are the editor's to keep, until the app gives the block another size of its own.
+        const size = readGridSize(old.props.grid);
+        const resized = app.size({ ...old, ...changes }) !== app.size(old);
+        block.props = withGridSize(
+          {
+            ...block.props,
+            ...(old.props.grid === undefined ? {} : { grid: old.props.grid }),
+            ...(old.props.canvas === undefined ? {} : { canvas: old.props.canvas }),
+          },
+          resized ? readGridSize({ height: size?.height }) : size,
+        );
+        editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "block", block));
+      };
+      const first = read(node);
+      mark(first);
+      const key = host.add({ element: dom, block: first, change });
+      return {
+        dom,
+        update: (next) => {
+          if (next.type !== node.type) return false;
+          const block = read(next);
+          mark(block);
+          host.update(key, block);
+          return true;
+        },
+        // Its buttons, links and fields work as they do anywhere else; a click beside them selects the block.
+        stopEvent: (event) =>
+          event.target instanceof Element &&
+          event.target !== dom &&
+          event.target.closest("a, button, input, select, textarea, [tabindex]") !== null &&
+          !/^drag|drop/.test(event.type),
+        ignoreMutation: () => true,
+        destroy: () => host.remove(key),
+      };
+    };
+  },
+});
+
+export interface MentionOptions {
+  mentions?: PageMentions;
+}
+
+/** Another page named inside a line. It is saved with the page's ID, and shows the page's name now. */
+const Mention = Node.create<MentionOptions>({
+  name: "mention",
+  group: "inline",
+  inline: true,
+  atom: true,
+  marks: "",
+  addOptions: () => ({}),
+  addAttributes: () => ({
+    pageId: {
+      default: "",
+      parseHTML: (element: HTMLElement) => element.dataset.mention,
+      renderHTML: ({ pageId }: Record<string, unknown>) => ({ "data-mention": pageId }),
+    },
+    label: { default: "", parseHTML: (element: HTMLElement) => element.textContent, rendered: false },
+  }),
+  parseHTML: () => [{ tag: 'span[data-mention]:not([data-mention=""])' }],
+  renderHTML: ({ node, HTMLAttributes }) => ["span", HTMLAttributes, String(node.attrs.label)],
+  renderText: ({ node }) => String(node.attrs.label),
+  extendNodeSchema: () => ({ leafText: (node: ProseMirrorNode) => String(node.attrs.label ?? "") }),
+  addNodeView() {
+    const { mentions } = this.options;
+    return ({ node }) => {
+      const { pageId, label } = node.attrs as { pageId: string; label: string };
+      const dom = document.createElement(mentions ? "a" : "span");
+      dom.className = "block-editor-mention";
+      dom.draggable = false;
+      const show = () => {
+        const title = mentions?.title(pageId);
+        const gone = title === null;
+        dom.textContent = gone ? `${label || "Page"} (not found)` : title || label || "Page";
+        dom.classList.toggle("is-gone", gone);
+        if (!mentions) return;
+        if (gone) dom.removeAttribute("href");
+        else dom.setAttribute("href", mentions.href(pageId));
+      };
+      show();
+      dom.addEventListener("click", (event) => {
+        event.preventDefault();
+        if (mentions && mentions.title(pageId) !== null) mentions.open(pageId);
+      });
+      const stop = mentions?.subscribe(show);
+      return {
+        dom,
+        update: (next) => next.type === node.type && next.attrs.pageId === pageId && next.attrs.label === label,
+        ignoreMutation: () => true,
+        destroy: () => stop?.(),
+      };
+    };
+  },
+});
+
+/** Gives every block an ID, and a new one to a copy, wherever the copy was put. */
 const BlockIDs = Extension.create({
   name: "blockIDs",
   addProseMirrorPlugins: () => [
     new Plugin({
       key: new PluginKey("blockIDs"),
-      appendTransaction: (transactions, _old, state) => {
+      appendTransaction: (transactions, before, state) => {
         if (!transactions.some((transaction) => transaction.docChanged)) return null;
+        /** Whether the block that had this ID before the change is another one, further on. */
+        const isCopy = (id: string, pos: number) => {
+          const old = findBlock(before.doc, id);
+          if (!old) return false;
+          const now = transactions.reduce((at, { mapping }) => mapping.map(at), old.pos);
+          return now > pos && state.doc.nodeAt(now)?.attrs.id === id;
+        };
         const seen = new Set<string>();
         const transaction = state.tr;
         state.doc.descendants((node, pos) => {
-          if (!node.type.isInGroup("block")) return node.type.name === "doc";
+          if (!node.type.isInGroup("block") && !["column", "arrow"].includes(node.type.name)) return false;
           const id = node.attrs.id as string | null;
-          if (!id || seen.has(id)) {
+          if (!id || seen.has(id) || isCopy(id, pos)) {
             const fresh = newBlockID();
             transaction.setNodeAttribute(pos, "id", fresh);
             seen.add(fresh);
@@ -468,7 +776,33 @@ const BlockIDs = Extension.create({
   ],
 });
 
-/** Shows a hint in the empty block being written in. */
+/** Tells `editor.css` how large each block is on a grid page. */
+const GridSizes = Extension.create<Pick<AppBlockOptions, "app">>({
+  name: "gridSizes",
+  addOptions: () => ({}),
+  addProseMirrorPlugins() {
+    const { app } = this.options;
+    return [
+      new Plugin({
+        key: new PluginKey("gridSizes"),
+        props: {
+          decorations: ({ doc }) => {
+            const sizes: Decoration[] = [];
+            doc.forEach((node, pos) => {
+              if (isArrow(node)) return;
+              const { width, height } = gridSizeOf(node, app);
+              if (width < gridColumns || height)
+                sizes.push(Decoration.node(pos, pos + node.nodeSize, { style: gridStyle(width, height) }));
+            });
+            return DecorationSet.create(doc, sizes);
+          },
+        },
+      }),
+    ];
+  },
+});
+
+/** Shows a hint in the empty block being written in, and in a column with nothing in it. */
 const Hint = Extension.create({
   name: "hint",
   addProseMirrorPlugins() {
@@ -478,12 +812,19 @@ const Hint = Extension.create({
         key: new PluginKey("hint"),
         props: {
           decorations: ({ doc, selection }) => {
+            if (!editor.isEditable) return null;
+            const hints: Decoration[] = [];
+            const hint = (from: number, to: number, text: string) =>
+              hints.push(Decoration.node(from, to, { "data-hint": text }));
             const { $from, empty } = selection;
-            if (!editor.isEditable || !empty || !$from.parent.isTextblock || $from.parent.content.size > 0) return null;
-            if ($from.parent.type.name !== "paragraph") return null;
-            return DecorationSet.create(doc, [
-              Decoration.node($from.before(), $from.after(), { "data-hint": "Write, or type / for blocks" }),
-            ]);
+            const writing = empty && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0;
+            if (writing) hint($from.before(), $from.after(), "Write, or type / for blocks");
+            doc.descendants((node, pos) => {
+              if (isEmptyColumn(node) && !(writing && $from.before() === pos + 1))
+                hint(pos + 1, pos + node.nodeSize - 1, "Empty column");
+              return !node.isTextblock;
+            });
+            return DecorationSet.create(doc, hints);
           },
         },
       }),
@@ -491,9 +832,21 @@ const Hint = Extension.create({
   },
 });
 
-export function editorExtensions(files: FileOptions) {
+/** Inline code can take a colour, unlike in Tiptap, where code shuts out every other format. */
+const Formats = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) =>
+      extension.name === "code"
+        ? (extension as Mark).extend({ excludes: "code bold italic underline strike link" })
+        : extension,
+    );
+  },
+});
+
+export function editorExtensions(files: FileOptions, app: AppBlockOptions & MentionOptions & CodeOptions = {}) {
   return [
-    StarterKit.configure({
+    Formats.configure({
+      document: false,
       paragraph: false,
       heading: false,
       blockquote: false,
@@ -518,6 +871,7 @@ export function editorExtensions(files: FileOptions) {
           (/^(https?:\/\/|mailto:)/i.test(url) || !/^([a-z][a-z0-9+.-]*:|[/\\#?])/i.test(url)),
       },
     }),
+    Page,
     Paragraph,
     Heading,
     BlockText,
@@ -527,11 +881,24 @@ export function editorExtensions(files: FileOptions) {
     Quote,
     Toggle,
     Callout,
+    Note,
+    Arrow.configure({ app: app.app }),
+    ArrowEnds,
+    codeBlock(blockAttributes).configure({ onPickLanguage: app.onPickLanguage }),
+    CodeColours,
+    ...simpleTableNodes(blockAttributes),
+    TextColour,
+    Highlight,
     Divider,
+    Columns,
+    Column,
     Image.configure(files),
     File.configure(files),
     UnknownBlock,
+    AppBlock.configure({ app: app.app, host: app.host }),
+    Mention.configure({ mentions: app.mentions }),
     BlockIDs,
+    GridSizes.configure({ app: app.app }),
     Hint,
   ];
 }

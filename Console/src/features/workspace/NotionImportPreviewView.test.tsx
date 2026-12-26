@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { NotionImportPreviewView, reviewReportRows } from "./NotionImportPreviewView";
 
-vi.mock("../../data/notionImportQueries", () => ({
+vi.mock("@gemsforge/engine/data/notionImportQueries", () => ({
   useNotionImportPreviewQuery: () => ({
     data: {
       readOnly: true,

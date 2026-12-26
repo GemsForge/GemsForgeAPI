@@ -32,7 +32,7 @@ import { GemButton, GemStatusPill, GemPageTitle } from "@gemsforge/ui-tamagui-ta
 The public surface may depend on React, Tamagui, and browser presentation APIs.
 It must not depend on feature modules, API transport, TanStack Query, Hub data,
 or application-specific record models. Keep workflow and domain adapters in
-their owning feature folders. `src/styles.css` remains Console-owned and is
+their owning feature folders. `packages/engine/src/styles.css` remains Console-owned and is
 loaded once by `main.tsx`; the private package currently relies on some of its
 compatibility selectors and is not ready for an independent consumer.
 
@@ -107,7 +107,7 @@ input markup.
 The schema-driven workspace is the standard composition for table-backed
 features. `WorkspaceView` owns the shell, while `WireframeLeftPane`,
 `WireframeCollectionView`, and `WireframeRecordInspector` provide the shared
-navigation, collection, and semantic property surfaces. The `src/table-kit`
+navigation, collection, and semantic property surfaces. The `packages/engine/src/table-kit`
 modules provide table configuration, record contracts, property renderers,
 selection, imports, and query/cache adapters.
 
@@ -152,7 +152,7 @@ For Gem Hues, the association endpoint is `PATCH /gemhues/:id/image`; image
 bytes continue to load through the authenticated image route.
 
 Table View and per-record presentation state are server state. Use the hooks in
-`src/data/presentationQueries.ts`; do not mirror persisted state in browser
+`packages/engine/src/data/presentationQueries.ts`; do not mirror persisted state in browser
 storage. See [Table Views](../docs/Table-Views.md) for persistence semantics.
 
 Example: define an editable property in a feature adapter, then pass the

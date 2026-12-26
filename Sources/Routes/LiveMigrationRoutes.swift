@@ -11,6 +11,7 @@ func registerLiveMigrationRoutes(_ app: Application, backupConfiguration: LiveDa
     let schemaChanges = app.grouped("live-database", "schema-changes")
     let approvedChanges = ApprovedSchemaChangeService(backupConfiguration: backupConfiguration)
     let userTables = UserTableCreationService(backupConfiguration: backupConfiguration)
+    let tableFields = UserTableFieldService(backupConfiguration: backupConfiguration)
     let repositoryMigrations = LiveRepositoryMigrationService(backupConfiguration: backupConfiguration)
     let auditDatabaseIdentity = backupConfiguration?.databaseIdentity ?? "configured Gem Life database"
     let tableDrops = TableDropWorkflowService(backupConfiguration: backupConfiguration, auditDatabaseIdentity: auditDatabaseIdentity)
@@ -94,6 +95,18 @@ func registerLiveMigrationRoutes(_ app: Application, backupConfiguration: LiveDa
                 throw Abort(.unprocessableEntity, reason: error.description)
             }
         }
+    }
+
+    /// Adds one field to a table the owner created (#673): preview, then execute with the preview's token.
+    app.post("live-database", "fields", "preview") { request async throws -> UserTableFieldPreviewResponse in
+        let hubID = try request.requireAuthenticatedHubID()
+        return try await tableFields.preview(try request.content.decode(UserTableFieldRequest.self), hubID: hubID, using: request.db)
+    }
+
+    app.post("live-database", "fields", "execute") { request async throws -> UserTableFieldCreationResponse in
+        let hubID = try request.requireAuthenticatedHubID()
+        let input = try request.content.decode(LiveTableCreationRequest.self)
+        return try await tableFields.execute(confirmationToken: input.confirmationToken, hubID: hubID, using: request.db)
     }
 
     let tableDropRoutes = app.grouped("live-schema", "tables", ":tableName")

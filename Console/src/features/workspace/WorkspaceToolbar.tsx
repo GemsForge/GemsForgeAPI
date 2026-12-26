@@ -3,7 +3,7 @@ import { Menu as DropdownMenu } from "tamagui";
 import { ChevronDown, Ellipsis, PanelLeft, Plus, Search, Share2 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { FavouriteTarget } from "./useFavouriteTarget";
-import { targetFromPath } from "./workspaceTargets";
+import { targetFromPath } from "@gemsforge/engine/features/workspace/workspaceTargets";
 
 const isApple = /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? "");
 /** The command key as this computer labels it, for shortcut hints. */
@@ -24,6 +24,7 @@ type WorkspaceToolbarProps = {
   onSearch: () => void;
   onNewRecord?: () => void;
   onNewPage: () => void;
+  onNewView: () => void;
   favourite?: FavouriteTarget;
 };
 
@@ -40,6 +41,7 @@ export function WorkspaceToolbar({
   onSearch,
   onNewRecord,
   onNewPage,
+  onNewView,
   favourite,
 }: WorkspaceToolbarProps) {
   const { pathname } = useLocation();
@@ -114,6 +116,9 @@ export function WorkspaceToolbar({
             ) : null}
             <DropdownMenu.Item key="page" onSelect={onNewPage} textValue="New page">
               <DropdownMenu.ItemTitle>New page</DropdownMenu.ItemTitle>
+            </DropdownMenu.Item>
+            <DropdownMenu.Item key="view" onSelect={onNewView} textValue="New view">
+              <DropdownMenu.ItemTitle>New view</DropdownMenu.ItemTitle>
             </DropdownMenu.Item>
             <DropdownMenu.Item key="table" onSelect={() => void navigate("/new-table")} textValue="New table">
               <DropdownMenu.ItemTitle>New table</DropdownMenu.ItemTitle>

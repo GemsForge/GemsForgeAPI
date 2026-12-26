@@ -5,7 +5,7 @@ metadata:
   layer: brand
   plugin: ai-workspace-kit/visuals
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/visuals/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/visuals/SKILL.md). Edit it there, not here. -->
 
 # GemsForge visuals
 
@@ -40,6 +40,7 @@ flowchart LR
 | **Hierarchy tree** | `patterns/hierarchy-tree.mmd` | Goals, orgs, folders, parent/child | Top to bottom tree; one box per child, no subgraphs |
 | **Data flow** | `patterns/data-flow.mmd` | Source → store → screen, integrations | Left to right |
 | **Timeline** | `patterns/timeline.mmd` | Phases, release plans, history | Left to right, past first |
+| **Colour meanings** | `examples/document-meanings.mmd` | A diagram in a guide that uses Do, Automatic, Read and Check | Top to bottom |
 | **Worked example** | `examples/goal-hierarchy.mmd` | A real goal: Scope → Goal → Project → board → milestone → one box per story | Top to bottom tree |
 
 ## 2. Brand theme
@@ -59,7 +60,23 @@ flowchart LR
 
 **Source of truth:** `theme/gemsforge-mermaid.json`. After changing it, regenerate the one-line directive: `node scripts/render.mjs --print-init > theme/init.mmd`, and paste the new line into the patterns (a test checks they match).
 
-**Never:** Mermaid's default purple/yellow theme, `theme: default|forest|dark|neutral`, colours outside the table, gold or mint (product-only accents), more than one `done` and one `todo` box per diagram section, colour as the only signal (to do is also dashed or worded).
+**Never:** Mermaid's default purple/yellow theme, `theme: default|forest|dark|neutral`, colours outside the table, mint (a product-only accent), sage or gold outside **Colour meanings** below, more than one `done` and one `todo` box per diagram section, colour as the only signal (to do is also dashed or worded).
+
+### Colour meanings (diagrams in documents)
+
+**Decided (24 Dec 2026, owner):** in a document that uses the BRAND colour meanings, its diagrams use the same four. Paste `theme/meanings.mmd` in place of `theme/classes.mmd`; `examples/document-meanings.mmd` shows it.
+
+| Class | Word | Looks like | Use it for |
+|---|---|---|---|
+| **`:::do`** | Do | Forest fill, white text | What the reader types or clicks |
+| **`:::auto`** | Automatic | Sage `#c5d6c6` fill, dark text | What fills itself in |
+| **`:::read`** | Read | Off-white fill, thick `#1f2a22` border | Results and facts |
+| **`:::check`** | Check | Gold `#f0c46a` fill, dark text | Stop and look first |
+
+- **One set per diagram:** never mix these with `key`, `done` or `todo`; `check-visual.mjs` fails the mix. The first `do` box is the lead.
+- **Word beside it:** the box's second line starts with its word, such as "Do: type it in".
+- **Drawn or code-built result cards:** a light off-white card with the icon in a round `#1f2a22` circle. Never a solid black card.
+- **Everywhere else:** other diagrams keep the highlight key above, and dashboards keep their status colours.
 
 ## 3. Rules every diagram passes
 
@@ -68,12 +85,12 @@ flowchart LR
 | **Titled** | A bold title above it (`%% title:` or a bold line before the block) | `check-visual.mjs` |
 | **Captioned** | One-line caption below it saying what to notice (`%% caption:` or **Caption:**) | `check-visual.mjs` |
 | **Themed** | Starts with the `%%{init}%%` line from `theme/init.mmd` | `check-visual.mjs` |
-| **On palette** | Every hex colour is in the brand table | `check-visual.mjs` |
+| **On palette** | Every hex colour is in the brand table; sage and gold only in the `auto` and `check` classes | `check-visual.mjs` |
 | **Small** | 12 boxes at most (12 events for timelines); split bigger ones | `check-visual.mjs` |
 | **Short labels** | Each label line 6 words or fewer, 3 lines at most; first line is the label in `<b>`, second line is where it lives or what it is | `check-visual.mjs` |
 | **Plain layout** | Rectangles (a cylinder only for a data store; no rounded or pill shapes), straight lines, top to bottom for anything with levels; show real items (story numbers, names) rather than generic labels (owner decision, 12 Dec 2026, #88) | Your look at the image |
 | **Text equivalent** | In a Google Doc or any page that can't render Mermaid, a From / To / How table (one row per arrow) sits right below the chart | Your look at the doc |
-| **One lead** | Exactly one `:::key` box: where the reader starts | Your look at the image |
+| **One lead** | Exactly one `:::key` box: where the reader starts (with colour meanings, the first `:::do` box) | Your look at the image |
 | **Readable** | Text at least 13 px at the size it's shown; no overlaps or crossing tangles | Your look at the image |
 | **Safe to share** | No secrets, account IDs, client data or personal details; images may sit at a public-if-you-know-the-link URL | You |
 

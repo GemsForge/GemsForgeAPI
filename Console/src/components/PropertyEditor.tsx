@@ -1,5 +1,5 @@
 import { Form } from "tamagui";
-import { useRecordEditor } from "../hooks/useRecordEditor";
+import { useRecordEditor } from "@gemsforge/engine/hooks/useRecordEditor";
 import { GemTextField } from "@gemsforge/ui-tamagui";
 
 /**

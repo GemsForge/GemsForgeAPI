@@ -1,4 +1,11 @@
-import type { Address, Education, Employment, GemHue, ServiceAccount, ExpenseTransaction } from "../../types";
+import type {
+  Address,
+  Education,
+  Employment,
+  GemHue,
+  ServiceAccount,
+  ExpenseTransaction,
+} from "@gemsforge/engine/types";
 import {
   useAddressesQuery,
   useEducationQuery,
@@ -6,12 +13,12 @@ import {
   useGemHuesQuery,
   useServiceAccountsQuery,
   useTransactionsQuery,
-} from "../../data/lifeQueries";
-import { useTablesQuery } from "../../data/tableRegistryQueries";
-import { useSchemaPageTablesQuery } from "../../data/workflowQueries";
-import { useSpacesQuery, useViewsQuery, useWorkspacePagesQuery } from "../../data/workspaceQueries";
+} from "@gemsforge/engine/data/lifeQueries";
+import { useTablesQuery } from "@gemsforge/engine/data/tableRegistryQueries";
+import { useSchemaPageTablesQuery } from "@gemsforge/engine/data/workflowQueries";
+import { useSpacesQuery, useViewsQuery, useWorkspacePagesQuery } from "@gemsforge/engine/data/workspaceQueries";
 import { formatAddress } from "../addresses/formatAddress";
-import { collectionEntries } from "./workspaceTargets";
+import { collectionEntries } from "@gemsforge/engine/features/workspace/workspaceTargets";
 
 /** What the sidebar and ⌘K list: tables with their views, Spaces and pages. */
 export function useWorkspaceNavigation() {

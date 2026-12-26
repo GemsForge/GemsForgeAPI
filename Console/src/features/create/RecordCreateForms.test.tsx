@@ -4,7 +4,7 @@ import type { GeoapifySearchClient } from "../addresses/GeoapifyAddressSearch";
 import { AddressCreateForm, EducationCreateForm, EmploymentCreateForm } from "./RecordCreateForms";
 import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import type { Address } from "../../types";
+import type { Address } from "@gemsforge/engine/types";
 import dayjs from "dayjs";
 
 function render(ui: React.ReactElement) {

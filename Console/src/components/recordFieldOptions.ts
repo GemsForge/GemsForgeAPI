@@ -1,4 +1,4 @@
-import type { RecordSelectOption } from "../table-kit/recordContracts";
+import type { RecordSelectOption } from "@gemsforge/engine/table-kit/recordContracts";
 
 /** Keep an existing value visible when legacy data is absent from the current option set. */
 export function withCurrentRecordOption(

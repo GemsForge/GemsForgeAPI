@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { QueryFeedback } from "../../components/QueryFeedback";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
 import { AttachmentControl } from "../../components/AttachmentControl";
 import { GemEmptyState } from "@gemsforge/ui-tamagui";
-import { useServiceAccountPatchMutation, useServiceAccountQuery } from "../../data/recordQueries";
-import type { ServiceAccount } from "../../types";
-import { EditableRecordFields } from "../../components/EditableRecordFields";
+import { useServiceAccountPatchMutation, useServiceAccountQuery } from "@gemsforge/engine/data/recordQueries";
+import type { ServiceAccount } from "@gemsforge/engine/types";
+import { EditableRecordFields } from "@gemsforge/engine/components/EditableRecordFields";
 import { serviceAccountEditableFields } from "./serviceAccountRecordFields";
 import { RecordImport } from "../../components/RecordImport";
 import { useRecordUtilities } from "../../hooks/useRecordUtilities";
@@ -142,7 +142,7 @@ function ServiceAccountDetail({
   onPatch,
 }: {
   record: ServiceAccount;
-  onAttachment: (metadata: import("../../types").FileMetadata | null) => Promise<void>;
+  onAttachment: (metadata: import("@gemsforge/engine/types").FileMetadata | null) => Promise<void>;
   onPatch: (values: Partial<ServiceAccount>) => Promise<void>;
 }) {
   return (

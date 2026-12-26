@@ -250,6 +250,83 @@ PRAGMA foreign_key_check; -- no rows
 **Rollback:** restore the pre-migration backup before running an older build, which
 can't read the new kinds.
 
+## Canvas pages (#704)
+
+**What changes:** `AddCanvasPages` rebuilds two check rules: `Pages` also accepts the `Canvas` layout, and
+`Blocks` also accepts `Note` and `Arrow`. Pages, blocks, links and indexes stay as they are. It checks both
+rules first, and changes neither when one isn't what it expects.
+
+**Order:** start a build that includes #704 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, every existing page works, and choosing **Canvas**
+or adding a sticky note says that the database needs the update.
+
+**Example:** in a rehearsal on a copy of DEV with two sample blocks added, every row was the same afterwards, the
+integrity and foreign key checks were clean, and a second run changed nothing.
+
+**Verify:**
+
+```sql
+SELECT "Layout", COUNT(*) FROM "Pages" GROUP BY 1; -- same counts as before
+SELECT "Kind", COUNT(*) FROM "Blocks" GROUP BY 1; -- same counts as before
+SELECT "sql" LIKE '%''Canvas''%' FROM sqlite_master WHERE "name" = 'Pages'; -- 1
+SELECT "sql" LIKE '%''Arrow''%' FROM sqlite_master WHERE "name" = 'Blocks'; -- 1
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** restore the pre-migration backup before running an older build, which
+can't read the new layout or kinds.
+
+## Simple tables (#706)
+
+**What changes:** `AddSimpleTables` rebuilds the `Blocks` check rule so it also accepts `SimpleTable`. Pages, blocks,
+links and indexes stay as they are. It needs `AddCanvasPages` first, and changes nothing when the rule isn't what it
+expects.
+
+**Order:** start a build that includes #706 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, every existing page works, and saving a simple table
+says that the database needs the update.
+
+**Verify:**
+
+```sql
+SELECT "Kind", COUNT(*) FROM "Blocks" GROUP BY 1; -- same counts as before
+SELECT "sql" LIKE '%''SimpleTable''%' FROM sqlite_master WHERE "name" = 'Blocks'; -- 1
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** restore the pre-migration backup before running an older build, which
+can't read the new kind.
+
+## Flexible record links (#700)
+
+**What changes:** `CreateRecordLinks` creates `RecordLinks`, adds `ShowsOnTarget` and
+`TargetSideName` to `TablePropertyDefinitions`, and puts one delete trigger on each
+hub-owned table. No existing row changes.
+
+**Order:** start a build that includes #700 on the environment's database, then open
+**Repository migrations** and run **Confirm backup and migrate**. Until that finishes,
+records work as before, no relations show, and adding one answers that the database needs
+its migration.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "RecordLinks"; -- 0 right after the migration
+-- One trigger for each hub-owned table
+SELECT "tbl_name" FROM sqlite_master
+WHERE "type" = 'trigger' AND "name" LIKE 'trg_RecordLinks_%' ORDER BY 1;
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Example:** after linking a few records, `GemsForgeAPI record-link-check` prints "Every
+record link points at a record."
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** restore the pre-migration backup before running an older build. Links added
+since then are lost.
+
 ## Rollback and restore
 
 If preview, execution, or verification fails:

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Dialog, Form, SizableText, Theme } from "tamagui";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { QueryFeedback } from "../../components/QueryFeedback";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
 import { GemButton, GemCard, GemStatusPill, GemTextField } from "@gemsforge/ui-tamagui";
-import { usePagesQuery, usePageMutation } from "../../data/workflowQueries";
-import type { ForgeKeeperPage, ForgeKeeperPatch } from "../../types";
-import { inspectionBypassEnabled } from "../../auth/session";
+import { usePagesQuery, usePageMutation } from "@gemsforge/engine/data/workflowQueries";
+import type { ForgeKeeperPage, ForgeKeeperPatch } from "@gemsforge/engine/types";
+import { inspectionBypassEnabled } from "@gemsforge/engine/auth/session";
 import { workspacePreviewPages, workspacePreviewRows, type WorkspacePreviewRow } from "./workspacePreviewData";
 
 /** Returns a stable visual marker for a ForgeKeeper page in the workspace tree. */

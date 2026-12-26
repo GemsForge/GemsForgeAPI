@@ -3,7 +3,13 @@ import { MemoryRouter } from "react-router-dom";
 import { TamaguiProvider } from "tamagui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import type { SidebarPin, WorkspacePage, WorkspaceSpace, WorkspaceTable, WorkspaceViewSummary } from "../../api";
+import type {
+  SidebarPin,
+  WorkspacePage,
+  WorkspaceSpace,
+  WorkspaceTable,
+  WorkspaceViewSummary,
+} from "@gemsforge/engine/api";
 import { WorkspaceSidebar } from "./WorkspaceSidebar";
 
 const { registryTables, workspace } = vi.hoisted(() => ({
@@ -25,17 +31,17 @@ const employmentRow: WorkspaceTable = {
   isBuiltIn: true,
 };
 
-vi.mock("../../data/tableRegistryQueries", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../data/tableRegistryQueries")>()),
+vi.mock("@gemsforge/engine/data/tableRegistryQueries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@gemsforge/engine/data/tableRegistryQueries")>()),
   useTablesQuery: () => ({ data: registryTables }),
 }));
-vi.mock("../../data/workspaceQueries", () => ({
+vi.mock("@gemsforge/engine/data/workspaceQueries", () => ({
   useViewsQuery: () => ({ data: workspace.views }),
   useSpacesQuery: () => ({ data: workspace.spaces }),
   useWorkspacePagesQuery: () => ({ data: workspace.pages }),
   useSidebarPinsQuery: () => ({ data: workspace.pins }),
 }));
-vi.mock("../../data/lifeQueries", () => {
+vi.mock("@gemsforge/engine/data/lifeQueries", () => {
   const none = () => ({ data: [] });
   return {
     useAddressesQuery: none,
@@ -46,19 +52,19 @@ vi.mock("../../data/lifeQueries", () => {
     useTransactionsQuery: none,
   };
 });
-vi.mock("../../data/workflowQueries", () => ({
+vi.mock("@gemsforge/engine/data/workflowQueries", () => ({
   usePagesQuery: () => ({ data: [], isPending: false, isError: false }),
   useSchemaPageTablesQuery: () => ({ data: { tables: [{ name: "Garden plants", columns: [] }] } }),
 }));
 // Made-up domains and areas (#699): the sidebar reads its groups from these, not from code.
-vi.mock("../../data/domainQueries", () => ({
+vi.mock("@gemsforge/engine/data/domainQueries", () => ({
   useDomainsQuery: () => ({
     data: [{ id: "D1", title: "Test domain", description: "" }],
     isPending: false,
     isError: false,
   }),
 }));
-vi.mock("../../data/lifeAreaQueries", () => ({
+vi.mock("@gemsforge/engine/data/lifeAreaQueries", () => ({
   useLifeAreasQuery: () => ({
     data: [
       {
@@ -93,6 +99,7 @@ const page = (pageID: string, title: string, more: Partial<WorkspacePage> = {}):
   parentPageID: null,
   title,
   icon: null,
+  cover: null,
   layout: "Document",
   recordTableID: null,
   recordID: null,
@@ -215,5 +222,14 @@ describe("Workspace sidebar", () => {
     fireEvent.click(more);
     for (const name of ["Home", "My Space", "Workspace", "Domains", "Life areas", "ForgeKeeper"])
       expect(section("More").getByRole("link", { name })).toBeInTheDocument();
+  });
+
+  it("lists Create My Gem right after My Space", () => {
+    renderSidebar();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const links = section("More").getAllByRole("link");
+    const mySpace = links.findIndex((link) => link.getAttribute("href") === "/my-space");
+    expect(links[mySpace + 1]).toHaveAccessibleName("Create My Gem");
+    expect(links[mySpace + 1]).toHaveAttribute("href", "/my-gem");
   });
 });

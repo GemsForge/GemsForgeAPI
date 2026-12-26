@@ -243,6 +243,9 @@ struct TableViewResponse: Content, Sendable, Equatable {
     var groupByField: String? = nil
     /// Calendar and Timeline place records by this column (#665).
     var dateField: String? = nil
+    /// Whether the view names its fields by shared keys: it reads several tables, or its source has a
+    /// field map (#667). Only the `/views` routes fill it in.
+    var readsSharedFields: Bool? = nil
     let createdAt: Date?
     let updatedAt: Date?
 }

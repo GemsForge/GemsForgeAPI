@@ -3,7 +3,7 @@ import { TamaguiProvider } from "tamagui";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
-import { APIError } from "../../api";
+import { APIError } from "@gemsforge/engine/api";
 import { TableDropDialog } from "./TableDropDialog";
 
 const { previewMutation, dropMutation, navigate } = vi.hoisted(() => ({
@@ -12,7 +12,7 @@ const { previewMutation, dropMutation, navigate } = vi.hoisted(() => ({
   navigate: vi.fn(),
 }));
 
-vi.mock("../../data/workflowQueries", () => ({
+vi.mock("@gemsforge/engine/data/workflowQueries", () => ({
   usePreviewTableDropMutation: () => previewMutation,
   useDropTableMutation: () => dropMutation,
 }));
@@ -33,9 +33,12 @@ const preview = {
     tableColumnDefinitions: 0,
     recordPresentations: 0,
     recordBodies: 0,
+    recordPages: 0,
     trashEntries: 0,
     notionImportReferences: 2,
     attachmentReferences: 0,
+    incomingRelations: 1,
+    recordLinks: 2,
   },
   filesThatWouldBecomeUnreferenced: [],
   blockingReferences: [],
@@ -67,6 +70,7 @@ describe("TableDropDialog", () => {
     renderDialog(onSuccess);
     await screen.findByText(/rows in this Hub/);
     expect(screen.getByText(/A later Notion import will create a new table/)).toBeInTheDocument();
+    expect(screen.getByText(/^2 links between this table's records and others will be removed/)).toBeInTheDocument();
     const confirm = screen.getByRole("button", { name: "Create backup and delete table" });
     expect(confirm).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/Type GardenNotes to confirm/), { target: { value: "GardenNotes" } });

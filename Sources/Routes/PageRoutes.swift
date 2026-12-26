@@ -71,14 +71,14 @@ struct PageShareResponse: Content, Sendable {
 
 // MARK: - Routes
 
-/// Pages: documents and dashboards (#665). The public read route for shared links waits for
+/// Pages: documents, dashboards (#665) and canvases (#704). The public read route for shared links waits for
 /// hosting (#581) and the `docs/Deployment-Security.md` gate; sharing here only stores the mode
 /// and the token's hash.
 func registerPageRoutes(_ app: Application) {
     let pages = app.grouped("pages")
 
     /// `?spaceID=` and `?parentPageID=` filter; `parentPageID=` (empty) lists top-level pages.
-    /// `?recordTableID=&recordID=` finds a record's own page.
+    /// `?recordTableID=&recordID=` finds a record's own page. The page of a record in Trash is left out.
     pages.get { request async throws -> [PageResponse] in
         let hubID = try request.requireAuthenticatedHubID()
         var query = Page.query(on: request.db).filter(\.$hubID == hubID)
@@ -94,7 +94,8 @@ func registerPageRoutes(_ app: Application) {
         if let recordID = request.query[String.self, at: "recordID"] {
             query = query.filter(\.$recordID == recordID)
         }
-        return try await query.sort(\.$sortKey).all().map(PageResponse.init)
+        let trashed = try await RecordPageService(hubID: hubID).trashedPageIDs(on: request.db)
+        return try await query.sort(\.$sortKey).all().filter { !trashed.contains($0.id ?? "") }.map(PageResponse.init)
     }
 
     pages.get(":pageID") { request async throws -> PageResponse in
@@ -119,7 +120,7 @@ func registerPageRoutes(_ app: Application) {
             }
             try await applyPage(input, to: page, hubID: hubID, isNew: true, on: database)
             do {
-                try await page.create(on: database)
+                try await WorkspaceRules.saveNewValue(neededFor: page.layout == PageLayout.canvas.rawValue ? "Canvas pages" : nil) { try await page.create(on: database) }
             } catch let error as any DatabaseError where error.isConstraintFailure {
                 throw Abort(.conflict, reason: "That record already has a page.")
             }
@@ -144,7 +145,7 @@ func registerPageRoutes(_ app: Application) {
             if let title = input.title { page.title = try WorkspaceRules.requireText(title, label: "Title") }
             try await applyPage(input, to: page, hubID: hubID, isNew: false, on: database)
             page.version += 1
-            try await page.save(on: database)
+            try await WorkspaceRules.saveNewValue(neededFor: page.layout == PageLayout.canvas.rawValue ? "Canvas pages" : nil) { try await page.save(on: database) }
             return page
         }
         return try PageResponse(page)
@@ -171,11 +172,13 @@ func registerPageRoutes(_ app: Application) {
         return .noContent
     }
 
-    /// Pages that link to this one, through a mention or a page-link block.
+    /// Pages that link to this one, through a mention or a page-link block. The page of a record in
+    /// Trash is left out.
     pages.get(":pageID", "backlinks") { request async throws -> [PageResponse] in
         let hubID = try request.requireAuthenticatedHubID()
         let page = try await WorkspaceRules.page(try WorkspaceRules.requireParameter(request, "pageID"), hubID: hubID, on: request.db)
         let sources = Set(try await BlockLink.query(on: request.db).filter(\.$targetPageID == page.requireID()).all(\.$sourcePageID))
+            .subtracting(try await RecordPageService(hubID: hubID).trashedPageIDs(on: request.db))
         guard !sources.isEmpty else { return [] }
         return try await Page.query(on: request.db)
             .filter(\.$hubID == hubID)

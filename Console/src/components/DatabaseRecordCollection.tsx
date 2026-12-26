@@ -15,9 +15,9 @@ import {
   type RecordPropertyValue,
   type TableActionsProps,
   type TableRecord,
-} from "../table-kit";
+} from "@gemsforge/engine/table-kit";
 import { usePagedRecords } from "../hooks/usePagedRecords";
-import type { TablePropertyConfigurationInput } from "../table-kit/configuration";
+import type { TablePropertyConfigurationInput } from "@gemsforge/engine/table-kit/configuration";
 import type { ReactNode } from "react";
 import { Dialog } from "tamagui";
 import { GemButton } from "@gemsforge/ui-tamagui";
@@ -25,7 +25,7 @@ import {
   useSaveTableViewColumnsMutation,
   useSaveTableViewWorkspaceStateMutation,
   useTableViewsQuery,
-} from "../data/presentationQueries";
+} from "@gemsforge/engine/data/presentationQueries";
 
 /** The existing domain utility state shared by each database consumer adapter. */
 export interface DatabaseRecordUtilities<Record> {

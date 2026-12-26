@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render as rtlRender, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ForgeKeeperView } from "./ForgeKeeperView";
-import type { ForgeKeeperPage } from "../../types";
+import type { ForgeKeeperPage } from "@gemsforge/engine/types";
 import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 

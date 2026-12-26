@@ -9,6 +9,8 @@ enum GemLifeBridgeMessageType: String, Codable {
     case localFile
     case share
     case session
+    case summary
+    case widgets
     case error
 }
 

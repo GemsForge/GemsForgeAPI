@@ -5,7 +5,7 @@ metadata:
   layer: engine
   plugin: ai-workspace-kit/verify-ui
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/verify-ui/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/verify-ui/SKILL.md). Edit it there, not here. -->
 
 # Verify UI work before reporting it
 

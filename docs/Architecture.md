@@ -47,6 +47,8 @@ semantics are documented in [`View-Query-Execution.md`](View-Query-Execution.md)
 The optional `GemLifeHost` native wrapper starts the local API and serves the
 packaged Console. It communicates with the web UI through the established
 bridge; native capabilities and lifecycle remain outside React feature code.
+`GemLifeWidgets/` holds its desktop widgets, which draw the cards the host saves
+for them and never call the API.
 
 ## Project structure
 
@@ -371,11 +373,25 @@ sessions and to client tokens with the `workspace:read` scope.
   and `ViewRoutes.swift` expose the HTTP contract.
 - `Sources/Migrations/AddBasicEditorBlockKinds.swift` adds the page editor's block
   kinds (#701). The editor is `Console/packages/editor`.
+- `Sources/Migrations/AddCanvasPages.swift` adds the `Canvas` layout and the `Note` and
+  `Arrow` kinds (#704).
+- `Sources/Migrations/AddSimpleTables.swift` adds the `SimpleTable` kind (#706).
 - `Tests/GemsForgeAPITests/WorkspaceSchemaTests.swift` and
   `WorkspaceRouteTests.swift` verify the schema, the move and hub isolation.
 
+Saved views across one or many tables (#667) answer from one engine:
+
+- `Sources/Services/CrossTableViewFields.swift` lists the fields a table offers and
+  merges them across a view's sources.
+- `Sources/Services/CrossTableViewQuery.swift` builds and runs the bound query, with
+  groups, dates, paging and summaries.
+- `Sources/Routes/ViewRowRoutes.swift` exposes `/views/:viewID/rows`, `/summary` and
+  `/tables/:tableID/fields`.
+- `Tests/GemsForgeAPITests/CrossTableViewTests.swift` verifies them.
+
 See [`Workspace.md`](Workspace.md) for tables, routes and the `workspace-move`
-command.
+command, and [`View-Query-Execution.md`](View-Query-Execution.md#saved-view-rows-667)
+for the rows route.
 
 Life areas (#699) sit between Domains and records: Domain → Area → Record. Each
 area belongs to one Domain, each registered table has an optional default area,
@@ -389,6 +405,29 @@ and each budget category can point to one.
 - `Tests/GemsForgeAPITests/LifeAreaRouteTests.swift` verifies the database rules,
   hub isolation, archive and restore, and the category fallback.
 
+Flexible relations (#700) link any two records without adding a column. A relation is a
+`TablePropertyDefinitions` row with no source column; each link is a `RecordLinks` row.
+
+- `Sources/Models/Workspace/FlexibleRelation.swift` and `RecordLinkModels.swift` map them,
+  and `Sources/Migrations/CreateRecordLinks.swift` adds them.
+- `Sources/Services/RecordLinkService.swift` owns the rules and reads both sides.
+- `Sources/Services/RecordLinkTriggers.swift` keeps a delete trigger on each hub-owned table,
+  because record IDs can't be foreign keys here (see
+  [`Database-Relationship-Integrity.md`](Database-Relationship-Integrity.md)).
+- `Sources/Routes/RelationRoutes.swift` exposes `/relations`.
+- `Tests/GemsForgeAPITests/RelationRouteTests.swift` verifies both sides, Trash, deletes by
+  any path, hub isolation and table drops.
+
+The Databases map (#673) reads the hub's tables, fields and links in one answer and adds
+fields to tables the owner created. It stores nothing of its own.
+
+- `Sources/Services/SchemaMapService.swift` builds `GET /schema-map` (see
+  [`Workspace.md`](Workspace.md#schema-map-673)).
+- `Sources/Services/UserTableFieldService.swift` previews and adds a field (see
+  [`Live-Schema-Management.md`](Live-Schema-Management.md)).
+- `Tests/GemsForgeAPITests/SchemaMapTests.swift` verifies link kinds, hub isolation, backups
+  and that a failed change leaves no column behind.
+
 Property types (#564) are stored once per hub, table and column in
 `TableColumnDefinitions`, with the display name, icon, number format and date
 format. Every view reads them; a column without a definition still falls back to
@@ -401,7 +440,7 @@ inference in the Console. Renaming changes only the display name.
   it for every table.
 - `Sources/Services/PropertyDefinitionLinks.swift` keeps relation and lookup rows
   in step with `TablePropertyDefinitions`, which still decides how they resolve.
-- `Console/src/features/workspace/propertyDefinitions.ts` applies a definition to
+- `Console/packages/engine/src/features/workspace/propertyDefinitions.ts` applies a definition to
   a property. `property-type-inference.json` beside it holds the cases that the
   Swift and Console tests both check.
 

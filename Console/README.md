@@ -79,8 +79,8 @@ schema-backed properties. The API persists each view's workspace state and
 per-record presentation state within the authenticated Hub; TanStack Query
 loads and updates that server state. See [Table Views](../docs/Table-Views.md)
 for the saved-state contract.
-Record Markdown bodies use `react-markdown` with `remark-gfm`; the safe subset
-and revisioned save behavior are documented in
+A record's text is Markdown until its first edit, then blocks on its own page. `remark-parse`
+and `remark-gfm` read the Markdown; what is supported and when it is saved are in
 [Record page bodies](../docs/Record-Bodies.md).
 
 ```mermaid
@@ -132,7 +132,7 @@ global compatibility CSS remain owned by the Console. See
 [package README](packages/ui/README.md) for current limits before another app
 can consume it independently.
 
-Server data uses TanStack Query through `src/data`. Query keys and caching
+Server data uses TanStack Query through `packages/engine/src/data`. Query keys and caching
 policies belong there; feature components should consume query hooks instead
 of issuing raw requests during rendering.
 

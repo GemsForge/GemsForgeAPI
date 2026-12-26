@@ -1,13 +1,17 @@
-import type { ExpenseTransaction } from "../../types";
-import { useTransactionPatchMutation } from "../../data/recordQueries";
-import { useExpenseCategoriesQuery, useExpenseSubcategoriesQuery, useMerchantsQuery } from "../../data/lifeQueries";
+import type { ExpenseTransaction } from "@gemsforge/engine/types";
+import { useTransactionPatchMutation } from "@gemsforge/engine/data/recordQueries";
+import {
+  useExpenseCategoriesQuery,
+  useExpenseSubcategoriesQuery,
+  useMerchantsQuery,
+} from "@gemsforge/engine/data/lifeQueries";
 import { createTransactionTableAdapter } from "../database/recordTableAdapters";
 import { WireframeCollectionView } from "../workspace/WireframeCollectionView";
-import { useCollectionArea } from "../workspace/lifeAreaGroups";
+import { useCollectionArea } from "@gemsforge/engine/features/workspace/lifeAreaGroups";
 import { TransactionsInspector } from "./TransactionsInspector";
-import { useTablePropertyDefinitionsQuery } from "../../data/workflowQueries";
+import { useTablePropertyDefinitionsQuery } from "@gemsforge/engine/data/workflowQueries";
 import { useTransactionRecordActions } from "./useTransactionRecordActions";
-import type { RecordPropertyDefinition } from "../../table-kit";
+import type { RecordPropertyDefinition } from "@gemsforge/engine/table-kit";
 
 export function TransactionsWireframeView({ records }: { records: readonly ExpenseTransaction[] }) {
   const collectionArea = useCollectionArea("Transactions");

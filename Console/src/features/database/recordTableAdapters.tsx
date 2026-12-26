@@ -9,9 +9,9 @@ import type {
   GemHue,
   Merchant,
   ServiceAccount,
-} from "../../types";
-import type { RecordAdapter, RecordImage, RecordPropertyDefinition } from "../../table-kit";
-import { formatRecordNumber } from "../../table-kit";
+} from "@gemsforge/engine/types";
+import type { RecordAdapter, RecordImage, RecordPropertyDefinition } from "@gemsforge/engine/table-kit";
+import { formatRecordNumber } from "@gemsforge/engine/table-kit";
 import { formatAddress } from "../addresses/formatAddress";
 import { AccountNumberReveal } from "../service-accounts/AccountNumberReveal";
 

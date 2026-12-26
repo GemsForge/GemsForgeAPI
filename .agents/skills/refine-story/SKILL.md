@@ -5,7 +5,7 @@ metadata:
   layer: engine
   plugin: ai-workspace-kit/refine-story
 ---
-<!-- Managed by GemsForge/platform v0.25.0 (skills/refine-story/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.26.0 (skills/refine-story/SKILL.md). Edit it there, not here. -->
 
 # Refine a story
 

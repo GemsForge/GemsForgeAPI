@@ -108,6 +108,7 @@ struct UserTableCreationService: Sendable {
                 verificationFailureDetails: "The expected table was not found after creation.",
                 apply: {
                     try await sqlDatabase.raw(SQLQueryString(Self.buildCreateTableSQL(for: definition))).run()
+                    try await RecordLinkTriggers.install(onTableNamed: definition.tableName, database: database)
                 },
                 verify: {
                     let schema = try await LiveSchemaService(database: database).inspect()
@@ -128,13 +129,18 @@ struct UserTableCreationService: Sendable {
         return UserTableCreationResponse(table: definition.tableName, backupFileName: backup.backupFileName, backupSizeBytes: backup.backupSizeBytes, status: "created-and-verified")
     }
 
-    static func buildCreateTableSQL(for definition: ValidatedTableDefinition) -> String {
+    /// - Parameter foreignKeys: column name → the table whose `ID` it points at. A record that
+    ///   others point at can't be deleted.
+    static func buildCreateTableSQL(for definition: ValidatedTableDefinition, foreignKeys: [String: String] = [:]) -> String {
         let columns = definition.columns.map { column in
             var declaration = "\(Self.quote(column.name)) \(column.dataType.rawValue)"
             if column.primaryKey { declaration += " PRIMARY KEY" }
             else if !column.nullable { declaration += " NOT NULL" }
             if column.unique && !column.primaryKey { declaration += " UNIQUE" }
             if let defaultValue = column.defaultValue { declaration += " DEFAULT \(defaultValue)" }
+            if let target = foreignKeys[column.name] {
+                declaration += " REFERENCES \(Self.quote(target)) (\"ID\") ON DELETE RESTRICT ON UPDATE CASCADE"
+            }
             return declaration
         }.joined(separator: ", ")
         return "CREATE TABLE \(Self.quote(definition.tableName)) (\(columns))"

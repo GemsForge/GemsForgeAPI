@@ -1,6 +1,6 @@
 import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { APIError } from "../api";
+import { APIError } from "@gemsforge/engine/api";
 import { PropertyEditor } from "./PropertyEditor";
 import { TamaguiProvider } from "tamagui";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";

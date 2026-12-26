@@ -2,8 +2,8 @@ import { usePagedRecords } from "../../hooks/usePagedRecords";
 import { PaginationControls } from "../../components/PaginationControls";
 import { useEffect, useRef, useState } from "react";
 import { Form } from "tamagui";
-import type { Domain, ForgeKeeperPage, ForgeKeeperPatch } from "../../types";
-import { formatRecordTimestamp } from "../../components/EditableRecordFields";
+import type { Domain, ForgeKeeperPage, ForgeKeeperPatch } from "@gemsforge/engine/types";
+import { formatRecordTimestamp } from "@gemsforge/engine/components/EditableRecordFields";
 
 interface ForgeKeeperViewProps {
   domain: Domain | null;

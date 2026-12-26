@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { GemButton } from "@gemsforge/ui-tamagui";
-import { useCreateSchemaPageRecordMutation } from "../../data/workflowQueries";
-import type { SchemaPageTable } from "../../types";
-import type { TableNewRecordUtilityOption } from "../../table-kit/types";
+import { useCreateSchemaPageRecordMutation } from "@gemsforge/engine/data/workflowQueries";
+import type { SchemaPageTable } from "@gemsforge/engine/types";
+import type { TableNewRecordUtilityOption } from "@gemsforge/engine/table-kit/types";
 import { RecordImport } from "../../components/RecordImport";
 
 function SchemaRecordForm({ table, close }: { table: SchemaPageTable; close: () => void }) {

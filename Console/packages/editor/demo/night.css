@@ -1,0 +1,40 @@
+/* A second theme for the demo: the dark values of @gemsforge/tokens. The editor has no colours of its own. */
+.demo-night {
+  color-scheme: dark;
+  padding: 1rem;
+  background: var(--block-editor-surface);
+  --block-editor-text-mint: #7fdcc4;
+  --block-editor-highlight-mint: #10302a;
+  --block-editor-text-gold: #f0cd6a;
+  --block-editor-highlight-gold: #342a0b;
+  --block-editor-text-blue: #a2c8f3;
+  --block-editor-highlight-blue: #13283f;
+  --block-editor-text-green: #a3d69e;
+  --block-editor-highlight-green: #172e17;
+  --block-editor-text-purple: #d2bbf4;
+  --block-editor-highlight-purple: #2b1d40;
+  --block-editor-text-orange: #f6b680;
+  --block-editor-highlight-orange: #3a200e;
+  --block-editor-text-red: #f8aa9f;
+  --block-editor-highlight-red: #3f1815;
+  --block-editor-text-gray: #c6ccc8;
+  --block-editor-highlight-gray: #272a29;
+  --block-editor-code-bg: #0f1512;
+  --block-editor-code-text: #e6ece7;
+  --block-editor-code-comment: #9aa79f;
+  --block-editor-code-punctuation: #b9c5bd;
+  --block-editor-code-keyword: #d2bbf4;
+  --block-editor-code-string: #a3d69e;
+  --block-editor-code-number: #f6b680;
+  --block-editor-code-function: #a2c8f3;
+  --block-editor-code-type: #7fdcc4;
+  --block-editor-code-added: #a3d69e;
+  --block-editor-code-removed: #f8aa9f;
+  --block-editor-ink: #e6ece7;
+  --block-editor-muted: #b9c5bd;
+  --block-editor-surface: #17201b;
+  --block-editor-raised: #27332c;
+  --block-editor-line: #4a5a50;
+  --block-editor-accent: #f0cd6a;
+  --block-editor-danger: #f8aa9f;
+}

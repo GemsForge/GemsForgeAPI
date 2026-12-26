@@ -17,7 +17,8 @@
   line-height: 1.6;
 }
 
-.block-editor button,
+/* The editor's own buttons. An App block that styles its own sets `data-own-buttons` around them. */
+.block-editor button:not(:where([data-own-buttons] *)),
 .block-editor-link input {
   min-height: 2rem;
   border: 1px solid transparent;
@@ -29,17 +30,16 @@
   font-size: var(--block-editor-caption-size, 0.85em);
 }
 
-.block-editor button {
+.block-editor button:not(:where([data-own-buttons] *)) {
   cursor: pointer;
 }
 
-.block-editor button:hover:not(:disabled),
-.block-editor button[aria-pressed="true"],
-.block-editor button[aria-expanded="true"] {
+.block-editor
+  button:is(:hover:not(:disabled), [aria-pressed="true"], [aria-expanded="true"]):not(:where([data-own-buttons] *)) {
   background: var(--_raised);
 }
 
-.block-editor button:disabled {
+.block-editor button:disabled:not(:where([data-own-buttons] *)) {
   color: var(--_muted);
   cursor: default;
 }
@@ -150,16 +150,18 @@
   margin-top: 0.35rem;
 }
 
-.block-editor-page :is(p, h2, h3, h4, ul, ol, blockquote, figure, hr) {
+/* An App block's insides belong to the app, so the rules for text leave them alone. */
+
+.block-editor-page :is(p, h2, h3, h4, ul, ol, blockquote, figure, hr):not(:where([data-kind="App"] *)) {
   margin-bottom: 0;
 }
 
-.block-editor-page :is(p, blockquote, figure, li, ul, ol) {
+.block-editor-page :is(p, blockquote, figure, li, ul, ol):not(:where([data-kind="App"] *)) {
   margin-left: 0;
   margin-right: 0;
 }
 
-.block-editor-page :is(p, ul, ol, blockquote, figure, [data-kind]) {
+.block-editor-page :is(p, ul, ol, blockquote, figure, [data-kind]):not(:where([data-kind="App"] *)) {
   margin-top: 0.35rem;
 }
 
@@ -171,7 +173,7 @@
   pointer-events: none;
 }
 
-.block-editor-page :is(h2, h3, h4) {
+.block-editor-page :is(h2, h3, h4):not(:where([data-kind="App"] *)) {
   margin-top: 0.9rem;
   color: inherit;
   font-family: var(--block-editor-heading-font, inherit);
@@ -179,22 +181,44 @@
   line-height: 1.3;
 }
 
-.block-editor-page h2 {
+.block-editor-page h2:not(:where([data-kind="App"] *)) {
   font-size: var(--block-editor-heading-1-size, 1.6em);
 }
-.block-editor-page h3 {
+.block-editor-page h3:not(:where([data-kind="App"] *)) {
   font-size: var(--block-editor-heading-2-size, 1.3em);
 }
-.block-editor-page h4 {
+.block-editor-page h4:not(:where([data-kind="App"] *)) {
   font-size: var(--block-editor-heading-3-size, 1.1em);
 }
 
-.block-editor-page a {
+.block-editor-page a:not(:where([data-kind="App"] *)) {
   color: var(--_accent);
   text-decoration: underline;
 }
 
-.block-editor-page code {
+/* A page named in a line: its name now, or struck through when the page is gone. */
+.block-editor-page .block-editor-mention {
+  border-radius: 0.25rem;
+  padding: 0 0.15em;
+  font-weight: 600;
+}
+
+.block-editor-page a.block-editor-mention {
+  cursor: pointer;
+}
+
+.block-editor-page .block-editor-mention.is-gone {
+  color: var(--_muted);
+  cursor: text;
+  text-decoration: line-through;
+}
+
+.block-editor-page .block-editor-mention.ProseMirror-selectednode {
+  outline: 2px solid var(--_accent);
+  background: var(--_raised);
+}
+
+.block-editor-page code:not(:where([data-kind="App"] *)) {
   border-radius: 0.25rem;
   padding: 0.1em 0.3em;
   background: var(--_raised);
@@ -297,7 +321,7 @@
   display: none;
 }
 
-.block-editor-page blockquote {
+.block-editor-page blockquote:not(:where([data-kind="App"] *)) {
   border-left: 3px solid var(--_accent);
   padding: 0 0 0 0.9rem;
 }
@@ -318,7 +342,7 @@
   line-height: 1.6;
 }
 
-.block-editor-page hr {
+.block-editor-page hr:not(:where([data-kind="App"] *)) {
   height: 1px;
   margin: 0.9rem 0;
   border: 0;
@@ -336,7 +360,7 @@
   border-radius: var(--_radius);
 }
 
-.block-editor-page figcaption {
+.block-editor-page figcaption:not(:where([data-kind="App"] *)) {
   color: var(--_muted);
   font-size: var(--block-editor-caption-size, 0.85em);
 }
@@ -368,9 +392,90 @@
   color: var(--_muted);
 }
 
-.block-editor-page .ProseMirror-selectednode {
+/* Drawn by the app, so the page's text settings end here. */
+.block-editor-page [data-kind="App"] {
+  min-width: 0;
+  overflow-wrap: break-word;
+  white-space: normal;
+  cursor: default;
+}
+
+/* Columns go side by side only where each has room for words, by the space they have and not the window's. */
+.block-editor-page [data-kind="Columns"] {
+  container-type: inline-size;
+}
+
+.block-editor-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem 1.5rem;
+}
+
+@container (min-width: 28rem) {
+  [data-count="2"] > .block-editor-columns {
+    grid-template-columns: var(--_columns);
+  }
+}
+
+@container (min-width: 38rem) {
+  .block-editor-columns {
+    grid-template-columns: var(--_columns);
+  }
+}
+
+.block-editor-page [data-column] {
+  min-width: 0;
+}
+
+.block-editor-page [data-column] > :first-child {
+  margin-top: 0;
+}
+
+/* A grid page: 12 columns, then 6, then 1, by the page's own width and not the window's. */
+.is-grid > .block-editor-mount {
+  container-type: inline-size;
+}
+
+.is-grid .block-editor-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.is-grid .block-editor-page > * {
+  box-sizing: border-box;
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+/* `schema.ts` sets these on a block that has a size (`gridStyle`). */
+@container (min-width: 30rem) {
+  .is-grid .block-editor-page {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .is-grid .block-editor-page > * {
+    min-height: calc(var(--_height, 0) * 3rem);
+    grid-column: span var(--_tablet-width, 6);
+  }
+}
+
+@container (min-width: 56rem) {
+  .is-grid .block-editor-page {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .is-grid .block-editor-page > * {
+    grid-column: span var(--_width, 12);
+  }
+}
+
+/* A page that opens on a card has it selected before anyone has touched the page. */
+.block-editor:focus-within .ProseMirror-selectednode {
   outline: 2px solid var(--_accent);
   outline-offset: 2px;
+}
+
+.block-editor.is-read-only .ProseMirror-selectednode {
+  outline: none;
 }
 
 .block-editor-grip {
@@ -393,9 +498,69 @@
 .block-editor-drop {
   position: fixed;
   z-index: 4;
-  height: 2px;
   background: var(--_accent);
   pointer-events: none;
+}
+
+/* Placed in window coordinates, over the page. */
+.block-editor-resize {
+  position: fixed;
+  z-index: 1;
+  touch-action: none;
+}
+
+.block-editor-resize.is-grid {
+  width: 1rem;
+  height: 1rem;
+  border: solid var(--_muted);
+  border-width: 0 2px 2px 0;
+  border-radius: 0 0 0.25rem;
+  cursor: nwse-resize;
+  transform: translate(-0.85rem, -0.85rem);
+}
+
+.block-editor-resize.is-column {
+  width: 1rem;
+  background: linear-gradient(var(--_line), var(--_line)) center / 2px 100% no-repeat;
+  cursor: col-resize;
+  transform: translateX(-50%);
+}
+
+.block-editor-resize:hover {
+  border-color: var(--_accent);
+}
+
+.block-editor-resizing {
+  position: fixed;
+  z-index: 4;
+  box-sizing: border-box;
+  border: 2px solid var(--_accent);
+  border-radius: var(--_radius);
+  pointer-events: none;
+}
+
+.block-editor-sizes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+}
+
+.block-editor-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: var(--block-editor-caption-size, 0.85em);
+  font-variant-numeric: tabular-nums;
+}
+
+.block-editor-stepper button {
+  min-width: 2rem;
+}
+
+.block-editor button[aria-disabled="true"] {
+  background: transparent;
+  color: var(--_muted);
+  cursor: default;
 }
 
 .block-editor-actions {
@@ -416,8 +581,13 @@
   box-shadow: var(--block-editor-shadow, none);
 }
 
+/* Tall enough to show that the header choices are at the end. */
+.block-editor-rows > .block-editor-menu {
+  max-height: min(26rem, 70vh);
+}
+
 /* Placed from the cursor, in window coordinates. */
-.block-editor-menu.is-slash {
+.block-editor-menu.is-typed {
   position: fixed;
 }
 
@@ -438,6 +608,12 @@
   background: var(--_raised);
 }
 
+.block-editor-menu > [role="option"] > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .block-editor-menu kbd {
   color: var(--_muted);
   font: inherit;
@@ -450,6 +626,20 @@
     order: 1;
     flex-basis: 100%;
   }
+
+  /* This button is on the right, so its menu lines up with the edge of the page tools. */
+  .block-editor-rows {
+    position: static;
+  }
+
+  .block-editor-rows > .block-editor-menu {
+    right: 0;
+  }
+
+  /* Everything is one column wide here, so there is no size to see change. */
+  .block-editor-sizes {
+    display: none;
+  }
 }
 
 @media (pointer: coarse) {
@@ -460,15 +650,667 @@
     min-height: 44px;
   }
 
-  .block-editor-formats button {
+  .block-editor-formats button,
+  .block-editor-stepper button {
     min-width: 44px;
   }
 
-  .block-editor-grip {
+  .block-editor-grip,
+  .block-editor-resize {
     display: none;
   }
 
   .block-editor-mount {
     padding-left: 0.6rem;
+  }
+}
+
+/* No handle to make room for on a page that is only shown. */
+.block-editor.is-read-only > .block-editor-mount {
+  padding-left: 0;
+}
+
+.block-editor-bar[hidden] {
+  display: none;
+}
+
+/* A coloured card. The page saves the colour's name; the app's theme says how it looks. */
+.block-editor-page [data-kind="Note"] {
+  box-sizing: border-box;
+  border-radius: var(--_radius);
+  padding: 0.75rem;
+  background: var(--_tint, var(--_raised));
+}
+
+/*
+ * Coloured words, whole blocks and sticky notes. A name this version doesn't know looks like what is around
+ * it. The words in a highlight are never the link colour, which is too light for some of the backgrounds.
+ */
+.block-editor [data-text-color] {
+  --_words: currentColor;
+  color: var(--_words);
+}
+.block-editor [data-highlight] {
+  --_tint: transparent;
+  background: var(--_tint);
+}
+.block-editor mark[data-highlight] {
+  border-radius: 0.2em;
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.block-editor-page [data-kind][data-highlight],
+.block-editor-page :is(p, h2, h3, h4)[data-highlight] {
+  border-radius: var(--_radius);
+  padding-inline: 0.4rem;
+}
+.block-editor-page a > mark[data-highlight] {
+  color: var(--_ink);
+}
+.block-editor-page :is([data-highlight], [data-kind="Note"]) a:not(:where([data-kind="App"] *)) {
+  color: inherit;
+}
+.block-editor-page [data-highlight] code:not(:where([data-kind="Code"] *, [data-kind="App"] *)),
+.block-editor-page code:has(> mark[data-highlight]) {
+  background: transparent;
+}
+.block-editor [data-text-color="gold"] {
+  --_words: var(--block-editor-text-gold, currentColor);
+}
+.block-editor :is([data-color="gold"], [data-highlight="gold"]) {
+  --_tint: var(--block-editor-highlight-gold, var(--_raised));
+}
+.block-editor [data-text-color="mint"] {
+  --_words: var(--block-editor-text-mint, currentColor);
+}
+.block-editor :is([data-color="mint"], [data-highlight="mint"]) {
+  --_tint: var(--block-editor-highlight-mint, var(--_raised));
+}
+.block-editor [data-text-color="blue"] {
+  --_words: var(--block-editor-text-blue, currentColor);
+}
+.block-editor :is([data-color="blue"], [data-highlight="blue"]) {
+  --_tint: var(--block-editor-highlight-blue, var(--_raised));
+}
+.block-editor [data-text-color="green"] {
+  --_words: var(--block-editor-text-green, currentColor);
+}
+.block-editor :is([data-color="green"], [data-highlight="green"]) {
+  --_tint: var(--block-editor-highlight-green, var(--_raised));
+}
+.block-editor [data-text-color="purple"] {
+  --_words: var(--block-editor-text-purple, currentColor);
+}
+.block-editor :is([data-color="purple"], [data-highlight="purple"]) {
+  --_tint: var(--block-editor-highlight-purple, var(--_raised));
+}
+.block-editor [data-text-color="orange"] {
+  --_words: var(--block-editor-text-orange, currentColor);
+}
+.block-editor :is([data-color="orange"], [data-highlight="orange"]) {
+  --_tint: var(--block-editor-highlight-orange, var(--_raised));
+}
+.block-editor [data-text-color="red"] {
+  --_words: var(--block-editor-text-red, currentColor);
+}
+.block-editor :is([data-color="red"], [data-highlight="red"]) {
+  --_tint: var(--block-editor-highlight-red, var(--_raised));
+}
+.block-editor [data-text-color="gray"] {
+  --_words: var(--block-editor-text-gray, currentColor);
+}
+.block-editor :is([data-color="gray"], [data-highlight="gray"]) {
+  --_tint: var(--block-editor-highlight-gray, var(--_raised));
+}
+
+/* The letter beside a colour's name, and on the two colour buttons. */
+.block-editor-sample {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-right: 0.5rem;
+  border: 1px solid var(--_line);
+  border-radius: 0.25rem;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* A colour of words underlines the letter, and a highlight fills the box around it. */
+.block-editor-sample.is-words {
+  border-color: transparent;
+  border-bottom: 3px solid currentColor;
+  border-radius: 0;
+}
+
+.block-editor-colours > button > .block-editor-sample {
+  margin: 0;
+}
+
+/* These two are at the end of the row, so their lists open towards its start. */
+.block-editor-colours > .block-editor-menu {
+  right: 0;
+}
+
+/* Code. The theme gives each kind of word its colour; without a theme it is all the page's own. */
+.block-editor-page [data-kind="Code"] {
+  min-width: 0;
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  background: var(--block-editor-code-bg, var(--_raised));
+  color: var(--block-editor-code-text, var(--_ink));
+}
+
+.block-editor-code-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.15rem 0.25rem;
+  user-select: none;
+}
+
+.block-editor-code-name,
+.block-editor-code-said {
+  padding: 0 0.5rem;
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor-code-said {
+  margin-left: auto;
+}
+
+.block-editor:not(.is-read-only) .block-editor-code-name,
+.block-editor.is-read-only .block-editor-code-setting {
+  display: none;
+}
+
+.block-editor-code-frame {
+  display: flex;
+  padding: 0 0.75rem 0.6rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  line-height: 1.55;
+  tab-size: 4;
+}
+
+/* The editor resets the spaces of everything on the page that can't be typed in. */
+.block-editor-page .block-editor-code-frame .block-editor-code-lines {
+  flex: none;
+  margin-right: 0.75rem;
+  border-right: 1px solid var(--_line);
+  padding-right: 0.75rem;
+  color: var(--block-editor-code-comment, var(--_muted));
+  text-align: right;
+  user-select: none;
+  white-space: pre;
+}
+
+.block-editor-page .block-editor-code-frame .block-editor-code-lines[hidden] {
+  display: none;
+}
+
+/* A long line scrolls inside its block, so the numbers stay beside their lines. */
+.block-editor-code-frame pre {
+  overflow-x: auto;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  font: inherit;
+  overflow-wrap: normal;
+  white-space: pre;
+}
+
+.block-editor-page .block-editor-code-frame code {
+  display: block;
+  width: max-content;
+  min-width: 100%;
+  border-radius: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  white-space: inherit;
+}
+
+.block-editor-code-comment {
+  color: var(--block-editor-code-comment, inherit);
+}
+.block-editor-code-keyword {
+  color: var(--block-editor-code-keyword, inherit);
+}
+.block-editor-code-string {
+  color: var(--block-editor-code-string, inherit);
+}
+.block-editor-code-number {
+  color: var(--block-editor-code-number, inherit);
+}
+.block-editor-code-function {
+  color: var(--block-editor-code-function, inherit);
+}
+.block-editor-code-type {
+  color: var(--block-editor-code-type, inherit);
+}
+.block-editor-code-punctuation {
+  color: var(--block-editor-code-punctuation, inherit);
+}
+.block-editor-code-added {
+  color: var(--block-editor-code-added, inherit);
+}
+.block-editor-code-removed {
+  color: var(--block-editor-code-removed, inherit);
+}
+
+/* A simple table. Its cells keep room for words, so a wide one scrolls in its own frame and not the page. */
+.block-editor-page [data-kind="SimpleTable"] {
+  min-width: 0;
+}
+
+.block-editor-table {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.block-editor-table:focus-visible {
+  outline: 2px solid var(--_accent);
+  outline-offset: 1px;
+}
+
+.block-editor-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.block-editor-table :is(td, th) {
+  position: relative;
+  min-width: 7rem;
+  box-sizing: border-box;
+  border: 1px solid var(--_line);
+  padding: 0.35rem 0.6rem;
+  font-weight: inherit;
+  overflow-wrap: break-word;
+  text-align: left;
+  vertical-align: top;
+}
+
+.block-editor-table th {
+  background: var(--_raised);
+  font-weight: 650;
+}
+
+/* Cells chosen together. The browser's own selection would only show the words. */
+.block-editor-table .selectedCell::after {
+  position: absolute;
+  z-index: 1;
+  background: color-mix(in srgb, var(--_accent) 18%, transparent);
+  content: "";
+  inset: 0;
+  pointer-events: none;
+}
+
+.block-editor-table .selectedCell ::selection {
+  background: transparent;
+}
+
+/* An item on a canvas is as wide as it was made, so its cells share that width. */
+.is-canvas .block-editor-table :is(td, th) {
+  min-width: 3rem;
+  overflow-wrap: anywhere;
+}
+
+/* The languages scroll under their search field. */
+.block-editor-languages {
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+}
+
+.block-editor-languages > input {
+  flex: none;
+  border: 1px solid var(--_line);
+  background: var(--_surface);
+  color: inherit;
+  cursor: text;
+  font: inherit;
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor-languages > [role="listbox"] {
+  display: block;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0.25rem 0 0;
+}
+
+.block-editor-languages [role="option"] {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: var(--_radius);
+  padding: 0.15rem 0.5rem;
+}
+
+.block-editor-languages [role="option"][aria-selected="true"] {
+  background: var(--_raised);
+}
+
+.block-editor-languages > p {
+  margin: 0;
+  color: var(--_muted);
+}
+
+@media (pointer: coarse) {
+  .block-editor-code-bar button,
+  .block-editor-languages :is(input, [role="option"]) {
+    min-height: 44px;
+  }
+}
+
+/* An arrow in words, on every page that isn't a canvas. */
+.block-editor-page > [data-kind="Arrow"] {
+  color: var(--_muted);
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+/*
+ * A canvas page. Everything on it is placed inside `.block-editor-world`, which moves and zooms; the menus
+ * and messages stay outside, because a transformed element would carry them along.
+ */
+.block-editor-canvas-bar,
+.block-editor-canvas-tools,
+.block-editor-canvas-acts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.35rem;
+}
+
+.block-editor-canvas-bar {
+  display: flex;
+  padding: 0.15rem 0;
+}
+
+.block-editor-canvas-bar button {
+  min-width: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.block-editor :is(.block-editor-canvas-tools, .block-editor-canvas-acts) :is(input, select) {
+  min-height: 2rem;
+  max-width: 11rem;
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  padding: 0.15rem 0.5rem;
+  background: var(--_surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor select:focus-visible,
+.block-editor-canvas:focus-visible {
+  outline: 2px solid var(--_accent);
+  outline-offset: 1px;
+}
+
+.block-editor-canvas {
+  position: relative;
+  /* `clip`, not `hidden`: the browser must never scroll it to the cursor. The canvas moves instead. */
+  overflow: clip;
+  height: var(--block-editor-canvas-height, clamp(20rem, 100dvh - 15rem, 60rem));
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  background: var(--_surface);
+  cursor: grab;
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+}
+
+/* A finger moves the canvas, not the page, so all of it fits under the taller tools of a phone. */
+@media (max-width: 47.99rem) {
+  .block-editor-canvas {
+    height: var(--block-editor-canvas-height, clamp(20rem, 100dvh - 22rem, 60rem));
+  }
+}
+
+.block-editor-canvas[hidden] {
+  display: none;
+}
+
+.block-editor-canvas.is-panning,
+.block-editor-canvas.is-panning * {
+  cursor: grab;
+}
+
+.block-editor-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+.is-canvas .block-editor-mount {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
+.is-canvas .block-editor-page > * {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  cursor: text;
+  user-select: text;
+}
+
+/* The arrows are drawn, so their words are only for a screen reader. */
+.is-canvas .block-editor-page > [data-kind="Arrow"],
+.block-editor-unseen {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.is-canvas .block-editor-page > [data-kind="Note"] {
+  cursor: move;
+}
+
+.block-editor-arrows {
+  position: absolute;
+  overflow: visible;
+  width: 1px;
+  height: 1px;
+  fill: none;
+  pointer-events: none;
+  stroke: var(--_muted);
+  stroke-width: 2;
+}
+
+.block-editor-arrows .block-editor-arrow-head {
+  fill: var(--_muted);
+}
+
+.block-editor-arrows .is-chosen {
+  stroke: var(--_accent);
+  stroke-width: 3;
+}
+
+.block-editor-arrows .is-chosen .block-editor-arrow-head {
+  fill: var(--_accent);
+}
+
+.block-editor-arrows .block-editor-arrow-area {
+  cursor: pointer;
+  pointer-events: stroke;
+  stroke: transparent;
+  stroke-width: 16;
+}
+
+.block-editor-arrow-label {
+  position: absolute;
+  width: max-content;
+  max-width: 12rem;
+  border: 1px solid var(--_line);
+  border-radius: var(--_radius);
+  padding: 0 0.4rem;
+  background: var(--_surface);
+  cursor: pointer;
+  font-size: var(--block-editor-caption-size, 0.85em);
+  transform: translate(-50%, -50%);
+}
+
+.block-editor-arrow-label.is-chosen {
+  border-color: var(--_accent);
+}
+
+/* The handles of an item, the same size at every zoom. */
+.block-editor-canvas-frame {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.block-editor-canvas-frame.is-target {
+  border-radius: var(--_radius);
+  outline: 2px solid var(--_accent);
+  outline-offset: 2px;
+}
+
+.block-editor-canvas-frame > span {
+  position: absolute;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  color: var(--_muted);
+  pointer-events: auto;
+}
+
+.block-editor-canvas-frame > [data-canvas-handle="move"] {
+  top: 0;
+  right: 100%;
+  cursor: move;
+}
+
+.block-editor-canvas-frame > [data-canvas-handle="connect"] {
+  top: calc(50% - 0.75rem);
+  left: 100%;
+  cursor: crosshair;
+}
+
+.block-editor-canvas-frame > [data-canvas-handle="connect"]::before {
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid var(--_accent);
+  border-radius: 50%;
+  background: var(--_surface);
+  content: "";
+}
+
+.block-editor-canvas-frame > [data-canvas-handle="resize"] {
+  right: -0.5rem;
+  bottom: -0.5rem;
+  width: 1rem;
+  height: 1rem;
+  border: solid var(--_muted);
+  border-width: 0 2px 2px 0;
+  border-radius: 0 0 0.25rem;
+  cursor: nwse-resize;
+}
+
+.block-editor-canvas-tip {
+  margin: 0.35rem 0;
+  color: var(--_muted);
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor-canvas-list h2 {
+  margin: 0.9rem 0 0.35rem;
+  font-family: var(--block-editor-heading-font, inherit);
+  font-size: var(--block-editor-heading-3-size, 1.1em);
+}
+
+.block-editor-canvas-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.block-editor-canvas-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 1rem;
+  border-top: 1px solid var(--_line);
+  padding: 0.35rem 0;
+}
+
+.block-editor-canvas-name {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.block-editor-canvas-name button {
+  max-width: 100%;
+  text-align: left;
+}
+
+.block-editor :is(.block-editor-canvas-name, .block-editor-canvas-acts) button {
+  text-decoration: underline;
+}
+
+.block-editor-canvas-list :is(small, .block-editor-canvas-acts > span) {
+  color: var(--_muted);
+  font-size: var(--block-editor-caption-size, 0.85em);
+}
+
+.block-editor-canvas-acts input[type="number"] {
+  width: 5.5rem;
+}
+
+@media (pointer: coarse) {
+  .block-editor-canvas-bar button,
+  .block-editor-canvas-list button,
+  .block-editor :is(.block-editor-canvas-tools, .block-editor-canvas-acts) :is(button, input, select) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .block-editor-canvas-frame > span {
+    width: 44px;
+    height: 44px;
+  }
+
+  .block-editor-canvas-frame > [data-canvas-handle="move"] {
+    top: -44px;
+    right: auto;
+    left: -8px;
+  }
+
+  .block-editor-canvas-frame > [data-canvas-handle="connect"] {
+    top: calc(50% - 22px);
+  }
+
+  .block-editor-canvas-frame > [data-canvas-handle="resize"] {
+    right: -22px;
+    bottom: -22px;
+    border: 0;
+  }
+
+  .block-editor-canvas-frame > [data-canvas-handle="resize"]::before {
+    width: 0.8rem;
+    height: 0.8rem;
+    border: solid var(--_muted);
+    border-width: 0 2px 2px 0;
+    content: "";
   }
 }

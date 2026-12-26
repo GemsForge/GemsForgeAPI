@@ -20,7 +20,7 @@ the Console cannot submit SQL or arbitrary table identifiers for execution.
    transaction. A backup failure prevents deletion.
 6. In one transaction, the API removes only the authenticated Hub's views,
    query/view configuration, property and column definitions, record
-   presentations and bodies, trash entries, Notion import mappings, and
+   presentations, bodies and pages, trash entries, Notion import mappings, and
    attachment metadata for the table, so a later Notion import does not reuse
    the dropped table's name or record IDs. It then validates the table identifier from the inspected schema,
    drops the table, verifies the result, and writes an audit row with the
@@ -36,6 +36,9 @@ POST /live-schema/tables/:tableName/drop
 Built-in migration tables and protected service tables are never eligible.
 Foreign-key references, Relation or Lookup definitions targeting the table,
 data owned by another Hub, and metadata owned by another Hub block deletion.
+A flexible relation (#700) from another table of the same Hub doesn't block: the preview
+counts it and its links, and the drop removes them. **Example:** dropping "Recipes" when
+"Meals" has a relation to it shows "1 relation from other tables" and keeps every meal.
 Stale attachment metadata whose owner record is missing also blocks deletion
 until that reference is repaired; the workflow never widens cleanup to
 unrelated owner IDs.

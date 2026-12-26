@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Address, Education } from "../../types";
+import type { Address, Education } from "@gemsforge/engine/types";
 import { educationFieldDefinitions, educationFieldsWithAddresses, educationSchema } from "./educationCreateFields";
 import { educationEditableFields } from "./educationRecordFields";
 

@@ -1,6 +1,6 @@
 import { FileText, Network } from "lucide-react";
-import { useDomainsQuery } from "../../data/domainQueries";
-import { usePagesQuery } from "../../data/workflowQueries";
+import { useDomainsQuery } from "@gemsforge/engine/data/domainQueries";
+import { usePagesQuery } from "@gemsforge/engine/data/workflowQueries";
 import { SidebarRow } from "./SidebarRow";
 
 type PageLink = { key: string; label: string; to: string; kind: "domain" | "page" };

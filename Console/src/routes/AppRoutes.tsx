@@ -1,14 +1,4 @@
-import {
-  lazy,
-  Suspense,
-  Component,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ComponentType,
-  type ReactNode,
-} from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useOutletContext, useParams } from "react-router-dom";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Theme } from "tamagui";
@@ -19,17 +9,39 @@ import {
   useGemHuesQuery,
   useTransactionsQuery,
   useServiceAccountsQuery,
-} from "../data/lifeQueries";
-import { QueryFeedback } from "../components/QueryFeedback";
+} from "@gemsforge/engine/data/lifeQueries";
+import { OpenInApp } from "@gemsforge/engine/features/apps/OtherApp";
+import { ScreenBoundary } from "@gemsforge/engine/components/ScreenBoundary";
+import { useHubRefresh } from "@gemsforge/engine/data/hubRefresh";
+import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
 import { Notice } from "../components/Notice";
-import { LocalSession } from "../components/LocalSession";
-import { RequireAuth } from "../auth/RequireAuth";
-import { SignInPage } from "../auth/SignInPage";
+import { LocalSession } from "@gemsforge/engine/components/LocalSession";
+import { hasNativeHost } from "@gemsforge/engine/bridge";
+import { RequireAuth } from "@gemsforge/engine/auth/RequireAuth";
+import { SignInPage } from "@gemsforge/engine/auth/SignInPage";
 import { AppShell, useAppShell } from "../features/workspace/AppShell";
-import { OpenViewContext, type ScreenState } from "../features/workspace/viewAddress";
-import { builtInCollection, builtInCollections, openingView, viewPath } from "../features/workspace/workspaceTargets";
-import { useSchemaPageTablesQuery } from "../data/workflowQueries";
-import { useCreateFirstViewMutation, useViewsQuery, useWorkspacePagesQuery } from "../data/workspaceQueries";
+import { OpenViewContext, type ScreenState } from "@gemsforge/engine/features/workspace/viewAddress";
+import { recordPath } from "@gemsforge/engine/features/workspace/viewValues";
+import {
+  builtInCollection,
+  builtInCollections,
+  drawsFromRows,
+  openingView,
+  viewPath,
+} from "@gemsforge/engine/features/workspace/workspaceTargets";
+import { useTablesQuery } from "@gemsforge/engine/data/tableRegistryQueries";
+import { useSchemaPageTablesQuery } from "@gemsforge/engine/data/workflowQueries";
+import {
+  useCreateFirstViewMutation,
+  useViewsQuery,
+  useWorkspacePagesQuery,
+} from "@gemsforge/engine/data/workspaceQueries";
+/** It draws nothing, so if it can't load only the menu bar goes without, not the workspace. */
+const MenuBarLink = lazy(() =>
+  import("@gemsforge/engine/features/menu-bar/MenuBarLink")
+    .then((module) => ({ default: module.MenuBarLink }))
+    .catch(() => ({ default: () => null })),
+);
 const EducationWireframeView = lazy(() =>
   import("../features/education/EducationWireframeView").then((module) => ({ default: module.EducationWireframeView })),
 );
@@ -60,17 +72,11 @@ const WireframeSchemaPage = lazy(() =>
 const WorkspaceView = lazy(() =>
   import("../features/workspace/WorkspaceView").then((module) => ({ default: module.WorkspaceView })),
 );
+const SavedViewScreen = lazy(() =>
+  import("../features/workspace/SavedViewScreen").then((module) => ({ default: module.SavedViewScreen })),
+);
 const WorkspacePageView = lazy(() =>
   import("../features/workspace/WorkspacePageView").then((module) => ({ default: module.WorkspacePageView })),
-);
-const CreateMyGemPage = lazy(() =>
-  import("../features/my-gem/CreateMyGemPage").then((module) => ({ default: module.CreateMyGemPage })),
-);
-const MySpacePage = lazy(() =>
-  import("../features/my-space/MySpacePage").then((module) => ({ default: module.MySpacePage })),
-);
-const HealthWellnessPage = lazy(() =>
-  import("../features/health/HealthWellnessPage").then((module) => ({ default: module.HealthWellnessPage })),
 );
 const WireframeDemoView = lazy(() =>
   import("../features/workspace/WireframeDemoView").then((module) => ({ default: module.WireframeDemoView })),
@@ -97,6 +103,9 @@ const WireframeDomainsPage = lazy(() =>
 );
 const LifeAreasView = lazy(() =>
   import("../features/life-areas/LifeAreasView").then((module) => ({ default: module.LifeAreasView })),
+);
+const DatabasesMapView = lazy(() =>
+  import("../features/databases-map/DatabasesMapView").then((module) => ({ default: module.DatabasesMapView })),
 );
 const WireframeForgeKeeperPage = lazy(() =>
   import("../features/workspace/WireframeMvpWorkflowPages").then((module) => ({
@@ -126,38 +135,10 @@ const WireframeLiveDatabasePage = lazy(() =>
 
 type Notifications = { onError: (error: unknown) => void; onSuccess: (message: string) => void };
 
-export class ScreenBoundary extends Component<
-  { children: ReactNode },
-  { failed: boolean; errorMessage: string | null }
-> {
-  state = { failed: false, errorMessage: null as string | null };
-  static getDerivedStateFromError(error: unknown) {
-    return { failed: true, errorMessage: error instanceof Error ? error.message : String(error) };
-  }
-  render() {
-    return this.state.failed ? (
-      <section role="alert">
-        <h2>This screen could not be displayed</h2>
-        <p>Return home or reload the app if its version changed.</p>
-        {import.meta.env.DEV && this.state.errorMessage && (
-          <pre className="screen-error-details">{this.state.errorMessage}</pre>
-        )}
-        <div className="button-row">
-          <Link to="/">Return home</Link>
-          <button className="secondary-button" onClick={() => window.location.reload()}>
-            Reload app
-          </button>
-        </div>
-      </section>
-    ) : (
-      this.props.children
-    );
-  }
-}
-
 type ShellNotifications = Notifications & { notice: { message: string; kind: "error" | "success" } | null };
 
 function WireframeCanvas() {
+  useHubRefresh();
   const location = useLocation();
   const [notice, setNotice] = useState<ShellNotifications["notice"]>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -305,7 +286,7 @@ function TableScreen({ tableName }: { tableName: string }) {
 /** Table addresses accept the table itself and `record/:id`; anything else is not found. */
 const isTableAddress = (rest: string) => !rest || /^record\/[^/]+$/.test(rest);
 
-/** `/v/:viewId`: one saved view of a table (#668). */
+/** `/v/:viewId`: one saved view (#668), on its table's screen or its own (#667). Records open under their table. */
 function ViewRoute() {
   const { viewId = "", "*": rest = "" } = useParams();
   const views = useViewsQuery();
@@ -319,6 +300,7 @@ function ViewRoute() {
       </ShellPage>
     );
   if (!view) return <NotFoundPage />;
+  if (drawsFromRows(view)) return rest ? <NotFoundPage /> : <SavedViewScreen key={view.viewID} view={view} />;
   return (
     <OpenViewContext value={view}>
       <TableScreen tableName={view.tableName} />
@@ -326,10 +308,11 @@ function ViewRoute() {
   );
 }
 
-/** `/p/:pageId`: one workspace page (#668). */
+/** `/p/:pageId`: one workspace page (#668). A record's page opens on the record itself (#702). */
 function PageRoute() {
   const { pageId = "" } = useParams();
   const pages = useWorkspacePagesQuery();
+  const tables = useTablesQuery();
   const page = pages.data?.find((item) => item.pageID === pageId);
   if (!page && (pages.isPending || pages.isFetching)) return <p role="status">Loading page…</p>;
   if (!page && pages.isError)
@@ -338,7 +321,12 @@ function PageRoute() {
         <QueryFeedback query={pages} />
       </ShellPage>
     );
-  return page ? <WorkspacePageView page={page} /> : <NotFoundPage />;
+  if (!page) return <NotFoundPage />;
+  if (page.recordID && tables.isPending) return <p role="status">Loading page…</p>;
+  const table = tables.data?.find((item) => item.tableID === page.recordTableID);
+  if (page.recordID && table)
+    return <Navigate replace to={recordPath({ tableName: table.physicalName, recordID: page.recordID })} />;
+  return <WorkspacePageView page={page} />;
 }
 
 /**
@@ -440,38 +428,24 @@ export function AppRoutes() {
           element={
             <LocalSession>
               <WireframeCanvas />
+              {hasNativeHost() ? (
+                <Suspense fallback={null}>
+                  <MenuBarLink />
+                </Suspense>
+              ) : null}
             </LocalSession>
           }
         >
           <Route index element={<WireframeHomePage />} />
           <Route path="wireframe-demo" element={<WireframeDemo />} />
-          <Route
-            path="my-gem"
-            element={
-              <ShellPage>
-                <CreateMyGemPage />
-              </ShellPage>
-            }
-          />
-          <Route
-            path="my-space"
-            element={
-              <ShellPage>
-                <MySpacePage />
-              </ShellPage>
-            }
-          />
-          <Route
-            path="health-wellness"
-            element={
-              <ShellPage>
-                <HealthWellnessPage />
-              </ShellPage>
-            }
-          />
+          {/* The rooms moved to the avatar app (#675); their old addresses open there. */}
+          {["my-space", "my-gem", "health-wellness"].map((path) => (
+            <Route path={path} element={<OpenInApp app="avatar" />} key={path} />
+          ))}
           <Route path="workspace" element={<Workspace />} />
           <Route path="domains" element={<WireframeDomainsPage />} />
           <Route path="life-areas" element={<LifeAreasView />} />
+          <Route path="databases-map" element={<DatabasesMapView />} />
           <Route path="domains/:domainID" element={<DomainPagesRedirect />} />
           <Route path="forgekeeper" element={<WireframeForgeKeeperPage kind="roots" />} />
           <Route path="forgekeeper/domain/:domainID" element={<WireframeForgeKeeperPage kind="domain" />} />

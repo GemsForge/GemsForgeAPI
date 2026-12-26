@@ -22,7 +22,7 @@ not currently built or published independently.
 
 ## Styling and future consumers
 
-The Console imports `src/styles.css` once. Shared components currently use some
+The Console imports `packages/engine/src/styles.css` once. Shared components currently use some
 selectors from that compatibility stylesheet, so another app cannot consume
 this package independently yet. Before adding a second consumer, move the
 required component selectors into package-owned CSS, define its import contract,

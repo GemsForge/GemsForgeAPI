@@ -21,6 +21,21 @@ final class ViewQueryConfigurationValidatorTests: XCTestCase {
         XCTAssertThrowsError(try validator.validateAgainstSchema(substring, schema: schema, viewID: "view-1", tableName: "Records", definitions: [definition]))
     }
 
+    /// Dates kept in a text column can be compared by day when the column's type is Date (#667).
+    func testTextDatesCompareByDayOnlyWhenTheColumnIsADate() throws {
+        let validator = ViewQueryConfigurationValidator(schema: schema)
+        func validate(_ op: ViewQueryComparisonOperator, _ type: TableColumnPropertyType) throws {
+            let definition = try TableColumnDefinition(hubID: "hub-1", tableName: "Records", columnName: "Name", propertyType: type, options: [])
+            _ = try validator.validateAgainstSchema([
+                ViewQueryConfiguration(id: "root", viewID: "view-1", nodeType: .group, booleanOperator: .and),
+                ViewQueryConfiguration(id: "day", viewID: "view-1", parentQueryID: "root", nodeType: .condition, columnName: "Name", comparisonOperator: op, valueType: .date, value: "2026-12-05"),
+            ], schema: schema, viewID: "view-1", tableName: "Records", definitions: [definition])
+        }
+        XCTAssertNoThrow(try validate(.lessThanOrEqual, .date))
+        XCTAssertThrowsError(try validate(.lessThanOrEqual, .text))
+        XCTAssertThrowsError(try validate(.startsWith, .date))
+    }
+
     func testValidatesFilterTreeAndIndependentNodesAgainstLiveTypes() throws {
         let validator = ViewQueryConfigurationValidator(schema: schema)
         let nodes = [
