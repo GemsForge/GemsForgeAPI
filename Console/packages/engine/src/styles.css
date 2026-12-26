@@ -6182,6 +6182,9 @@ dialog::backdrop {
 .file-presentation .file-metadata > div {
   display: block;
 }
+.wireframe-demo.wireframe-standalone .wireframe-demo-inspector .file-metadata dd {
+  padding-left: 0;
+}
 
 .service-logo-attachment .file-presentation {
   min-height: 180px;
@@ -6294,6 +6297,7 @@ dialog::backdrop {
   }
   .file-presentation-main > * {
     flex: none;
+    align-self: stretch;
   }
 }
 .file-metadata dt {
