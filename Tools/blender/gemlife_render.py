@@ -86,9 +86,13 @@ def main():
     r = Restore()
     log = []
     try:
+        # Saved before the format, so it goes back after it: changing the format can change the depth.
+        r.set(scene.render.image_settings, "color_depth", scene.render.image_settings.color_depth)
         r.set(scene.render.image_settings, "file_format", "PNG")
         r.set(scene.render.image_settings, "color_mode", "RGBA")
         r.set(scene.render, "resolution_percentage", 100)
+        r.set(scene.render, "resolution_x", scene.render.resolution_x)
+        r.set(scene.render, "resolution_y", scene.render.resolution_y)
         r.set(scene.render, "filepath", scene.render.filepath)
         r.set(scene, "camera", scene.camera)
         r.set(scene, "frame_current", scene.frame_current)
