@@ -1,9 +1,9 @@
 import { Fragment, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import type { AppBlocks } from "./appBlocks";
-import { blockAt, currentBlock, findBlock, isColumn, isEmptyColumn, type BlockCommand } from "./commands";
+import { blockAt, currentBlock, findBlock, isColumn, isEmptyColumn, moveArrows, type BlockCommand } from "./commands";
 import { gridColumns, maxGridHeight, minGridWidth, readGridSize, withGridSize, type GridSize } from "./gridSize";
-import type { EditorBlock } from "./model";
+import { newBlockID, type EditorBlock } from "./model";
 
 export const maxColumns = 4;
 export const minColumnWidth = 2;
@@ -78,11 +78,13 @@ export const addColumns =
     const at = node.type.name === "paragraph" && node.content.size === 0 ? pos : end;
     if (dispatch) {
       const { columns, column, paragraph } = state.schema.nodes;
+      const id = newBlockID();
       const row = columns.create(
-        at === pos ? { canvas: node.attrs.canvas as unknown } : null,
+        { id, ...(at === pos ? { canvas: node.attrs.canvas as unknown } : {}) },
         Array.from({ length: count }, () => column.create(null, paragraph.create())),
       );
       const transaction = state.tr.replaceWith(at, end, row);
+      if (at === pos) moveArrows(transaction, node.attrs.id, id);
       // Into the first column's empty line.
       dispatch(transaction.setSelection(TextSelection.create(transaction.doc, at + 3)).scrollIntoView());
     }

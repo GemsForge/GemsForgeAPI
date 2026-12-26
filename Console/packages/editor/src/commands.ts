@@ -4,7 +4,7 @@ import { NodeSelection, TextSelection, type EditorState, type Transaction } from
 import type { AppBlockChoice } from "./appBlocks";
 import { readCanvasPlace, withCanvasPlace } from "./canvasPlace";
 import { containerKinds, defaultCalloutIcon, nodeNames } from "./convert";
-import { colourNames, type KnownBlockKind } from "./model";
+import { colourNames, newBlockID, type KnownBlockKind } from "./model";
 
 export type Dispatch = ((transaction: Transaction) => void) | undefined;
 export type BlockCommand = (state: EditorState, dispatch?: Dispatch) => boolean;
@@ -324,6 +324,15 @@ export const addBlockBelow: BlockCommand = (state, dispatch) => {
   return true;
 };
 
+/** Joins a block's arrows to the one that takes its place, in the same step. */
+export function moveArrows(transaction: Transaction, from: unknown, to: string) {
+  transaction.doc.forEach((node, pos) => {
+    if (!isArrow(node)) return;
+    for (const end of ["from", "to"]) if (node.attrs[end] === from) transaction.setNodeAttribute(pos, end, to);
+  });
+  return transaction;
+}
+
 /** Puts one of the app's blocks after the current one, or in place of it when it is an empty line. */
 export const addAppBlock =
   ({ content = {}, ...block }: AppBlockChoice["block"]): BlockCommand =>
@@ -335,10 +344,12 @@ export const addAppBlock =
     const empty = node.type.name === "paragraph" && node.content.size === 0;
     if (dispatch) {
       const at = empty ? pos : end;
+      const id = newBlockID();
       const transaction = state.tr.replaceWith(
         at,
         end,
         state.schema.nodes.appBlock.create({
+          id,
           block: {
             ...block,
             content,
@@ -346,6 +357,7 @@ export const addAppBlock =
           },
         }),
       );
+      if (empty) moveArrows(transaction, node.attrs.id, id);
       dispatch(transaction.setSelection(NodeSelection.create(transaction.doc, at)).scrollIntoView());
     }
     return true;

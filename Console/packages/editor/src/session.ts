@@ -23,12 +23,13 @@ import {
   placesOf,
   type BlockCommand,
   type DropSide,
+  moveArrows,
 } from "./commands";
 import { blocksToDoc, docToBlocks, keepLockedBlocks, type IsAppBlock } from "./convert";
 import { gridColumns, type GridMeasures } from "./gridSize";
 import { canResizeOnGrid, columnRange, gridSizeOf } from "./layout";
 import type { MentionChoice, PageMentions } from "./mentions";
-import { safeLink, stableJSON, type EditorBlock } from "./model";
+import { newBlockID, safeLink, stableJSON, type EditorBlock } from "./model";
 import { BlockSaver, type SaveStatus } from "./saver";
 import { editorExtensions } from "./schema";
 
@@ -90,6 +91,8 @@ export interface SessionState {
 export interface CanvasWindow {
   /** Where the canvas is now, or nothing before the page was first shown. */
   camera(): CanvasCamera | undefined;
+  /** Puts the canvas on screen when its list is shown instead. */
+  show: () => void;
   /** Where a new item goes, in canvas units. */
   center(): CanvasPoint;
   /** Moves the canvas just enough to show the cursor or the selected item. */
@@ -266,8 +269,15 @@ export class PageSession {
 
   /** Adds an empty line and types `/`, so the button and the keyboard open the same menu. */
   openBlockMenu() {
-    this.run(this.isCanvas ? addItem("paragraph", this.canvas?.center() ?? { x: 0, y: 0 }) : addBlockBelow);
+    if (this.isCanvas) this.addToCanvas("paragraph");
+    else this.run(addBlockBelow);
     this.editor.view.dispatch(this.editor.state.tr.insertText("/"));
+  }
+
+  /** Adds an item in the middle of what the canvas shows, so the canvas has to be on screen first. */
+  addToCanvas(kind: Parameters<typeof addItem>[0]) {
+    this.canvas?.show();
+    this.run(addItem(kind, this.canvas?.center() ?? { x: 0, y: 0 }));
   }
 
   /** Removes the typed `/words`, ready for the chosen block. */
@@ -404,13 +414,15 @@ export class PageSession {
         const end = block ? block.pos + block.node.nodeSize : endOfItems(state.doc);
         const empty = block?.node.type.name === "paragraph" && block.node.content.size === 0;
         const start = block && empty ? block.pos : end;
-        const own = block && empty ? placesOf(block.node) : { canvas: place ?? null };
+        const id = newBlockID();
+        const own = { id, ...(block && empty ? placesOf(block.node) : { canvas: place ?? null }) };
         place = undefined;
         const node =
           type === "Image"
             ? state.schema.nodes.image.create({ ...own, fileId: fileID, name })
             : state.schema.nodes.file.create({ ...own, fileId: fileID, name, size });
         const transaction = state.tr.replaceWith(start, end, node);
+        if (block && empty) moveArrows(transaction, block.node.attrs.id, id);
         view.dispatch(transaction.setSelection(NodeSelection.create(transaction.doc, start)).scrollIntoView());
         // The next file goes under this one.
         target = currentBlock(this.editor.state)?.node.attrs.id as string | undefined;

@@ -1,6 +1,6 @@
+import { useEffect, useRef } from "react";
 import type { AppBlocks } from "./appBlocks";
 import {
-  addItem,
   canPlace,
   currentArrow,
   currentItem,
@@ -30,9 +30,18 @@ export function CanvasTools({ session, app }: { session: PageSession; app?: AppB
   const height = item && savedPlace(item.node)?.height;
   const resize = (change: { width?: number; height?: number }) => () => session.apply(placeItem(item!.id, change));
   const colour = item?.node.type.name === "note" ? String(item.node.attrs.color) : null;
+  const tools = useRef<HTMLSpanElement>(null);
+  const isNaming = useRef(false);
+  const arrowID = arrow?.id;
+  // The choice goes away with the item it was for, so the focus goes on to the new arrow's label.
+  useEffect(() => {
+    if (!arrowID || !isNaming.current) return;
+    isNaming.current = false;
+    tools.current?.querySelector("input")?.focus();
+  }, [arrowID]);
   return (
-    <span className="block-editor-canvas-tools" role="group" aria-label="Canvas tools">
-      <button type="button" onClick={() => session.run(addItem("note", session.canvas?.center() ?? { x: 0, y: 0 }))}>
+    <span ref={tools} className="block-editor-canvas-tools" role="group" aria-label="Canvas tools">
+      <button type="button" onClick={() => session.addToCanvas("note")}>
         Sticky note
       </button>
       {item && colour !== null ? (
@@ -49,7 +58,17 @@ export function CanvasTools({ session, app }: { session: PageSession; app?: AppB
           ))}
         </select>
       ) : null}
-      {item ? <ConnectChoice session={session} itemID={item.id} app={app} label="Connect this item to" /> : null}
+      {item ? (
+        <ConnectChoice
+          session={session}
+          itemID={item.id}
+          app={app}
+          label="Connect this item to"
+          onConnected={() => {
+            isNaming.current = true;
+          }}
+        />
+      ) : null}
       {item && box && canPlace(item.node) ? (
         <span className="block-editor-sizes">
           <SizeStepper

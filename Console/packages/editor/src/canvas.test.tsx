@@ -32,8 +32,18 @@ import {
   withCanvasPlace,
   zoomAt,
 } from "./canvasPlace";
-import { addBlockBelow, BlockKeys, deleteBlock, findBlock, moveBlock, turnInto, type BlockCommand } from "./commands";
+import {
+  addAppBlock,
+  addBlockBelow,
+  BlockKeys,
+  deleteBlock,
+  findBlock,
+  moveBlock,
+  turnInto,
+  type BlockCommand,
+} from "./commands";
 import { blocksToDoc, docToBlocks } from "./convert";
+import { addColumns } from "./layout";
 import type { EditorBlock } from "./model";
 import { editorExtensions } from "./schema";
 import { applyStep, saveSteps } from "./sync";
@@ -252,6 +262,35 @@ describe("arrows", () => {
     expect(page.blocks()[3]).toEqual(arrow("ab", "b", "a", "first"));
   });
 
+  it("stay with an item when a copy of it is put above it", () => {
+    const page = open(plan());
+    const { state, view } = page.editor;
+    view.dispatch(state.tr.insert(0, findBlock(state.doc, "b")!.node));
+    expect(page.blocks().map(({ content }) => content.text)).toEqual(["b", "a", "b", "c", "then", ""]);
+    expect(page.ids().slice(1)).toEqual(["a", "b", "c", "ab", "bc"]);
+    expect(page.ids()[0]).not.toBe("b");
+    expect(canvasArrows(page.editor.state.doc)).toHaveLength(2);
+  });
+
+  it("join what takes the place of an empty item", () => {
+    const start = () => [
+      make("a", "Note", { color: "mint", ...at(0, 0) }),
+      make("b", "Text", at(400, 0), ""),
+      arrow("ab", "a", "b"),
+    ];
+    for (const command of [addAppBlock({ kind: "Metric", props: {} }), addColumns(2)]) {
+      const page = open(start());
+      page.cursorIn("b");
+      page.run(command);
+      const taken = canvasItems(page.editor.state.doc)[1].id;
+      expect(taken).not.toBe("b");
+      expect(page.blocks().at(-1)).toEqual(arrow("ab", "a", taken));
+      page.editor.commands.undo();
+      expect(page.blocks()).toEqual(start());
+      page.editor.destroy();
+    }
+  });
+
   it("go with an item in one step, and come back with it", () => {
     const page = open(plan());
     page.run(selectItem("b"));
@@ -368,8 +407,16 @@ describe("BlockEditor as a canvas", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Sticky note" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Note colour" }), { target: { value: "purple" } });
     fireEvent.change(screen.getByRole("combobox", { name: "Connect this item to" }), { target: { value: "a" } });
-    expect(await screen.findByRole("textbox", { name: "Arrow label" })).toBeTruthy();
+    // Ready to name, because the choice that had the focus is gone.
+    expect(document.activeElement).toBe(await screen.findByRole("textbox", { name: "Arrow label" }));
     expect(document.querySelectorAll('[data-color="purple"]')).toHaveLength(1);
+  });
+
+  it("shows the canvas again when something is added from the list", async () => {
+    await openPage(plan());
+    fireEvent.click(await screen.findByRole("button", { name: "List" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sticky note" }));
+    expect(screen.getByRole("button", { name: "List" }).getAttribute("aria-pressed")).toBe("false");
   });
 
   it("only shows a read-only page: no tools, handles or fields", async () => {

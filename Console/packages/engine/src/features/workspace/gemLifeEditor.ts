@@ -86,6 +86,9 @@ class PageEditorAdapter implements EditorAdapter {
     this.adoptUnanswered(rows);
     const editorIDs = new Map([...this.serverIDs].map(([editorID, serverID]) => [serverID, editorID]));
     const editorID = (serverID: string) => editorIDs.get(serverID) ?? serverID;
+    const saved = new Set(rows.map((row) => row.blockID));
+    // An end that is gone has no ID here, so an arrow kept by this window is saved again with its block's new one.
+    const endID = (serverID: string) => (saved.has(serverID) ? editorID(serverID) : "");
     this.versions.clear();
     return rows.map((row): EditorBlock => {
       const id = editorID(row.blockID);
@@ -95,7 +98,7 @@ class PageEditorAdapter implements EditorAdapter {
         parentID: row.parentBlockID === null ? null : editorID(row.parentBlockID),
         kind: row.kind,
         content: row.content,
-        props: row.kind === "Arrow" ? withEnds(row.props, editorID) : row.props,
+        props: row.kind === "Arrow" ? withEnds(row.props, endID) : row.props,
         extra: { viewID: row.viewID, notebookID: row.notebookID },
       };
     });

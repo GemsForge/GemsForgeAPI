@@ -102,6 +102,8 @@ export function CanvasView({
   const [isSpaceHeld, setIsSpaceHeld] = useState(false);
   const spaceHeld = useRef(false);
   const gesture = useRef<Gesture | null>(null);
+  /** Whether the last press was on the canvas itself. Capturing a pointer hides what a double-click was on. */
+  const isBackPressed = useRef(false);
   const fingers = useRef(new Map<number, CanvasPoint>());
   const pinch = useRef<Pinch | null>(null);
   const id = useId();
@@ -146,6 +148,7 @@ export function CanvasView({
         // A new item is about this far from its own middle to its corner.
         return { x: (width / 2 - x) / zoom - 110, y: (height / 2 - y) / zoom - 40 };
       },
+      show: () => flushSync(() => setIsList(false)),
       reveal: () => {
         const element = view.current;
         if (!element || element.hidden) return;
@@ -241,7 +244,8 @@ export function CanvasView({
       return item && box ? { ...base, kind, id: itemID, box } : null;
     };
     if (event.button === 1 || spaceHeld.current) return panning;
-    if (event.button !== 0) return null;
+    // Control and a click is the Mac's right click, and its menu can keep the release from arriving.
+    if (event.button !== 0 || event.ctrlKey) return null;
     if (handle && !isReadOnly) return holds(handle.dataset.canvasHandle as HandleKind, handle.dataset.item!);
     if (event.pointerType === "touch" || isBackground(target)) return panning;
     const itemID = itemAt(target);
@@ -273,6 +277,7 @@ export function CanvasView({
   const onPointerDown = (event: PointerEvent) => {
     // A dialog that one of the app's blocks opened is somewhere else on the screen.
     if (!view.current!.contains(event.target as Element)) return;
+    isBackPressed.current = isBackground(event.target as Element);
     if (event.pointerType === "touch") {
       fingers.current.set(event.pointerId, inView(event));
       pinch.current = pinchOf(fingers.current);
@@ -307,6 +312,8 @@ export function CanvasView({
         setHovered(itemAt(event.target as Element));
       return;
     }
+    // The button was let go where the browser didn't say so.
+    if (event.pointerType === "mouse" && event.buttons === 0) return stop(false);
     const dx = event.clientX - current.startX;
     const dy = event.clientY - current.startY;
     if (!current.moved) {
@@ -447,7 +454,7 @@ export function CanvasView({
           if (view.current?.contains(event.target as Element)) event.preventDefault();
         }}
         onDoubleClick={(event) => {
-          if (session && !isReadOnly && isBackground(event.target as Element))
+          if (session && !isReadOnly && isBackPressed.current && isBackground(event.target as Element))
             session.run(addItem("paragraph", onCanvas(event), true));
         }}
         onDragOver={(event) => {

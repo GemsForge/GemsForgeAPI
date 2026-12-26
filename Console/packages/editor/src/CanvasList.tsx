@@ -61,11 +61,13 @@ export function ConnectChoice({
   itemID,
   app,
   label,
+  onConnected,
 }: {
   session: PageSession;
   itemID: string;
   app?: AppBlocks;
   label: string;
+  onConnected?: () => void;
 }) {
   const others = canvasItems(session.editor.state.doc).filter(({ id }) => id !== itemID);
   return (
@@ -73,7 +75,10 @@ export function ConnectChoice({
       aria-label={label}
       value=""
       disabled={others.length === 0}
-      onChange={(event) => session.apply(connectItems(itemID, event.currentTarget.value))}
+      onChange={(event) => {
+        session.apply(connectItems(itemID, event.currentTarget.value));
+        onConnected?.();
+      }}
     >
       <option value="">Connect to…</option>
       {others.map(({ id, node }) => (

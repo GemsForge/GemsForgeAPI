@@ -126,6 +126,16 @@ describe("pageEditorAdapter", () => {
     expect(shown!.props).toEqual({ from: "B", to: "S1" });
   });
 
+  it("joins a kept arrow to its block again after another window deleted the block", async () => {
+    const saved = await adapter.load();
+    const arrow = { ...block("arrow", null, ""), kind: "Arrow", props: { from: "A", to: "B" } };
+    const mine = await save(saved, [...saved, arrow]);
+    rows = rows.filter((item) => item.blockID !== "B");
+    await save(await adapter.load(), mine);
+    expect(rows.find((item) => item.kind === "Arrow")!.props).toEqual({ from: "A", to: "S2" });
+    expect(rows.find((item) => item.blockID === "S2")!.content).toEqual({ text: "B" });
+  });
+
   it("does not add an arrow twice when the answer to the first try was lost", async () => {
     const saved = await adapter.load();
     const current = await save(saved, [...saved, block("new")]);

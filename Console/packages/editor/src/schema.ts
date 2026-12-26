@@ -6,7 +6,7 @@ import StarterKit from "@tiptap/starter-kit";
 import type { AppBlockChanges, AppBlockHost, AppBlocks } from "./appBlocks";
 import { ArrowEnds, arrowText, canvasArrows } from "./canvas";
 import { withCanvasPlace } from "./canvasPlace";
-import { isArrow, isEmptyColumn } from "./commands";
+import { findBlock, isArrow, isEmptyColumn } from "./commands";
 import { defaultCalloutIcon } from "./convert";
 import { gridColumns, gridStyle, readGridSize, withGridSize, type GridSize } from "./gridSize";
 import { columnWidths, gridSizeOf } from "./layout";
@@ -738,20 +738,27 @@ const Mention = Node.create<MentionOptions>({
   },
 });
 
-/** Gives every block an ID, and a new one to a copy. */
+/** Gives every block an ID, and a new one to a copy, wherever the copy was put. */
 const BlockIDs = Extension.create({
   name: "blockIDs",
   addProseMirrorPlugins: () => [
     new Plugin({
       key: new PluginKey("blockIDs"),
-      appendTransaction: (transactions, _old, state) => {
+      appendTransaction: (transactions, before, state) => {
         if (!transactions.some((transaction) => transaction.docChanged)) return null;
+        /** Whether the block that had this ID before the change is another one, further on. */
+        const isCopy = (id: string, pos: number) => {
+          const old = findBlock(before.doc, id);
+          if (!old) return false;
+          const now = transactions.reduce((at, { mapping }) => mapping.map(at), old.pos);
+          return now > pos && state.doc.nodeAt(now)?.attrs.id === id;
+        };
         const seen = new Set<string>();
         const transaction = state.tr;
         state.doc.descendants((node, pos) => {
           if (!node.type.isInGroup("block") && !["column", "arrow"].includes(node.type.name)) return false;
           const id = node.attrs.id as string | null;
-          if (!id || seen.has(id)) {
+          if (!id || seen.has(id) || isCopy(id, pos)) {
             const fresh = newBlockID();
             transaction.setNodeAttribute(pos, "id", fresh);
             seen.add(fresh);
