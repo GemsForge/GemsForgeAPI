@@ -6,6 +6,7 @@ The API must remain private and must not be advertised as a public or multi-acco
 
 - `GET /health` and `POST /auth/local` are the only unauthenticated API routes. `GET` and `HEAD` under `/app` also need no session: they return the built Console's static files, including its sign-in page, and never database records or attachments. The health response contains no account data. Logout requires a valid API session.
 - All other API requests require a bearer token for a server-side session that is present, unexpired, and not revoked. Account identity and the account's hub are resolved from that session; clients cannot select either value.
+- A client token (`gfc_…`) takes the place of a session only on the routes its scopes name, and never on operator routes. See [`Notebooks.md`](Notebooks.md#how-a-tool-signs-in) and [`Owner-Dashboard-API.md`](Owner-Dashboard-API.md).
 - User-owned records and attachment metadata are queried by the resolved hub ID. Legacy records with no hub remain inaccessible until explicitly migrated.
 - Administrative database/schema operations and shared domain mutations additionally require `GEM_LIFE_OPERATOR_ACCOUNT_ID` to match the authenticated account ID. These operations fail closed when the setting is missing or empty. Never accept an operator identity from a request body or header.
 
