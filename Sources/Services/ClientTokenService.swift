@@ -49,22 +49,35 @@ struct ClientTokenService: Sendable {
         return record
     }
 
-    /// The scope a client token needs for this request, or nil when no client token may
-    /// make it. Client tokens reach only `/notebooks` routes, never the import.
     /// Workspace routes a `workspace:read` token may read (#665). Writes stay owner-only.
     static let workspaceReadPrefixes: Set<String> = ["spaces", "tables", "pages", "blocks", "views", "sidebar-pins"]
 
+    /// The scope a client token needs for this request, or nil when no client token may
+    /// make it. Client tokens reach only `/notebooks` routes (never the import), workspace
+    /// reads and `/api/dashboard`.
     static func requiredScope(method: HTTPMethod, path: String) -> ClientTokenScope? {
         let normalized = path.hasSuffix("/") && path != "/" ? String(path.dropLast()) : path
         if let first = normalized.split(separator: "/").first, workspaceReadPrefixes.contains(String(first)) {
             return method == .GET || method == .HEAD ? .workspaceRead : nil
         }
+        if normalized.hasPrefix("/api/dashboard/") { return dashboardScope(method: method, path: normalized) }
         guard normalized == "/notebooks" || normalized.hasPrefix("/notebooks/") else { return nil }
         let segments = normalized.split(separator: "/")
         if segments.count == 3, segments[2] == "import" { return nil }
         switch method {
         case .GET, .HEAD: return .notebooksRead
         case .PUT, .DELETE: return .notebooksWrite
+        default: return nil
+        }
+    }
+
+    /// Reads of the three lists, and creating or editing a goal (#797).
+    private static func dashboardScope(method: HTTPMethod, path: String) -> ClientTokenScope? {
+        let segments = path.split(separator: "/").dropFirst(2).map(String.init)
+        switch method {
+        case .GET, .HEAD: return segments.count == 1 && ["projects", "goals", "services"].contains(segments[0]) ? .dashboardRead : nil
+        case .POST: return segments == ["goals"] ? .dashboardWrite : nil
+        case .PATCH: return segments.count == 2 && segments[0] == "goals" ? .dashboardWrite : nil
         default: return nil
         }
     }
