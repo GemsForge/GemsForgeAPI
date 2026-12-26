@@ -30,7 +30,7 @@
 
 **Check first:** set `DRY_RUN = True` at the top of `gemlife_render.py` to see the list of images without rendering. Open Window › Toggle System Console (or start Blender from Terminal) to see progress.
 
-**Your file is safe:** none of the scripts saves your .blend, and they put back the settings they change, except the render size (see Known problems).
+**Your file is safe:** none of the scripts saves your .blend, and they put back every setting they change.
 
 ## What you get (example for a scene called "My Space")
 
@@ -52,8 +52,6 @@ gemlife_out/avatar/
 
 **Limits:** the click outline wraps the object's outer edge, so a hidden part still counts as clickable; the cut-out image is exact and can be used for precise hover. Render time depends on your engine settings (EEVEE is fast).
 
-**Known problems in `gemlife_render.py`:** with cut-outs on, every camera after the first gets a transparent background picture; and the render size stays changed afterwards. Until they're fixed, set `RENDER_CUTOUTS = False` when you render backgrounds, and don't save the .blend after running it.
-
 ## After you change a script
 
 **Rebuild the sample:** `make_sample.py` builds a small made-up room, runs the click-areas and avatar scripts on it, and saves `sample/hotspots.json`. From the repository root, on a Mac:
@@ -62,6 +60,12 @@ gemlife_out/avatar/
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 --python Tools/blender/make_sample.py
 ```
 
-**Then check it:** `cd Console && npm test -- avatar/src/contracts` checks the sample and the shipped avatar files against [the schemas](../../schemas/gem-life/README.md). CI runs this test but not Blender, so it can't notice a sample you forgot to rebuild.
+**Check the render script:** after changing `gemlife_render.py`, run `check_render.py`. It renders a small made-up room with two cameras and checks that backgrounds stay solid, cut-outs stay transparent and your settings are put back.
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 --python Tools/blender/check_render.py
+```
+
+**Then check the sample:** `cd Console && npm test -- avatar/src/contracts` checks the sample and the shipped avatar files against [the schemas](../../schemas/gem-life/README.md). CI runs this test but not Blender, so it can't notice a sample you forgot to rebuild.
 
 **Keep private files out of Git:** never add your own `.blend`, avatar models or renders to this folder.
