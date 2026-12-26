@@ -28,7 +28,14 @@ final class NewTableCSVImportTests: XCTestCase {
         check("Column", ["2026-01-31", "2026-02-28"], .date)
         check("Column", ["2026-02-30"], .text)
         check("Column", ["2026-01-31 08:30"], .date)
-        check("Column", ["Jan 2, 2026", "2 January 2026"], .date)
+        check("Column", ["Jan 2, 2026", "2 January 2026", "Sept. 3 2026"], .date)
+        check("Column", ["Marvin 4 2026"], .text)
+        check("Column", ["2026-01-31 08:30:99"], .text)
+        check("Column", ["2026-01-31 08:30+99:99"], .text)
+        // Digits of another script look like digits to a pattern, but aren't numbers to Swift.
+        check("Column", ["٢٠٢٦-٠١-٠٢"], .text)
+        check("Column", ["٣/٤/٢٠٢٦"], .text)
+        check("Column", ["٣٤"], .text)
         check("Column", ["31/01/2026", "02/01/2026"], .date)
         check("Column", ["31/01/2026", "01/31/2026"], .text)
         check("Column", ["https://example.com/a"], .url)
@@ -50,6 +57,7 @@ final class NewTableCSVImportTests: XCTestCase {
         XCTAssertThrowsError(try stored("many", ["1"]))
         XCTAssertNotNil(CSVColumnInference.infer(header: "Due", values: ["3/4/2026"]).warning)
         XCTAssertNil(CSVColumnInference.infer(header: "Due", values: ["3/14/2026"]).warning)
+        XCTAssertNotNil(CSVColumnInference.chosen(.date, header: "Due", numberFormat: nil, values: ["3/4/2026"]).warning)
     }
 
     func testThePreviewProposesAndTheCommitMakesTheTableWithItsRows() async throws {
@@ -121,6 +129,15 @@ final class NewTableCSVImportTests: XCTestCase {
             XCTAssertEqual(columns, ["ID", "HubID", "Title", "BoughtOn", "Alive", "Where"])
             let table = try await WorkspaceTable.query(on: app.db).filter(\.$physicalName == "GreenThings").first()
             XCTAssertEqual(table?.areaID, area.id)
+
+            // An area archived after the preview doesn't get the table.
+            let late = try await imports.preview(.init(csv: Self.csv, title: "Later", areaID: area.id), database: app.db, hubID: "hub-a")
+            area.archivedAt = Date()
+            try await area.save(on: app.db)
+            _ = try await imports.commit(token: XCTUnwrap(late.confirmationToken), database: app.db, hubID: "hub-a", backupConfiguration: backup)
+            let later = try await WorkspaceTable.query(on: app.db).filter(\.$physicalName == "Later").first()
+            let placed = try await LifeArea.find(later?.areaID, on: app.db)
+            XCTAssertEqual(placed?.name, "Imported")
         }
     }
 

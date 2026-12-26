@@ -166,10 +166,11 @@ actor NewTableCSVImportApprovals {
                 throw Abort(.internalServerError, reason: "The new table was not registered.")
             }
             table.title = plan.title
-            table.areaID = plan.areaID
-            try await table.save(on: transaction)
             // The area may have been archived or removed since; the table is then placed like any other import.
-            if plan.areaID == nil {
+            table.areaID = try await LifeArea.query(on: transaction).filter(\.$hubID == hubID).filter(\.$id == plan.areaID ?? "")
+                .filter(\.$archivedAt == nil).first()?.id
+            try await table.save(on: transaction)
+            if table.areaID == nil {
                 try await ImportedTablePlacement(hubID: hubID).place(
                     [name], inAreaNamed: Self.areaName, newDomainDescription: "Tables made from imported files.", on: transaction
                 )
@@ -227,7 +228,7 @@ actor NewTableCSVImportApprovals {
         let values = headers.indices.map { index in rows.map { index < $0.cells.count ? $0.cells[index] : "" } }
         let inferences = headers.indices.map { index -> CSVColumnInference in
             if let choice = choices[headers[index]], let type = choice.type {
-                return .chosen(type, numberFormat: choice.numberFormat, values: values[index])
+                return .chosen(type, header: headers[index], numberFormat: choice.numberFormat, values: values[index])
             }
             return .infer(header: headers[index], values: values[index])
         }
@@ -248,7 +249,7 @@ actor NewTableCSVImportApprovals {
         return headers.indices.map { index in
             let choice = choices[headers[index]]
             let inference = index == title ? CSVColumnInference(type: .title) : inferences[index]
-            if choice?.type == nil, isIncluded(index), let warning = inference.warning { warnings.append(warning) }
+            if isIncluded(index), let warning = inference.warning { warnings.append(warning) }
             let given = choice?.name.map(CSVColumnInference.trimmed) ?? ""
             let name = String((given.isEmpty ? headers[index] : given).split(whereSeparator: \.isNewline).joined(separator: " ").prefix(100))
             let columnName = index == title ? "Title" : isIncluded(index) ? NotionImportWriter.normalizedColumn(name, used: &used) : ""

@@ -27,15 +27,12 @@ struct CSVColumnInference: Sendable {
                 return .init(type: .number, numberFormat: filled.contains { $0.contains("$") } ? .currency : nil)
             }
         }
-        if let (order, isAmbiguous) = dayOrder(filled), filled.allSatisfy({ date($0, order: order) != nil }) {
-            return .init(
-                type: .date, dayOrder: order,
-                warning: isAmbiguous ? "\(header): dates such as \(filled.first { slashed($0) != nil } ?? "") are read as month/day/year." : nil
-            )
+        if let order = dayOrder(filled)?.order, filled.allSatisfy({ date($0, order: order) != nil }) {
+            return .init(type: .date, dayOrder: order, warning: dateWarning(header, filled))
         }
         if filled.allSatisfy({ matches($0, #"^https?://\S+$"#) }) { return .init(type: .url) }
         if filled.allSatisfy({ matches($0, #"^[^@\s]+@[^@\s]+\.[^@\s]+$"#) }) { return .init(type: .email) }
-        if matches(header, #"\b(phone|mobile|cell|tel|telephone)\b"#), filled.allSatisfy({ matches($0, #"^[+()\d][\d\s().+x-]{5,}$"#) }) {
+        if matches(header, #"\b(phone|mobile|cell|tel|telephone)\b"#), filled.allSatisfy({ matches($0, #"^[+()0-9][0-9\s().+x-]{5,}$"#) }) {
             return .init(type: .phone)
         }
         let distinct = Set(filled)
@@ -46,9 +43,18 @@ struct CSVColumnInference: Sendable {
     }
 
     /// The day order the values themselves show, for a type the owner chose by hand.
-    static func chosen(_ type: TableColumnPropertyType, numberFormat: ColumnDisplayFormat?, values: [String]) -> CSVColumnInference {
-        let order = type == .date ? dayOrder(values.map(trimmed).filter { !$0.isEmpty })?.order : nil
-        return .init(type: type, numberFormat: type == .number ? numberFormat : nil, dayOrder: order ?? .monthFirst)
+    static func chosen(
+        _ type: TableColumnPropertyType, header: String, numberFormat: ColumnDisplayFormat?, values: [String]
+    ) -> CSVColumnInference {
+        guard type == .date else { return .init(type: type, numberFormat: type == .number ? numberFormat : nil) }
+        let filled = values.map(trimmed).filter { !$0.isEmpty }
+        return .init(type: type, dayOrder: dayOrder(filled)?.order ?? .monthFirst, warning: dateWarning(header, filled))
+    }
+
+    /// Says how dates are read when the values themselves don't show it.
+    private static func dateWarning(_ header: String, _ values: [String]) -> String? {
+        guard dayOrder(values)?.isAmbiguous == true, let example = values.first(where: { slashed($0) != nil }) else { return nil }
+        return "\(header): dates such as \(example) are read as month/day/year."
     }
 
     /// The stored text of a value: nil when the cell is blank. Throws the sentence to show for a value that doesn't fit.
@@ -94,7 +100,7 @@ struct CSVColumnInference: Sendable {
         if text.hasPrefix("$") { text = trimmed(String(text.dropFirst())) }
         else if text.hasSuffix("%") { text = trimmed(String(text.dropLast())) }
         if text.hasPrefix("-"), !isNegative { (text, isNegative) = (String(text.dropFirst()), true) }
-        guard matches(text, #"^([1-9]\d{0,2}(,\d{3})+|0|[1-9]\d*)?(\.\d+)?$"#), text.contains(where: \.isNumber) else { return nil }
+        guard matches(text, #"^([1-9][0-9]{0,2}(,[0-9]{3})+|0|[1-9][0-9]*)?(\.[0-9]+)?$"#), text.contains(where: \.isNumber) else { return nil }
         text = text.replacingOccurrences(of: ",", with: "")
         // More digits than a stored number keeps would change the value.
         guard text.filter(\.isNumber).count <= 15 else { return nil }
@@ -103,7 +109,7 @@ struct CSVColumnInference: Sendable {
     }
 
     private static func slashed(_ value: String) -> (first: Int, second: Int, year: Int)? {
-        guard matches(value, #"^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$"#) else { return nil }
+        guard matches(value, #"^[0-9]{1,2}[/.-][0-9]{1,2}[/.-][0-9]{4}$"#) else { return nil }
         let parts = value.split(whereSeparator: { "/.-".contains($0) }).compactMap { Int($0) }
         return parts.count == 3 ? (parts[0], parts[1], parts[2]) : nil
     }
@@ -118,13 +124,21 @@ struct CSVColumnInference: Sendable {
         return (.monthFirst, !monthFirst && pairs.contains { $0.first != $0.second })
     }
 
-    private static let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+    private static let months = [
+        "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+    ]
+
+    /// 1 for `Jan`, `Jan.` or `January`.
+    private static func month(_ name: String) -> Int? {
+        let name = name.hasSuffix(".") ? String(name.dropLast()) : name
+        return months.firstIndex { $0 == name || $0.prefix(3) == name || (name == "sept" && $0 == "september") }.map { $0 + 1 }
+    }
 
     /// `yyyy-MM-dd`, with the time after a `T` when the value has one.
     static func date(_ value: String, order: DayOrder) -> String? {
-        if matches(value, #"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$"#) {
+        if matches(value, #"^[0-9]{4}-[0-9]{2}-[0-9]{2}([T ][0-9]{2}:[0-9]{2}(:[0-5][0-9](\.[0-9]+)?)?(Z|[+-](0[0-9]|1[0-4]):?[0-5][0-9])?)?$"#) {
             let parts = value.prefix(10).split(separator: "-").compactMap { Int($0) }
-            guard let day = day(parts[0], parts[1], parts[2]) else { return nil }
+            guard parts.count == 3, let day = day(parts[0], parts[1], parts[2]) else { return nil }
             guard value.count > 10 else { return day }
             let time = value.dropFirst(11)
             guard let hour = Int(time.prefix(2)), let minute = Int(time.dropFirst(3).prefix(2)), hour < 24, minute < 60 else { return nil }
@@ -137,9 +151,8 @@ struct CSVColumnInference: Sendable {
         let words = value.lowercased().replacingOccurrences(of: ",", with: " ").split(separator: " ").map(String.init)
         guard words.count == 3, let year = Int(words[2]), words[2].count == 4 else { return nil }
         let (name, number) = words[0].first?.isNumber == true ? (words[1], words[0]) : (words[0], words[1])
-        guard name.count >= 3, let month = months.firstIndex(where: { name.hasPrefix($0) }), let date = Int(number),
-              name.allSatisfy({ $0.isLetter || $0 == "." }) else { return nil }
-        return day(year, month + 1, date)
+        guard let month = month(name), let date = Int(number) else { return nil }
+        return day(year, month, date)
     }
 
     /// Nil for a day the calendar doesn't have.
