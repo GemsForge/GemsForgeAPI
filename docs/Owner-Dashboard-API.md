@@ -39,6 +39,7 @@ Authorization: Bearer gfc_…
 
 | Status | When |
 |---|---|
+| **400** | The body isn't a JSON object of plain values |
 | **401** | No token, or an unknown or revoked one |
 | **403** | The token lacks the scope, or the route isn't in the table above |
 | **404** | No such goal in your hub, or the import hasn't created the table |
