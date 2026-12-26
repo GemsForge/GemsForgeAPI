@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, APIError } from "@gemsforge/engine/api";
 import { useFileMetadataQuery } from "@gemsforge/engine/data/fileQueries";
+import { FileKeptAt } from "@gemsforge/engine/features/workspace/FileKeptAt";
 import { FileOriginal } from "@gemsforge/engine/features/workspace/FileOriginal";
 import type { FileMetadata } from "@gemsforge/engine/types";
 import { GemButton, GemEmptyState, GemLoadingState } from "@gemsforge/ui-tamagui";
@@ -76,7 +77,12 @@ function StoredFile({ id, label, showsOriginal }: { id: string; label: string; s
           </div>
         </dl>
       </div>
-      {showsOriginal ? <FileOriginal fileID={id} name={name} /> : null}
+      {showsOriginal ? (
+        <>
+          <FileOriginal fileID={id} name={name} />
+          <FileKeptAt fileID={id} name={name} />
+        </>
+      ) : null}
     </div>
   );
 }
