@@ -187,8 +187,8 @@ export function NotionImportPreviewView() {
               <p>Gem Life has no place for these. They stay in Notion.</p>
               <ul aria-label="Blocks that will not be imported">
                 {resources.flatMap((resource) =>
-                  resource.skippedBlocks.map((item) => (
-                    <li key={`${resource.notionID}-${item.page}-${item.kind}`}>
+                  resource.skippedBlocks.map((item, index) => (
+                    <li key={`${resource.notionID}-${index}`}>
                       {item.page === resource.title ? displayTitle(resource) : `${resource.title}, ${item.page}`}:{" "}
                       {item.kind}
                       {item.count > 1 ? ` (${item.count})` : ""}

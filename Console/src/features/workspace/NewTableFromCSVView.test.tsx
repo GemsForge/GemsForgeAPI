@@ -124,5 +124,7 @@ describe("NewTableFromCSVView", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Check the changes" }));
     expect(await screen.findByText("CSV headers must be non-empty and unique.")).toBeInTheDocument();
+    // The choices stay on screen, so they can be corrected.
+    expect(screen.getByLabelText("Name for Cost")).toBeInTheDocument();
   });
 });

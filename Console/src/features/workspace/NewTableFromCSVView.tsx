@@ -5,7 +5,7 @@ import { APIError } from "@gemsforge/engine/api";
 import { presentError } from "@gemsforge/engine/components/errorPresentation";
 import { useLifeAreasQuery } from "@gemsforge/engine/data/lifeAreaQueries";
 import { useCommitNewTableCSVMutation, usePreviewNewTableCSVMutation } from "@gemsforge/engine/data/workflowQueries";
-import type { NewTableCSVColumn, NewTableCSVColumnChoice } from "@gemsforge/engine/types";
+import type { NewTableCSVColumn, NewTableCSVColumnChoice, NewTableCSVPreview } from "@gemsforge/engine/types";
 
 /** GSelectField can't hold an empty value, so "no area chosen" uses this. */
 const importedArea = "none";
@@ -64,7 +64,8 @@ export function NewTableFromCSVView() {
   const [isStale, setIsStale] = useState(false);
   const [error, setError] = useState<string>();
   const busy = preview.isPending || commit.isPending;
-  const proposal = preview.data;
+  // Kept while the next check runs or is refused, so the choices stay there to correct.
+  const [proposal, setProposal] = useState<NewTableCSVPreview>();
 
   const startWith = (text: string, name?: string) => {
     setCSV(text);
@@ -73,6 +74,7 @@ export function NewTableFromCSVView() {
     setChoices({});
     setIsStale(false);
     setError(undefined);
+    setProposal(undefined);
     preview.reset();
     commit.reset();
   };
@@ -89,6 +91,20 @@ export function NewTableFromCSVView() {
     setChoices((current) => ({ ...current, [header]: { ...current[header], header, ...patch } }));
     setIsStale(true);
   };
+  /** A table has one title, so choosing it gives the column that was the title another type. */
+  const changeType = (header: string, value: string) => {
+    if (value === "Title") {
+      setChoices((current) =>
+        Object.fromEntries(
+          Object.entries(current).map(([key, choice]) => [
+            key,
+            choice.type === "Title" ? { ...choice, type: undefined, numberFormat: undefined } : choice,
+          ]),
+        ),
+      );
+    }
+    change(header, choiceForType(value));
+  };
   const review = async (event: FormEvent) => {
     event.preventDefault();
     if (!csv.trim()) {
@@ -104,6 +120,7 @@ export function NewTableFromCSVView() {
         areaID: areaID === importedArea ? undefined : areaID,
         columns: Object.values(choices),
       });
+      setProposal(result);
       setTitle(result.title);
       setIsStale(false);
     } catch (cause) {
@@ -232,7 +249,7 @@ export function NewTableFromCSVView() {
                           value={choice?.type ? typeValue({ ...choice, type: choice.type }) : typeValue(column)}
                           disabled={busy}
                           options={typeOptions}
-                          onChange={(value) => change(column.header, choiceForType(value))}
+                          onChange={(value) => changeType(column.header, value)}
                         />
                         <p className="csv-table-hint">
                           {column.samples.length > 0
