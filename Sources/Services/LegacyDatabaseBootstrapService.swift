@@ -118,9 +118,7 @@ struct LegacyDatabaseBootstrapService: Sendable {
         guard confirmationFilename == sourceURL.lastPathComponent else {
             throw LegacyDatabaseBootstrapError.confirmationRequired
         }
-        guard configuration.destinationDirectory.standardizedFileURL
-            != sourceURL.deletingLastPathComponent().standardizedFileURL
-        else {
+        guard !configuration.destinationDirectory.isSamePlace(as: sourceURL.deletingLastPathComponent()) else {
             throw LegacyDatabaseBootstrapError.backupDirectoryMustBeSeparate
         }
     }

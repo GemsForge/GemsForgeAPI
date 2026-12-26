@@ -53,11 +53,11 @@ struct LocalDatabaseConfiguration: Sendable {
         }
 
         let target = rootDirectory.appendingPathComponent(name).standardizedFileURL
-        guard target.deletingLastPathComponent() == rootDirectory else {
+        guard target.deletingLastPathComponent().isSamePlace(as: rootDirectory) else {
             throw LocalDatabaseError.invalidDatabaseName
         }
 
-        if let protectedDatabaseURL, target == protectedDatabaseURL.standardizedFileURL {
+        if let protectedDatabaseURL, target.isSamePlace(as: protectedDatabaseURL) {
             throw LocalDatabaseError.protectedDatabase
         }
 

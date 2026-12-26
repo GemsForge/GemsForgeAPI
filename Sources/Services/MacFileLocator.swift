@@ -19,6 +19,7 @@ struct MacFileLocator: Sendable {
         try await NIOThreadPool.singleton.runIfActive { Self.look(for: path, bookmark: bookmark) }
     }
 
+    #if os(macOS)
     private static func look(for path: String, bookmark: Data?) -> Finding {
         let place = status(path)
         if place == 0 {
@@ -42,11 +43,16 @@ struct MacFileLocator: Sendable {
         var info = stat()
         return stat(path, &info) == 0 ? 0 : errno
     }
+    #else
+    /// A Linux server can't see the Mac's files (#800). "Missing" would be a wrong answer about every one of them.
+    private static func look(for path: String, bookmark: Data?) -> Finding { .unknown }
+    #endif
 }
 
 /// Shows a file in the Finder. The path is one argument of a fixed program, never part of a command line.
 enum FinderReveal {
     static func open(_ path: String) async throws {
+        #if os(macOS)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
         process.arguments = ["-R", path]
@@ -60,5 +66,8 @@ enum FinderReveal {
             }
         }
         guard status == 0 else { throw CocoaError(.executableLoad) }
+        #else
+        throw CocoaError(.featureUnsupported)
+        #endif
     }
 }
