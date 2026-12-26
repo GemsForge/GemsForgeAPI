@@ -86,7 +86,13 @@ struct GemLifeWebView: NSViewRepresentable {
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
             // Keep the bridge unavailable to remote pages, subframes and local paths.
-            return action.targetFrame?.isMainFrame == true && policy.trusts(action.request.url) ? .allow : .cancel
+            if action.targetFrame?.isMainFrame == true, policy.trusts(action.request.url) { return .allow }
+            // A link the owner clicks that opens a new window, such as "Open in Drive", goes to their browser.
+            if action.targetFrame == nil, action.navigationType == .linkActivated, policy.trusts(action.sourceFrame.request.url),
+               let url = action.request.url, HostPolicy.opensInBrowser(url) {
+                NSWorkspace.shared.open(url)
+            }
+            return .cancel
         }
 
         private func reply(_ type: GemLifeBridgeMessageType, requestID: String, payload: [String: String]) {
@@ -168,8 +174,11 @@ struct GemLifeWebView: NSViewRepresentable {
                     } else {
                         guard type?.conforms(to: .commaSeparatedText) == true else { throw CocoaError(.fileReadCorruptFile) }
                     }
-                    self.reply(.localFile, requestID: requestID, payload: ["name": url.lastPathComponent,
-                        "mimeType": type?.preferredMIMEType ?? "application/octet-stream", "base64": data.base64EncodedString()])
+                    var payload = ["name": url.lastPathComponent,
+                        "mimeType": type?.preferredMIMEType ?? "application/octet-stream", "base64": data.base64EncodedString()]
+                    // The owner picked this image, so its record can say where the original is (#708).
+                    if message.type == .requestImage { payload["path"] = url.path }
+                    self.reply(.localFile, requestID: requestID, payload: payload)
                 } catch {
                     self.reply(.error, requestID: requestID, payload: ["message": "Choose a supported, non-empty file no larger than 10 MB."])
                 }

@@ -255,12 +255,16 @@ nothing else.
 
 The envelope carries a stable type, an optional request ID, and string payload
 fields. Native code must return safe metadata or approved content handles; it
-must not expose arbitrary filesystem paths to React.
+must not expose arbitrary filesystem paths to React. The one path it sends is that of an
+image the owner just picked (below).
 
 ## File and bridge security
 
 The host accepts only an exact configured loopback origin (scheme, host, port).
 Remote navigation, subframes, file URLs, and credentials in URLs are rejected.
+**Links out:** a link the owner clicks that opens a new window, such as **Open in Drive**, opens in their
+browser when it is a plain `http` or `https` address outside the Console. The app's window stays where it is.
+
 Each bridge request must originate in the trusted main frame and match the
 current web view origin. Request bodies are capped at 16 KB.
 
@@ -268,13 +272,15 @@ current web view origin. Request bodies are capped at 16 KB.
 payload. They open an explicit system picker for one image or CSV respectively.
 Cancellation returns no file. The host rejects directories, symbolic links,
 empty/oversized files (10 MB limit), unsupported types, and undecodable images.
-Only the selected filename, MIME type and base64 bytes are returned; security
+Only the selected filename, MIME type and base64 bytes are returned, and for an image also
+its path, so its record can say where the original is (#708); security
 scoped access ends immediately after reading. No folder access is granted to
 JavaScript. Concurrent picker requests are rejected. Other bridge operations
 are unsupported until implemented with their own permission checks.
 
 React converts selected bytes to a browser File and uses the existing upload
-endpoint. Uploaded previews use file metadata IDs, never native paths. The API
+endpoint. Uploaded previews use file metadata IDs, never native paths. **Reveal in Finder**
+sends no bridge message: the Console asks the API, which opens the path saved on the file. The API
 continues to validate content and storage paths independently. This boundary is
 not account authentication and does not secure an API exposed on the network.
 
