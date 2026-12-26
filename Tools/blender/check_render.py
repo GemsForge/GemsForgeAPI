@@ -4,7 +4,8 @@ Run it after changing gemlife_render.py:
   blender --background --factory-startup --python-exit-code 1 --python check_render.py
 
 It builds a small made-up room with two cameras, renders it with cut-outs on in a
-temporary folder, and checks the pictures and the settings afterwards.
+temporary folder, and checks the pictures and the settings afterwards. It does this
+for a file set to image, multilayer and video output.
 """
 import os, sys, tempfile
 import bpy
@@ -27,7 +28,19 @@ def alpha(path, x, y):
     return value
 
 
-def main():
+# Output type (Blender 5 only), format and colour depth a file may be set to.
+OUTPUTS = [
+    ("IMAGE", "OPEN_EXR", "32"),
+    ("MULTI_LAYER_IMAGE", "OPEN_EXR_MULTILAYER", "32"),
+    ("VIDEO", "FFMPEG", None),
+]
+
+
+def output_settings(image):
+    return getattr(image, "media_type", None), image.file_format, image.color_mode, image.color_depth
+
+
+def check(media_type, file_format, color_depth):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.name = "Check Room"
@@ -49,7 +62,12 @@ def main():
     scene.render.film_transparent = False
     scene.render.resolution_x, scene.render.resolution_y = 111, 222
     image = scene.render.image_settings
-    image.file_format, image.color_depth = "OPEN_EXR", "32"
+    if hasattr(image, "media_type"):
+        image.media_type = media_type
+    image.file_format, image.color_mode = file_format, "RGB"
+    if color_depth:
+        image.color_depth = color_depth
+    output = output_settings(image)
     gemlife_render.TURNTABLE_STEPS = 1
 
     with tempfile.TemporaryDirectory() as folder:
@@ -74,12 +92,22 @@ def main():
     size = scene.render.resolution_x, scene.render.resolution_y
     if size != (111, 222):
         problems.append(f"The render size was left at {size[0]} x {size[1]}, expected 111 x 222")
-    if (image.file_format, image.color_depth) != ("OPEN_EXR", "32"):
-        problems.append(f"The file format was left at {image.file_format}, {image.color_depth}-bit")
+    if output_settings(image) != output:
+        problems.append(f"The output settings were left at {output_settings(image)}, expected {output}")
     if scene.render.film_transparent:
         problems.append("The transparent background was left on")
     if not window.is_holdout:
         problems.append("The window's own holdout setting was lost")
+    return problems
+
+
+def main():
+    problems = []
+    for output in OUTPUTS:
+        try:
+            problems += [f"{output[1]}: {problem}" for problem in check(*output)]
+        except (RuntimeError, TypeError) as error:
+            problems.append(f"{output[1]}: the script stopped: {error}")
     if problems:
         raise RuntimeError("gemlife_render.py check failed:\n  " + "\n  ".join(problems))
     print("Render check passed.")
