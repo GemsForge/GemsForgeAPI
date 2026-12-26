@@ -9,7 +9,9 @@ separate:
 3. An owner table stores the `FileMetadataID` reference needed to render the
    attachment.
 
-Absolute paths never appear in API responses or browser requests.
+The stored file's absolute path never appears in API responses or browser requests.
+Where the *original* lives is separate and has its own routes: see
+[Where the original lives](File-Metadata.md#where-the-original-lives-708).
 
 ## Upload and retrieval
 
@@ -115,10 +117,10 @@ viewer rather than accumulating in the query cache. Retry rereads the relevant
 metadata or file content without changing the owner's attachment reference.
 
 The browser picker remains the default. `AttachmentControl.selectImage` is an
-optional adapter that returns `Promise<File | null>`; a future native SwiftUI
-picker can supply file bytes through that boundary. Null means cancellation.
-This issue does not implement native permissions, send native bridge commands,
-or accept absolute filesystem paths from the web view. Upload and owner PATCH
+optional adapter that returns `Promise<File | null>`; the native
+picker supplies file bytes through that boundary. Null means cancellation.
+The Mac app's picker also gives the picked image's path, which `api.uploadImage`
+sends as `sourcePath`. The API reads the file from the upload, never from that path. Upload and owner PATCH
 behavior is unchanged, with non-image and empty browser selections rejected
 before uploading. API validation remains authoritative.
 

@@ -34,6 +34,21 @@ struct NotionImportFileStore: Sendable {
     var configuration = LocalImageUploadConfiguration.fromEnvironment()
 
     func save(
+        _ data: Data, mimeType: String, name: String, fileKind: String, ownerType: String, ownerID: String, notionPageID: String
+    ) async throws -> (file: FileMetadata, isNew: Bool) {
+        let saved = try await save(data, mimeType: mimeType, name: name, fileKind: fileKind, ownerType: ownerType, ownerID: ownerID)
+        // The original is on this Notion page (#708). The address the file was read from is signed and
+        // expires, so it is never kept. The file itself is saved whatever comes of this.
+        if let id = saved.file.id, !notionPageID.isEmpty {
+            try? await FileSourceService(database: database, hubID: hubID).noteImport(of: id, from: Self.address(ofPage: notionPageID))
+        }
+        return saved
+    }
+
+    /// Opens a Notion page by its ID alone, so it still works after the page is renamed or moved.
+    static func address(ofPage id: String) -> String { "https://www.notion.so/\(NotionBlockMapper.id(id))" }
+
+    private func save(
         _ data: Data, mimeType: String, name: String, fileKind: String, ownerType: String, ownerID: String
     ) async throws -> (file: FileMetadata, isNew: Bool) {
         guard let directory = configuration.directory.map({ URL(fileURLWithPath: $0) }) else {
@@ -244,7 +259,7 @@ struct NotionPageWriter: Sendable {
     }
 
     /// Writes a page's blocks, all or nothing, and says what the owner should know about them.
-    func write(_ mapped: [NotionMappedBlock], to page: Page, isNew: Bool, viewIDs: [String: String]) async throws -> [String] {
+    func write(_ mapped: [NotionMappedBlock], from notionID: String, to page: Page, isNew: Bool, viewIDs: [String: String]) async throws -> [String] {
         let pageID = try page.requireID()
         var references: [String: NotionImportReference] = [:]
         for keys in Self.chunks(mapped.map { Self.blockKey($0.key) }) {
@@ -310,7 +325,7 @@ struct NotionPageWriter: Sendable {
             case .create, .update: break
             }
             do {
-                let file = try await download(url: url, name: name, blockID: blockID, kind: block.kind, pageID: pageID)
+                let file = try await download(url: url, name: name, blockID: blockID, kind: block.kind, pageID: pageID, notionPageID: notionID)
                 files[block.key] = file.file
                 if file.isNew { newFiles.append(file.file) }
             } catch {
@@ -456,7 +471,7 @@ struct NotionPageWriter: Sendable {
         return result
     }
 
-    private func download(url: String, name: String, blockID: String, kind: BlockKind, pageID: String) async throws -> (file: FileMetadata, isNew: Bool) {
+    private func download(url: String, name: String, blockID: String, kind: BlockKind, pageID: String, notionPageID: String) async throws -> (file: FileMetadata, isNew: Bool) {
         let store = NotionImportFileStore(database: database, hubID: hubID)
         guard store.configuration.directory != nil else { throw Abort(.serviceUnavailable, reason: "ASSET_DIRECTORY is not set") }
         let limit = store.configuration.maxBytes
@@ -484,7 +499,7 @@ struct NotionPageWriter: Sendable {
         }
         return try await store.save(
             answer.0, mimeType: mimeType, name: name, fileKind: kind == .image ? "image" : LocalDocumentUpload.fileKind,
-            ownerType: "Page", ownerID: pageID
+            ownerType: "Page", ownerID: pageID, notionPageID: notionPageID
         )
     }
 

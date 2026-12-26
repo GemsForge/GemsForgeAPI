@@ -252,6 +252,21 @@ final class DatabaseBackupExportTests: XCTestCase {
         }
     }
 
+    func testCSVsShowWhereFilesComeFromOnlyWhenTheOwnerAsks() async throws {
+        try await withDatabase { [self] app in
+            _ = try await S.seedSession(on: app.db, accountID: "account-a", hubID: "hub-a")
+            try await run(#"INSERT INTO "FileMetadata" ("FileMetadataID", "HubID", "RelativePath", "FileKind", "MimeType") VALUES ('f', 'hub-a', 'uploads/f.pdf', 'file', 'application/pdf')"#, on: app)
+            try await run(#"INSERT INTO "FileSources" ("FileMetadataID", "HubID", "Kind", "Location", "MovedTo", "Bookmark") VALUES ('f', 'hub-a', 'mac', '/Users/sample/private-name.pdf', '/Users/sample/private-place.pdf', x'00ff')"#, on: app)
+            let hidden = try csv("FileSources", in: await export(app))
+            XCTAssertFalse(hidden.contains("private-"), hidden)
+            XCTAssertTrue(hidden.contains("f,hub-a,mac,[withheld]"), hidden)
+            let shown = try await service.createExport(
+                using: app.db, options: .init(environment: .dev, includesFileSources: true), logger: app.logger, now: Date().addingTimeInterval(1)
+            )
+            XCTAssertTrue(try csv("FileSources", in: shown).contains("/Users/sample/private-name.pdf"))
+        }
+    }
+
     func testOptionsComeFromTheSelectedEnvironment() throws {
         let values = [
             "GEMLIFE_ENVIRONMENT": "prod", "LIVE_DATABASE_BACKUP_KEEP": "3",
@@ -260,6 +275,8 @@ final class DatabaseBackupExportTests: XCTestCase {
         let options = try BackupExportOptions.resolve { values[$0] }
         XCTAssertEqual(options.environment, .prod)
         XCTAssertEqual(options.keepCount, 3)
+        XCTAssertFalse(options.includesFileSources)
+        XCTAssertTrue(try BackupExportOptions.resolve { $0 == "LIVE_DATABASE_BACKUP_INCLUDE_FILE_SOURCES" ? "true" : nil }.includesFileSources)
         XCTAssertEqual(options.offsiteDirectory?.path, "/prod-copy")
         XCTAssertNil(try BackupExportOptions.resolve { _ in nil }.offsiteDirectory)
         for bad in ["0", "-1", "many"] {

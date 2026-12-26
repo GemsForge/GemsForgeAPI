@@ -1,3 +1,4 @@
+import { nativePathOf } from "./bridge/filePicker";
 import type {
   Address,
   AddressCreate,
@@ -9,6 +10,7 @@ import type {
   EmploymentCreate,
   ExpenseTransaction,
   ExpenseCategory,
+  FileSource,
   LifeArea,
   LifeAreaWrite,
   RecordLink,
@@ -779,6 +781,8 @@ export const api = {
       form.append("ownerType", ownerType);
       form.append("ownerID", ownerID);
     }
+    const path = nativePathOf(file);
+    if (path) form.append("sourcePath", path);
     const response = await checkedFetch("/file-uploads", { method: "POST", body: form });
     return (await response.json()) as FileMetadata;
   },
@@ -821,6 +825,19 @@ export const api = {
   fileContentURL: (fileMetadataID: string) => `/file-metadata/${encodeURIComponent(fileMetadataID)}/content`,
   getFileMetadata: (id: string, signal?: AbortSignal) =>
     request<FileMetadata>(`/file-metadata/${encodeURIComponent(id)}`, { signal }),
+  getFileSource: (id: string, signal?: AbortSignal) =>
+    request<FileSource>(`/file-metadata/${encodeURIComponent(id)}/source`, { signal }),
+  /** Takes a full path on the Mac or a web link; the API tells which it is. */
+  saveFileSource: (id: string, location: string) =>
+    request<FileSource>(`/file-metadata/${encodeURIComponent(id)}/source`, {
+      method: "PUT",
+      body: JSON.stringify({ location }),
+    }),
+  removeFileSource: (id: string) =>
+    request<void>(`/file-metadata/${encodeURIComponent(id)}/source`, { method: "DELETE" }),
+  /** Looks for the file at its saved path. `reveal` also shows it in the Finder when it is there. */
+  checkFileSource: (id: string, action: "check" | "reveal") =>
+    request<FileSource>(`/file-metadata/${encodeURIComponent(id)}/source/${action}`, { method: "POST" }),
   getFileContent: async (id: string, signal: AbortSignal) => {
     const response = await checkedFetch(api.fileContentURL(id), { signal });
     return response.blob();

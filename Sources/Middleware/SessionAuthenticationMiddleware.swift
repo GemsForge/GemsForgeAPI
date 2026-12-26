@@ -9,6 +9,10 @@ private struct AuthenticatedHubIDKey: StorageKey {
     typealias Value = String
 }
 
+private struct IsOperatorKey: StorageKey {
+    typealias Value = Bool
+}
+
 private struct AuthenticatedClientTokenScopesKey: StorageKey {
     typealias Value = Set<ClientTokenScope>
 }
@@ -25,6 +29,17 @@ extension Request {
     /// The scopes of the client token that signed this request, or nil for an owner session.
     var authenticatedClientTokenScopes: Set<ClientTokenScope>? {
         storage[AuthenticatedClientTokenScopesKey.self]
+    }
+
+    /// Whether the operator's own session signed this request. A client token never counts.
+    var isOperator: Bool {
+        storage[IsOperatorKey.self] ?? false
+    }
+
+    func requireOperator() throws {
+        guard isOperator else {
+            throw Abort(.forbidden, reason: "Operator authorization is required for this endpoint.")
+        }
     }
 
     func requireAuthenticatedAccountID() throws -> String {
@@ -80,12 +95,9 @@ struct SessionAuthenticationMiddleware: AsyncMiddleware {
             throw Abort(.unauthorized, reason: "The bearer session is invalid or expired.")
         }
 
+        request.storage[IsOperatorKey.self] = operatorAccountID?.isEmpty == false && accountID == operatorAccountID
         if Self.requiresOperatorAuthorization(method: request.method, path: request.url.path) {
-            guard let operatorAccountID, !operatorAccountID.isEmpty,
-                  accountID == operatorAccountID
-            else {
-                throw Abort(.forbidden, reason: "Operator authorization is required for this endpoint.")
-            }
+            try request.requireOperator()
         }
 
         let hubQuery = Hub.query(on: request.db)

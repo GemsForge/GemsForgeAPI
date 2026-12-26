@@ -60,6 +60,7 @@ enum EntryPoint {
         registerExpenseSubcategoryRoutes(app)
         registerEmojiLabelDefinitionRoutes(app)
         registerFileMetadataRoutes(app)
+        registerFileSourceRoutes(app)
         registerAttachmentReferenceRoutes(app)
         let imageConfiguration = LocalImageUploadConfiguration.fromEnvironment()
         registerLocalImageUploadRoutes(app, configuration: imageConfiguration)

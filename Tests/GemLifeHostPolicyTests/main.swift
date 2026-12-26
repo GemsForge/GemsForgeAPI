@@ -81,3 +81,11 @@ for address in ["gemlife://page/", "gemlife://page/a/b", "gemlife://page/..%2Fx"
     precondition(WidgetLink.dashboardID(in: URL(string: address)!) == nil, "Opened \(address)")
 }
 print("Desktop widgets: 19 assertions passed")
+
+for address in ["https://drive.google.com/file/d/abc/view", "http://example.com/a"] {
+    precondition(HostPolicy.opensInBrowser(URL(string: address)!), "Kept \(address)")
+}
+for address in ["file:///etc/hosts", "javascript:alert(1)", "https://me:pw@example.com", "http://localhost:8080/app/", "gemlife://page/D1", "https:///a"] {
+    precondition(!HostPolicy.opensInBrowser(URL(string: address)!), "Opened \(address)")
+}
+print("Links out: 8 assertions passed")

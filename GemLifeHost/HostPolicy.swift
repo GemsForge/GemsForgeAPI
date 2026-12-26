@@ -37,6 +37,13 @@ struct HostPolicy {
             == (actual.port ?? (actual.scheme == "https" ? 443 : 80))
     }
 
+    /// Whether a link the owner clicked may open in their browser: a web address, not the Console's own.
+    static func opensInBrowser(_ url: URL) -> Bool {
+        guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return false }
+        return ["http", "https"].contains(parts.scheme?.lowercased() ?? "") && parts.host?.isEmpty == false
+            && parts.user == nil && parts.password == nil && !isLocalConsole(url)
+    }
+
     static func validRequestID(_ value: String?) -> Bool {
         guard let value else { return false }
         return value.range(of: "^[A-Za-z0-9-]{1,64}$", options: .regularExpression) != nil

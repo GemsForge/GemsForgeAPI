@@ -73,7 +73,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "AddBasicEditorBlockKinds",
             "CreateRecordLinks",
             "AddCanvasPages",
-            "AddSimpleTables"
+            "AddSimpleTables",
+            "CreateFileSources"
         ]
     }
 
@@ -152,6 +153,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(CreateRecordLinks())
             app.migrations.add(AddCanvasPages())
             app.migrations.add(AddSimpleTables())
+            // Where files come from (#708): additive, one new table.
+            app.migrations.add(CreateFileSources())
         }
     }
 }

@@ -414,6 +414,20 @@ export interface FileMetadata {
   ownerID: string | null;
 }
 
+/** Where a file's original lives (#708). Private: only the file's `source` route returns it. */
+export interface FileSource {
+  kind: "mac" | "drive" | "web" | "none";
+  location?: string | null;
+  /** The place in words, such as Mac, Documents, Taxes, W-2.pdf. */
+  breadcrumb: string[];
+  lastSeenAt?: string | null;
+  checkResult?: "found" | "moved" | "missing" | null;
+  checkedAt?: string | null;
+  /** Where a moved file is now. */
+  movedTo?: string | null;
+  movedToBreadcrumb?: string[] | null;
+}
+
 export interface ForgeKeeperPatch {
   title?: string;
   description?: string;

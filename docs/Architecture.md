@@ -456,6 +456,9 @@ FileMetadata feature files are organized with the other table-backed features:
 - `Sources/Routes/FileMetadataRoutes.swift` exposes metadata CRUD and safety
   validation.
 - `Sources/Migrations/CreateFileMetadata.swift` supports isolated tests only.
+- `Sources/Models/Table/FileSource.swift`, `Services/FileSourceService.swift`,
+  `Services/MacFileLocator.swift`, `Routes/FileSourceRoutes.swift` and
+  `Migrations/CreateFileSources.swift` record where a file's original lives and check it (#708).
 - `Tests/GemsForgeAPITests/FileMetadataRouteTests.swift` verifies the route
   contract and path/ownership validation.
 

@@ -185,11 +185,16 @@ export function WireframeSchemaInspector<Record extends object>({
           ) : isFileList ? (
             <>
               {files.map((id, index) => (
-                <FilePresentation key={id} fileMetadataID={id} label={`${property.label} ${index + 1}`} />
+                <FilePresentation
+                  key={id}
+                  fileMetadataID={id}
+                  label={`${property.label} ${index + 1}`}
+                  showsOriginal={false}
+                />
               ))}
             </>
           ) : isImage && typeof value.raw === "string" && value.raw ? (
-            <FilePresentation fileMetadataID={value.raw} label={property.label} />
+            <FilePresentation fileMetadataID={value.raw} label={property.label} showsOriginal={false} />
           ) : property.kind === "relation" ? (
             value.display
           ) : property.kind === "number" && typeof value.raw === "number" ? (
