@@ -1,5 +1,4 @@
 import Foundation
-import Crypto
 import Fluent
 import SQLKit
 import Vapor
@@ -50,13 +49,13 @@ struct NotionImportExecutionService: Sendable {
 
     func execute(_ request: NotionImportCommitRequest) async throws -> NotionImportCommitResponse {
         guard request.confirmImport else { throw NotionImportExecutionError.confirmationRequired }
-        guard let expectedFingerprint = await NotionImportApprovals.shared.consume(
+        guard let approval = await NotionImportApprovals.shared.consume(
             token: request.confirmationToken, hubID: hubID
         ) else { throw NotionImportExecutionError.previewExpired }
 
         let previewService = NotionImportPreviewService(api: api, database: database, hubID: hubID)
         let snapshot = try await previewService.refreshedSnapshot()
-        guard snapshot.fingerprint == expectedFingerprint else {
+        guard snapshot.fingerprint == approval.fingerprint else {
             throw NotionImportExecutionError.previewChanged
         }
         guard let backupConfiguration else { throw NotionImportExecutionError.backupNotConfigured }
@@ -69,7 +68,7 @@ struct NotionImportExecutionService: Sendable {
         return try await NotionImportWriter(
             api: api, database: database, hubID: hubID, backup: backup,
             backupConfiguration: backupConfiguration
-        ).run(snapshot, excluding: Set(request.excludedNotionIDs))
+        ).run(snapshot, contents: approval.contents, readAt: approval.readAt, excluding: Set(request.excludedNotionIDs))
     }
 }
 
@@ -79,7 +78,7 @@ struct NotionImportOptions: Sendable {
     var tableNames: [String: String] = [:]
     /// Data source ID → column name → the data source whose records that column must point at.
     var foreignKeys: [String: [String: String]] = [:]
-    /// Leaves out page contents, icons and covers.
+    /// Leaves out pages, page contents, icons and covers, and a life area for the tables.
     var rowsOnly = false
 }
 
@@ -91,12 +90,14 @@ struct NotionImportWriter: Sendable {
     let backupConfiguration: LiveDatabaseBackupConfiguration?
     var options = NotionImportOptions()
 
-    func run(_ snapshot: NotionImportSnapshot, excluding excluded: Set<String>) async throws -> NotionImportCommitResponse {
+    /// `contents` are the page contents read for the preview, and `readAt` is when that reading began.
+    func run(
+        _ snapshot: NotionImportSnapshot, contents: NotionImportContents = .init(), readAt: Date = Date(), excluding excluded: Set<String>
+    ) async throws -> NotionImportCommitResponse {
         var rows: [NotionImportRowResult] = []
         var unmapped: [String] = Self.unmappedProperties(snapshot)
 
-        let hub = try await Hub.find(hubID, on: database)
-        guard let hub else { throw Abort(.unauthorized, reason: "The authenticated Hub is unavailable.") }
+        guard let hub = try await Hub.find(hubID, on: database) else { throw Abort(.unauthorized, reason: "The authenticated Hub is unavailable.") }
         let targets = try await NotionImportExecutionService.allocateTargets(
             for: snapshot, database: database, hubID: hubID, excluding: excluded, tableNames: options.tableNames
         )
@@ -104,11 +105,10 @@ struct NotionImportWriter: Sendable {
 
         let pageObjects = snapshot.pages.compactMap(\.objectValue)
             .filter { !NotionImportPreviewService.isDatabaseRow($0) }
-        let domains = pageObjects.filter { object in
-            NotionImportPreviewService.target(
-                for: Self.title(object), object: "page", notionObject: object
-            ) == "Domain"
-        }
+        let pageTargets = options.rowsOnly ? [:] : try await NotionImportPreviewService.pageTargets(in: snapshot, database: database, hubID: hubID)
+        let domains = pageObjects.filter { pageTargets[$0["id"]?.stringValue ?? ""] == NotionImportPreviewService.domainPageTarget }
+        /// Imported Domains by the Notion page that stands for them.
+        var domainIDs: [String: String] = [:]
         for object in domains {
             let id = object["id"]?.stringValue ?? ""
             let title = Self.title(object)
@@ -118,38 +118,29 @@ struct NotionImportWriter: Sendable {
             }
             do {
                 let wasImported = try await existingReference(id, on: database) != nil
-                let recordID = try await importDomain(object, hub: hub)
+                guard let recordID = try await importDomain(object, hub: hub) else {
+                    rows.append(.init(notionID: id, title: title, target: "Domains", result: "skipped", recordID: nil, reason: "This Domain was deleted in Gem Life after an earlier import."))
+                    continue
+                }
+                domainIDs[NotionBlockMapper.id(id)] = recordID
                 rows.append(.init(notionID: id, title: title, target: "Domains", result: wasImported ? "updated" : "created", recordID: recordID, reason: nil))
             } catch {
                 rows.append(.init(notionID: id, title: title, target: "Domains", result: "failed", recordID: nil, reason: Self.safeReason(error)))
             }
         }
 
-        let forgeKeeperPages = pageObjects.filter { object in
-            NotionImportPreviewService.target(
-                for: Self.title(object), object: "page", notionObject: object
-            ) == "ForgeKeeper"
-        }.sorted {
-            let leftDepth = Self.depth(of: $0, pages: pageObjects)
-            let rightDepth = Self.depth(of: $1, pages: pageObjects)
-            return leftDepth == rightDepth ? Self.title($0) < Self.title($1) : leftDepth < rightDepth
-        }
-        for object in forgeKeeperPages {
-            let id = object["id"]?.stringValue ?? ""
-            let title = Self.title(object)
-            if excluded.contains(id) {
-                rows.append(.init(notionID: id, title: title, target: "ForgeKeeper", result: "skipped", recordID: nil, reason: "Excluded in the approved import request."))
-                continue
-            }
-            do {
-                let wasImported = try await existingReference(id, on: database) != nil
-                let recordID = try await importForgeKeeper(object, pages: pageObjects)
-                unmapped.append(contentsOf: try await importBodyAndPresentation(object, tableName: "ForgeKeeper", recordID: recordID))
-                rows.append(.init(notionID: id, title: title, target: "ForgeKeeper", result: wasImported ? "updated" : "created", recordID: recordID, reason: nil))
-            } catch {
-                rows.append(.init(notionID: id, title: title, target: "ForgeKeeper", result: "failed", recordID: nil, reason: Self.safeReason(error)))
+        let writer = NotionPageWriter(api: api, database: database, hubID: hubID, readAt: readAt)
+        let tree = NotionPageTree(snapshot: snapshot, contents: contents)
+        var pages = ImportedPages()
+        if !options.rowsOnly {
+            for object in pageObjects {
+                try await importPage(
+                    object, standsForRecord: pageTargets[object["id"]?.stringValue ?? ""] != NotionImportPreviewService.pageTarget, domainIDs: domainIDs, tree: tree, excluded: excluded, writer: writer, pages: &pages, rows: &rows
+                )
             }
         }
+        /// Rows with page contents, whose own pages are made once every table is registered.
+        var rowsWithContents: [(object: [String: NotionJSONValue], tableName: String, recordID: String, isNew: Bool)] = []
 
         for source in snapshot.dataSources where source.objectValue?["id"]?.stringValue.map({ !excluded.contains($0) }) ?? true {
             guard let sourceObject = source.objectValue,
@@ -194,7 +185,11 @@ struct NotionImportWriter: Sendable {
                     )
                     unmapped.append(contentsOf: try await importFiles(object, tableName: target, recordID: recordID, schema: schema))
                     if !options.rowsOnly {
-                        unmapped.append(contentsOf: try await importBodyAndPresentation(object, tableName: target, recordID: recordID))
+                        try await importPresentation(object, tableName: target, recordID: recordID)
+                        if contents.blocks[NotionBlockMapper.id(notionID)]?.isEmpty == false { rowsWithContents.append((object, target, recordID, !wasImported)) }
+                        if contents.unreadable.contains(NotionBlockMapper.id(notionID)) {
+                            unmapped.append("\(title): Notion doesn't share its page contents")
+                        }
                     }
                     rows.append(.init(notionID: notionID, title: title, target: target, result: wasImported ? "updated" : "created", recordID: recordID, reason: nil))
                 } catch {
@@ -206,19 +201,27 @@ struct NotionImportWriter: Sendable {
         unmapped.append(contentsOf: try await resolveRelationValues(snapshot, targets: targets))
         unmapped.append(contentsOf: try await installPropertyMetadata(snapshot, targets: targets))
 
-        let skippedPages = pageObjects.filter {
-            let target = NotionImportPreviewService.target(for: Self.title($0), object: "page", notionObject: $0)
-            return target == "Review required" || target == "Hub"
-        }
-        for object in skippedPages {
-            let id = object["id"]?.stringValue ?? ""
-            let title = Self.title(object)
-            if excluded.contains(id) || NotionImportPreviewService.target(for: title, object: "page", notionObject: object) == "Review required" {
-                rows.append(.init(notionID: id, title: title, target: "Review required", result: "skipped", recordID: nil, reason: "No approved target mapping exists."))
-            } else {
-                rows.append(.init(notionID: id, title: title, target: "Hub", result: "skipped", recordID: hubID, reason: "The authenticated Hub already exists; its name and account ownership are unchanged."))
-                try await saveReference(notionID: id, tableName: Hub.schema, recordID: hubID, on: database)
+        if !options.rowsOnly {
+            let tables = snapshot.dataSources.compactMap { $0.objectValue?["id"]?.stringValue }.compactMap { id in
+                targets[id].map { (sourceID: id, table: $0) }
             }
+            try await placeTables(tables, domainIDs: domainIDs, tree: tree)
+            for row in rowsWithContents {
+                let notionID = row.object["id"]?.stringValue ?? ""
+                do {
+                    let target = try await writer.recordPage(for: row.object, notionID: notionID, tableName: row.tableName, recordID: row.recordID, isNewRecord: row.isNew)
+                    pages.add(target, notionID: notionID, title: NotionPageWriter.title(row.object), notes: &unmapped)
+                } catch { unmapped.append("\(Self.title(row.object)): its page contents failed: \(Self.safeReason(error))") }
+            }
+            try await writer.arrange(pages.new, pages: pages.byID, tree: tree)
+            unmapped.append(contentsOf: try await importContents(contents, pages: pages, tables: tables, writer: writer, rows: &rows))
+        }
+
+        for object in pageObjects where pageTargets[object["id"]?.stringValue ?? ""] == NotionImportPreviewService.hubPageTarget {
+            let id = object["id"]?.stringValue ?? ""
+            guard !excluded.contains(id) else { continue }
+            rows.append(.init(notionID: id, title: Self.title(object), target: "Hub", result: "skipped", recordID: hubID, reason: "The authenticated Hub already exists; its name and account ownership are unchanged."))
+            try await saveReference(notionID: id, tableName: Hub.schema, recordID: hubID, on: database)
         }
 
         let counts = Dictionary(grouping: rows, by: \.result)
@@ -242,10 +245,13 @@ struct NotionImportWriter: Sendable {
         )
     }
 
-    private func importDomain(_ object: [String: NotionJSONValue], hub: Hub) async throws -> String {
+    /// Nil when the owner deleted the Domain an earlier import made.
+    private func importDomain(_ object: [String: NotionJSONValue], hub: Hub) async throws -> String? {
         guard let notionID = object["id"]?.stringValue else { throw Abort(.badRequest, reason: "A Notion page ID is missing.") }
         return try await database.transaction { transaction in
-            if let existing = try await existingReference(notionID, on: transaction) { return existing.recordID }
+            if let existing = try await existingReference(notionID, on: transaction) {
+                return try await Domain.query(on: transaction).filter(\.$id == existing.recordID).filter(\.$hubID == hub.id).first()?.id
+            }
             let title = Self.title(object)
             // Domains belong to a hub (#676): match and create only in the importing hub.
             let domain = try await Domain.query(on: transaction).filter(\.$title == title).filter(\.$hubID == hub.id).first()
@@ -258,61 +264,125 @@ struct NotionImportWriter: Sendable {
         }
     }
 
-    private func importForgeKeeper(_ object: [String: NotionJSONValue], pages: [[String: NotionJSONValue]]) async throws -> String {
-        guard let notionID = object["id"]?.stringValue else { throw Abort(.badRequest, reason: "A Notion page ID is missing.") }
-        return try await database.transaction { transaction in
-            if let existing = try await existingReference(notionID, on: transaction) { return existing.recordID }
-            let (domainID, parentID) = try await hierarchyIDs(for: object, pages: pages, on: transaction)
-            let model = ForgeKeeper(parentID: parentID, domainID: domainID, title: Self.title(object), description: "")
-            model.hubID = hubID
-            try await model.save(on: transaction)
-            guard let recordID = model.id.map(String.init) else { throw Abort(.internalServerError, reason: "ForgeKeeper ID was not generated.") }
-            try await saveReference(notionID: notionID, tableName: ForgeKeeper.schema, recordID: recordID, on: transaction)
-            return recordID
+    /// The pages this import makes or updates, by `NotionBlockMapper.id(_:)`.
+    private struct ImportedPages {
+        /// Every page something can link to.
+        var byID: [String: Page] = [:]
+        /// The ones whose contents come from Notion.
+        var writable: [(notionID: String, title: String, page: Page, isNew: Bool)] = []
+        var new: [(notionID: String, page: Page)] = []
+
+        mutating func add(_ target: NotionPageWriter.Target, notionID: String, title: String, notes: inout [String]) {
+            switch target {
+            case .page(let page, let isNew):
+                byID[NotionBlockMapper.id(notionID)] = page
+                writable.append((notionID, title, page, isNew))
+                if isNew, page.recordID == nil { new.append((notionID, page)) }
+            case .kept(let page, let reason):
+                byID[NotionBlockMapper.id(notionID)] = page
+                notes.append("\(title): \(reason)")
+            case .deleted:
+                notes.append("\(title): \(NotionPageWriter.deletedReason)")
+            }
         }
     }
 
-    private func hierarchyIDs(for object: [String: NotionJSONValue], pages: [[String: NotionJSONValue]], on database: any Database) async throws -> (String, Int?) {
-        let parentNotionID = object["parent"]?.objectValue?["page_id"]?.stringValue
-        var parentRecordID: Int?
-        if let parentNotionID, let reference = try await existingReference(parentNotionID, on: database), reference.tableName == ForgeKeeper.schema {
-            parentRecordID = Int(reference.recordID)
+    /// Makes or finds the page. A Domain or the Hub also has a page, for the text it holds in Notion.
+    private func importPage(
+        _ object: [String: NotionJSONValue], standsForRecord: Bool, domainIDs: [String: String], tree: NotionPageTree, excluded: Set<String>,
+        writer: NotionPageWriter, pages: inout ImportedPages, rows: inout [NotionImportRowResult]
+    ) async throws {
+        let id = object["id"]?.stringValue ?? ""
+        let title = NotionPageWriter.title(object)
+        func report(_ result: String, recordID: String? = nil, reason: String? = nil) {
+            rows.append(.init(notionID: id, title: title, target: Page.schema, result: result, recordID: recordID, reason: reason))
         }
-        var currentParentID = parentNotionID
-        var seen: Set<String> = []
-        while let pageID = currentParentID, seen.insert(pageID).inserted,
-              let parentPage = pages.first(where: { $0["id"]?.stringValue == pageID }) {
-            if NotionImportPreviewService.target(for: Self.title(parentPage), object: "page", notionObject: parentPage) == "Domain",
-               let reference = try await existingReference(pageID, on: database) {
-                return (reference.recordID, parentRecordID)
+        guard !excluded.contains(id) else { return report("skipped", reason: "Excluded in the approved import request.") }
+        do {
+            let foundID = ([NotionBlockMapper.id(id)] + tree.ancestors(of: id)).lazy.compactMap { domainIDs[$0] }.first
+            let page = try await writer.page(for: object, standsForRecord: standsForRecord) { transaction in
+                let domainID: String
+                if let foundID { domainID = foundID } else { domainID = try await ensureDefaultNotionDomain(on: transaction) }
+                return try await writer.space(forDomain: domainID, on: transaction)
             }
-            currentParentID = parentPage["parent"]?.objectValue?["page_id"]?.stringValue
+            var ignored: [String] = []
+            pages.add(page, notionID: id, title: title, notes: &ignored)
+            switch page {
+            case .page(let page, let isNew): report(isNew ? "created" : "updated", recordID: page.id)
+            case .kept(let page, let reason): report("skipped", recordID: page?.id, reason: reason)
+            case .deleted: report("skipped", reason: NotionPageWriter.deletedReason)
+            }
+        } catch { report("failed", reason: Self.safeReason(error)) }
+    }
+
+    /// Writes what is in each page, once every page has an ID that a mention or a link can use.
+    private func importContents(
+        _ contents: NotionImportContents, pages: ImportedPages, tables: [(sourceID: String, table: String)],
+        writer: NotionPageWriter, rows: inout [NotionImportRowResult]
+    ) async throws -> [String] {
+        var notes: [String] = []
+        let shown = Set(contents.dataSources.values.joined())
+        var viewIDs: [String: String] = [:]
+        for (sourceID, table) in tables where shown.contains(sourceID) { viewIDs[sourceID] = try await defaultViewID(table) }
+
+        var mapper = NotionBlockMapper()
+        mapper.pages = pages.byID.compactMapValues { page in page.id.map { .init(pageID: $0, title: page.title) } }
+        mapper.dataSources = contents.dataSources.mapValues { $0.filter { viewIDs[$0] != nil } }
+        for (notionID, title, page, isNew) in pages.writable {
+            guard let blocks = contents.blocks[NotionBlockMapper.id(notionID)] else {
+                if contents.unreadable.contains(NotionBlockMapper.id(notionID)) { notes.append("\(title): Notion doesn't share its page contents") }
+                continue
+            }
+            let mapped = mapper.map(blocks)
+            notes += mapped.skipped.map { "\(title): \($0.kind) was not imported\($0.count > 1 ? " (\($0.count) times)" : "")" }
+            do {
+                notes += try await writer.write(mapped.blocks, to: page, isNew: isNew, viewIDs: viewIDs).map { "\(title): \($0)" }
+            } catch {
+                let reason = Self.safeReason(error)
+                if let index = rows.firstIndex(where: { $0.notionID == notionID && $0.target == Page.schema }) {
+                    rows[index] = .init(notionID: notionID, title: title, target: Page.schema, result: "failed", recordID: page.id, reason: "The page is there, without its contents: \(reason)")
+                } else {
+                    notes.append("\(title): its page contents failed: \(reason)")
+                }
+            }
         }
-        if let pageID = parentNotionID,
-           let parent = pages.first(where: { $0["id"]?.stringValue == pageID }),
-           let domainID = try await domainAncestorID(of: parent, pages: pages, on: database) {
-            return (domainID, parentRecordID)
+        return notes
+    }
+
+    private func defaultViewID(_ table: String) async throws -> String? {
+        _ = try? await SchemaPageService(database: database, hubID: hubID).createPage(tableName: table)
+        let views = try await TableView.query(on: database).filter(\.$hubID == hubID).filter(\.$tableName == table).sort(\.$sortOrder).all()
+        return (views.first(where: \.isDefault) ?? views.first)?.id
+    }
+
+    /// Registers the tables and gives each new one the life area of the Domain it is under in Notion, or
+    /// else the area Notion. Built-in tables keep what they have.
+    private func placeTables(_ tables: [(sourceID: String, table: String)], domainIDs: [String: String], tree: NotionPageTree) async throws {
+        try await WorkspaceTableRegistry(hubID: hubID).sync(on: database)
+        let placement = ImportedTablePlacement(hubID: hubID)
+        for (sourceID, table) in tables where !HubOwnedCustomTablePolicy.migrationOwnedTables.contains(table) {
+            let isUnplaced = try await WorkspaceTable.query(on: database)
+                .filter(\.$hubID == hubID).filter(\.$physicalName == table).filter(\.$areaID == nil).first() != nil
+            guard isUnplaced else { continue }
+            var domainID = tree.ancestors(of: sourceID).lazy.compactMap { domainIDs[$0] }.first
+            if domainID == nil { domainID = try await ensureDefaultNotionDomain(on: database) }
+            guard let domain = try await DomainService(database: database, hubID: hubID).find(id: domainID ?? "") else { continue }
+            try await placement.place(
+                [table], inAreaNamed: domain.title, domainID: domain.id, newDomainDescription: domain.description, on: database
+            )
         }
-        return (try await ensureDefaultNotionDomain(on: database), parentRecordID)
     }
 
     private func ensureDefaultNotionDomain(on database: any Database) async throws -> String {
         let stableID = "NOTION-DEFAULT-\(hubID)"
-        if try await Domain.find(stableID, on: database) != nil { return stableID }
-        let domain = Domain(id: stableID, title: "Notion", description: "Default domain for imported Notion pages.")
-        try await domain.save(on: database)
-        return stableID
-    }
-
-    private func domainAncestorID(of object: [String: NotionJSONValue], pages: [[String: NotionJSONValue]], on database: any Database) async throws -> String? {
-        let target = NotionImportPreviewService.target(for: Self.title(object), object: "page", notionObject: object)
-        if target == "Domain", let notionID = object["id"]?.stringValue,
-           let reference = try await existingReference(notionID, on: database) {
-            return reference.recordID
+        let domain = try await Domain.find(stableID, on: database)
+            ?? Domain(id: stableID, title: "Notion", description: "Default domain for imported Notion pages.")
+        // Imports before #676 made it without a hub.
+        if domain.hubID != hubID {
+            domain.hubID = hubID
+            try await domain.save(on: database)
         }
-        guard let parentID = object["parent"]?.objectValue?["page_id"]?.stringValue,
-              let parent = pages.first(where: { $0["id"]?.stringValue == parentID }) else { return nil }
-        return try await domainAncestorID(of: parent, pages: pages, on: database)
+        return stableID
     }
 
     private func importDatabaseRow(
@@ -519,41 +589,21 @@ struct NotionImportWriter: Sendable {
     }
 
     private func existingReference(_ notionID: String, on database: any Database) async throws -> NotionImportReference? {
-        try await NotionImportReference.query(on: database)
-            .filter(\.$hubID == hubID)
-            .filter(\.$notionPageID == notionID)
-            .first()
+        try await NotionImportReference.find(notionID, hubID: hubID, on: database)
     }
 
     private func saveReference(notionID: String, tableName: String, recordID: String, on database: any Database) async throws {
-        let reference = try await existingReference(notionID, on: database)
-            ?? NotionImportReference(hubID: hubID, notionPageID: notionID, tableName: tableName, recordID: recordID)
-        reference.tableName = tableName
-        reference.recordID = recordID
-        try await reference.save(on: database)
+        try await NotionImportReference.save(notionID, tableName: tableName, recordID: recordID, hubID: hubID, on: database)
     }
 
-    private func importBodyAndPresentation(_ object: [String: NotionJSONValue], tableName: String, recordID: String) async throws -> [String] {
-        guard let notionID = object["id"]?.stringValue else { return [] }
-        let blocks = try await api.childrenRecursively(of: notionID)
-        let converted = NotionImportValueMapper.markdown(blocks: blocks)
-        if !converted.markdown.isEmpty {
-            let body = try await RecordBody.query(on: database)
-                .filter(\.$hubID == hubID).filter(\.$tableName == tableName).filter(\.$recordID == recordID).first()
-                ?? RecordBody(hubID: hubID, tableName: tableName, recordID: recordID)
-            body.markdown = converted.markdown
-            body.revision += 1
-            try await body.save(on: database)
-        }
-        let presentation = Self.presentationJSON(object)
-        if let presentation {
-            let model = try await RecordPresentation.query(on: database)
-                .filter(\.$hubID == hubID).filter(\.$tableName == tableName).filter(\.$recordID == recordID).first()
-                ?? RecordPresentation(hubID: hubID, tableName: tableName, recordID: recordID, presentation: presentation)
-            model.presentation = presentation
-            try await model.save(on: database)
-        }
-        return converted.unmappedTypes.map { "\(Self.title(object)): block type \($0) was not imported" }
+    /// A row's icon and cover, which its record shows.
+    private func importPresentation(_ object: [String: NotionJSONValue], tableName: String, recordID: String) async throws {
+        guard let presentation = Self.presentationJSON(object) else { return }
+        let model = try await RecordPresentation.query(on: database)
+            .filter(\.$hubID == hubID).filter(\.$tableName == tableName).filter(\.$recordID == recordID).first()
+            ?? RecordPresentation(hubID: hubID, tableName: tableName, recordID: recordID, presentation: presentation)
+        model.presentation = presentation
+        try await model.save(on: database)
     }
 
     private func importFiles(
@@ -565,11 +615,10 @@ struct NotionImportWriter: Sendable {
         let properties = object["properties"]?.objectValue ?? [:]
         let fileProperties = properties.filter { $0.value.objectValue?["type"]?.stringValue == "files" }
         guard !fileProperties.isEmpty else { return [] }
-        guard let directory = LocalImageUploadConfiguration.fromEnvironment().directory else {
+        let store = NotionImportFileStore(database: database, hubID: hubID)
+        guard store.configuration.directory != nil else {
             throw Abort(.serviceUnavailable, reason: "ASSET_DIRECTORY must be configured to import Notion files.")
         }
-        guard let notionID = object["id"]?.stringValue else { throw Abort(.badRequest) }
-        let maximumBytes = LocalImageUploadConfiguration.fromEnvironment().maxBytes
         var unmapped: [String] = []
         for (propertyName, property) in fileProperties {
             let column = Self.column(for: propertyName, in: properties, schema: schema)
@@ -583,37 +632,12 @@ struct NotionImportWriter: Sendable {
                     unmapped.append("\(Self.title(object)): \(propertyName) external attachment was not downloaded")
                     continue
                 }
-                let (data, mimeType) = try await api.downloadHostedFile(url: url, maximumBytes: maximumBytes)
-                let originalName = fileObject["name"]?.stringValue ?? "notion-attachment"
-                let safeName = URL(fileURLWithPath: originalName).lastPathComponent
-                let fileID = UUID().uuidString
-                let extensionName = URL(fileURLWithPath: safeName).pathExtension
-                    .lowercased().filter { $0.isLetter || $0.isNumber }.prefix(10)
-                let storedName = extensionName.isEmpty ? "bin" : String(extensionName)
-                let relativePath = "uploads/\(fileID).\(storedName)"
-                let uploadDirectory = URL(fileURLWithPath: directory).appendingPathComponent("uploads", isDirectory: true)
-                try FileManager.default.createDirectory(at: uploadDirectory, withIntermediateDirectories: true)
-                let destination = uploadDirectory.appendingPathComponent("\(fileID).\(storedName)")
-                do {
-                    try data.write(to: destination, options: .atomic)
-                    let metadata = FileMetadata(
-                        id: fileID,
-                        relativePath: relativePath,
-                        fileName: safeName,
-                        fileKind: "notion-import",
-                        mimeType: mimeType,
-                        byteSize: data.count,
-                        checksum: SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(),
-                        ownerType: "NotionImport.\(tableName).\(propertyName)",
-                        ownerID: recordID
-                    )
-                    metadata.hubID = hubID
-                    try await metadata.save(on: database)
-                    fileIDs.append(fileID)
-                } catch {
-                    try? FileManager.default.removeItem(at: destination)
-                    throw error
-                }
+                let (data, mimeType) = try await api.downloadHostedFile(url: url, maximumBytes: store.configuration.maxBytes)
+                let saved = try await store.save(
+                    data, mimeType: mimeType, name: fileObject["name"]?.stringValue ?? "notion-attachment", fileKind: "notion-import",
+                    ownerType: "NotionImport.\(tableName).\(propertyName)", ownerID: recordID
+                )
+                if let id = saved.file.id { fileIDs.append(id) }
             }
             if let column, !fileIDs.isEmpty {
                 try await updateColumn(
@@ -627,7 +651,6 @@ struct NotionImportWriter: Sendable {
                 unmapped.append("\(Self.title(object)): \(propertyName) has no matching GemLife file column")
             }
         }
-        _ = notionID
         return unmapped
     }
 
@@ -927,18 +950,6 @@ struct NotionImportWriter: Sendable {
         return "Untitled"
     }
 
-    private static func depth(of object: [String: NotionJSONValue], pages: [[String: NotionJSONValue]]) -> Int {
-        var count = 0
-        var parentID = object["parent"]?.objectValue?["page_id"]?.stringValue
-        var seen: Set<String> = []
-        while let id = parentID, seen.insert(id).inserted,
-              let parent = pages.first(where: { $0["id"]?.stringValue == id }) {
-            count += 1
-            parentID = parent["parent"]?.objectValue?["page_id"]?.stringValue
-        }
-        return count
-    }
-
     static func budgetTarget(for object: [String: NotionJSONValue]) -> String {
         let properties = object["properties"]?.objectValue ?? [:]
         let names = Set(properties.keys.map(normalized))
@@ -1054,7 +1065,7 @@ struct NotionImportWriter: Sendable {
         })
     }
 
-    private static func normalizedColumn(_ value: String, used: inout Set<String>) -> String {
+    static func normalizedColumn(_ value: String, used: inout Set<String>) -> String {
         let folded = value.folding(options: [.diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
         let parts = folded.split(whereSeparator: { !$0.isASCII || (!$0.isLetter && !$0.isNumber) })
         var base = parts.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()

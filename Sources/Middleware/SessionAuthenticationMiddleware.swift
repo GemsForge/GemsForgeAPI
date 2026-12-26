@@ -132,6 +132,8 @@ struct SessionAuthenticationMiddleware: AsyncMiddleware {
             "/schema-builder",
             "/operator",
             "/notion-import",
+            // It makes a table, like `/schema-builder` (#707).
+            "/table-import/new-table",
             "/file-metadata/migrate-legacy",
             "/file-metadata/legacy-images",
         ]

@@ -102,6 +102,33 @@ payload so the same server-side type, required-field, mapping, and transaction
 checks apply to both formats. Binary files and attachment bytes use their
 dedicated workflows.
 
+## A new table from a CSV file (#707)
+
+**Where:** **Home → Import data → Start a table from a CSV file**. Choose a file or paste rows, review the columns,
+then create the table. Only the operator account can use it, because it changes the database's tables.
+
+- **Review:** Gem Life proposes a table name, one title column, and a name and type for each column. You can change them, leave a column out, or choose a life area.
+- **Nothing is saved yet:** the review only gives a token, which works once and for five minutes.
+- **Create:** one verified backup, then the table, its column types, its rows and its life area in one step. If anything fails, none of it stays.
+- **Life area:** the one you choose, or else `Imported`.
+
+| Values in the column | Proposed type | Stored as |
+|---|---|---|
+| **`yes`, `no`, `true`, `false`** | Checkbox | `1` or `0` |
+| **`1,250`** | Number | `1250` |
+| **`$1,200.50`, `($20)`** | Currency | `1200.50`, `-20` |
+| **`12%`** | Percent | `12` |
+| **`3/14/2026`, `2 January 2026`** | Date | `2026-03-14`, `2026-01-02` |
+| **`007`** | Text, so the zeros stay | `007` |
+| **A few values that repeat** | Select, with those values as options | As written |
+| **Links and email addresses** | URL, Email | As written |
+| **Phone numbers under a header such as Phone** | Phone | As written |
+
+**Unclear dates:** `3/4/2026` is read as month/day/year unless another date in the column shows the day comes first. The review says so.
+
+**Example:** the made-up file `plant_log.csv` has the columns `Plant`, `Cost` and `Alive`. Gem Life proposes the table
+"plant log" with `Plant` as its title, `Cost` as Currency and `Alive` as Checkbox.
+
 ## API boundary
 
 | Endpoint                                         | Behavior                                                                  |
@@ -109,6 +136,8 @@ dedicated workflows.
 | `GET /table-import/tables`                       | Lists tables eligible for the authenticated Hub.                          |
 | `POST /table-import/preview`                     | Validates mapped rows against ownership and the current table schema.     |
 | `POST /table-import/commit`                      | Consumes a valid preview token and inserts the complete batch atomically. |
+| `POST /table-import/new-table/preview`            | Proposes a table and its columns from a CSV file. Operator only.         |
+| `POST /table-import/new-table/commit`             | Consumes the token, backs up, and creates the table with its rows.        |
 | `POST /schema-builder/tables/:tableName/records` | Creates one schema-backed row and assigns its Hub and ID server-side.     |
 
 Use isolated SQLite databases for automated verification. Do not run import

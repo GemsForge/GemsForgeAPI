@@ -93,6 +93,9 @@ final class GemsForgeImportTests: XCTestCase {
             let account = try await sql.raw(#"SELECT "Type", "MonthlyAmount" FROM "Services" WHERE "Service" = 'Paperly'"#).first()
             XCTAssertEqual(try account?.decode(column: "Type", as: String.self), "Tool")
             XCTAssertEqual(try account?.decode(column: "MonthlyAmount", as: Double.self), 4.5)
+            // Only rows: no page and no block (#707).
+            let written = try await [W.count("Pages", on: sql), W.count("Blocks", on: sql)]
+            XCTAssertEqual(written, [0, 0])
             let bodies = try await W.count("RecordBodies", on: sql)
             XCTAssertEqual(bodies, 0)
             let typeDefinition = try await TableColumnDefinitionService(database: app.db, hubID: "hub-a").definition(tableName: "Services", columnName: "Type")
@@ -172,7 +175,7 @@ final class GemsForgeImportTests: XCTestCase {
             let path = try await sql.raw("PRAGMA database_list").first()?.decode(column: "file", as: String.self) ?? ""
             let notion = FakeNotion(eventLoop: app.eventLoopGroup.any())
             let service = GemsForgeImportService(
-                api: try NotionAPIClient(client: notion, token: "test-token"), database: app.db, hubID: "hub-a",
+                api: try NotionAPIClient(client: notion, token: "test-token", isPaced: false), database: app.db, hubID: "hub-a",
                 backupConfiguration: LiveDatabaseBackupConfiguration(sourceURL: URL(fileURLWithPath: path), destinationDirectory: backups)
             )
             try await body(service, notion, app, sql)

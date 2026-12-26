@@ -103,13 +103,16 @@ struct NotionAPIClient: Sendable {
     private static let baseURL = "https://api.notion.com/v1"
     private let client: any Client
     private let token: String
+    private let isPaced: Bool
 
-    init(client: any Client, token: String? = Environment.get("NOTION_API_KEY")) throws {
+    /// - Parameter isPaced: waits between requests to stay under Notion's limit; off only for a stand-in server.
+    init(client: any Client, token: String? = Environment.get("NOTION_API_KEY"), isPaced: Bool = true) throws {
         guard let token, !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw NotionAPIError.missingToken
         }
         self.client = client
         self.token = token
+        self.isPaced = isPaced
     }
 
     func search(kind: String, cursor: String? = nil) async throws -> NotionAPIPage {
@@ -158,8 +161,40 @@ struct NotionAPIClient: Sendable {
         try await paginate { cursor in try await children(of: blockID, cursor: cursor) }
     }
 
+    /// One block, with fresh addresses for the files it holds.
+    func block(_ id: String) async throws -> NotionJSONValue {
+        try await send(.GET, uri: "\(Self.baseURL)/blocks/\(Self.pathComponent(id))")
+    }
+
+    /// The data sources a database in a page shows. For a linked database, Notion may list them only
+    /// through its views. Empty when the integration can't read it.
+    func dataSourceIDs(ofDatabase id: String) async throws -> [String] {
+        do {
+            let database: NotionJSONValue = try await send(.GET, uri: "\(Self.baseURL)/databases/\(Self.pathComponent(id))")
+            let ids = (database.objectValue?["data_sources"]?.arrayValue ?? []).compactMap { $0.objectValue?["id"]?.stringValue }
+            if !ids.isEmpty { return ids }
+        } catch NotionAPIError.rejected(let status, _) where Self.isUnreadable(status) {}
+        do {
+            let views = try await paginate { cursor in
+                var uri = "\(Self.baseURL)/views?page_size=100&database_id=\(Self.pathComponent(id))"
+                if let cursor, let encoded = cursor.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) { uri += "&start_cursor=\(encoded)" }
+                return try await send(.GET, uri: uri)
+            }
+            var ids: [String] = []
+            for viewID in views.compactMap({ $0.objectValue?["id"]?.stringValue }) {
+                let view: NotionJSONValue = try await send(.GET, uri: "\(Self.baseURL)/views/\(Self.pathComponent(viewID))")
+                if let source = view.objectValue?["data_source_id"]?.stringValue, !ids.contains(source) { ids.append(source) }
+            }
+            return ids
+        } catch NotionAPIError.rejected(let status, _) where Self.isUnreadable(status) { return [] }
+    }
+
+    /// Notion refuses this one item, whatever is asked next. A bad token or a full queue isn't that.
+    static func isUnreadable(_ status: Int) -> Bool { [400, 403, 404].contains(status) }
+
     /// Expands every child block recursively and preserves the original block
-    /// fields. The mapper consumes the resulting nested `children` arrays.
+    /// fields. The mapper consumes the resulting nested `children` arrays. A subpage and a
+    /// database keep their own contents: each is read as a page or data source of its own.
     func childrenRecursively(of blockID: String, maximumDepth: Int = 32) async throws -> [NotionJSONValue] {
         try await expandedChildren(of: blockID, depth: 0, maximumDepth: maximumDepth)
     }
@@ -191,10 +226,15 @@ struct NotionAPIClient: Sendable {
             if object["has_children"]?.boolValue == true,
                let id = object["id"]?.stringValue,
                let type = object["type"]?.stringValue,
+               type != "child_page", type != "child_database",
                var payload = object[type]?.objectValue {
-                payload["children"] = .array(try await expandedChildren(
-                    of: id, depth: depth + 1, maximumDepth: maximumDepth
-                ))
+                // One block the integration can't open leaves the rest of the page readable. Without
+                // `children`, the mapper lists it as skipped.
+                do {
+                    payload["children"] = .array(try await expandedChildren(
+                        of: id, depth: depth + 1, maximumDepth: maximumDepth
+                    ))
+                } catch NotionAPIError.rejected(let status, _) where Self.isUnreadable(status) {}
                 object[type] = .object(payload)
             }
             expanded.append(.object(object))
@@ -239,7 +279,7 @@ struct NotionAPIClient: Sendable {
             request.body = ByteBuffer(data: body)
         }
         for attempt in 0...3 {
-            try await NotionRequestPacer.shared.wait()
+            if isPaced { try await NotionRequestPacer.shared.wait() }
             let response = try await client.send(request)
             if response.status == .ok,
                let bytes = response.body,

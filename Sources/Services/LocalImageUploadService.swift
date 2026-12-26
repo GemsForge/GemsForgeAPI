@@ -40,6 +40,12 @@ enum LocalDocumentUpload {
         guard let name = name?.lowercased() else { return false }
         return extensionsByType["\(type.type)/\(type.subType)".lowercased()]?.contains(name) == true
     }
+
+    /// The type a file's name stands for, or nil when a File block can't hold it.
+    static func mimeType(forFileName name: String) -> String? {
+        let ending = URL(fileURLWithPath: name).pathExtension.lowercased()
+        return extensionsByType.filter { $0.value.contains(ending) }.keys.sorted().first
+    }
 }
 
 struct LocalImageUploadService: Sendable {

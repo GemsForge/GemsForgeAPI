@@ -33,6 +33,7 @@ import {
 } from "@gemsforge/engine/data/lifeQueries";
 import { useAppShell } from "./AppShell";
 import { WireframePageView } from "./WireframePageView";
+import { NewTableFromCSVView } from "./NewTableFromCSVView";
 import { NotionImportPreviewView } from "./NotionImportPreviewView";
 
 export function WireframeSystemPage({
@@ -136,7 +137,7 @@ export function WireframeHomePage() {
           </span>
           <span className="wireframe-system-card-copy">
             <strong>Import data</strong>
-            <small>Review your Notion workspace</small>
+            <small>Start a table from a CSV file, or review Notion</small>
           </span>
           <span className="wireframe-system-card-arrow" aria-hidden="true">
             ↗
@@ -284,7 +285,7 @@ export function WireframeSettingsPage() {
           </span>
           <span className="wireframe-system-card-copy">
             <strong>Import data</strong>
-            <small>Review your Notion workspace</small>
+            <small>Start a table from a CSV file, or review Notion</small>
           </span>
           <span className="wireframe-system-card-arrow" aria-hidden="true">
             ↗
@@ -299,11 +300,12 @@ export function WireframeImportPage() {
   return (
     <WireframeSystemPage
       title="Import data"
-      description="Review pages and databases shared with your Notion integration."
+      description="Start a table from a CSV file, or review the pages and databases shared with your Notion integration."
       count={0}
       showCount={false}
       activeCollection=""
     >
+      <NewTableFromCSVView />
       <NotionImportPreviewView />
     </WireframeSystemPage>
   );

@@ -10,6 +10,7 @@ import type {
 import { fileQueryKeys } from "./fileQueries";
 import { relationQueryKeys } from "./relationQueries";
 import { presentationQueryKeys } from "./presentationQueries";
+import { tableRegistryQueryKeys } from "./tableRegistryQueries";
 import { trashQueryKeys } from "./trashQueries";
 
 export type PageScope = { kind: "domain"; id: string } | { kind: "children"; id: number } | { kind: "roots" };
@@ -269,6 +270,28 @@ export function useCommitTableCSVImportMutation() {
       void client.invalidateQueries({ queryKey: workflowQueryKeys.schema });
       void client.invalidateQueries({ queryKey: workflowQueryKeys.tableRecords(result.table) });
       void client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageRecords(result.table) });
+    },
+  });
+}
+export function usePreviewNewTableCSVMutation() {
+  return useMutation({ mutationFn: api.previewNewTableCSV });
+}
+/** Makes a table from a CSV file; it may add a Domain and an area, too (#707). */
+export function useCommitNewTableCSVMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: api.commitNewTableCSV,
+    onSuccess: () => {
+      for (const queryKey of [
+        workflowQueryKeys.importableTables,
+        workflowQueryKeys.schema,
+        workflowQueryKeys.schemaPageTables,
+        tableRegistryQueryKeys.tables,
+        ["life-areas"],
+        ["domains"],
+      ]) {
+        void client.invalidateQueries({ queryKey });
+      }
     },
   });
 }

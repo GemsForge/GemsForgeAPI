@@ -20,6 +20,7 @@ vi.mock("@gemsforge/engine/data/notionImportQueries", () => ({
           rowCount: 1,
           properties: [],
           unmappedProperties: ["database target"],
+          skippedBlocks: [{ page: "Test row", kind: "Video", count: 2 }],
         },
         {
           notionID: "hidden-source",
@@ -29,6 +30,7 @@ vi.mock("@gemsforge/engine/data/notionImportQueries", () => ({
           rowCount: 3,
           properties: [],
           unmappedProperties: ["data source not shared with the Notion integration"],
+          skippedBlocks: [],
         },
       ],
     },
@@ -50,6 +52,10 @@ describe("NotionImportPreviewView", () => {
     expect(screen.getByText("Collections", { selector: "strong" })).toBeInTheDocument();
     expect(screen.getByText("Unavailable data source (hidden-source)", { selector: "strong" })).toBeInTheDocument();
     expect(screen.getAllByText("Review needed")).toHaveLength(2);
+    expect(screen.getByText("2 blocks will not be imported")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Blocks that will not be imported" })).toHaveTextContent(
+      "Collections, Test row: Video (2)",
+    );
   });
 
   it("includes unavailable data sources in the review report", () => {
@@ -68,10 +74,12 @@ describe("NotionImportPreviewView", () => {
           rowCount: 3,
           properties: [],
           unmappedProperties: ["3 row(s) will not be imported: data source not shared with the Notion integration"],
+          skippedBlocks: [{ page: "Test row", kind: "Video", count: 2 }],
         },
       ],
     });
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
+    expect(rows[2]).toContain('"Page contents of Test row","Video","Not imported (2)"');
     expect(rows[1]).toContain('"hidden-source"');
     expect(rows[1]).toContain('"3"');
     expect(rows[1]).toContain("Share the data source with the Notion integration");
