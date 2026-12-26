@@ -10,6 +10,7 @@ import { avatarManifestPath, parseAvatarManifest } from "../features/my-gem/avat
 // so the API, the Console and the Blender scripts share one copy.
 const schemaRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../schemas/gem-life");
 const publicRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../public");
+const blenderRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../Tools/blender");
 const readJson = (path: string): unknown => JSON.parse(readFileSync(join(schemaRoot, path), "utf8"));
 
 const schemaFiles = [
@@ -269,6 +270,34 @@ describe("Gem Life files shipped with the Console", () => {
       for (const { action } of scene.objects)
         if (action.kind === "scene") expect(sceneRoutes).toHaveProperty(action.scene);
     });
+  });
+});
+
+describe("Gem Life Blender scripts", () => {
+  // make_sample.py runs the real scripts in Blender and saves this file, so CI needs no Blender.
+  const sample = JSON.parse(readFileSync(join(blenderRoot, "sample/hotspots.json"), "utf8")) as Json;
+
+  it("write click areas that follow the schema and that the Console can read", () => {
+    expect(isValid(ids.hotspots, sample)).toEqual({ ok: true, errors: "No errors" });
+    expect(parseHotspots(sample).scene).toBe("sample-room");
+    for (const camera of ["desktop", "phone"])
+      expect(sample.cameras[camera].objects.map((area: Json) => area.id)).toEqual(["desk", "bookshelf"]);
+  });
+
+  it("include the exporter the avatar schema names", () => {
+    const { exporter } = (readJson("avatar.schema.json") as Json).$defs.source.properties;
+    expect(existsSync(join(blenderRoot, exporter.const))).toBe(true);
+  });
+
+  it("export one Blender GLB per outfit, named after the outfit id", () => {
+    const shipped = JSON.parse(readFileSync(join(publicRoot, avatarManifestPath), "utf8")) as Json;
+    for (const { id, model } of shipped.outfits) {
+      expect(model.relative_path.split("/").at(-1)).toBe(`${id}.glb`);
+      const glb = readFileSync(join(publicRoot, model.relative_path));
+      expect(glb.toString("latin1", 0, 4)).toBe("glTF");
+      const header = JSON.parse(glb.toString("utf8", 20, 20 + glb.readUInt32LE(12))) as Json;
+      expect(header.asset.generator).toContain("Blender");
+    }
   });
 });
 

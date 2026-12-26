@@ -15,6 +15,8 @@
 | **[hotspots.schema.json](hotspots.schema.json)** | Click areas per camera, as fractions of the image | `gemlife_click_areas.py` |
 | **[hud.schema.json](hud.schema.json)** | Top bar and side panel widgets | Hand, inside a scene |
 
+**Blender scripts:** the `gemlife_*.py` scripts are in [Tools/blender](../../Tools/blender/README.md), with how to run them.
+
 **Example:** [examples/](examples/) holds synthetic files for an avatar, three rooms (My Space, Create My Gem, Health) and one hotspots file. Table names such as `SampleTasks` are placeholders.
 
 ## Schema map
