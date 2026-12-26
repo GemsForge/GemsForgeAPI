@@ -278,6 +278,11 @@ scoped access ends immediately after reading. No folder access is granted to
 JavaScript. Concurrent picker requests are rejected. Other bridge operations
 are unsupported until implemented with their own permission checks.
 
+**The page's own file inputs and questions (#799):** an image or file added to a page, a cover and a CSV use the web page's
+file input, which opens the same system picker. The page gets the picked files and no path, so an image added this way
+doesn't know where its original is until you enter it. A question such as the Trash's **Delete permanently** shows as a
+Mac alert, and only **OK** goes ahead. Both answer only the Console's own page, not a frame inside it.
+
 React converts selected bytes to a browser File and uses the existing upload
 endpoint. Uploaded previews use file metadata IDs, never native paths. **Reveal in Finder**
 sends no bridge message: the Console asks the API, which opens the path saved on the file. The API
