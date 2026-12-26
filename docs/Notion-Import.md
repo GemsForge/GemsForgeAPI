@@ -51,10 +51,9 @@ and receive numeric suffixes for case-insensitive collisions. The Hub-scoped
 `NotionImportReferences` mapping stores the chosen table name against the
 data-source ID with record ID `__table__`, so repeat imports reuse that name.
 IDs in `excludedNotionIDs` are omitted from allocation,
-table creation, and row import. Formula values are represented as plain text and flagged. The
-current Markdown converter supports common headings, paragraphs, lists, quotes,
-code, dividers, checkboxes, and child-page titles; unsupported block types are
-reported rather than silently represented as imported content.
+table creation, and row import. Formula values are represented as plain text and flagged. Page contents are read in the
+preview too, and anything without a place in Gem Life is listed there; see
+[Pages and blocks](#pages-and-blocks-707).
 
 ## Reviewed import
 
@@ -86,8 +85,8 @@ imported before #564 keeps its single date column on a repeat run.
 as `notion-import-references`. Apply it with the live database migration
 preview/execute routes before importing. File copying requires
 `ASSET_DIRECTORY`; files hosted by Notion are copied into GemLife storage and
-registered in `FileMetadata`. External attachments and unsupported mappings
-are reported. Markdown block children are traversed recursively. Single-target
+registered in `FileMetadata`, with a link to their Notion page as the original (#708). External attachments and unsupported mappings
+are reported. Single-target
 relations and select options are installed where their targets resolve. A
 `show_original` Notion rollup can become a GemLife lookup; aggregate rollup
 functions and relations with multiple linked records need separate review and
@@ -98,6 +97,72 @@ properties, and the verified backup name and size. This is a one-way import;
 the backup is the recovery point. Do not submit the commit request against
 personal data until the owner has reviewed the actual preview and approved its
 target mapping.
+
+## Pages and blocks (#707)
+
+**Result:** a Notion page becomes a Gem Life page made of blocks, and a database row's contents become
+that row's own page. Nothing goes into `ForgeKeeper` any more.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Comfortaa, Verdana, sans-serif","fontSize":"15px","background":"#ffffff","textColor":"#1f2a22","primaryColor":"#f4f4f2","primaryTextColor":"#1f2a22","primaryBorderColor":"#365e3c","secondaryColor":"#ffffff","secondaryTextColor":"#1f2a22","secondaryBorderColor":"#5f6b66","tertiaryColor":"#ffffff","tertiaryTextColor":"#1f2a22","tertiaryBorderColor":"#5f6b66","lineColor":"#365e3c","clusterBkg":"#ffffff","clusterBorder":"#5f6b66","titleColor":"#1f2a22","edgeLabelBackground":"#ffffff","nodeTextColor":"#1f2a22","cScale0":"#365e3c","cScaleLabel0":"#ffffff","cScale1":"#e3ede4","cScaleLabel1":"#1f2a22","cScale2":"#f4f4f2","cScaleLabel2":"#1f2a22","cScale3":"#e3ede4","cScaleLabel3":"#1f2a22","cScale4":"#f4f4f2","cScaleLabel4":"#1f2a22","cScale5":"#e3ede4","cScaleLabel5":"#1f2a22","cScale6":"#f4f4f2","cScaleLabel6":"#1f2a22","cScale7":"#e3ede4","cScaleLabel7":"#1f2a22","cScale8":"#f4f4f2","cScaleLabel8":"#1f2a22","cScale9":"#e3ede4","cScaleLabel9":"#1f2a22","cScale10":"#f4f4f2","cScaleLabel10":"#1f2a22","cScale11":"#e3ede4","cScaleLabel11":"#1f2a22","cScalePeer0":"#365e3c","cScalePeer1":"#365e3c","cScalePeer2":"#365e3c","cScalePeer3":"#365e3c","cScalePeer4":"#365e3c","cScalePeer5":"#365e3c","cScalePeer6":"#365e3c","cScalePeer7":"#365e3c","cScalePeer8":"#365e3c","cScalePeer9":"#365e3c","cScalePeer10":"#365e3c","cScalePeer11":"#365e3c","cScaleInv0":"#365e3c","cScaleInv1":"#365e3c","cScaleInv2":"#365e3c","cScaleInv3":"#365e3c","cScaleInv4":"#365e3c","cScaleInv5":"#365e3c","cScaleInv6":"#365e3c","cScaleInv7":"#365e3c","cScaleInv8":"#365e3c","cScaleInv9":"#365e3c","cScaleInv10":"#365e3c","cScaleInv11":"#365e3c"},"flowchart":{"curve":"linear","padding":14,"nodeSpacing":36,"rankSpacing":44,"htmlLabels":true,"wrappingWidth":300,"useMaxWidth":false},"themeCSS":".cluster-label, .cluster-label span, .titleText, .section text, b, strong { font-family: Georgia, 'Times New Roman', serif; } .cluster-label span { font-weight: 700; } .edgeLabel { color: #5f6b66; } .eventWrapper { filter: none; }","timeline":{"useMaxWidth":false,"padding":8}}}%%
+%% title: How a Notion page is imported
+%% caption: The preview reads everything and writes nothing. The import runs only after your yes and one backup.
+flowchart TD
+  A[<b>Read Notion</b><br/>pages, rows and blocks] --> B[<b>Preview</b><br/>targets and skipped blocks]:::key
+  B --> C{Confirmed?}
+  C -- no --> D[Nothing is written]:::muted
+  C -- yes --> E[<b>Check and back up</b><br/>same workspace, one backup]
+  E --> F[<b>Write</b><br/>pages, tables, rows, blocks]:::done
+  classDef key fill:#365e3c,stroke:#365e3c,color:#ffffff,font-weight:bold
+  classDef done fill:#e3ede4,stroke:#365e3c,color:#1f2a22
+  classDef todo fill:#fdf3c4,stroke:#5f6b66,color:#1f2a22,stroke-dasharray:5 3
+  classDef muted fill:#ffffff,stroke:#5f6b66,color:#5f6b66
+```
+
+**Caption:** the preview reads everything and writes nothing. The import runs only after your yes and one backup.
+
+### Where things go
+
+| In Notion | In Gem Life |
+|---|---|
+| **Page at the top level** | A page in the Space of the default `Notion` Domain |
+| **Page that names a life domain** | A Domain, and a page in that Domain's Space |
+| **Page inside a page** | A page under the same parent, also when a toggle or column holds it |
+| **Contents of a database row** | The record's own page |
+| **Database** | A table in the life area of the Domain above it, registered in `Tables` |
+
+**Example:** the made-up page "Trail notes" is inside "Interests" and holds "Packing" in a toggle. The import
+makes the page "Interests", "Trail notes" under it, and "Packing" under "Trail notes".
+
+### What each block becomes
+
+- **One to one:** headings, text, bulleted and numbered lists, quotes, to-dos, toggles, callouts, dividers, columns, code, simple tables, and images and files that Notion hosts.
+- **In a line:** bold, italic, underline, strikethrough, inline code, links, page mentions, and named text and highlight colours.
+- **Linked database:** a View block, when its table is imported.
+- **Dashed lists:** Notion doesn't say which lists have dashes, so every one arrives with bullets.
+- **Toggle headings:** become toggles and lose their heading level. A fourth-level heading becomes a third-level one.
+- **Blocks indented under text:** follow it instead, because only lists, quotes, to-dos, toggles and callouts hold blocks.
+- **More than four columns:** the later columns' blocks go into the fourth, and the preview says so.
+- **Skipped:** embeds, videos, images on another website, page icons and covers, blocks too large to save, and anything Gem Life doesn't know. All but icons and covers are listed in the preview with their page and count.
+
+### Repeat imports
+
+- **Unchanged in Notion:** the block is left alone, so your Gem Life edits stay.
+- **Changed in Notion:** the block takes Notion's words again. A toggle keeps its open or closed state.
+- **New in Notion:** the block is added after the one it follows there.
+- **Moved to another page in Notion:** the block is added there. The earlier copy stays where it was, and the report says so. If the block moves back, that copy is used again.
+- **Page renamed in Notion:** the page takes the new title. A title you changed in Gem Life stays until Notion's own title changes.
+- **Deleted in Notion:** the Gem Life block stays.
+- **Deleted in Gem Life:** a page, block, Domain or Space isn't brought back, and the report names the pages and Domains and counts the blocks.
+- **Your own text:** a page or record that already had text before its first import keeps it, and the report says so.
+
+**Example:** you fix a typo in a list item in Gem Life, and change a different paragraph in Notion. The next import
+updates the paragraph and leaves the list item alone.
+
+**Older imports:** if a `ForgeKeeper` page still holds text, that page is reported as failed with
+"Run the workspace move, then import again."
+
+**Time:** the preview reads every page's contents, at about three requests a second. A large workspace takes minutes.
 
 ## Scoped import: projects, goals, services and board (#578)
 
@@ -146,6 +211,6 @@ it writes. The answer adds `goalsWithoutProject` and `foreignKeyViolations`; bot
 doesn't supply keeps its Gem Life value, and a record deleted in Gem Life is reported as skipped,
 not created again.
 
-**Not imported:** page contents (they follow in #707) and relations other than goal to project.
+**Not imported:** page contents and relations other than goal to project.
 
 Account-like fields in every table keep only the last four digits when a value contains digits.

@@ -129,7 +129,7 @@ actor TableCSVImportApprovals {
             throw TableCSVImportError.unknownOrProtectedTable
         }
         let table = resolved.table
-        let parsed = try parseCSV(request.csv)
+        let parsed = try Self.parseCSV(request.csv)
         guard let headers = parsed.first, !headers.isEmpty else {
             throw TableCSVImportError.invalidCSV(
                 "CSV must include a header row and at least one data row.")
@@ -330,7 +330,7 @@ actor TableCSVImportApprovals {
         return true
     }
 
-    private func parseCSV(_ csv: String) throws -> [[String]] {
+    static func parseCSV(_ csv: String) throws -> [[String]] {
         var rows: [[String]] = []
         var row: [String] = []
         var field = ""

@@ -168,7 +168,7 @@ private func applyBlock(_ input: BlockWriteRequest, to block: Block, page: Page,
 }
 
 /// Rewrites the block's links.
-private func refreshLinks(of block: Block, hubID: String, on database: any Database) async throws {
+func refreshLinks(of block: Block, hubID: String, on database: any Database) async throws {
     try await BlockLink.query(on: database).filter(\.$blockID == block.requireID()).delete()
     try await createLinks(of: block, hubID: hubID, on: database)
 }

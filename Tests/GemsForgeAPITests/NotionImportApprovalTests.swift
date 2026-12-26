@@ -9,9 +9,9 @@ final class NotionImportApprovalTests: XCTestCase {
         let wrongHub = await store.consume(token: approval.token, hubID: "hub-b")
         let correctHub = await store.consume(token: approval.token, hubID: "hub-a")
         let reused = await store.consume(token: approval.token, hubID: "hub-a")
-        XCTAssertNil(wrongHub)
-        XCTAssertEqual(correctHub, "snapshot")
-        XCTAssertNil(reused)
+        XCTAssertNil(wrongHub?.fingerprint)
+        XCTAssertEqual(correctHub?.fingerprint, "snapshot")
+        XCTAssertNil(reused?.fingerprint)
     }
 
     func testExpiredPreviewApprovalCannotBeConsumed() async {
@@ -24,7 +24,7 @@ final class NotionImportApprovalTests: XCTestCase {
             hubID: "hub-a",
             now: now.addingTimeInterval(NotionImportApprovals.lifetime + 1)
         )
-        XCTAssertNil(result)
+        XCTAssertNil(result?.fingerprint)
     }
 
     func testSnapshotFingerprintIgnoresRotatingHostedFileURLs() {

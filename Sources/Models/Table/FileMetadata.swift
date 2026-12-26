@@ -5,7 +5,7 @@ import Vapor
 ///
 /// `relativePath` is intentionally portable. It is resolved against a local
 /// asset directory configured by the host application; machine-specific
-/// absolute paths never belong in this record.
+/// absolute paths never belong in this record. Where the original lives is a separate `FileSource`.
 final class FileMetadata: Model, Content, @unchecked Sendable {
     static let schema = "FileMetadata"
 

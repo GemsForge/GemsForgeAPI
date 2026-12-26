@@ -5,6 +5,7 @@ import { BlockEditor, type AppBlocks } from "@gemsforge/editor";
 import "@gemsforge/editor/editor.css";
 import type { WorkspacePage } from "../../api";
 import { useWorkspacePagesQuery } from "../../data/workspaceQueries";
+import { useFileOriginalDialog } from "./FileOriginal";
 import { pageEditorAdapter } from "./gemLifeEditor";
 import { PageBacklinks } from "./PageBacklinks";
 import { usePageMentions } from "./usePageMentions";
@@ -29,6 +30,7 @@ export function PageBlocks({
 }) {
   const pages = useWorkspacePagesQuery().data ?? [];
   const mentions = usePageMentions();
+  const { fileAction, dialog } = useFileOriginalDialog();
   const editor = pageEditorAdapter(useQueryClient(), page.pageID);
   const children = pages.filter((item) => item.parentPageID === page.pageID);
   const layout = editorLayouts[page.layout];
@@ -40,9 +42,11 @@ export function PageBlocks({
           label="Page content"
           appBlocks={appBlocks}
           mentions={mentions}
+          fileAction={fileAction}
           layout={layout}
           isReadOnly={isReadOnly}
         />
+        {dialog}
       </div>
       {children.length > 0 ? (
         <nav className="workspace-page-children" aria-label="Pages inside this page">

@@ -1443,6 +1443,114 @@
   gap: 0.25rem;
 }
 
+/* A new table from a CSV file (#707). */
+.csv-table {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--gem-wireframe-border);
+  border-radius: 0.75rem;
+  background: var(--gem-wireframe-surface);
+  color: var(--gem-wireframe-text);
+}
+.csv-table h3,
+.csv-table h4 {
+  margin: 0 0 0.5rem;
+  color: var(--gem-wireframe-heading);
+}
+.csv-table h4 {
+  margin-top: 1.25rem;
+}
+.csv-table-hint {
+  margin: 0;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.csv-table-inputs {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.csv-table-inputs label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.csv-table-inputs input[type="file"] {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.75rem;
+}
+.csv-table-inputs input[type="file"]::file-selector-button {
+  min-height: 2.75rem;
+  margin-right: 0.75rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--gem-wireframe-field-border);
+  border-radius: 0.55rem;
+  background: var(--gem-wireframe-surface);
+  color: var(--gem-wireframe-text);
+  font: inherit;
+  cursor: pointer;
+}
+.csv-table .create-form-field {
+  margin: 0;
+}
+.csv-table-include {
+  display: flex;
+  min-width: 0;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.csv-table-include input {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--gem-wireframe-action);
+  color-scheme: light;
+}
+.csv-table-settings,
+.csv-table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.csv-table-columns {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.csv-table-columns li {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) repeat(2, minmax(9rem, 13rem)) minmax(8rem, 1fr);
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--gem-wireframe-border);
+  border-radius: 0.5rem;
+}
+.csv-table-notes {
+  margin: 1rem 0 0;
+  overflow-wrap: anywhere;
+}
+.csv-table-error:empty {
+  display: none;
+}
+@media (max-width: 60rem) {
+  .csv-table-columns li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Flexible relations (#700): the record's links, and the dialogs that add and change them. */
 .record-relations {
   display: grid;

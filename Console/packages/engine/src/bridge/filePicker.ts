@@ -12,7 +12,13 @@ export function validateImageFile(file: File): void {
   if (!file.type.toLowerCase().startsWith("image/") || !file.size) throw new Error("Choose a non-empty image file.");
 }
 
-/** Selected bytes only: no native path or arbitrary-path request crosses the bridge. */
+/** Where the Mac app's picker found each image. It stays out of the File, which other code may show. */
+const nativePaths = new WeakMap<File, string>();
+
+/** The path of an image the owner picked in the Mac app. A browser's file has none. */
+export const nativePathOf = (file: File): string | undefined => nativePaths.get(file);
+
+/** Only files the owner picks cross the bridge. The Console can't ask for a path. */
 export function hasNativeFilePicker() {
   return Boolean(window.webkit?.messageHandlers?.gemLife);
 }
@@ -24,7 +30,9 @@ function decodeNativeFile(payload: Record<string, string> | undefined, kind: Nat
   const type = payload.mimeType ?? "";
   if (!bytes.length || bytes.length > MAX_FILE_BYTES || (kind === "image" && !type.startsWith("image/")))
     throw new Error("Unsupported or oversized native file.");
-  return new File([bytes], payload.name, { type });
+  const file = new File([bytes], payload.name, { type });
+  if (payload.path?.startsWith("/")) nativePaths.set(file, payload.path);
+  return file;
 }
 
 /** Request selected bytes from the native host and convert them into a browser File. */

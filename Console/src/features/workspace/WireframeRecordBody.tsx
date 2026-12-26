@@ -4,6 +4,7 @@ import { BlockEditor } from "@gemsforge/editor";
 import "@gemsforge/editor/editor.css";
 import { useRegistryTable } from "@gemsforge/engine/data/tableRegistryQueries";
 import { useRenameWorkspacePageMutation, useWorkspacePagesQuery } from "@gemsforge/engine/data/workspaceQueries";
+import { useFileOriginalDialog } from "@gemsforge/engine/features/workspace/FileOriginal";
 import { recordEditorAdapter } from "@gemsforge/engine/features/workspace/gemLifeEditor";
 import { usePageMentions } from "@gemsforge/engine/features/workspace/usePageMentions";
 import { workspaceBlocks } from "@gemsforge/engine/features/workspace/workspaceBlocks";
@@ -20,6 +21,7 @@ export function WireframeRecordBody({
 }) {
   const adapter = recordEditorAdapter(useQueryClient(), tableName, recordID);
   const mentions = usePageMentions();
+  const { fileAction, dialog } = useFileOriginalDialog();
   const table = useRegistryTable(tableName);
   const page = useWorkspacePagesQuery().data?.find(
     (item) => item.recordID === recordID && item.recordTableID === table?.tableID,
@@ -34,7 +36,14 @@ export function WireframeRecordBody({
   return (
     <section className="wireframe-record-body" aria-label="Record page body">
       <div className="workspace-page-editor">
-        <BlockEditor adapter={adapter} label="Record page content" appBlocks={workspaceBlocks} mentions={mentions} />
+        <BlockEditor
+          adapter={adapter}
+          label="Record page content"
+          appBlocks={workspaceBlocks}
+          mentions={mentions}
+          fileAction={fileAction}
+        />
+        {dialog}
       </div>
     </section>
   );

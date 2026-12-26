@@ -256,9 +256,9 @@ final class NotionImportValueMapperTests: XCTestCase {
             "type": .string("page_id"), "page_id": .string("parent-page"),
         ])]
         XCTAssertFalse(NotionImportPreviewService.isDatabaseRow(nestedPage))
-        XCTAssertEqual(NotionImportPreviewService.target(for: "Recipe", object: "page", notionObject: nestedPage), "ForgeKeeper")
+        XCTAssertEqual(NotionImportPreviewService.target(for: "Recipe", object: "page", notionObject: nestedPage), "Page")
         let workspacePage: [String: NotionJSONValue] = ["parent": .object(["type": .string("workspace")])]
-        XCTAssertEqual(NotionImportPreviewService.target(for: "Faith", object: "page", notionObject: workspacePage), "ForgeKeeper")
+        XCTAssertEqual(NotionImportPreviewService.target(for: "Faith", object: "page", notionObject: workspacePage), "Page")
     }
 
     func testRowsWhoseDataSourceIsUnavailableAreCountedByParent() {
@@ -278,20 +278,5 @@ final class NotionImportValueMapperTests: XCTestCase {
             NotionImportPreviewService.unavailableParentRowCounts(pages: pages, dataSources: sources),
             ["hidden": 2]
         )
-    }
-
-    func testMarkdownRendererPreservesSupportedBlocksAndReportsUnsupportedOnes() {
-        let blocks: [[String: Any]] = [
-            ["type": "heading_1", "heading_1": ["rich_text": [["plain_text": "Journal"]]]],
-            ["type": "paragraph", "paragraph": [
-                "rich_text": [["plain_text": "Entry"]],
-                "children": [["type": "bulleted_list_item", "bulleted_list_item": ["rich_text": [["plain_text": "Nested note"]]]]],
-            ]],
-            ["type": "to_do", "to_do": ["checked": true, "rich_text": [["plain_text": "Done"]]]],
-            ["type": "synced_block", "synced_block": [:]],
-        ]
-        let result = NotionImportValueMapper.markdown(blocks: blocks)
-        XCTAssertEqual(result.markdown, "# Journal\n\nEntry\n\n  - Nested note\n\n- [x] Done")
-        XCTAssertEqual(result.unmappedTypes, ["synced_block"])
     }
 }

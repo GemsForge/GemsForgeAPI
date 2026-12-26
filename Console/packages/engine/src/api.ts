@@ -1,3 +1,4 @@
+import { nativePathOf } from "./bridge/filePicker";
 import type {
   Address,
   AddressCreate,
@@ -9,6 +10,7 @@ import type {
   EmploymentCreate,
   ExpenseTransaction,
   ExpenseCategory,
+  FileSource,
   LifeArea,
   LifeAreaWrite,
   RecordLink,
@@ -35,6 +37,9 @@ import type {
   HomeInventoryCSVPreview,
   LiveSchema,
   ImportableSQLTables,
+  NewTableCSVPreview,
+  NewTableCSVRequest,
+  NewTableCSVResult,
   TableCSVImportPreview,
   TableCSVImportResult,
   SchemaPageTables,
@@ -412,6 +417,8 @@ export interface NotionImportPreview {
       requiresReview: boolean;
     }>;
     unmappedProperties: string[];
+    /** Page contents with no place in Gem Life, and the page or row they are in (#707). */
+    skippedBlocks: Array<{ page: string; kind: string; count: number }>;
   }>;
   totalRows: number;
   unmappedProperties: string[];
@@ -774,6 +781,8 @@ export const api = {
       form.append("ownerType", ownerType);
       form.append("ownerID", ownerID);
     }
+    const path = nativePathOf(file);
+    if (path) form.append("sourcePath", path);
     const response = await checkedFetch("/file-uploads", { method: "POST", body: form });
     return (await response.json()) as FileMetadata;
   },
@@ -816,6 +825,19 @@ export const api = {
   fileContentURL: (fileMetadataID: string) => `/file-metadata/${encodeURIComponent(fileMetadataID)}/content`,
   getFileMetadata: (id: string, signal?: AbortSignal) =>
     request<FileMetadata>(`/file-metadata/${encodeURIComponent(id)}`, { signal }),
+  getFileSource: (id: string, signal?: AbortSignal) =>
+    request<FileSource>(`/file-metadata/${encodeURIComponent(id)}/source`, { signal }),
+  /** Takes a full path on the Mac or a web link; the API tells which it is. */
+  saveFileSource: (id: string, location: string) =>
+    request<FileSource>(`/file-metadata/${encodeURIComponent(id)}/source`, {
+      method: "PUT",
+      body: JSON.stringify({ location }),
+    }),
+  removeFileSource: (id: string) =>
+    request<void>(`/file-metadata/${encodeURIComponent(id)}/source`, { method: "DELETE" }),
+  /** Looks for the file at its saved path. `reveal` also shows it in the Finder when it is there. */
+  checkFileSource: (id: string, action: "check" | "reveal") =>
+    request<FileSource>(`/file-metadata/${encodeURIComponent(id)}/source/${action}`, { method: "POST" }),
   getFileContent: async (id: string, signal: AbortSignal) => {
     const response = await checkedFetch(api.fileContentURL(id), { signal });
     return response.blob();
@@ -842,6 +864,13 @@ export const api = {
     request<TableCSVImportPreview>("/table-import/preview", { method: "POST", body: JSON.stringify(payload) }),
   commitTableCSVImport: (confirmationToken: string) =>
     request<TableCSVImportResult>("/table-import/commit", {
+      method: "POST",
+      body: JSON.stringify({ confirmationToken }),
+    }),
+  previewNewTableCSV: (payload: NewTableCSVRequest) =>
+    request<NewTableCSVPreview>("/table-import/new-table/preview", { method: "POST", body: JSON.stringify(payload) }),
+  commitNewTableCSV: (confirmationToken: string) =>
+    request<NewTableCSVResult>("/table-import/new-table/commit", {
       method: "POST",
       body: JSON.stringify({ confirmationToken }),
     }),

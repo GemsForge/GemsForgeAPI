@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hasNativeFilePicker, pickNativeFile } from "./filePicker";
+import { hasNativeFilePicker, nativePathOf, pickNativeFile } from "./filePicker";
 import type { GemLifeBridgeMessage } from "./index";
 
 afterEach(() => {
@@ -36,6 +36,17 @@ describe("native file boundary", () => {
     const pending = pickNativeFile();
     reply(post.mock.calls[0][0].requestID, { cancelled: "true" });
     expect(await pending).toBeNull();
+  });
+  it("keeps the picked image's path beside the file, and never makes one up", async () => {
+    const post = native();
+    const image = { name: "image.png", mimeType: "image/png", base64: btoa("image") };
+    const picked = pickNativeFile();
+    reply(post.mock.calls[0][0].requestID, { ...image, path: "/Users/sample/Pictures/image.png" });
+    expect(nativePathOf((await picked)!)).toBe("/Users/sample/Pictures/image.png");
+    const older = pickNativeFile();
+    reply(post.mock.calls[1][0].requestID, image);
+    expect(nativePathOf((await older)!)).toBeUndefined();
+    expect(nativePathOf(new File(["x"], "C:\\fakepath\\x.png"))).toBeUndefined();
   });
   it("rejects path disclosure and unsupported data", async () => {
     const post = native();

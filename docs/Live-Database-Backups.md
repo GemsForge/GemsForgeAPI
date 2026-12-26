@@ -66,6 +66,7 @@ gemlife-backup-prod-20261222T080000Z-1a2b3c4d/
 | **CSVs: tokens, token hashes, passwords, secrets, API keys, PINs** | Replaced with `[withheld]` |
 | **CSVs: account, card and routing numbers, SSN, IBAN** | Only the last digits show, such as `••••2222` |
 | **CSVs: JSON values, such as trashed records** | The same rules, applied inside the JSON |
+| **CSVs: where files' originals are** | `Location` and `MovedTo` in `FileSources` read `[withheld]`, unless `LIVE_DATABASE_BACKUP_INCLUDE_FILE_SOURCES` is `true` |
 | **Saved view filters** | A filter on a hidden column gets that column's rule |
 | **Logs and terminal output** | Counts, file names and folder paths; no stored values |
 | **The API response** | Counts and names; no paths and no stored values |
@@ -112,5 +113,6 @@ Scripts/gemlife nightly-job --environment prod --time 03:00
 | `LIVE_DATABASE_BACKUP_DIRECTORY`, `…_FIT`, `…_PROD` | Local backup folder. Create it first, outside the repository |
 | `LIVE_DATABASE_BACKUP_OFFSITE_DIRECTORY`, `…_FIT`, `…_PROD` | Synced folder for the off-Mac copy; optional |
 | `LIVE_DATABASE_BACKUP_KEEP` | How many full backups to keep; default 14 |
+| `LIVE_DATABASE_BACKUP_INCLUDE_FILE_SOURCES` | `true` shows files' paths and links in the CSVs; default `false`. The `.sqlite` file always holds them, because it is what a restore needs |
 
 **Restore:** follow "Rollback and restore" in [the database promotion workflow](Database-Promotion-Workflow.md), using the `.sqlite` file from the folder. CSVs are for reading, not restoring.

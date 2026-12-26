@@ -331,7 +331,10 @@ struct GemsForgeImportService: Sendable {
             backupConfiguration: backupConfiguration, options: plan.options
         ).run(plan.snapshot, excluding: excluded)
         let targets = try await targets(plan)
-        try await place(targets.filter { $0.key != plan.servicesID }.values.sorted())
+        try await ImportedTablePlacement(hubID: hubID).place(
+            targets.filter { $0.key != plan.servicesID }.values.sorted(), inAreaNamed: Self.placementName,
+            newDomainDescription: "GemsForge projects, goals and client work.", on: database
+        )
         let (missing, violations) = try await check(goalsTable: targets[plan.goalsID] ?? "Goals")
         return GemsForgeImportCommitResponse(
             importReport: report, rowsWithPageContents: approval.rowsWithPageContents,
@@ -453,41 +456,6 @@ struct GemsForgeImportService: Sendable {
             }
         }
         return review
-    }
-
-    /// Registers the new tables and puts them in the GemsForge Domain. A table that already has a
-    /// life area keeps it.
-    private func place(_ tables: [String]) async throws {
-        try await WorkspaceTableRegistry(hubID: hubID).sync(on: database)
-        try await database.transaction { transaction in
-            let unplaced = try await WorkspaceTable.query(on: transaction)
-                .filter(\.$hubID == hubID).filter(\.$physicalName ~~ tables).filter(\.$areaID == nil).all()
-            guard !unplaced.isEmpty else { return }
-            let area: LifeArea
-            if let existing = try await LifeArea.query(on: transaction).filter(\.$hubID == hubID).filter(\.$archivedAt == nil).all()
-                .first(where: { $0.name.caseInsensitiveCompare(Self.placementName) == .orderedSame }) {
-                area = existing
-            } else {
-                let domains = DomainService(database: transaction, hubID: hubID)
-                let domain: Domain
-                if let existing = try await domains.list().first(where: { $0.title.caseInsensitiveCompare(Self.placementName) == .orderedSame }) {
-                    domain = existing
-                } else {
-                    domain = Domain(id: UUID().uuidString, title: Self.placementName, description: "GemsForge projects, goals and client work.")
-                    domain.hubID = hubID
-                    try await domain.create(on: transaction)
-                }
-                area = LifeArea(
-                    hubID: hubID, domainID: try domain.requireID(), name: Self.placementName,
-                    sortOrder: try await LifeAreaRules.nextSortOrder(hubID: hubID, on: transaction)
-                )
-                try await area.create(on: transaction)
-            }
-            for table in unplaced {
-                table.areaID = area.id
-                try await table.save(on: transaction)
-            }
-        }
     }
 
     private func check(goalsTable: String) async throws -> (missing: Int, violations: Int) {
