@@ -1,0 +1,24 @@
+# One full backup of the database and the uploaded files (#802).
+# Started every night by gemlife-backup.timer, and before each deploy.
+
+[Unit]
+Description=Back up the Gem Life database and files
+
+[Service]
+Type=oneshot
+User=gemlife
+Group=gemlife
+UMask=0077
+WorkingDirectory=/opt/gemlife/current
+EnvironmentFile=/etc/gemlife/gemlife.env
+ExecStart=/usr/local/sbin/gemlife-backup
+Nice=10
+SyslogIdentifier=gemlife-backup
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ReadWritePaths=/var/lib/gemlife /var/backups/gemlife

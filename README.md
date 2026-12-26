@@ -332,6 +332,7 @@ changed, and reused independently.
 
 The repository's security and operational boundaries are documented in
 [`docs/Deployment-Security.md`](docs/Deployment-Security.md),
+[`docs/Hosting.md`](docs/Hosting.md),
 [`docs/Workflow-Operations.md`](docs/Workflow-Operations.md), and
 [`docs/Live-Schema-Management.md`](docs/Live-Schema-Management.md). Keep the
 API private and use the reviewed backup and migration workflow before changing
