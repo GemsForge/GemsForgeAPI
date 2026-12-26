@@ -282,6 +282,11 @@ describe("Gem Life Blender scripts", () => {
     expect(parseHotspots(sample).scene).toBe("sample-room");
     for (const camera of ["desktop", "phone"])
       expect(sample.cameras[camera].objects.map((area: Json) => area.id)).toEqual(["desk", "bookshelf"]);
+    // Only the bookshelf has a place property (#709).
+    expect(parseHotspots(sample).cameras.desktop?.objects.map((area) => area.place)).toEqual([
+      undefined,
+      "sample-bookshelf",
+    ]);
   });
 
   it("include the exporter the avatar schema names", () => {

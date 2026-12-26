@@ -90,7 +90,8 @@
             ]
           ],
           "depth": 8.8,
-          "cutout": "desktop/cutouts/bookshelf.png"
+          "cutout": "desktop/cutouts/bookshelf.png",
+          "place": "sample-bookshelf"
         }
       ]
     },
@@ -182,7 +183,8 @@
             ]
           ],
           "depth": 12.8,
-          "cutout": "phone/cutouts/bookshelf.png"
+          "cutout": "phone/cutouts/bookshelf.png",
+          "place": "sample-bookshelf"
         }
       ]
     }

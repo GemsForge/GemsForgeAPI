@@ -50,6 +50,7 @@ def main():
     clickable = collection("Clickable", root)
     shelf = cube("Bookshelf", clickable, (-1.5, 1, 1), (1, 0.4, 2))
     shelf["label"], shelf["link"] = "Bookshelf · Knowledge", "/knowledge"
+    shelf["place"] = "sample-bookshelf"
     # A clickable made of many parts, without a label or link.
     desk = collection("Desk", clickable)
     cube("Desk top", desk, (1.5, 0, 0.8), (1.4, 0.7, 0.1))

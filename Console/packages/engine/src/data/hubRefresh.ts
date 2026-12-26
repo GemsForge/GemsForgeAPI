@@ -18,6 +18,7 @@ const sharedKeys = new Set<unknown>([
   "pages",
   "relations",
   "life-areas",
+  "places",
   "education",
   "employment",
   "addresses",
