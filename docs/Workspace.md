@@ -57,9 +57,13 @@
 
 **Example:** `{"kind": "Code", "content": {"text": "let beds = 4"}, "props": {"language": "swift", "lineNumbers": true}}`
 
+**Simple tables (#706):** a `SimpleTable` block holds a small table inside the page. It isn't one of the workspace's `Tables`. `content.rows` is a list of rows, each a list of cells with `text` and, when formatted, `rich`; `content.text` is the same words with a tab between cells. `props.headerRow` and `props.headerColumn` say which cells are headers. A page mentioned in a cell counts as a link, as in any block.
+
+**Example:** `{"kind": "SimpleTable", "content": {"text": "Seed\tDays", "rows": [[{"text": "Seed"}, {"text": "Days"}]]}, "props": {"headerRow": true, "headerColumn": false}}`
+
 **Example:** `{"kind": "Note", "content": {"text": "Lay the base"}, "props": {"color": "gold", "canvas": {"x": 460, "y": 170, "width": 220}}}`
 
-**Before the migration:** saving a `Canvas` layout, a `Note` or an `Arrow` answers 503 and names the **Repository migrations** step. Everything else works as before. See [Database promotion](Database-Promotion-Workflow.md#canvas-pages-704).
+**Before the migration:** saving a `Canvas` layout, a `Note`, an `Arrow` or a `SimpleTable` answers 503 and names the **Repository migrations** step. Everything else works as before. See Database promotion for [canvas pages](Database-Promotion-Workflow.md#canvas-pages-704) and [simple tables](Database-Promotion-Workflow.md#simple-tables-706).
 
 **Saving:** changes save about a second after typing stops, one block at a time, each with the block's version. If a block changed somewhere else, saving stops and the page asks: **Use saved** or **Keep mine**.
 

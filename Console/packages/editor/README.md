@@ -168,21 +168,47 @@ const adapter = createMemoryAdapter([
 
 **Example:** `{ "kind": "Code", "content": { "text": "let beds = 4" }, "props": { "language": "swift", "lineNumbers": true } }`
 
+## Simple tables
+
+**What it is:** a `SimpleTable` block is a small table of words inside the page. It isn't one of the app's data tables, so it has no sorting, filters or formulas.
+
+| To                                    | By mouse                                                | By keyboard                                     |
+| ------------------------------------- | ------------------------------------------------------- | ----------------------------------------------- |
+| Add one                               | `/` then **Simple table**, or paste spreadsheet cells   | The same                                        |
+| Add, move or remove a row or column   | **Rows and columns** above the page, while in the table | The same button                                 |
+| Turn the header row or column on, off | **Rows and columns**, then **Header row** or **column** | The same button                                 |
+| Go to the next or previous cell       | Click it                                                | Tab, Shift+Tab; Tab in the last cell adds a row |
+| Choose several cells                  | Drag over them                                          | Shift and an arrow key, from the edge of a cell |
+| Start a new line in a cell            |                                                         | Enter                                           |
+| Go on under the table                 | Click under it                                          | Cmd or Ctrl+Enter, or ↓ at the end of the page  |
+| Leave the editor                      | Click elsewhere                                         | Escape, then Tab                                |
+
+**What is saved:** `content.rows`, rows of cells, each with `text` and, when formatted, `rich`, like a block's content. `content.text` holds the same words with a tab between cells. `props.headerRow` and `props.headerColumn` say which cells are headers.
+
+**Rules:**
+
+- **Wide tables:** a table with no room scrolls inside itself, and the page doesn't.
+- **The last row and column stay.** Deleting the block removes the table.
+- **Pasting:** cells pasted into a table fill it from the cursor on, and it grows when it needs to. Merged cells are split, and their words stay in the first one. A paste of more than 2,000 cells is refused with a message.
+- **Cells hold words only:** pasted paragraphs and lists become lines in the cell.
+
+**Example:** `{ "kind": "SimpleTable", "content": { "text": "Seed\tDays\nBean\t60", "rows": [[{ "text": "Seed" }, { "text": "Days" }], [{ "text": "Bean" }, { "text": "60" }]] }, "props": { "headerRow": true, "headerColumn": false } }`
+
 ## Shortcuts
 
-| Type or press                          | Does                              |
-| -------------------------------------- | --------------------------------- |
-| `#`, `##`, `###` then space            | Heading 1, 2 or 3                 |
-| `*`, `-` or `1.` then space            | Bulleted, dashed or numbered list |
-| `>` then space, `[]` then space, `---` | Quote, to-do, divider             |
-| ` ``` ` then space                     | Code                              |
-| `/`                                    | Block menu                        |
-| `@`                                    | Page menu, to mention a page      |
-| Enter on a selected mention            | Open its page                     |
-| Tab, Shift+Tab                         | Nest, un-nest                     |
-| Alt+Shift+↑ or ↓                       | Move the block                    |
-| Cmd or Ctrl+Enter                      | Tick a to-do                      |
-| Escape, then Tab                       | Leave the page by keyboard        |
+| Type or press                          | Does                                                 |
+| -------------------------------------- | ---------------------------------------------------- |
+| `#`, `##`, `###` then space            | Heading 1, 2 or 3                                    |
+| `*`, `-` or `1.` then space            | Bulleted, dashed or numbered list                    |
+| `>` then space, `[]` then space, `---` | Quote, to-do, divider                                |
+| ` ``` ` then space                     | Code                                                 |
+| `/`                                    | Block menu                                           |
+| `@`                                    | Page menu, to mention a page                         |
+| Enter on a selected mention            | Open its page                                        |
+| Tab, Shift+Tab                         | Nest, un-nest; in a table, the next or previous cell |
+| Alt+Shift+↑ or ↓                       | Move the block                                       |
+| Cmd or Ctrl+Enter                      | Tick a to-do                                         |
+| Escape, then Tab                       | Leave the page by keyboard                           |
 
 **Without the shortcuts:** **Add block** and **Block actions** do the same by mouse, touch or screen reader.
 
@@ -229,6 +255,8 @@ const adapter = createMemoryAdapter([
 | `commands.ts`       | Moving, nesting, splitting and changing blocks |
 | `colours.ts`        | Coloured words and blocks                      |
 | `codeBlock.ts`      | Code blocks: their buttons, keys and colours   |
+| `simpleTable.ts`    | Simple tables: rows, columns, headers and keys |
+| `pastedTables.ts`   | Reading tables and cells that are pasted       |
 | `codeColours.ts`    | Which piece of code gets which colour          |
 | `languages.ts`      | The code languages, and finding one by name    |
 | `LanguageList.tsx`  | The list of languages                          |

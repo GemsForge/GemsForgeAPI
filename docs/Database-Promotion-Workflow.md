@@ -277,6 +277,28 @@ PRAGMA foreign_key_check; -- no rows
 **Rollback:** restore the pre-migration backup before running an older build, which
 can't read the new layout or kinds.
 
+## Simple tables (#706)
+
+**What changes:** `AddSimpleTables` rebuilds the `Blocks` check rule so it also accepts `SimpleTable`. Pages, blocks,
+links and indexes stay as they are. It needs `AddCanvasPages` first, and changes nothing when the rule isn't what it
+expects.
+
+**Order:** start a build that includes #706 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, every existing page works, and saving a simple table
+says that the database needs the update.
+
+**Verify:**
+
+```sql
+SELECT "Kind", COUNT(*) FROM "Blocks" GROUP BY 1; -- same counts as before
+SELECT "sql" LIKE '%''SimpleTable''%' FROM sqlite_master WHERE "name" = 'Blocks'; -- 1
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** restore the pre-migration backup before running an older build, which
+can't read the new kind.
+
 ## Flexible record links (#700)
 
 **What changes:** `CreateRecordLinks` creates `RecordLinks`, adds `ShowsOnTarget` and
