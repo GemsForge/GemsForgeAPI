@@ -16,7 +16,7 @@
 
 - **Fields:** a project has `id`, `name`, `status`, `updatedAt` and `notionPageId`. A goal adds `projectId`, `scope`, `nextStep`, `progress` (0 to 1), `githubRepo`, `milestoneNumber` and `milestoneUrl`. A service adds `category` and `url`. An empty field is left out.
 - **Tables:** projects and goals are the `Projects` and `Goals` tables the [GemsForge import](Notion-Import.md) creates.
-- **Services:** only rows that came from that import. The `Services` table also holds personal accounts, so those, and every amount, account number and note, are never sent. **Example:** a service added by hand in Gem Life doesn't appear.
+- **Services:** only rows that came from a Notion import and have no expense group. The `Services` table also holds personal accounts, so those, and every amount, account number and note, are never sent. **Example:** a service added by hand in Gem Life doesn't appear, and neither does an imported one filed under "Housing".
 
 ## Saving a goal
 

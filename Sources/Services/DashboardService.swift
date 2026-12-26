@@ -138,13 +138,14 @@ struct DashboardService: Sendable {
     }
 
     /// Only services the GemsForge import (#578) brought in. The table also holds the owner's personal
-    /// accounts, which the dashboard must never receive.
+    /// accounts, which the dashboard must never receive. The general Notion import (#545) can bring those
+    /// in too, so a row with an expense group, which marks a recurring bill, is left out as well.
     func services() async throws -> [DashboardServiceRow] {
         let pages = try await notionPages(ServiceAccount.schema)
         let ids = pages.keys.compactMap { Int($0) }
         guard !ids.isEmpty else { return [] }
         return try await ServiceAccount.query(on: database)
-            .filter(\.$hubID == hubID).filter(\.$id ~~ ids).sort(\.$id).all()
+            .filter(\.$hubID == hubID).filter(\.$id ~~ ids).filter(\.$expenseGroup == nil).sort(\.$id).all()
             .map { service in
                 let id = service.id.map(String.init) ?? ""
                 return DashboardServiceRow(

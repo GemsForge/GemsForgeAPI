@@ -43,7 +43,7 @@ final class DashboardRouteTests: XCTestCase {
                     id: "1", name: "Paperly", status: "Active", category: "Tool", url: "https://paperly.example",
                     updatedAt: "2026-01-02T03:04:05Z", notionPageId: "notion-service-1"
                 )])
-                for secret in ["Home loan", "99887766", "4.5", "private note"] {
+                for secret in ["Home loan", "Rent", "99887766", "4.5", "private note"] {
                     XCTAssertFalse(response.body.string.contains(secret), secret)
                 }
             }
@@ -234,12 +234,14 @@ final class DashboardRouteTests: XCTestCase {
                 #"CREATE TABLE "Goals" ("ID" TEXT PRIMARY KEY, "HubID" TEXT NOT NULL, "Title" TEXT NOT NULL, "GitHubMilestone" TEXT, "GitHubRepository" TEXT, "MilestoneNumber" INTEGER, "NextStep" TEXT, "Progress" REAL, "Project" TEXT REFERENCES "Projects" ("ID") ON DELETE RESTRICT ON UPDATE CASCADE, "Scope" TEXT, "Status" TEXT, "UpdatedAt" TEXT)"#,
                 #"INSERT INTO "Projects" VALUES ('project-1', 'hub-a', 'Tool Kit', 'In progress', '2026-01-03T03:04:00.000Z'), ('project-2', 'hub-a', 'Business', NULL, NULL), ('project-b', 'hub-b', 'Other hub project', NULL, NULL)"#,
                 #"INSERT INTO "Goals" VALUES ('goal-1', 'hub-a', 'Ship kit', 'https://github.com/example/tool-kit/milestone/5', 'example/tool-kit', 5, 'Draft', 0.5, 'project-1', 'Studio', 'Next', '2026-01-03T03:04:00.000Z'), ('goal-b', 'hub-b', 'Other hub goal', NULL, NULL, NULL, NULL, NULL, 'project-b', NULL, NULL, NULL)"#,
-                #"INSERT INTO "Services" ("ServiceID", "Service", "HubID", "Type", "Status", "Website", "MonthlyAmount", "AccountNumber", "Notes", "DateUpdated") VALUES (1, 'Paperly', 'hub-a', 'Tool', 'Active', 'https://paperly.example', 4.5, '99887766', 'private note', '2026-01-02 03:04:05'), (2, 'Home loan', 'hub-a', 'Loan', 'Active', NULL, 900, '99887766', NULL, '2026-01-02 03:04:05'), (3, 'Other hub service', 'hub-b', 'Tool', 'Active', NULL, NULL, NULL, NULL, '2026-01-02 03:04:05')"#,
+                #"INSERT INTO "Services" ("ServiceID", "Service", "HubID", "Type", "Status", "Website", "MonthlyAmount", "AccountNumber", "Notes", "DateUpdated", "ExpenseGroup") VALUES (1, 'Paperly', 'hub-a', 'Tool', 'Active', 'https://paperly.example', 4.5, '99887766', 'private note', '2026-01-02 03:04:05', NULL), (2, 'Home loan', 'hub-a', 'Loan', 'Active', NULL, 900, '99887766', NULL, '2026-01-02 03:04:05', NULL), (4, 'Rent', 'hub-a', 'Bill', 'Active', NULL, 900, NULL, NULL, '2026-01-02 03:04:05', 'Housing'), (3, 'Other hub service', 'hub-b', 'Tool', 'Active', NULL, NULL, NULL, NULL, '2026-01-02 03:04:05', NULL)"#,
             ] { try await sql.raw(SQLQueryString(statement)).run() }
             _ = try await SchemaPageService(database: app.db, hubID: "hub-a").createPage(tableName: "Goals")
             for (hub, page, table, record) in [
                 ("hub-a", "notion-project-1", "Projects", "project-1"), ("hub-a", GemsForgeImportPlan.businessProjectID, "Projects", "project-2"),
                 ("hub-a", "notion-goal-1", "Goals", "goal-1"), ("hub-a", "notion-service-1", "Services", "1"),
+                // A personal bill that the general Notion import brought in.
+                ("hub-a", "notion-service-4", "Services", "4"),
                 ("hub-b", "notion-service-3", "Services", "3"),
             ] { try await NotionImportReference(hubID: hub, notionPageID: page, tableName: table, recordID: record).save(on: app.db) }
             let options = ["Not started", "Next", "In progress", "Blocked", "Done"].map { TableColumnOption(value: $0, color: nil) }
