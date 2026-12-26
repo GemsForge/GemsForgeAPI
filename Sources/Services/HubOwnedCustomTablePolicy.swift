@@ -48,6 +48,8 @@ enum HubOwnedCustomTablePolicy {
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
         // Life areas have their own routes (#699).
         "LifeAreas", "RecordLinks",
+        // Paths on the owner's Mac, shown only by the file's own routes (#708).
+        "FileSources",
     ]
 
     /// Tables created by repository migrations are never user-owned tables,
@@ -63,7 +65,7 @@ enum HubOwnedCustomTablePolicy {
         "GemLifeProfiles", "GemLifeLooks", "GemLifeCompanions",
         "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
-        "LifeAreas", "RecordLinks",
+        "LifeAreas", "RecordLinks", "FileSources",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {
