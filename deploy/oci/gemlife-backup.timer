@@ -1,0 +1,12 @@
+# Persistent=true runs a missed backup after the server starts again.
+
+[Unit]
+Description=Nightly Gem Life backup
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 UTC
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
