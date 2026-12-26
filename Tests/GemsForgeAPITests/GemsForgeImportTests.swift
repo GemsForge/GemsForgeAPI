@@ -172,7 +172,7 @@ final class GemsForgeImportTests: XCTestCase {
             let path = try await sql.raw("PRAGMA database_list").first()?.decode(column: "file", as: String.self) ?? ""
             let notion = FakeNotion(eventLoop: app.eventLoopGroup.any())
             let service = GemsForgeImportService(
-                api: try NotionAPIClient(client: notion, token: "test-token"), database: app.db, hubID: "hub-a",
+                api: try NotionAPIClient(client: notion, token: "test-token", isPaced: false), database: app.db, hubID: "hub-a",
                 backupConfiguration: LiveDatabaseBackupConfiguration(sourceURL: URL(fileURLWithPath: path), destinationDirectory: backups)
             )
             try await body(service, notion, app, sql)

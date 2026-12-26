@@ -135,67 +135,6 @@ enum NotionImportValueMapper {
         }
     }
 
-    /// Renders the supported Notion block subset into Markdown. Unsupported
-    /// blocks are omitted and reported by their type so a preview can surface
-    /// losses before an import is approved.
-    static func markdown(blocks: [[String: Any]]) -> (markdown: String, unmappedTypes: [String]) {
-        var rendered: [String] = []
-        var unmapped: [String] = []
-        for block in blocks {
-            guard let type = block["type"] as? String,
-                  let payload = block[type] as? [String: Any] else {
-                unmapped.append("unknown")
-                continue
-            }
-            let text = richText(payload["rich_text"])
-            let value: String
-            switch type {
-            case "paragraph": value = text
-            case "heading_1": value = "# \(text)"
-            case "heading_2": value = "## \(text)"
-            case "heading_3": value = "### \(text)"
-            case "bulleted_list_item": value = "- \(text)"
-            case "numbered_list_item": value = "1. \(text)"
-            case "quote": value = "> \(text)"
-            case "code":
-                let language = payload["language"] as? String ?? ""
-                value = "```\(language)\n\(text)\n```"
-            case "divider": value = "---"
-            case "to_do":
-                let checked = payload["checked"] as? Bool == true ? "x" : " "
-                value = "- [\(checked)] \(text)"
-            case "child_page", "child_database":
-                let title = payload["title"] as? String ?? text
-                value = "## \(title)"
-            default:
-                unmapped.append(type)
-                continue
-            }
-            rendered.append(value)
-            if let children = payload["children"] as? [[String: Any]], !children.isEmpty {
-                let nested = markdown(blocks: children)
-                unmapped.append(contentsOf: nested.unmappedTypes)
-                rendered.append(nested.markdown
-                    .split(separator: "\n", omittingEmptySubsequences: false)
-                    .map { "  \($0)" }
-                    .joined(separator: "\n"))
-            }
-        }
-        return (rendered.joined(separator: "\n\n"), unmapped)
-    }
-
-    static func markdown(blocks: [NotionJSONValue]) -> (markdown: String, unmappedTypes: [String]) {
-        markdown(blocks: blocks.map { $0.foundationValue as? [String: Any] ?? [:] })
-    }
-
-    private static func richText(_ rawValue: Any?) -> String {
-        guard let items = rawValue as? [[String: Any]] else { return "" }
-        return items.compactMap { item in
-            (item["plain_text"] as? String)
-                ?? ((item["text"] as? [String: Any])?["content"] as? String)
-        }.joined()
-    }
-
     /// Maps common human-readable Notion due-date labels to a day of month and
     /// occurrence label. `nil` means the input needs explicit review.
     static func dueDate(_ value: String) -> DueDate? {

@@ -192,14 +192,14 @@ struct RecordPageService: Sendable {
         })
     }
 
-    private func tableID(_ tableName: String, on database: any Database) async throws -> String? {
+    func tableID(_ tableName: String, on database: any Database) async throws -> String? {
         try await WorkspaceTable.query(on: database)
             .filter(\.$hubID == hubID)
             .filter(\.$physicalName == HubOwnedCustomTablePolicy.physicalTableName(for: tableName))
             .first()?.id
     }
 
-    private func topLevelSortKey(on database: any Database) async throws -> String {
+    func topLevelSortKey(on database: any Database) async throws -> String {
         let last = try await Page.query(on: database)
             .filter(\.$hubID == hubID)
             .filter(\.$parentPageID == nil)

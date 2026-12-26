@@ -18,6 +18,8 @@ struct NotionImportPreviewResource: Content, Sendable {
     let rowCount: Int
     let properties: [NotionImportPreviewProperty]
     let unmappedProperties: [String]
+    /// Page contents that have no place in Gem Life, with the page or row they are in (#707).
+    var skippedBlocks: [NotionSkippedContent] = []
 }
 
 struct NotionImportPreviewResponse: Content, Sendable {
@@ -105,26 +107,30 @@ actor NotionImportApprovals {
     static let shared = NotionImportApprovals()
     static let lifetime: TimeInterval = 5 * 60
 
-    private struct Approval: Sendable {
+    struct Approval: Sendable {
         let hubID: String
         let fingerprint: String
+        /// The page contents the owner reviewed.
+        let contents: NotionImportContents
         let expiresAt: Date
     }
     private var approvals: [String: Approval] = [:]
 
-    func issue(hubID: String, fingerprint: String, now: Date = Date()) -> (token: String, expiresAt: Date) {
+    func issue(
+        hubID: String, fingerprint: String, contents: NotionImportContents = .init(), now: Date = Date()
+    ) -> (token: String, expiresAt: Date) {
         approvals = approvals.filter { $0.value.expiresAt > now }
         let token = UUID().uuidString
         let expiresAt = now.addingTimeInterval(Self.lifetime)
-        approvals[token] = Approval(hubID: hubID, fingerprint: fingerprint, expiresAt: expiresAt)
+        approvals[token] = Approval(hubID: hubID, fingerprint: fingerprint, contents: contents, expiresAt: expiresAt)
         return (token, expiresAt)
     }
 
-    func consume(token: String, hubID: String, now: Date = Date()) -> String? {
+    func consume(token: String, hubID: String, now: Date = Date()) -> Approval? {
         guard let approval = approvals[token], approval.expiresAt > now,
               approval.hubID == hubID else { return nil }
         approvals.removeValue(forKey: token)
-        return approval.fingerprint
+        return approval
     }
 }
 
@@ -139,8 +145,13 @@ struct NotionImportPreviewService: Sendable {
 
     func preview(now: Date = Date()) async throws -> NotionImportPreviewResponse {
         let snapshot = try await loadSnapshot()
-        let approval = await NotionImportApprovals.shared.issue(hubID: hubID, fingerprint: snapshot.fingerprint, now: now)
-        return try await response(for: snapshot, confirmationToken: approval.token, expiresAt: approval.expiresAt)
+        let started = Date()
+        let contents = try await NotionImportContents.load(for: snapshot, api: api)
+        // Reading every page takes a while; the approval's time starts when the preview is ready.
+        let approval = await NotionImportApprovals.shared.issue(
+            hubID: hubID, fingerprint: snapshot.fingerprint, contents: contents, now: now.addingTimeInterval(Date().timeIntervalSince(started))
+        )
+        return try await response(for: snapshot, contents: contents, confirmationToken: approval.token, expiresAt: approval.expiresAt)
     }
 
     func refreshedSnapshot() async throws -> NotionImportSnapshot {
@@ -161,6 +172,7 @@ struct NotionImportPreviewService: Sendable {
 
     func response(
         for snapshot: NotionImportSnapshot,
+        contents: NotionImportContents? = nil,
         confirmationToken: String,
         expiresAt: Date
     ) async throws -> NotionImportPreviewResponse {
@@ -170,6 +182,7 @@ struct NotionImportPreviewService: Sendable {
             dataSources: dataSources, database: database, hubID: hubID, tableNames: tableNames
         )
 
+        let skipped = contents.map { Self.skippedContent(in: snapshot, contents: $0, tables: tableTargets) } ?? [:]
         var resources: [NotionImportPreviewResource] = []
         for page in pages {
             guard let object = page.objectValue, !Self.isDatabaseRow(object) else { continue }
@@ -182,7 +195,8 @@ struct NotionImportPreviewService: Sendable {
                 target: target,
                 rowCount: 1,
                 properties: [],
-                unmappedProperties: target == "Review required" ? ["page target"] : []
+                unmappedProperties: [],
+                skippedBlocks: skipped[object["id"]?.stringValue ?? ""] ?? []
             ))
         }
 
@@ -212,7 +226,8 @@ struct NotionImportPreviewService: Sendable {
                 rowCount: rows.count,
                 properties: properties,
                 unmappedProperties: properties.filter(\.requiresReview).map(\.name)
-                    + (target == "Review required" ? ["database target"] : [])
+                    + (target == "Review required" ? ["database target"] : []),
+                skippedBlocks: rows.flatMap { skipped[$0.objectValue?["id"]?.stringValue ?? ""] ?? [] }
             ))
         }
 
@@ -247,8 +262,51 @@ struct NotionImportPreviewService: Sendable {
                 "Confirming this preview imports the captured pages and data-source rows into the authenticated Hub.",
                 "Rows with unknown targets or unsupported properties are reported and skipped unless the mappings are supported.",
                 "Relations support one mapped target per row. Notion rollup calculations are not reproduced by GemLife lookups.",
-            ]
+            ] + (contents.map(Self.contentWarnings) ?? [])
         )
+    }
+
+    /// What each page and row leaves out, by its Notion ID.
+    private static func skippedContent(
+        in snapshot: NotionImportSnapshot, contents: NotionImportContents, tables: [String: String]
+    ) -> [String: [NotionSkippedContent]] {
+        var mapper = NotionBlockMapper()
+        mapper.dataSources = contents.dataSources.mapValues { $0.filter { tables[$0] != nil } }
+        let objects = snapshot.pagesAndRows
+        for object in objects {
+            guard let id = object["id"]?.stringValue else { continue }
+            // A row has a page of its own only when it has text.
+            if isDatabaseRow(object), contents.blocks[NotionBlockMapper.id(id)]?.isEmpty != false { continue }
+            mapper.pages[NotionBlockMapper.id(id)] = .init(pageID: id, title: title(from: object))
+        }
+        var skipped: [String: [NotionSkippedContent]] = [:]
+        for object in objects {
+            guard let id = object["id"]?.stringValue else { continue }
+            let title = title(from: object)
+            if contents.unreadable.contains(NotionBlockMapper.id(id)) {
+                skipped[id] = [.init(page: title, kind: "Page contents Notion doesn't share", count: 1)]
+            } else {
+                skipped[id] = mapper.map(contents.blocks[NotionBlockMapper.id(id)] ?? []).skippedContent(page: title)
+            }
+        }
+        return skipped
+    }
+
+    private static func contentWarnings(_ contents: NotionImportContents) -> [String] {
+        var warnings = [
+            "Skipped blocks are left out of the imported pages and stay in Notion. Page icons and covers aren't imported.",
+            "A repeat import updates blocks changed in Notion, leaves the others as they are, and never deletes one.",
+        ]
+        var hasFiles = false
+        for blocks in contents.blocks.values {
+            NotionImportContents.visit(blocks) { _, type, payload in
+                if ["image", "file", "pdf"].contains(type), payload["type"]?.stringValue == "file" { hasFiles = true }
+            }
+        }
+        if hasFiles, LocalImageUploadConfiguration.fromEnvironment().directory == nil {
+            warnings.append("Images and files in pages can't be imported until ASSET_DIRECTORY is set.")
+        }
+        return warnings
     }
 
     static func title(from object: [String: NotionJSONValue]) -> String {
@@ -305,6 +363,10 @@ struct NotionImportPreviewService: Sendable {
         }.joined()
     }
 
+    static let pageTarget = "Page"
+    /// These pages also stand for a Domain, or for the Hub.
+    static let domainPageTarget = "Domain and page"
+    static let hubPageTarget = "Hub and page"
     static let unavailableSourceTarget = "Not imported: data source unavailable"
 
     /// Counts database-row pages whose parent data source (or database) was not
@@ -336,10 +398,9 @@ struct NotionImportPreviewService: Sendable {
         if object == "page" {
             if isDatabaseRow(notionObject) { return "Database row" }
             switch key {
-            case "gem.personal", "gem personal": return "Hub"
-            case "forgekeeper", "career", "family", "interests": return "Domain"
-            default:
-                return "ForgeKeeper"
+            case "gem.personal", "gem personal": return hubPageTarget
+            case "forgekeeper", "career", "family", "interests": return domainPageTarget
+            default: return pageTarget
             }
         }
         switch key {
