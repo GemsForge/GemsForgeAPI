@@ -38,8 +38,8 @@ func registerRecordPresentationRoutes(_ app: Application) {
             throw Abort(.badRequest, reason: "Presentation must be a JSON object.")
         }
         try await validatePresentationRecord(tableName: tableName, recordID: recordID, hubID: hubID, database: request.db)
-        try await validateCoverReference(
-            presentation: presentation,
+        try await validatePresentation(
+            presentation,
             tableName: tableName,
             recordID: recordID,
             hubID: hubID,
@@ -150,19 +150,51 @@ func validatePresentationRecord(
     }
 }
 
-private func validateCoverReference(
-    presentation: [String: Any],
+/// Checks a record's look in either shape: `{"v":2,"cover":…,"emoji":…}`, which the Console sends, or a cover
+/// alone, as saved before emojis (#544).
+private func validatePresentation(
+    _ presentation: [String: Any],
     tableName: String,
     recordID: String,
     hubID: String,
     database: any Database
 ) async throws {
-    guard let source = presentation["source"] as? String,
+    var cover: [String: Any]? = presentation
+    if let version = presentation["v"] {
+        guard version as? Int == 2 else { throw Abort(.badRequest, reason: "This presentation version isn't supported.") }
+        let emoji = presentation["emoji"].flatMap { $0 is NSNull ? nil : $0 }
+        if let emoji {
+            guard let text = emoji as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  text.count <= maxEmojiCharacters, text.utf8.count <= 200 else {
+                throw Abort(.badRequest, reason: "The emoji must be 1 to \(maxEmojiCharacters) characters.")
+            }
+        }
+        let value = presentation["cover"].flatMap { $0 is NSNull ? nil : $0 }
+        cover = value as? [String: Any]
+        guard value == nil || cover != nil else { throw Abort(.badRequest, reason: "The cover must be a JSON object.") }
+        guard cover != nil || emoji != nil else {
+            throw Abort(.badRequest, reason: "Send a cover or an emoji, or delete the presentation to clear both.")
+        }
+    }
+    guard let cover else { return }
+    try await validateCover(cover, tableName: tableName, recordID: recordID, hubID: hubID, database: database)
+}
+
+private let maxEmojiCharacters = 8
+
+private func validateCover(
+    _ cover: [String: Any],
+    tableName: String,
+    recordID: String,
+    hubID: String,
+    database: any Database
+) async throws {
+    guard let source = cover["source"] as? String,
           ["color", "gradient", "gallery", "upload", "url"].contains(source) else {
         throw Abort(.badRequest, reason: "A supported cover source is required.")
     }
     if source == "upload" {
-        guard let metadataID = presentation["fileMetadataID"] as? String,
+        guard let metadataID = cover["fileMetadataID"] as? String,
               let metadata = try await FileMetadata.query(on: database)
                 .filter(\.$id == metadataID)
                 .filter(\.$hubID == hubID)
@@ -174,7 +206,7 @@ private func validateCoverReference(
         }
     }
     if source == "url" {
-        guard let imageURL = presentation["imageUrl"] as? String,
+        guard let imageURL = cover["imageUrl"] as? String,
               let url = URL(string: imageURL),
               ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
             throw Abort(.badRequest, reason: "Cover URLs must use HTTP or HTTPS.")
