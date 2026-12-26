@@ -74,6 +74,11 @@ final class NotionPageImportTests: XCTestCase {
             guard case .string(let fileID)? = WorkspaceJSON.decode(blocks[6].props)["fileId"] else { return XCTFail("The image has no file.") }
             let file = try await FileMetadata.find(fileID, on: app.db)
             XCTAssertEqual([file?.fileKind, file?.mimeType, file?.ownerType, file?.ownerID], ["image", "image/png", "Page", trail])
+            // Its original is the Notion page, by an address that doesn't expire (#708).
+            let source = try await FileSourceService(database: app.db, hubID: "hub-a").find(fileID)
+            XCTAssertEqual(source?.kind, .web)
+            XCTAssertEqual(source?.location, "https://www.notion.so/ptrail")
+            XCTAssertNotNil(source?.lastSeenAt)
 
             // The linked database shows the imported table through its default view.
             let interests = try await Self.blocks(of: XCTUnwrap(pages["Interests"]?.id), app.db)

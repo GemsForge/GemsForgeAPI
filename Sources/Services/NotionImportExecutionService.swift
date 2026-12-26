@@ -336,7 +336,7 @@ struct NotionImportWriter: Sendable {
             let mapped = mapper.map(blocks)
             notes += mapped.skipped.map { "\(title): \($0.kind) was not imported\($0.count > 1 ? " (\($0.count) times)" : "")" }
             do {
-                notes += try await writer.write(mapped.blocks, to: page, isNew: isNew, viewIDs: viewIDs).map { "\(title): \($0)" }
+                notes += try await writer.write(mapped.blocks, from: notionID, to: page, isNew: isNew, viewIDs: viewIDs).map { "\(title): \($0)" }
             } catch {
                 let reason = Self.safeReason(error)
                 if let index = rows.firstIndex(where: { $0.notionID == notionID && $0.target == Page.schema }) {
@@ -635,7 +635,8 @@ struct NotionImportWriter: Sendable {
                 let (data, mimeType) = try await api.downloadHostedFile(url: url, maximumBytes: store.configuration.maxBytes)
                 let saved = try await store.save(
                     data, mimeType: mimeType, name: fileObject["name"]?.stringValue ?? "notion-attachment", fileKind: "notion-import",
-                    ownerType: "NotionImport.\(tableName).\(propertyName)", ownerID: recordID
+                    ownerType: "NotionImport.\(tableName).\(propertyName)", ownerID: recordID,
+                    notionPageID: object["id"]?.stringValue ?? ""
                 )
                 if let id = saved.file.id { fileIDs.append(id) }
             }
