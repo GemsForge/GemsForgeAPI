@@ -127,7 +127,7 @@ function PlacePage({ place, places }: { place: Place; places: readonly Place[] }
                 .filter((item) => item.tableID === tableID)
                 .map((item) => (
                   <ItemRow
-                    key={item.linkID}
+                    key={`${item.linkID}-${item.placeID}`}
                     item={item}
                     here={place.placeID}
                     disabled={removeLink.isPending}
