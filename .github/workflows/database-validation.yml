@@ -1,6 +1,6 @@
 name: Database validation
 
-# Two kinds of check, in one job that builds once:
+# Two kinds of check, on macOS and on Linux arm64. Each job builds once:
 # 1. "Run API and migration tests" runs the test suite once. The tests use in-memory
 #    SQLite and pass configuration values in directly, so environment settings
 #    do not affect them and running them per environment would only repeat them.
@@ -60,4 +60,31 @@ jobs:
         run: Scripts/validate-database-environment.sh fit
       - name: Start prod against a fresh database
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: Scripts/validate-database-environment.sh prod
+
+  # The hosted API runs on Linux arm64 (#581), so the same suite runs there too (#800).
+  linux:
+    name: API tests on Linux arm64
+    runs-on: ubuntu-24.04-arm
+    container: swift:6.4-noble
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install the tools the start-up checks use
+        run: apt-get update -qq && apt-get install -y -qq curl python3 sqlite3 perl
+      - name: Build API and tests
+        id: build
+        run: swift build --build-tests
+      - name: Run API and migration tests
+        run: swift test --skip-build --parallel
+      # DEV never runs on a server, so only FIT and PROD are started here.
+      - name: Start fit against a fresh database
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: bash
+        run: Scripts/validate-database-environment.sh fit
+      - name: Start prod against a fresh database
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: bash
         run: Scripts/validate-database-environment.sh prod

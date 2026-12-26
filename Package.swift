@@ -26,16 +26,6 @@ let package = Package(
             path: "Sources",
             exclude: ["GemLife"]
         ),
-        .executableTarget(
-            name: "GemLifeHost",
-            path: "GemLifeHost",
-            exclude: ["README.md"],
-            resources: [.copy("Resources/Console")]
-        ),
-        .executableTarget(
-            name: "GemLife",
-            path: "Sources/GemLife"
-        ),
         .testTarget(
             name: "GemsForgeAPITests",
             dependencies: [
@@ -48,3 +38,19 @@ let package = Package(
         )
     ]
 )
+
+// The Mac app and its launcher need macOS. A Linux server builds the API only (#800).
+#if os(macOS)
+package.targets += [
+    .executableTarget(
+        name: "GemLifeHost",
+        path: "GemLifeHost",
+        exclude: ["README.md"],
+        resources: [.copy("Resources/Console")]
+    ),
+    .executableTarget(
+        name: "GemLife",
+        path: "Sources/GemLife"
+    )
+]
+#endif
