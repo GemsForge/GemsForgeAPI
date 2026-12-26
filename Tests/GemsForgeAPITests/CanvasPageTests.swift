@@ -14,7 +14,7 @@ final class CanvasPageTests: XCTestCase {
         let sql = try XCTUnwrap(database as? any SQLDatabase)
         for (table, new, old) in [
             (Page.schema, AddCanvasPages.layouts, AddCanvasPages.previousLayouts),
-            (Block.schema, AddCanvasPages.kinds, AddCanvasPages.previousKinds),
+            (Block.schema, AddSimpleTables.kinds, AddCanvasPages.previousKinds),
         ] {
             let definition = try await AddViewRevisionTwoFields.currentDefinition(of: table, on: sql)
             XCTAssertTrue(definition.contains(new), table)
@@ -58,7 +58,7 @@ final class CanvasPageTests: XCTestCase {
             XCTAssertEqual(again, before)
 
             try await Page(id: "canvas", hubID: "hub-a", title: "Map", layout: .canvas, sortKey: "W").create(on: app.db)
-            for kind in BlockKind.allCases { try await Block(pageID: "canvas", kind: kind, sortKey: "X").create(on: app.db) }
+            for kind in BlockKind.allCases where kind != .simpleTable { try await Block(pageID: "canvas", kind: kind, sortKey: "X").create(on: app.db) }
             let violations = try await sql.raw("PRAGMA foreign_key_check").all()
             XCTAssertEqual(violations.count, 0)
             // Sub-pages, blocks and links still go with their page.
@@ -66,7 +66,7 @@ final class CanvasPageTests: XCTestCase {
             let pages = try await W.count("Pages", on: sql)
             let links = try await W.count("BlockLinks", on: sql)
             let blocks = try await W.count("Blocks", on: sql)
-            XCTAssertEqual([pages, links, blocks], [1, 0, BlockKind.allCases.count])
+            XCTAssertEqual([pages, links, blocks], [1, 0, BlockKind.allCases.count - 1])
         }
     }
 
@@ -89,7 +89,7 @@ final class CanvasPageTests: XCTestCase {
 
     func testEveryLayoutIsInTheDatabaseRule() {
         for layout in PageLayout.allCases { XCTAssertTrue(AddCanvasPages.layouts.contains("'\(layout.rawValue)'"), layout.rawValue) }
-        XCTAssertEqual(LocalDatabaseProfile.gemLifeDevelopment.migrationNames.last, "AddCanvasPages")
+        XCTAssertTrue(LocalDatabaseProfile.gemLifeDevelopment.migrationNames.contains("AddCanvasPages"))
     }
 
     func testPageBecomesACanvasAndHoldsNotesAndArrows() async throws {

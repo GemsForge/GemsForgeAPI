@@ -39,9 +39,17 @@ enum BlockKind: String, Codable, CaseIterable, Sendable {
     /// A sticky note, and an arrow that joins two blocks of the page (#704).
     case note = "Note"
     case arrow = "Arrow"
+    /// A small table kept inside the page. It isn't one of the workspace's `Tables` (#706).
+    case simpleTable = "SimpleTable"
 
-    /// Whether the database needs `AddCanvasPages` to hold it.
-    var isForCanvas: Bool { self == .note || self == .arrow }
+    /// What needs a database update before it can hold this kind (`AddCanvasPages`, `AddSimpleTables`).
+    var updateNeededFor: String? {
+        switch self {
+        case .note, .arrow: "Canvas pages"
+        case .simpleTable: "Simple tables"
+        default: nil
+        }
+    }
 }
 
 enum SidebarPinSection: String, Codable, CaseIterable, Sendable {
