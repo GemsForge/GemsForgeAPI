@@ -10,7 +10,8 @@ enum PlaceKind: String, Codable, CaseIterable, Sendable {
 /// Somewhere things are kept, such as a room, a cabinet or a drawer (#709). A place can sit inside
 /// another to any depth.
 final class Place: Model, @unchecked Sendable {
-    static let schema = "Places"
+    /// Not `Places`, so a table the owner made with that name keeps working (#709). Its title is "Places".
+    static let schema = "LifePlaces"
 
     @ID(custom: "PlaceID") var id: String?
     @Field(key: "HubID") var hubID: String

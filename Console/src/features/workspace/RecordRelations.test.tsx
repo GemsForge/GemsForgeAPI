@@ -171,7 +171,7 @@ describe("AddRelationAction", () => {
 describe("RecordRelations", () => {
   it("shows a place by its full path and opens the place's own page", () => {
     expect(linkedRecordName({ recordID: "P1", title: "Cabinet A", path: "Home › Cabinet A" })).toBe("Home › Cabinet A");
-    expect(recordPath("Places", "P1")).toBe("/places/P1");
+    expect(recordPath("LifePlaces", "P1")).toBe("/places/P1");
     expect(recordPath("Readers", "1")).toBe("/schema/Readers/record/1");
   });
 

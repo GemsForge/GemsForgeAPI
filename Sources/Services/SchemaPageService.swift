@@ -410,6 +410,9 @@ struct SchemaPageService: Sendable {
               let column = table.columns.first(where: { $0.name == columnName }),
               columnName != "HubID", !column.primaryKey, !column.dataType.uppercased().contains("BLOB")
         else { throw SchemaPageError.tableUnavailable }
+        guard !HubOwnedCustomTablePolicy.isWorkflowOwned(column: columnName, in: table.name) else {
+            throw SchemaPageError.invalidRecord("Change \(columnName) on the \(HubOwnedCustomTablePolicy.workflowPage(for: table.name)) page.")
+        }
 
         let trimmedID = fileMetadataID?.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedID = trimmedID?.isEmpty == false ? trimmedID : nil

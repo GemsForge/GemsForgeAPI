@@ -5,7 +5,7 @@ enum HubOwnedCustomTablePolicy {
     static let liveRecordTables: Set<String> = [
         "Addresses", "Education", "Employment", "Transactions", "BudgetCategories",
         "BudgetSubcategories", "ForgeKeeper", "GemHues", "GemHueImages", "HomeInventory",
-        "Services", "ServiceLogoAssets", "Places",
+        "Services", "ServiceLogoAssets", "LifePlaces",
     ]
 
     /// Live tables already represented by a purpose-built Wireframe collection.
@@ -17,14 +17,14 @@ enum HubOwnedCustomTablePolicy {
     /// A place's nesting, files, pin and room object are checked the same way (#709).
     static let workflowOwnedColumns: [String: Set<String>] = [
         "BudgetCategories": ["AreaID"],
-        "Places": [
+        "LifePlaces": [
             "ParentPlaceID", "Kind", "ImageFileMetadataID", "FloorPlanFileMetadataID", "PinX", "PinY", "SceneID", "SceneObjectID",
         ],
     ]
 
     /// The Console page that sets a table's workflow-owned columns.
     static func workflowPage(for table: String) -> String {
-        table == "Places" ? "Places" : "Life areas"
+        table == "LifePlaces" ? "Places" : "Life areas"
     }
 
     /// Whether the generic record page and CSV import must leave this column alone.
@@ -78,7 +78,7 @@ enum HubOwnedCustomTablePolicy {
         "GemLifeProfiles", "GemLifeLooks", "GemLifeCompanions",
         "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
-        "LifeAreas", "RecordLinks", "FileSources", "Places", "FilePlaces",
+        "LifeAreas", "RecordLinks", "FileSources", "LifePlaces", "FilePlaces",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {

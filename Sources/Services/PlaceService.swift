@@ -125,7 +125,7 @@ struct PlaceService: Sendable {
 
         do {
             if isNew { try await place.create(on: database) } else { try await place.save(on: database) }
-        } catch let error as any DatabaseError where error.isConstraintFailure && String(reflecting: error).contains("Places.SceneID") {
+        } catch let error as any DatabaseError where error.isConstraintFailure && String(reflecting: error).contains("LifePlaces.SceneID") {
             throw Abort(.conflict, reason: "Another place already opens from that room object.")
         }
     }

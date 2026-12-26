@@ -141,7 +141,7 @@
           "$ref": "#/$defs/action"
         },
         "place": {
-          "description": "One of the owner's places (Places.PlaceID) that this object stands for. When the place exists it opens instead of the action. A place that names this object in the database wins. Files shipped with the Console leave it out: a place belongs to one owner's home.",
+          "description": "One of the owner's places (LifePlaces.PlaceID) that this object stands for. When the place exists it opens instead of the action. A place that names this object in the database wins. Files shipped with the Console leave it out: a place belongs to one owner's home.",
           "$ref": "common.schema.json#/$defs/place_id"
         }
       }

@@ -44,11 +44,12 @@ flowchart LR
 
 | Table | Holds |
 |---|---|
-| **`Places`** | Name, kind, parent, photo, floor plan, pin, avatar room and object, order, notes |
+| **`LifePlaces`** | Name, kind, parent, photo, floor plan, pin, avatar room and object, order, notes |
 | **`FilePlaces`** | One row per file: the place its paper original is kept |
 
-- **Things in a place** are links of a flexible relation to `Places` ([Workspace](Workspace.md)), so no table gets a new column. The first **Add things here** for a table adds its relation, or uses the one you made.
+- **Things in a place** are links of a flexible relation to `LifePlaces` ([Workspace](Workspace.md)), so no table gets a new column. The first **Add things here** for a table adds its relation, or uses the one you made.
 - **Loops:** a place can't be moved inside itself or anything in it.
+- **Name:** the table is `LifePlaces`, titled "Places", so a table of your own called `Places` keeps working.
 - **Pins** are fractions of the parent's picture. Moving a place to another parent clears its pin.
 
 **Routes** (owner sessions only; another hub's place answers 404):

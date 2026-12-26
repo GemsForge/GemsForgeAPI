@@ -525,30 +525,36 @@ struct RecordLinkService: Sendable {
         let tables = try await linkTables()
         var result: [LinkedRecord] = []
         for relation in try await storedRelations() {
-            // A relation from a table to itself is read from its source side only.
-            let side: RelationSide
-            if relation.targetTableName == name { side = .target } else if relation.tableName == name { side = .source } else { continue }
-            guard let other = tables.first(where: { $0.name == (side == .target ? relation.tableName : relation.targetTableName) }) else { continue }
-            let relationID = try relation.requireID()
-            var query = SQLQueryString("""
-                SELECT l."LinkID" AS "linkID", l.\(ident: Self.recordColumn(side)) AS "ownID",
-                    \(unsafeRaw: other.recordID) AS "recordID", \(unsafeRaw: other.recordTitle) AS "title"
-                FROM "RecordLinks" l JOIN \(unsafeRaw: other.source) ON \(unsafeRaw: other.recordKey) = l.\(ident: Self.recordColumn(side.opposite))
-                WHERE l."DefinitionID" = \(bind: relationID) AND l."HubID" = \(bind: hubID) AND t."HubID" = \(bind: hubID)
-                """)
-            appendNotInTrash(other, recordID: other.recordID, to: &query)
-            query.appendInterpolation(unsafeRaw: " ORDER BY \(other.recordTitle) COLLATE NOCASE, \(other.recordKey), l.\"LinkID\"")
-            for row in try await sqlDatabase().raw(query).all() {
-                result.append(LinkedRecord(
-                    linkID: try row.decode(column: "linkID", as: String.self), relationID: relationID,
-                    recordID: try row.decode(column: "ownID", as: String.self),
-                    otherTableID: other.id, otherTableName: other.name, otherTableTitle: other.title, otherTableIcon: other.icon,
-                    otherRecordID: try row.decode(column: "recordID", as: String.self),
-                    otherTitle: try row.decode(column: "title", as: String?.self)
-                ))
+            // A relation from a table to itself is read from both sides, so each record shows the other.
+            var sides: [RelationSide] = []
+            if relation.targetTableName == name { sides.append(.target) }
+            if relation.tableName == name { sides.append(.source) }
+            for side in sides {
+                guard let other = tables.first(where: { $0.name == (side == .target ? relation.tableName : relation.targetTableName) }) else { continue }
+                result += try await linkedRecords(relationID: relation.requireID(), side: side, other: other)
             }
         }
         return result
+    }
+
+    private func linkedRecords(relationID: String, side: RelationSide, other: LinkTable) async throws -> [LinkedRecord] {
+        var query = SQLQueryString("""
+            SELECT l."LinkID" AS "linkID", l.\(ident: Self.recordColumn(side)) AS "ownID",
+                \(unsafeRaw: other.recordID) AS "recordID", \(unsafeRaw: other.recordTitle) AS "title"
+            FROM "RecordLinks" l JOIN \(unsafeRaw: other.source) ON \(unsafeRaw: other.recordKey) = l.\(ident: Self.recordColumn(side.opposite))
+            WHERE l."DefinitionID" = \(bind: relationID) AND l."HubID" = \(bind: hubID) AND t."HubID" = \(bind: hubID)
+            """)
+        appendNotInTrash(other, recordID: other.recordID, to: &query)
+        query.appendInterpolation(unsafeRaw: " ORDER BY \(other.recordTitle) COLLATE NOCASE, \(other.recordKey), l.\"LinkID\"")
+        return try await sqlDatabase().raw(query).all().map { row in
+            LinkedRecord(
+                linkID: try row.decode(column: "linkID", as: String.self), relationID: relationID,
+                recordID: try row.decode(column: "ownID", as: String.self),
+                otherTableID: other.id, otherTableName: other.name, otherTableTitle: other.title, otherTableIcon: other.icon,
+                otherRecordID: try row.decode(column: "recordID", as: String.self),
+                otherTitle: try row.decode(column: "title", as: String?.self)
+            )
+        }
     }
 
     /// The links that go when a record is deleted, counting those hidden because a record is in Trash.

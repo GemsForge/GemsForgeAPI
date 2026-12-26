@@ -73,7 +73,7 @@ schemas/gem-life/
 - **`backgrounds`:** one asset per camera; **`desktop`** and **`phone`** are required, `tablet` is optional.
 - **`avatar`:** `outfit` (an avatar outfit id) and `mode` (`live` 3D or `still`).
 - **`objects[]` (`object`):** **`id`**, **`label`**, `hint`, **`action`**, `place`, in Tab order; this list is also the List view.
-- **`place`:** one of your places (`Places.PlaceID`), which opens instead of the action. A place that names this room and object in the Console wins, so the shipped files leave it out: a place belongs to one owner's home.
+- **`place`:** one of your places (`LifePlaces.PlaceID`), which opens instead of the action. A place that names this room and object in the Console wins, so the shipped files leave it out: a place belongs to one owner's home.
 - **`action`:** **`kind`** plus one of **`to`** (route), **`binding`** (panel on a saved view) or **`scene`** (another room).
 - **Example:** `{ "id": "laptop", "label": "Laptop · Workspace", "action": { "kind": "route", "to": "/workspace" } }`.
 

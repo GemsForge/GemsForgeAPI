@@ -109,7 +109,7 @@ final class PlaceTests: XCTestCase {
             try await P.add(c, ["item-1"], to: home.placeID)
             let before = try await P.locations(c)
             try await CreatePlaces().prepare(on: c.app.db)
-            let places = try await W.count("Places", on: c.sql)
+            let places = try await W.count("LifePlaces", on: c.sql)
             let links = try await W.count("RecordLinks", on: c.sql)
             let after = try await P.locations(c)
             let violations = try await c.sql.raw("PRAGMA foreign_key_check").all()
@@ -121,15 +121,45 @@ final class PlaceTests: XCTestCase {
     func testMigrationStopsWhenTheOwnerHasATableWithTheName() async throws {
         try await P.withPlaces { c in
             try await CreatePlaces().revert(on: c.app.db)
-            try await c.sql.raw(#"CREATE TABLE "Places" ("ID" TEXT PRIMARY KEY, "HubID" TEXT NOT NULL)"#).run()
+            try await c.sql.raw(#"CREATE TABLE "LifePlaces" ("ID" TEXT PRIMARY KEY, "HubID" TEXT NOT NULL)"#).run()
             do {
                 try await CreatePlaces().prepare(on: c.app.db)
                 XCTFail("The owner's table should stop the migration.")
             } catch is CreatePlaces.Failure {}
-            let columns = try await W.columns(of: "Places", on: c.sql)
+            let columns = try await W.columns(of: "LifePlaces", on: c.sql)
             let hasFilePlaces = try await WorkspaceSchemaSQL.tableExists("FilePlaces", on: c.sql)
             XCTAssertEqual(columns, ["ID", "HubID"])
             XCTAssertFalse(hasFilePlaces)
+        }
+    }
+
+    func testAnOwnersOwnTableNamedPlacesKeepsWorking() async throws {
+        try await P.withPlaces { c in
+            try await CreatePlaces().revert(on: c.app.db)
+            try await c.sql.raw(#"CREATE TABLE "Places" ("ID" TEXT PRIMARY KEY, "HubID" TEXT NOT NULL, "Kind" TEXT)"#).run()
+            try await CreatePlaces().prepare(on: c.app.db)
+            let tables = try await LiveSchemaService(database: c.app.db).inspect().tables
+            let own = try XCTUnwrap(tables.first { $0.name == "Places" })
+            XCTAssertTrue(HubOwnedCustomTablePolicy.supportsTrash(own))
+            XCTAssertTrue(HubOwnedCustomTablePolicy.isDropEligible(own))
+            XCTAssertFalse(HubOwnedCustomTablePolicy.isWorkflowOwned(column: "Kind", in: "Places"))
+            _ = try await P.place(c, "Home")
+        }
+    }
+
+    func testPlacesLinkedToEachOtherShowOnBothPages() async throws {
+        try await P.withPlaces { c in
+            let shed = try await P.place(c, "Shed")
+            let attic = try await P.place(c, "Attic")
+            let near = try await P.send(c.app, .POST, "relations", token: c.a, body: RelationCreateRequest(
+                sourceTableID: c.id("LifePlaces"), targetTableID: c.id("LifePlaces"), name: "Near"
+            ), expect: .created, as: RelationResponse.self)!
+            try await P.send(c.app, .POST, "relations/\(near.relationID)/links", token: c.a,
+                             body: RecordLinkAddRequest(side: .source, recordID: shed.placeID, linkedRecordIDs: [attic.placeID]), expect: .ok)
+            for (place, other) in [(shed, attic), (attic, shed)] {
+                let contents = try await P.send(c.app, .GET, "places/\(place.placeID)/contents", token: c.a, expect: .ok, as: PlaceContentsResponse.self)
+                XCTAssertEqual(contents?.items.map(\.recordID), [other.placeID])
+            }
         }
     }
 
@@ -176,13 +206,22 @@ final class PlaceTests: XCTestCase {
             let home = try await P.place(c, "Home")
             let service = SchemaPageService(database: c.app.db, hubID: "hub-a")
             for column in ["ParentPlaceID", "Kind", "PinX", "SceneID", "FloorPlanFileMetadataID"] {
-                XCTAssertTrue(HubOwnedCustomTablePolicy.isWorkflowOwned(column: column, in: "Places"), column)
+                XCTAssertTrue(HubOwnedCustomTablePolicy.isWorkflowOwned(column: column, in: "LifePlaces"), column)
             }
             do {
-                _ = try await service.createRecord(tableName: "Places", values: ["Name": .string("Room"), "ParentPlaceID": .string(home.placeID)])
+                _ = try await service.createRecord(tableName: "LifePlaces", values: ["Name": .string("Room"), "ParentPlaceID": .string(home.placeID)])
                 XCTFail("The record page set a parent.")
             } catch let error as SchemaPageError {
                 XCTAssertTrue("\(error)".contains("Places page"), "\(error)")
+            }
+            let office = try await P.place(c, "Office", in: home.placeID)
+            for column in ["ParentPlaceID", "ImageFileMetadataID"] {
+                do {
+                    try await service.updateImageReference(tableName: "LifePlaces", recordID: office.placeID, columnName: column, fileMetadataID: nil)
+                    XCTFail("The attachment route changed \(column).")
+                } catch let error as SchemaPageError {
+                    XCTAssertTrue("\(error)".contains("Places page"), "\(error)")
+                }
             }
         }
     }
@@ -211,7 +250,7 @@ final class PlaceTests: XCTestCase {
             let saved = try await P.patch(c, home.placeID, PlaceWriteRequest(photoFileID: "photo", floorPlanFileID: "plan"))
             XCTAssertEqual([saved?.photoFileID, saved?.floorPlanFileID], ["photo", "plan"])
             let owner = try await FileMetadata.find("plan", on: c.app.db)
-            XCTAssertEqual([owner?.ownerType, owner?.ownerID], ["Places", home.placeID])
+            XCTAssertEqual([owner?.ownerType, owner?.ownerID], ["LifePlaces", home.placeID])
 
             let pinned = try await P.patch(c, office.placeID, PlaceWriteRequest(pin: .init(x: 0.25, y: 0.5)))
             XCTAssertEqual(pinned?.pin, .init(x: 0.25, y: 0.5))
@@ -282,7 +321,7 @@ final class PlaceTests: XCTestCase {
         try await P.withPlaces { c in
             let home = try await P.place(c, "Home")
             try await P.add(c, ["item-b"], to: home.placeID, expect: .unprocessableEntity)
-            try await P.send(c.app, .POST, "places/relations", token: c.a, body: PlaceRelationRequest(tableID: c.id("Places")), expect: .unprocessableEntity)
+            try await P.send(c.app, .POST, "places/relations", token: c.a, body: PlaceRelationRequest(tableID: c.id("LifePlaces")), expect: .unprocessableEntity)
             try await P.send(c.app, .POST, "places/relations", token: c.b, body: PlaceRelationRequest(tableID: c.id("HomeInventory")), expect: .unprocessableEntity)
         }
     }
@@ -290,7 +329,7 @@ final class PlaceTests: XCTestCase {
     func testARelationTheOwnerMadeIsReused() async throws {
         try await P.withPlaces { c in
             let made = try await P.send(c.app, .POST, "relations", token: c.a, body: RelationCreateRequest(
-                sourceTableID: c.id("HomeInventory"), targetTableID: c.id("Places"), name: "Kept in"
+                sourceTableID: c.id("HomeInventory"), targetTableID: c.id("LifePlaces"), name: "Kept in"
             ), expect: .created, as: RelationResponse.self)!
             let home = try await P.place(c, "Home")
             try await P.add(c, ["item-1"], to: home.placeID)
@@ -332,7 +371,7 @@ final class PlaceTests: XCTestCase {
             XCTAssertEqual(removal?.linkCount, 3)
             try await P.send(c.app, .DELETE, "places/\(office.placeID)?expectedLinkCount=2", token: c.a, expect: .conflict)
             try await P.send(c.app, .DELETE, "places/\(office.placeID)?expectedLinkCount=3", token: c.a, expect: .noContent)
-            let counts = [try await W.count("Places", on: c.sql), try await W.count("RecordLinks", on: c.sql), try await W.count("FilePlaces", on: c.sql),
+            let counts = [try await W.count("LifePlaces", on: c.sql), try await W.count("RecordLinks", on: c.sql), try await W.count("FilePlaces", on: c.sql),
                           try await W.count("HomeInventory", on: c.sql), try await W.count("FileMetadata", on: c.sql)]
             XCTAssertEqual(counts, [1, 0, 0, 5, 4])
         }

@@ -321,9 +321,10 @@ PRAGMA foreign_key_check; -- no rows
 
 ## Places (#709)
 
-**What changes:** `CreatePlaces` creates two empty tables, `Places` and `FilePlaces`, with their indexes and one
-delete trigger. No existing row or table changes. It stops, changing nothing, if you have your own table with
-either name.
+**What changes:** `CreatePlaces` creates two empty tables, `LifePlaces` and `FilePlaces`, with their indexes and one
+delete trigger. No existing row or table changes. Your own table named
+`Places`, if you have one, is left alone. The migration stops, changing nothing, only if you made a table named
+`LifePlaces` or `FilePlaces` yourself.
 
 **Order:** start a build that includes #709 on the environment's database, then open **Repository migrations**
 and run **Confirm backup and migrate**. Until that finishes, **Places** says that the database needs its update.
@@ -331,7 +332,7 @@ and run **Confirm backup and migrate**. Until that finishes, **Places** says tha
 **Verify:**
 
 ```sql
-SELECT COUNT(*) FROM "Places"; -- 0 right after the migration
+SELECT COUNT(*) FROM "LifePlaces"; -- 0 right after the migration
 SELECT COUNT(*) FROM "HomeInventory"; -- same count as before
 PRAGMA foreign_key_check; -- no rows
 ```

@@ -23,7 +23,7 @@
       "maxLength": 200
     },
     "place_id": {
-      "description": "One of the owner's places: Places.PlaceID in the database.",
+      "description": "One of the owner's places: LifePlaces.PlaceID in the database.",
       "type": "string",
       "pattern": "^[A-Za-z0-9-]{1,64}$"
     },
