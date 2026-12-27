@@ -18,5 +18,6 @@ fi
 exec systemd-run --quiet --pipe --wait --collect --service-type=exec \
   --property=User=gemlife --property=Group=gemlife --property=UMask=0077 \
   --property=WorkingDirectory=/opt/gemlife/current \
-  --property=EnvironmentFile=/etc/gemlife/gemlife.env "${extra[@]}" \
+  --property=EnvironmentFile=/etc/gemlife/gemlife.env \
+  --property="UnsetEnvironment=R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY" "${extra[@]}" \
   /opt/gemlife/current/GemsForgeAPI "$@"

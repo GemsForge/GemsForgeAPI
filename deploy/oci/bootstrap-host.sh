@@ -23,7 +23,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -qq
 [[ "${GEMLIFE_SKIP_UPGRADE:-}" == true ]] || apt-get -y -qq upgrade
-apt-get -y -qq install sqlite3 python3 curl ca-certificates unattended-upgrades
+apt-get -y -qq install sqlite3 python3 curl ca-certificates unattended-upgrades age rclone
 dpkg-reconfigure -f noninteractive unattended-upgrades
 
 # cloudflared, from Cloudflare's signed package repository.
@@ -46,9 +46,11 @@ install -d -o gemlife -g gemlife -m 0700 /var/lib/gemlife /var/lib/gemlife/files
 echo "$env_name" > /etc/gemlife/host-env
 
 install -o root -g root -m 0755 "$here/gemlife-backup.sh" /usr/local/sbin/gemlife-backup
+install -o root -g root -m 0755 "$here/gemlife-offsite.sh" /usr/local/sbin/gemlife-offsite
 install -o root -g root -m 0755 "$here/gemlife-admin.sh" /usr/local/sbin/gemlife-admin
 install -o root -g root -m 0755 "$here/gemlife-restore.sh" /usr/local/sbin/gemlife-restore
-install -o root -g root -m 0644 "$here"/gemlife-api.service "$here"/gemlife-backup.service "$here"/gemlife-backup.timer /etc/systemd/system/
+install -o root -g root -m 0644 "$here"/gemlife-api.service "$here"/gemlife-backup.service "$here"/gemlife-backup.timer \
+  "$here"/gemlife-offsite.service /etc/systemd/system/
 umask 077
 sed -e "s/@env@/$env_name/g" -e "s/@ENV@/${env_name^^}/g" "$here/gemlife.env.example" > /etc/gemlife/gemlife.env.example
 
