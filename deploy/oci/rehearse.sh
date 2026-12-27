@@ -116,10 +116,18 @@ rclone_zip=rclone-v1.76.1-linux-arm64
 curl -fsSL --retry 3 "https://downloads.rclone.org/v1.76.1/$rclone_zip.zip" -o "$r2/rclone.zip"
 echo "3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698  $r2/rclone.zip" | sha256sum --check --quiet
 unzip -q "$r2/rclone.zip" -d "$r2"
-RCLONE_AUTH_KEY="synthetic-r2-id,$r2_secret" "$r2/$rclone_zip/rclone" serve s3 --addr 127.0.0.1:9900 "$r2/data" >"$r2/server.log" 2>&1 &
+RCLONE_AUTH_KEY="\"synthetic-r2-id,$r2_secret\"" "$r2/$rclone_zip/rclone" serve s3 --addr 127.0.0.1:9900 "$r2/data" >"$r2/server.log" 2>&1 &
 stand_in=$!
 trap 'touch "$r2/stop"; kill "$stand_in" 2>/dev/null || true' EXIT
-eventually "the stand-in for R2 answers" bash -c 'curl -s -o /dev/null http://127.0.0.1:9900/'
+for _ in $(seq 1 30); do
+  if ! kill -0 "$stand_in" 2>/dev/null; then
+    cat "$r2/server.log" >&2
+    fail "The stand-in for R2 exited."
+  fi
+  if curl -s -o /dev/null http://127.0.0.1:9900/; then break; fi
+  sleep 1
+done
+curl -s -o /dev/null http://127.0.0.1:9900/ || fail "The stand-in for R2 didn't start."
 
 echo "before" | sudo -u gemlife tee /var/lib/gemlife/files/note.txt >/dev/null
 before="$(sessions)"
