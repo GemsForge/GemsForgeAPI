@@ -144,6 +144,8 @@ export type WireframeCollectionConfig<T extends WireframeRecord> = {
   /** Every row stored in the table, including rows in Trash. Set it when `records` holds only some of them. */
   storedRecordCount?: number;
   properties?: readonly RecordPropertyDefinition<T>[];
+  /** Columns without a saved order follow `properties`, with the ID last (#830). */
+  columnsFollowProperties?: boolean;
   searchValues: (record: T) => string[];
   cardTitle: (record: T) => string;
   cardSubtitle: (record: T) => string;
@@ -708,12 +710,18 @@ export function WireframeCollectionView<T extends WireframeRecord>({
   const propertyOptions = useMemo(() => {
     const first = activeRecords[0] as Record<string, unknown> | undefined;
     const ids = new Set(
-      first
-        ? Object.entries(first)
-            .filter(([, value]) => value == null || ["string", "number", "boolean"].includes(typeof value))
-            .map(([id]) => id)
+      config.columnsFollowProperties
+        ? (config.properties ?? [])
+            .filter((property) => !property.primary)
+            .map((property) => property.sourceField ?? property.id)
         : [],
     );
+    const recordFields = first
+      ? Object.entries(first)
+          .filter(([, value]) => value == null || ["string", "number", "boolean"].includes(typeof value))
+          .map(([id]) => id)
+      : [];
+    for (const id of recordFields) ids.add(id);
     for (const record of activeRecords) {
       for (const [id, value] of Object.entries(record)) if (isImageProperty(id, value)) ids.add(id);
     }
@@ -1333,6 +1341,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
                         visiblePropertyIds={visiblePropertyIds}
                         properties={config.properties}
                         headings={columnHeadings}
+                        idLast={config.columnsFollowProperties}
                         cardImage={config.cardImage}
                         onRecordSelect={setSelectedID}
                       />
@@ -1759,6 +1768,7 @@ function WireframeAgGrid<T extends WireframeRecord>({
   visiblePropertyIds,
   properties = [],
   headings,
+  idLast = false,
   cardImage,
   onRecordSelect,
 }: {
@@ -1767,10 +1777,15 @@ function WireframeAgGrid<T extends WireframeRecord>({
   properties?: readonly RecordPropertyDefinition<T>[];
   /** The name of every column, and the icon picked for it. */
   headings: readonly { id: string; label: string; icon?: string | null }[];
+  /** Puts the ID after the other columns instead of before them. */
+  idLast?: boolean;
   cardImage?: (record: T) => { src: string; alt: string } | undefined;
   onRecordSelect: (id: string) => void;
 }) {
-  const fields = ["id", ...visiblePropertyIds.filter((field) => field !== "id")];
+  const primaryField = properties.find((property) => property.primary)?.id;
+  const fields = idLast
+    ? [...visiblePropertyIds.filter((field) => field !== "id" && field !== primaryField), "id"]
+    : ["id", ...visiblePropertyIds.filter((field) => field !== "id")];
   const columns: ColDef<T>[] = fields.map((field) => {
     const property = properties.find((item) => item.id === field || item.sourceField === field);
     const heading = headings.find((item) => item.id === field);

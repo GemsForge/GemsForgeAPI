@@ -213,6 +213,10 @@ export function WireframeSchemaPage({ tableName }: { tableName: string }) {
   const subtitleProperty = resolvedProperties.find((property) => property !== titleProperty && !property.primary);
   const statusProperty = resolvedProperties.find((property) => /status/i.test(property.id));
   const dateProperty = resolvedProperties.find((property) => property.kind === "date");
+  // What identifies a record comes first, so the table opens on it rather than on dates or IDs (#830).
+  const columnRank = (property: RecordPropertyDefinition<SchemaRecord>) =>
+    property === titleProperty ? 0 : property === statusProperty ? 1 : property.kind === "relation" ? 2 : 3;
+  const columnProperties = [...resolvedProperties].sort((left, right) => columnRank(left) - columnRank(right));
 
   return (
     <WireframeCollectionView
@@ -262,7 +266,8 @@ export function WireframeSchemaPage({ tableName }: { tableName: string }) {
         ) : undefined,
         records,
         storedRecordCount: result.data.totalCount,
-        properties: resolvedProperties,
+        properties: columnProperties,
+        columnsFollowProperties: true,
         ...(isLegacyServiceLogoAssets
           ? {}
           : {

@@ -355,6 +355,12 @@ describe("WireframeSchemaPage counts and columns (#830)", () => {
   const drawn = { timeout: 5000 };
   const sidebarCount = () => shell.publish.mock.lastCall?.[0].recordCount;
 
+  const headings = () =>
+    screen
+      .getAllByRole("columnheader")
+      .sort((left, right) => Number(left.getAttribute("aria-colindex")) - Number(right.getAttribute("aria-colindex")))
+      .map((heading) => heading.textContent?.trim());
+
   it("counts the whole table, not the page, and leaves out records in Trash", async () => {
     mountGoals();
     expect(await screen.findByText("43 records", {}, drawn)).toBeInTheDocument();
@@ -368,5 +374,22 @@ describe("WireframeSchemaPage counts and columns (#830)", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "7" } });
     expect(await screen.findByText("1 record", {}, drawn)).toBeInTheDocument();
     await waitFor(() => expect(sidebarCount()).toBe(43));
+  });
+
+  it("opens the table on the title, status and relation, with the ID last and only once", async () => {
+    mountGoals();
+    await screen.findByText("43 records", {}, drawn);
+    fireEvent.click(screen.getByRole("tab", { name: "Table view" }));
+    await waitFor(() => expect(headings().slice(0, 3)).toEqual(["Title", "Status", "Project"]), drawn);
+    expect(headings().at(-1)).toBe("Id");
+    expect(headings().filter((heading) => /^id$/i.test(heading ?? ""))).toHaveLength(1);
+  });
+
+  it("keeps a saved column order", async () => {
+    mountGoals({
+      activeViewId: "table",
+      propertyConfigurations: { table: { order: ["DueStart", "Status", "Title"], hiddenIds: ["id"] } },
+    });
+    await waitFor(() => expect(headings().slice(0, 3)).toEqual(["Due Start", "Status", "Title"]), drawn);
   });
 });
