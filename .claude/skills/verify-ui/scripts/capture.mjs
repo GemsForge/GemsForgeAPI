@@ -78,7 +78,7 @@ try {
   for (const path of paths.length ? paths : ["/"]) {
     for (const [name, width, height] of viewports) {
       for (const colorScheme of schemes) {
-        const entry = { path, viewport: name, colorScheme, overflow: null, errors: [], violations: [] };
+        const entry = { path, viewport: name, colorScheme, overflow: null, errors: [], violations: null }; // null: axe did not run
         report.push(entry);
         const context = await browser.newContext({ viewport: { width, height }, colorScheme });
         await guard(context);
@@ -90,7 +90,8 @@ try {
           const slug = `${path.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "home"}-${name}-${colorScheme}`;
           await page.screenshot({ path: join(out, `${slug}.png`), fullPage: true });
           entry.overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-          await page.addScriptTag({ content: axeSource });
+          // Not addScriptTag: a strict Content-Security-Policy refuses inline scripts, and it should stay on here.
+          await page.evaluate(axeSource);
           entry.violations = await page.evaluate(async () =>
             (await window.axe.run(document, { resultTypes: ["violations"] })).violations
               .filter((v) => ["serious", "critical"].includes(v.impact))
@@ -114,6 +115,6 @@ if (blocked.size) {
 }
 for (const r of report) {
   console.log(`${r.path} ${r.viewport} ${r.colorScheme}: overflow ${r.overflow ?? "?"}px, ` +
-    `${r.violations.length} serious/critical axe rules, ${r.errors.length} page errors`);
+    `${r.violations ? `${r.violations.length} serious/critical axe rules` : "axe did not run"}, ${r.errors.length} page errors`);
 }
-process.exit(report.some((r) => r.violations.length || r.errors.length || r.overflow > 0) ? 1 : 0);
+process.exit(report.some((r) => !r.violations || r.violations.length || r.errors.length || r.overflow > 0) ? 1 : 0);
