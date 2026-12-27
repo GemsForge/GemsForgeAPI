@@ -18,6 +18,10 @@ export const kindLabel = (kind: PlaceKind) => placeKinds.find((option) => option
 
 export const placePath = (placeID: string) => `/places/${encodeURIComponent(placeID)}`;
 
+/** The heading of a place's own fields, and the end of the address that opens the page there. */
+export const detailsID = "place-details";
+export const placeDetailsPath = (placeID: string) => `${placePath(placeID)}#${detailsID}`;
+
 /** The API's own reason says what to fix, such as a place that can't go inside itself. */
 export function placeErrorMessage(error: unknown) {
   return error instanceof APIError && (error.status === 503 || (error.status >= 400 && error.status < 500))

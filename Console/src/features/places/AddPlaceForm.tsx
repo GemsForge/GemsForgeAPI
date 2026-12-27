@@ -1,9 +1,12 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useId, useState, type ChangeEvent, type FormEvent } from "react";
 import { GemButton, GemTextField, GSelectField } from "@gemsforge/ui-tamagui";
 import type { Place, PlaceKind, PlaceWrite } from "@gemsforge/engine/types";
 import { none, placeKinds, placeOptions } from "./placeText";
 
-/** Adds a place. On a place's own page `parent` is fixed; on the Places page the owner chooses it. */
+/**
+ * Adds a place. On a place's own page `parent` is fixed; on the Places page the owner chooses it.
+ * Its title says the fields are for a new place, not for one already in the list (#822).
+ */
 export function AddPlaceForm({
   places,
   parent,
@@ -15,6 +18,8 @@ export function AddPlaceForm({
   pending: boolean;
   onAdd: (payload: PlaceWrite & { name: string }) => Promise<boolean>;
 }) {
+  const titleID = useId();
+  const Title = parent ? "h4" : "h3";
   const [name, setName] = useState("");
   const [kind, setKind] = useState<PlaceKind>(parent || places.length ? "room" : "home");
   const [parentID, setParentID] = useState(none);
@@ -38,8 +43,11 @@ export function AddPlaceForm({
       className="life-areas-add places-add"
       noValidate
       onSubmit={(event) => void submit(event)}
-      aria-label={parent ? `Add a place inside ${parent.name}` : "Add a place"}
+      aria-labelledby={titleID}
     >
+      <Title id={titleID} className="life-areas-heading">
+        {parent ? `Add a new place inside ${parent.name}` : "Add a new place"}
+      </Title>
       <GemTextField
         label="Place name"
         value={name}
