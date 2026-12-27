@@ -1,8 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
+import { placePathText } from "@gemsforge/engine/data/placeQueries";
+import type { Place } from "@gemsforge/engine/types";
 import { assetPath, fetchGemLifeFile, slug } from "./assets";
 
 const label = z.string().min(1).max(80);
+/** The ID of one of the owner's places (#709). */
+const placeID = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 
 /** What an object or shortcut opens. Every kind ends in a Console route; see `actionPath`. */
 const action = z.discriminatedUnion("kind", [
@@ -29,7 +33,9 @@ const sceneSchema = z.object({
   }),
   hotspots: z.object({ relative_path: assetPath }).optional(),
   avatar: z.object({ outfit: slug.optional(), mode: z.enum(["live", "still"]).default("still") }).optional(),
-  objects: z.array(z.object({ id: slug, label, hint: z.string().max(120).optional(), action })).min(1),
+  objects: z
+    .array(z.object({ id: slug, label, hint: z.string().max(120).optional(), action, place: placeID.optional() }))
+    .min(1),
   // Widgets that read a saved view (list, focus, moodlets, measure) need a view id from the owner's own
   // database, so the files shipped with the Console use only these two (#630).
   hud: z.object({
@@ -42,7 +48,13 @@ const fraction = z.number().min(0).max(1);
 const cameraHotspots = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
-  objects: z.array(z.object({ id: slug, bbox: z.tuple([fraction, fraction, fraction, fraction]) })),
+  objects: z.array(
+    z.object({
+      id: slug,
+      bbox: z.tuple([fraction, fraction, fraction, fraction]),
+      place: placeID.or(z.literal("")).optional(),
+    }),
+  ),
 });
 const hotspotsSchema = z.object({
   scene: slug,
@@ -76,6 +88,29 @@ export interface LoadedScene {
   scene: Scene;
   /** Null when the scene has none or they can't be read; the room then shows its objects as chips. */
   hotspots: SceneHotspots | null;
+}
+
+/**
+ * Makes each object that stands for one of the owner's places open that place (#709). The place that names
+ * the object comes first, then the scene file's `place`, then the hotspot's. A place that isn't there any
+ * more is passed over, so the object keeps what it opened before.
+ */
+export function withPlaces({ scene, hotspots }: LoadedScene, places: readonly Place[]): LoadedScene {
+  const areas = [hotspots?.cameras.desktop, hotspots?.cameras.phone].flatMap((camera) => camera?.objects ?? []);
+  const objects = scene.objects.map((object) => {
+    const named = [object.place, ...areas.filter((area) => area.id === object.id).map((area) => area.place)];
+    const place =
+      places.find((item) => item.sceneID === scene.id && item.sceneObjectID === object.id) ??
+      named.map((id) => places.find((item) => item.placeID === id)).find(Boolean);
+    if (!place) return object;
+    return {
+      ...object,
+      label: `${object.label.split(" · ")[0]} · ${place.name}`,
+      hint: placePathText(place.path),
+      action: { kind: "route" as const, to: `/places/${encodeURIComponent(place.placeID)}` },
+    };
+  });
+  return { scene: { ...scene, objects }, hotspots };
 }
 
 async function fetchScene(sceneID: string, signal: AbortSignal): Promise<LoadedScene> {

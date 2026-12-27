@@ -187,6 +187,12 @@ renames, reorders (Move up and Move down buttons), archives and restores areas,
 and sets each table's and budget category's area. An area's `HueToken` names a
 `--gem-area-*` colour in `styles.css`.
 
+**Places (`/places`, #709):** `features/places/` draws the tree, a page per place, the floor
+plan with its pins and the Home Inventory location match. `packages/engine/src/data/placeQueries.ts`
+owns the data. Things are linked with the usual relation picker, and `isPlacesTable` in
+`workspaceTargets.ts` sends every link to a place to its own page instead of a table screen.
+`FloorPlan.tsx` saves pins one at a time, so quick key presses don't collide in SQLite.
+
 **Create My Gem (avatar app, `/my-gem`, #621):** a bespoke block, an exception to the table
 workspace, because a live 3D avatar is not a table. `avatar/src/features/my-gem/AvatarViewer`
 wraps `<model-viewer>` (`@google/model-viewer`, loaded only on this screen). Its
@@ -228,6 +234,8 @@ and the List view. Each room's files are in `public/gem-life/<room>/`:
 - `scene.json` names the pictures, the objects, what each opens and the outfit.
   Tab follows the order of its `objects`.
 - `hotspots.json` places each object on the desktop and phone pictures.
+- **An object can open one of your places (#709):** `withPlaces` in `scene.ts` swaps its action
+  for the place that names it. If places can't be read, the room works as before.
 - **To change a room's pictures:** put the new PNG or WebP files in the same
   folder, update `backgrounds` in `scene.json` (path, type, size) and replace
   `hotspots.json` with the one exported for that render. No code changes.

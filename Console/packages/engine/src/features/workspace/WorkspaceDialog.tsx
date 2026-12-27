@@ -36,6 +36,8 @@ export function WorkspaceDialog({
       requestAnimationFrame(() => {
         // Still on the page means the effect only ran again, as it does in development.
         if (dialog?.isConnected) return;
+        // A dialog that took this one's place already has the focus (#709).
+        if (document.activeElement?.closest('[role="dialog"]')) return;
         // Safari doesn't focus a clicked button, so the opener there is the page itself.
         (opener?.isConnected && opener !== document.body ? opener : fallback?.())?.focus();
       });

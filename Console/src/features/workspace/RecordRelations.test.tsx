@@ -8,6 +8,7 @@ import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { api, APIError, type WorkspaceTable } from "@gemsforge/engine/api";
 import type { RecordRelation, TableRelation } from "@gemsforge/engine/types";
 import { AddRelationAction, RecordRelations } from "./RecordRelations";
+import { linkedRecordName, recordPath } from "./relationText";
 
 vi.mock("@gemsforge/engine/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@gemsforge/engine/api")>();
@@ -168,6 +169,12 @@ describe("AddRelationAction", () => {
 });
 
 describe("RecordRelations", () => {
+  it("shows a place by its full path and opens the place's own page", () => {
+    expect(linkedRecordName({ recordID: "P1", title: "Cabinet A", path: "Home › Cabinet A" })).toBe("Home › Cabinet A");
+    expect(recordPath("LifePlaces", "P1")).toBe("/places/P1");
+    expect(recordPath("Readers", "1")).toBe("/schema/Readers/record/1");
+  });
+
   it("shows nothing for a table without relations", async () => {
     record = [];
     showRecord();

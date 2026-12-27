@@ -350,6 +350,8 @@ export interface RecordLink {
   recordID: string;
   /** Null when the record has no title. */
   title: string | null;
+  /** Where the record sits, when it is a place: Home › Office › Cabinet A (#709). */
+  path?: string | null;
 }
 
 export interface RecordRelation {
@@ -361,6 +363,102 @@ export interface RelationOption {
   recordID: string;
   title: string | null;
   isLinked: boolean;
+  /** Where the record sits, when it is a place (#709). */
+  path?: string | null;
+}
+
+export type PlaceKind = "home" | "floor" | "room" | "furniture" | "container" | "other";
+
+/** One step of a place's path, outermost first. */
+export interface PlaceStep {
+  placeID: string;
+  name: string;
+}
+
+/** Somewhere things are kept, nested to any depth (#709). */
+export interface Place {
+  placeID: string;
+  name: string;
+  kind: PlaceKind;
+  parentPlaceID?: string | null;
+  path: PlaceStep[];
+  photoFileID?: string | null;
+  floorPlanFileID?: string | null;
+  /** Where it sits on its parent's floor plan, as fractions from the top left. */
+  pin?: { x: number; y: number } | null;
+  /** The avatar room and the object in it that open this place. */
+  sceneID?: string | null;
+  sceneObjectID?: string | null;
+  sortOrder: number;
+  notes?: string | null;
+}
+
+/** `name` is required to create. Send `""` to clear a text field or an ID, and `clearPin` to clear the pin. */
+export interface PlaceWrite {
+  name?: string;
+  kind?: PlaceKind;
+  parentPlaceID?: string;
+  photoFileID?: string;
+  floorPlanFileID?: string;
+  pin?: { x: number; y: number };
+  clearPin?: boolean;
+  sceneID?: string;
+  sceneObjectID?: string;
+  notes?: string;
+}
+
+/** A record linked to a place, and which place that is. */
+export interface PlaceItem {
+  linkID: string;
+  relationID: string;
+  tableID: string;
+  tableName: string;
+  tableTitle: string;
+  tableIcon?: string | null;
+  recordID: string;
+  title?: string | null;
+  placeID: string;
+  path: PlaceStep[];
+}
+
+export interface PlaceFile {
+  fileID: string;
+  fileName?: string | null;
+  fileKind: string;
+  mimeType: string;
+  placeID: string;
+  path: PlaceStep[];
+}
+
+/** Everything in a place and in the places inside it. */
+export interface PlaceContents {
+  items: PlaceItem[];
+  files: PlaceFile[];
+}
+
+export interface PlaceRemoval {
+  placeID: string;
+  name: string;
+  childCount: number;
+  linkCount: number;
+}
+
+/** The place a file's paper original is kept. */
+export interface FilePlace {
+  placeID?: string | null;
+  path: PlaceStep[];
+}
+
+/** Home Inventory items without a place, by the location typed on them. */
+export interface InventoryLocations {
+  groups: { location: string; items: { recordID: string; title: string }[]; suggestedPlaceID?: string | null }[];
+  canBackUp: boolean;
+}
+
+export interface InventoryLocationMatch {
+  location: string;
+  placeID: string;
+  recordIDs: string[];
 }
 
 /** Links `recordID`, which is on `side` of the relation, to each of `linkedRecordIDs`. */

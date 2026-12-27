@@ -102,6 +102,8 @@ export default defineConfig(({ mode }) => {
           "/schema-map",
           // Flexible relations and their links (#700).
           "/relations",
+          // Places and what is in them (#709).
+          "/places",
           "/tables",
           // Spaces, pages, views and sidebar pins behind the compact shell (#668).
           "/spaces",

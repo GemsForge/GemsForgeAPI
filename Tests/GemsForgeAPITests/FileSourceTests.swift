@@ -336,7 +336,7 @@ final class FileSourceTests: XCTestCase {
     // MARK: - Migration
 
     func testTheMigrationAddsOneTableAndASecondRunChangesNothing() async throws {
-        XCTAssertEqual(LocalDatabaseProfile.gemLifeDevelopment.migrationNames.last, "CreateFileSources")
+        XCTAssertEqual(LocalDatabaseProfile.gemLifeDevelopment.migrationNames.dropLast().last, "CreateFileSources")
         try await withFiles { c in
             try await CreateFileSources().revert(on: c.app.db)
             // A database that isn't migrated yet still lists and uploads files.

@@ -3,6 +3,7 @@ import { api } from "../api";
 import type { TrashEntryInput } from "../types";
 import { lifeQueryKeys } from "./lifeQueries";
 import { presentationQueryKeys } from "./presentationQueries";
+import { placeQueryKeys } from "./placeQueries";
 import { relationQueryKeys } from "./relationQueries";
 import { workflowQueryKeys } from "./workflowQueries";
 import { workspaceQueryKeys } from "./workspaceQueries";
@@ -23,6 +24,8 @@ async function refreshAfterTrashChange(client: QueryClient, tableName: string | 
   await Promise.all([
     client.invalidateQueries({ queryKey: trashQueryKeys.entries }),
     client.invalidateQueries({ queryKey: relationQueryKeys.all }),
+    // A place leaves out things in Trash (#709).
+    client.invalidateQueries({ queryKey: placeQueryKeys.all }),
     client.invalidateQueries({ queryKey: workspaceQueryKeys.pages }),
     client.invalidateQueries({ queryKey: workspaceQueryKeys.backlinks }),
     ...(tableName ? [client.invalidateQueries({ queryKey: workflowQueryKeys.schemaPageQueries(tableName) })] : []),

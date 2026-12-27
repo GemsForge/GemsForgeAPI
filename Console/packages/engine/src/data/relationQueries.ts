@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
+import { placeQueryKeys } from "./placeQueries";
 import { schemaMapQueryKey } from "./schemaMapQueries";
 import type { RecordLinkAdd, RelationCreate, RelationPatch, RelationSide } from "../types";
 
@@ -60,6 +61,8 @@ function useInvalidateRelations() {
   return () => {
     // The map draws relations too. Not awaited, so a slow map never holds up a saved relation.
     void client.invalidateQueries({ queryKey: schemaMapQueryKey });
+    // A place lists the records linked to it.
+    void client.invalidateQueries({ queryKey: placeQueryKeys.all });
     return client.invalidateQueries({ queryKey: relationQueryKeys.all });
   };
 }

@@ -4,6 +4,7 @@ import { APIError } from "../../api";
 import { hasNativeHost } from "../../bridge";
 import { useFileSourceMutation, useFileSourceQuery, type FileSourceChange } from "../../data/fileQueries";
 import type { FileSource } from "../../types";
+import { FileKeptAt } from "./FileKeptAt";
 import { WorkspaceDialog } from "./WorkspaceDialog";
 
 const messageOf = (error: unknown) =>
@@ -157,6 +158,7 @@ export function useFileOriginalDialog() {
     dialog: file ? (
       <WorkspaceDialog title={file.name} description="Where this file came from." onClose={() => setFile(null)}>
         <FileOriginal key={file.fileID} fileID={file.fileID} name={file.name} />
+        <FileKeptAt key={`${file.fileID}-place`} fileID={file.fileID} name={file.name} />
       </WorkspaceDialog>
     ) : null,
   };

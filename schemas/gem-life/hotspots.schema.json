@@ -50,6 +50,10 @@
           "description": "Empty when the Blender object has no link property.",
           "anyOf": [{ "const": "" }, { "$ref": "common.schema.json#/$defs/app_link" }]
         },
+        "place": {
+          "description": "The Blender object's place property: one of the owner's places. The scene file's place wins. Empty or left out when it has none.",
+          "anyOf": [{ "const": "" }, { "$ref": "common.schema.json#/$defs/place_id" }]
+        },
         "bbox": {
           "description": "[x, y, width, height] as fractions.",
           "type": "array",

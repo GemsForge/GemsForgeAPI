@@ -6,7 +6,7 @@ import type { WorkspaceTable } from "@gemsforge/engine/api";
 import { useRecordRelationsQuery, useRemoveRecordLinkMutation } from "@gemsforge/engine/data/relationQueries";
 import type { TableRelation } from "@gemsforge/engine/types";
 import { CreateRelationDialog, RecordLinkPicker, RelationSettingsDialog } from "./RelationDialogs";
-import { linkedRecordName, relationErrorMessage } from "./relationText";
+import { linkedRecordName, recordPath, relationErrorMessage } from "./relationText";
 
 /** The "+ Relation" action on a table's toolbar (#700). */
 export function AddRelationAction({ table }: { table: WorkspaceTable }) {
@@ -95,11 +95,7 @@ export function RecordRelations({
                 <ul aria-label={`${relation.name} links`}>
                   {links.map((link) => (
                     <li key={link.linkID}>
-                      <Link
-                        to={`/schema/${encodeURIComponent(relation.otherTableName)}/record/${encodeURIComponent(link.recordID)}`}
-                      >
-                        {linkedRecordName(link)}
-                      </Link>
+                      <Link to={recordPath(relation.otherTableName, link.recordID)}>{linkedRecordName(link)}</Link>
                       <button
                         type="button"
                         className="record-relation-icon-button"

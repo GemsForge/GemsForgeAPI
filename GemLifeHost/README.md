@@ -113,7 +113,9 @@ nothing until you rebuild from `master` and relaunch.
 1. **Quit the app.** Close every Gem Life window (or press Cmd-Q): the host quits and its API stops.
 2. **Check out `master`.** From the repository root: `git switch master` and
    `git pull --ff-only`. Never build production from `staging` or a story branch.
-3. **Build.** `node Scripts/build-gem-life.mjs --install`.
+3. **Build.** Run `npm ci` in `Console`, then `node Scripts/build-gem-life.mjs --install`
+   from the repository root. The build script doesn't install packages, so without
+   `npm ci` it keeps the old ones and any security fixes in them are left out.
 4. **Relaunch** with the production database command in
    [Production packaging](#production-packaging).
 5. **Check it.** Confirm `GET /health` answers and `/app/` loads, and that

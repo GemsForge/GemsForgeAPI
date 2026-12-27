@@ -74,7 +74,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "CreateRecordLinks",
             "AddCanvasPages",
             "AddSimpleTables",
-            "CreateFileSources"
+            "CreateFileSources",
+            "CreatePlaces"
         ]
     }
 
@@ -155,6 +156,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(AddSimpleTables())
             // Where files come from (#708): additive, one new table.
             app.migrations.add(CreateFileSources())
+            // Places and where a paper original is kept (#709): additive, two new tables.
+            app.migrations.add(CreatePlaces())
         }
     }
 }

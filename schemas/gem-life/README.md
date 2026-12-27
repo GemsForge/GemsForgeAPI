@@ -72,7 +72,8 @@ schemas/gem-life/
 - **Top level:** **`schema_version`**, **`id`**, **`title`**, `description`, **`backgrounds`**, `hotspots`, `avatar`, **`objects`**, **`hud`**.
 - **`backgrounds`:** one asset per camera; **`desktop`** and **`phone`** are required, `tablet` is optional.
 - **`avatar`:** `outfit` (an avatar outfit id) and `mode` (`live` 3D or `still`).
-- **`objects[]` (`object`):** **`id`**, **`label`**, `hint`, **`action`**, in Tab order; this list is also the List view.
+- **`objects[]` (`object`):** **`id`**, **`label`**, `hint`, **`action`**, `place`, in Tab order; this list is also the List view.
+- **`place`:** one of your places (`LifePlaces.PlaceID`), which opens instead of the action. A place that names this room and object in the Console wins, so the shipped files leave it out: a place belongs to one owner's home.
 - **`action`:** **`kind`** plus one of **`to`** (route), **`binding`** (panel on a saved view) or **`scene`** (another room).
 - **Example:** `{ "id": "laptop", "label": "Laptop · Workspace", "action": { "kind": "route", "to": "/workspace" } }`.
 
@@ -101,7 +102,7 @@ schemas/gem-life/
 
 - **Top level:** `schema_version`, **`scene`**, **`coordinates`**, **`cameras`**.
 - **Each camera (`camera_hotspots`):** **`width`**, **`height`**, **`objects`** (nearest first).
-- **Each object (`hotspot`):** **`id`**, **`label`**, **`link`**, **`bbox`**, **`polygon`**, **`depth`**, **`cutout`**.
+- **Each object (`hotspot`):** **`id`**, **`label`**, **`link`**, `place`, **`bbox`**, **`polygon`**, **`depth`**, **`cutout`**. `place` is used when the scene file names none.
 - **Example:** `"bbox": [0.42, 0.55, 0.12, 0.1]` is x, y, width and height as fractions of the picture.
 
 ### common
@@ -109,7 +110,7 @@ schemas/gem-life/
 - **`asset`:** **`relative_path`**, **`mime_type`**, `file_metadata_id`, `byte_size`, `checksum` (mirrors the `FileMetadata` table).
 - **`binding`:** **`table`**, `view_id`, `column`: a pointer to existing data, never a copy.
 - **`source_tag`:** `measured`, `you-logged` or `your-target`.
-- **Formats:** `slug` (lower-case id), `label` (1 to 80 characters), `app_link` (a route starting with `/`), `camera` (a slug such as `desktop`).
+- **Formats:** `slug` (lower-case id), `label` (1 to 80 characters), `app_link` (a route starting with `/`), `place_id` (letters, digits and hyphens), `camera` (a slug such as `desktop`).
 
 ### profile
 

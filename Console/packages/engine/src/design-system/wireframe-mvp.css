@@ -1443,6 +1443,181 @@
   gap: 0.25rem;
 }
 
+/* Places and what is in them (#709). They share the life areas' rows and headings. */
+.places-add button[type="submit"] {
+  /* Level with the fields, which keep space below them. */
+  margin-bottom: 0.8rem;
+}
+.places-match {
+  margin-top: 1.5rem;
+}
+.places-tree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.places-tree .places-tree {
+  margin-left: 0.8rem;
+  padding-left: 0.8rem;
+  border-left: 1px solid var(--gem-wireframe-border);
+}
+.places-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  min-height: 2.25rem;
+}
+.places-row a,
+.places-path a,
+.places-foot a,
+.life-areas-row a {
+  color: var(--gem-wireframe-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-underline-offset: 0.2em;
+}
+.places-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--gem-wireframe-muted);
+}
+button.places-toggle {
+  cursor: pointer;
+}
+button.places-toggle:hover {
+  background: var(--gem-wireframe-surface);
+}
+.places-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.places-kind {
+  color: var(--gem-wireframe-muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.places-foot {
+  margin-top: 1.5rem;
+}
+.places-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.85rem;
+  list-style: none;
+}
+.places-path li + li::before {
+  content: "›";
+  margin-right: 0.25rem;
+}
+.places-group {
+  margin-top: 0.75rem;
+}
+.places-group h4 {
+  margin: 0 0 0.35rem;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.85rem;
+}
+.places-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.places-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+.places-details > .life-areas-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+.places-notes {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 0.35rem;
+  color: var(--gem-wireframe-text);
+  font-size: 0.85rem;
+}
+.places-notes textarea {
+  width: 100%;
+  max-width: 40rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--gem-wireframe-field-border);
+  border-radius: 0.5rem;
+  background: var(--gem-wireframe-surface);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+.places-plan-block {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.places-plan-block .life-areas-list {
+  width: 100%;
+  max-width: 30rem;
+}
+.places-plan {
+  position: relative;
+  max-width: 48rem;
+  border: 1px solid var(--gem-wireframe-border);
+  border-radius: 0.5rem;
+}
+.places-plan img {
+  display: block;
+  width: 100%;
+  border-radius: inherit;
+}
+.places-pin {
+  position: absolute;
+  max-width: 9rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--gem-wireframe-field-border);
+  border-radius: 999px;
+  background: var(--gem-wireframe-surface);
+  color: var(--gem-wireframe-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+.places-pin:hover,
+.places-pin:focus-visible {
+  z-index: 1;
+  text-decoration: underline;
+}
+.places-pin.is-moving {
+  border-style: dashed;
+  cursor: move;
+  touch-action: none;
+}
+/* The global eyebrow colour is too light on this surface. */
+.wireframe-app-shell .attachment-heading .eyebrow {
+  color: var(--gem-wireframe-muted);
+}
+.places-file summary {
+  color: var(--gem-wireframe-text);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
 /* A new table from a CSV file (#707). */
 .csv-table {
   margin-top: 1.5rem;

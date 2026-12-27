@@ -9,6 +9,7 @@ object (its children come with it) or as a child collection (for props made of
 many parts). Optional custom properties on that object or collection:
   label  -> text on the button, e.g. "Bookshelf · Knowledge"
   link   -> where it opens in the app, e.g. "/knowledge"
+  place  -> the ID of one of your places, the last part of its address in the Console
 Coordinates are fractions of the image (0 to 1), measured from the top-left,
 so one file works at any screen size.
 """
@@ -106,7 +107,7 @@ def main():
                 if bbox[2] * bbox[3] == 0:
                     continue
                 oid = slug(owner.name)
-                items.append({
+                item = {
                     "id": oid,
                     "label": str(owner.get("label", owner.name)),
                     "link": str(owner.get("link", "")),
@@ -114,7 +115,11 @@ def main():
                     "polygon": [list(p) for p in hull(pts)],
                     "depth": round(min(depths), 3),
                     "cutout": f"{cname}/cutouts/{oid}.png",
-                })
+                }
+                place = str(owner.get("place", "")).strip()
+                if place:
+                    item["place"] = place
+                items.append(item)
             items.sort(key=lambda i: i["depth"])   # nearest first: wins when areas overlap
             result["cameras"][cname] = {"width": w, "height": h, "objects": items}
     finally:
