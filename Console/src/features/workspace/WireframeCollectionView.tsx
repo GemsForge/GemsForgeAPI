@@ -141,6 +141,8 @@ export type WireframeCollectionConfig<T extends WireframeRecord> = {
   recordEmoji?: string;
   activeCollection: string;
   records: readonly T[];
+  /** Every row stored in the table, including rows in Trash. Set it when `records` holds only some of them. */
+  storedRecordCount?: number;
   properties?: readonly RecordPropertyDefinition<T>[];
   searchValues: (record: T) => string[];
   cardTitle: (record: T) => string;
@@ -694,6 +696,11 @@ export function WireframeCollectionView<T extends WireframeRecord>({
     });
   }, [config, direction, matchingRecords, sort, usingServerQuery]);
   const resultCount = usingServerQuery ? serverQuery.data.total : sortedRecords.length;
+  // The sidebar counts the whole table, whatever the page size, search or filter (#830).
+  const tableRecordCount =
+    config.storedRecordCount === undefined
+      ? activeRecords.length
+      : Math.max(0, config.storedRecordCount - archivedRecordIDs.size);
   const pageCount = Math.max(1, Math.ceil(resultCount / pageSize));
   const visibleRecords = usingServerQuery
     ? sortedRecords
@@ -1061,7 +1068,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
       recordTitle: inspectorExpanded && selected ? config.cardTitle(selected) : undefined,
       // The full record page has no New record dialog to open.
       onNewRecord: canCreateRecord && !(inspectorExpanded && selected) ? openNewRecord : undefined,
-      recordCount: activeRecords.length,
+      recordCount: tableRecordCount,
       activeCollection: config.activeCollection,
       activeCollectionTitle: tableTitle,
       activeCollectionIcon: TableIcon,
@@ -1126,7 +1133,7 @@ export function WireframeCollectionView<T extends WireframeRecord>({
           description={tableDescription}
           banner={config.headerBanner}
           domainHue={config.domainHue}
-          recordCount={sortedRecords.length}
+          recordCount={resultCount}
           tableIcon={<TableIcon size={16} aria-hidden="true" />}
           onTitleChange={saveTablePresentation ? (title) => saveTablePresentation({ title }) : undefined}
           onDescriptionChange={workspaceReady ? setTableDescription : undefined}

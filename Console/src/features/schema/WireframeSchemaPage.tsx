@@ -261,6 +261,7 @@ export function WireframeSchemaPage({ tableName }: { tableName: string }) {
           </>
         ) : undefined,
         records,
+        storedRecordCount: result.data.totalCount,
         properties: resolvedProperties,
         ...(isLegacyServiceLogoAssets
           ? {}
