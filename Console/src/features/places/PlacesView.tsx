@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
+import { GemButton } from "@gemsforge/ui-tamagui";
 import { useCreatePlaceMutation, usePlacesQuery } from "@gemsforge/engine/data/placeQueries";
 import type { Place } from "@gemsforge/engine/types";
 import { WireframeSystemPage } from "../workspace/WireframeSystemPages";
 import { AddPlaceForm } from "./AddPlaceForm";
-import { kindLabel, placeErrorMessage, placePath } from "./placeText";
+import { kindLabel, placeDetailsPath, placeErrorMessage, placePath } from "./placeText";
 
 /** Places inside one parent, as nested lists. It needs no floor plan and no pointer. */
 export function PlaceBranch({ places, parentID }: { places: readonly Place[]; parentID: string | null }) {
@@ -21,6 +22,7 @@ export function PlaceBranch({ places, parentID }: { places: readonly Place[]; pa
 
 function PlaceRow({ place, places }: { place: Place; places: readonly Place[] }) {
   const [open, setOpen] = useState(true);
+  const navigate = useNavigate();
   const hasPlaces = places.some((other) => other.parentPlaceID === place.placeID);
   return (
     <li>
@@ -40,6 +42,14 @@ function PlaceRow({ place, places }: { place: Place; places: readonly Place[] })
         )}
         <Link to={placePath(place.placeID)}>{place.name}</Link>
         <span className="places-kind">{kindLabel(place.kind)}</span>
+        <GemButton
+          density="compact"
+          tone="secondary"
+          aria-label={`Edit ${place.name}`}
+          onClick={() => navigate(placeDetailsPath(place.placeID))}
+        >
+          Edit
+        </GemButton>
       </div>
       {open ? <PlaceBranch places={places} parentID={place.placeID} /> : null}
     </li>

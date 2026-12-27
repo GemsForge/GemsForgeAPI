@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { X } from "lucide-react";
 import { GemButton, GSelectField } from "@gemsforge/ui-tamagui";
 import {
@@ -25,7 +25,7 @@ import { AddPlaceForm } from "./AddPlaceForm";
 import { FloorPlan } from "./FloorPlan";
 import { PlaceBranch } from "./PlacesView";
 import { PlaceDetails } from "./PlaceDetails";
-import { placeErrorMessage, placePath } from "./placeText";
+import { detailsID, placeErrorMessage, placePath } from "./placeText";
 
 /** One place (#709): where it is, what it holds, and its floor plan. */
 export function PlaceView() {
@@ -56,7 +56,9 @@ function PlacePage({ place, places }: { place: Place; places: readonly Place[] }
   const create = useCreatePlaceMutation();
   const removeLink = useRemoveRecordLinkMutation();
   const navigate = useNavigate();
-  const [status, setStatus] = useState<{ message: string; error?: boolean } | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  // Kept beside Save, which can be far below the messages at the top of the page.
+  const [saved, setSaved] = useState<Status | null>(null);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(false);
   const inside = places.filter((other) => other.parentPlaceID === place.placeID);
@@ -65,13 +67,27 @@ function PlacePage({ place, places }: { place: Place; places: readonly Place[] }
   const tables = [...new Map(items.map((item) => [item.tableID, item.tableTitle]))];
   const total = items.length + files.length;
 
-  const run = async (success: string, action: () => Promise<unknown>) => {
+  // Edit in a list opens the page at Details (#822). What's here loads above them, so wait for it. The
+  // timer lets the app shell take focus for the new screen first.
+  const { hash, key } = useLocation();
+  const toDetails = hash === `#${detailsID}` && !contents.isPending;
+  useEffect(() => {
+    if (!toDetails) return;
+    const timer = setTimeout(() => {
+      const heading = document.getElementById(detailsID);
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: "start" });
+    });
+    return () => clearTimeout(timer);
+  }, [toDetails, key]);
+
+  const run = async (success: string, action: () => Promise<unknown>, tell = setStatus) => {
     try {
       await action();
-      setStatus({ message: success });
+      tell({ message: success });
       return true;
     } catch (error) {
-      setStatus({ message: placeErrorMessage(error), error: true });
+      tell({ message: placeErrorMessage(error), error: true });
       return false;
     }
   };
@@ -104,12 +120,7 @@ function PlacePage({ place, places }: { place: Place; places: readonly Place[] }
           ))}
         </ol>
       </nav>
-      <p className="life-areas-status" role="status">
-        {status && !status.error ? status.message : ""}
-      </p>
-      <p className="life-areas-status is-error" role="alert">
-        {status?.error ? status.message : contents.isError ? placeErrorMessage(contents.error) : ""}
-      </p>
+      <StatusLines status={status} otherwise={contents.isError ? placeErrorMessage(contents.error) : ""} />
 
       <section className="life-areas-domain" aria-labelledby="place-contents">
         <h3 id="place-contents" className="life-areas-heading" tabIndex={-1}>
@@ -178,16 +189,20 @@ function PlacePage({ place, places }: { place: Place; places: readonly Place[] }
         />
       </section>
 
-      <section className="life-areas-domain" aria-labelledby="place-details">
-        <h3 id="place-details" className="life-areas-heading">
+      <section className="life-areas-domain" aria-labelledby={detailsID}>
+        <h3 id={detailsID} className="life-areas-heading" tabIndex={-1}>
           Details
         </h3>
         <PlaceDetails
           place={place}
           places={places}
           pending={patch.isPending}
-          onSave={(value) => run("Saved.", () => change(value))}
+          onSave={(value) => {
+            setSaved(null);
+            return run("Saved.", () => change(value), setSaved);
+          }}
         />
+        <StatusLines status={saved} />
       </section>
 
       <section className="life-areas-domain" aria-labelledby="place-plan">
@@ -247,6 +262,22 @@ function PlacePage({ place, places }: { place: Place; places: readonly Place[] }
         />
       ) : null}
     </WireframeSystemPage>
+  );
+}
+
+type Status = { message: string; error?: boolean };
+
+/** Both lines stay on the page so a screen reader announces what they come to say. */
+function StatusLines({ status, otherwise = "" }: { status: Status | null; otherwise?: string }) {
+  return (
+    <>
+      <p className="life-areas-status" role="status">
+        {status && !status.error ? status.message : ""}
+      </p>
+      <p className="life-areas-status is-error" role="alert">
+        {status?.error ? status.message : otherwise}
+      </p>
+    </>
   );
 }
 
