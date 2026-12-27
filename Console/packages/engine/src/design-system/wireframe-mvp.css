@@ -1444,6 +1444,14 @@
 }
 
 /* Places and what is in them (#709). They share the life areas' rows and headings. */
+/* Clear of the top bar, which stays in view, when Edit opens a place here (#822). */
+#place-details {
+  scroll-margin-top: 4rem;
+}
+.places-add > .life-areas-heading {
+  flex-basis: 100%;
+  margin: 0;
+}
 .places-add button[type="submit"] {
   /* Level with the fields, which keep space below them. */
   margin-bottom: 0.8rem;

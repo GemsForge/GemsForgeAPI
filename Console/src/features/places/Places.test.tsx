@@ -141,6 +141,37 @@ describe("Places", () => {
     expect(within(tree).getByRole("link", { name: "Office" })).toBeInTheDocument();
   });
 
+  it("opens a place at its details from Edit, once what's in it has loaded", async () => {
+    let load = () => {};
+    vi.mocked(api.getPlaceContents).mockReturnValue(new Promise((resolve) => (load = () => resolve(contents))));
+    open("/places");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Office" }, lazyScreen));
+    const details = await screen.findByRole("heading", { name: "Details" }, lazyScreen);
+    expect(details).not.toHaveFocus();
+    load();
+    await waitFor(() => expect(details).toHaveFocus());
+    // Its own list offers Edit too, and that moves on to the other place's details.
+    fireEvent.click(screen.getByRole("button", { name: "Edit Cabinet A" }));
+    expect(await screen.findByRole("heading", { name: "Cabinet A", level: 2 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Details" })).toHaveFocus());
+  });
+
+  it("opens a place at the top from its name", async () => {
+    open("/places");
+    fireEvent.click(await screen.findByRole("link", { name: "Office" }, lazyScreen));
+    expect(await screen.findByText("deed.pdf")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByRole("heading", { name: "Details" })).not.toHaveFocus();
+  });
+
+  it("titles the add form as being for a new place", async () => {
+    open("/places");
+    expect(await screen.findByRole("form", { name: "Add a new place" }, lazyScreen)).toBeInTheDocument();
+    cleanup();
+    open("/places/office");
+    expect(await screen.findByRole("form", { name: "Add a new place inside Office" }, lazyScreen)).toBeInTheDocument();
+  });
+
   it("adds a place and keeps what was typed when it is refused", async () => {
     const create = vi
       .spyOn(api, "createPlace")
@@ -256,6 +287,8 @@ describe("A place's page", () => {
     fireEvent.change(notes, { target: { value: "Second door on the left" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(patch).toHaveBeenCalledWith("office", { notes: "Second door on the left" }));
+    // Said beside Save: the top of the page can be out of view.
+    expect(await within(screen.getByRole("region", { name: "Details" })).findByText("Saved.")).toBeInTheDocument();
   });
 
   it("keeps what is typed while the details save", async () => {

@@ -7,6 +7,7 @@
 | To do | Where |
 |---|---|
 | **Add a place** | **Places** in the sidebar, or **Places inside** on a place's page |
+| **Change a place** | **Edit** beside it in any list opens its **Details**. Choose **Save** when you're done |
 | **Put things in a place** | **Add things here** on its page, then choose the table and the records |
 | **See where a thing is** | Its record page shows the full path, such as `Home › Office › Cabinet A` |
 | **Say where a paper original is** | **Kept at**, under any file |
