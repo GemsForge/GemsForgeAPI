@@ -23,7 +23,7 @@ flowchart LR
   C -- yes --> T["<b>Tunnel</b>"]
   T --> D["<b>Gem Life API</b><br/>127.0.0.1:8180"]:::key
   D --> E["<b>SQLite and files</b><br/>/var/lib/gemlife"]
-  E --> F["<b>Nightly backup</b><br/>/var/backups/gemlife"]:::done
+  E --> F["<b>Nightly backup</b><br/>/var/backups/gemlife"]
   F --> G["<b>Encrypted copy</b><br/>private R2 bucket"]:::done
   classDef key fill:#365e3c,stroke:#365e3c,color:#ffffff,font-weight:bold
   classDef done fill:#e3ede4,stroke:#365e3c,color:#1f2a22
@@ -79,7 +79,7 @@ brew install age rclone
 (umask 077; age-keygen | age --encrypt --passphrase --armor > ~/gemlife-backup-key.age)
 ```
 
-- **Private key:** keep `gemlife-backup-key.age` and its passphrase in your password manager, and a second copy of both somewhere else, such as a USB stick in a safe place. Never put it on the server, in this repository, in a chat or in R2.
+- **Private key:** keep `gemlife-backup-key.age` and its passphrase in your password manager, and a second copy outside it: the file on a USB stick, and the passphrase on paper kept apart from the stick. Never put it on the server, in this repository, in a chat or in R2.
 - **Test it:** run this on the copy you stored. It must print the same `age1...` key.
 
   ```bash
