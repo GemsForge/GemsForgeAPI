@@ -132,15 +132,19 @@ curl -s -o /dev/null http://127.0.0.1:9900/ || fail "The stand-in for R2 didn't 
 echo "before" | sudo -u gemlife tee /var/lib/gemlife/files/note.txt >/dev/null
 before="$(sessions)"
 sudo systemctl start gemlife-backup
-backup="$(sudo ls -1t /var/backups/gemlife/database | head -1)"
-archive="$(sudo ls -1 /var/backups/gemlife/files | sort | tail -1)"
+backup="$(sudo find /var/backups/gemlife/database -mindepth 1 -maxdepth 1 -type d -name 'gemlife-backup-fit-*' ! -name '*.partial' -printf '%f\n' | sort | tail -1)"
+archive="$(sudo find /var/backups/gemlife/files -maxdepth 1 -type f -name 'gemlife-files-*.tar.gz' -printf '%f\n' | sort | tail -1)"
 sign_in
 echo "after" | sudo -u gemlife tee /var/lib/gemlife/files/note.txt >/dev/null
 [[ "$(sessions)" == $((before + 1)) ]] || fail "The change after the backup wasn't saved."
 eventually "the bucket gets the copy" copy_done
 local_backups > "$r2/kept"
-for name in $(sudo ls /var/backups/gemlife/database); do [[ -f "$bucket/fit/database/$name.tar.gz.age" ]] || fail "The bucket misses $name."; done
-for name in $(sudo ls /var/backups/gemlife/files); do [[ -f "$bucket/fit/files/$name.age" ]] || fail "The bucket misses $name."; done
+while IFS= read -r name; do
+  [[ -f "$bucket/fit/database/$name.tar.gz.age" ]] || fail "The bucket misses $name."
+done < <(sudo find /var/backups/gemlife/database -mindepth 1 -maxdepth 1 -type d -name 'gemlife-backup-fit-*' ! -name '*.partial' -printf '%f\n')
+while IFS= read -r name; do
+  [[ -f "$bucket/fit/files/$name.age" ]] || fail "The bucket misses $name."
+done < <(sudo find /var/backups/gemlife/files -maxdepth 1 -type f -name 'gemlife-files-*.tar.gz' -printf '%f\n')
 while IFS= read -r copy; do
   [[ "$(head -c 21 "$copy")" == age-encryption.org/v1 ]] || fail "$copy isn't encrypted."
 done < <(find "$bucket" -type f)
