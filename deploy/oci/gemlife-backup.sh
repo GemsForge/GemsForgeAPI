@@ -3,6 +3,7 @@
 #
 # The API's own `backup` command writes a verified snapshot and prunes old ones. It covers the
 # database only, so the uploaded files go into an archive next to it, named after the same moment.
+# gemlife-offsite.service then sends encrypted copies off the server (#826).
 # Any failed step ends with an error, and nothing older is removed after one.
 set -euo pipefail
 umask 077

@@ -49,10 +49,13 @@ fi
 [[ "$release" =~ ^[0-9a-f]{12}-[0-9]{8}T[0-9]{6}Z$ ]] || fail "Unexpected release name."
 [[ -f /etc/gemlife/gemlife.env ]] || fail "Refused: /etc/gemlife/gemlife.env is missing."
 grep -qx "GEMLIFE_ENVIRONMENT=$host_env" /etc/gemlife/gemlife.env || fail "Refused: gemlife.env must say GEMLIFE_ENVIRONMENT=$host_env."
-! grep -qE '^[A-Z_]+=<.*>$' /etc/gemlife/gemlife.env || fail "Refused: gemlife.env still has a <placeholder>."
+! grep -qE '^[A-Z0-9_]+=<.*>$' /etc/gemlife/gemlife.env || fail "Refused: gemlife.env still has a <placeholder>."
 echo "$checksum  $bundle" | sha256sum --check --quiet || fail "Refused: the bundle doesn't match its checksum."
 
 old="$(target current)"
+if systemctl is-failed --quiet gemlife-offsite; then
+  echo "Warning: the last copy of the backups to R2 failed. See: sudo journalctl -u gemlife-offsite -n 50" >&2
+fi
 if [[ -n "$old" && -e "/var/lib/gemlife/GemLife_DB_$host_env.sqlite" ]]; then
   systemctl start gemlife-backup.service || fail "The backup failed, so nothing was changed. See: sudo journalctl -u gemlife-backup -n 50"
 fi

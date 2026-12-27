@@ -3,6 +3,8 @@
 
 [Unit]
 Description=Back up the Gem Life database and files
+# Then send encrypted copies off the server. Its result doesn't change this one's (#826).
+OnSuccess=gemlife-offsite.service
 
 [Service]
 Type=oneshot
@@ -11,6 +13,8 @@ Group=gemlife
 UMask=0077
 WorkingDirectory=/opt/gemlife/current
 EnvironmentFile=/etc/gemlife/gemlife.env
+# Only the copy service needs the R2 token.
+UnsetEnvironment=R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY
 ExecStart=/usr/local/sbin/gemlife-backup
 Nice=10
 SyslogIdentifier=gemlife-backup

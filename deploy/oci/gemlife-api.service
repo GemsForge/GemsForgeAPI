@@ -17,6 +17,8 @@ UMask=0077
 WorkingDirectory=/opt/gemlife/current
 # systemd reads this file as root, so the service user can't open it.
 EnvironmentFile=/etc/gemlife/gemlife.env
+# Only the copy service needs the R2 token.
+UnsetEnvironment=R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY
 ExecStart=/opt/gemlife/current/GemsForgeAPI serve --env production --hostname 127.0.0.1 --port 8180
 Restart=always
 RestartSec=5
