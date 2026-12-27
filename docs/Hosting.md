@@ -1,8 +1,14 @@
 # Host Gem Life on its server
 
-**What this is:** how the Gem Life API runs on an always-on Oracle Cloud server, and how to set it up, release to it, back it up and restore it ([#581](https://github.com/GemsForge/GemsForgeAPI/issues/581), [#802](https://github.com/GemsForge/GemsForgeAPI/issues/802)).
+**What this is:** how the Gem Life API runs on an always-on Oracle Cloud server, and how to set it up, release to it, back it up and restore it ([#581](https://github.com/GemsForge/GemsForgeAPI/issues/581), [#802](https://github.com/GemsForge/GemsForgeAPI/issues/802), [#826](https://github.com/GemsForge/GemsForgeAPI/issues/826)).
 
-**Status (26 Dec 2026):** the scripts are ready and rehearsed in CI on synthetic data. No server exists yet.
+**Status (27 Dec 2026):** the scripts are ready and rehearsed in CI on synthetic data. No server, R2 bucket or key exists yet.
+
+**Decided (owner, 27 Dec 2026, [#581](https://github.com/GemsForge/GemsForgeAPI/issues/581)):**
+
+- **Server:** a free Oracle A1 (arm64) with 1 OCPU and 6 GB.
+- **Main copy:** the server is the system of record. The Mac copy is refreshed from the server's backups and not edited.
+- **Off-server copies:** a private Cloudflare R2 bucket. The server encrypts each copy before it is sent, and only the owner holds the key that opens it.
 
 ## How it fits together
 
@@ -18,6 +24,7 @@ flowchart LR
   T --> D["<b>Gem Life API</b><br/>127.0.0.1:8180"]:::key
   D --> E["<b>SQLite and files</b><br/>/var/lib/gemlife"]
   E --> F["<b>Nightly backup</b><br/>/var/backups/gemlife"]:::done
+  F --> G["<b>Encrypted copy</b><br/>private R2 bucket"]:::done
   classDef key fill:#365e3c,stroke:#365e3c,color:#ffffff,font-weight:bold
   classDef done fill:#e3ede4,stroke:#365e3c,color:#1f2a22
 ```
@@ -38,24 +45,74 @@ flowchart LR
 
 Each step that creates something in an account, or copies real data, needs the owner's yes first.
 
-1. **Create the VM** in the Oracle console: Ubuntu 24.04, shape `VM.Standard.A1.Flex` (arm64), your SSH key, and SSH allowed from your own address only. The scripts refuse another processor type or Ubuntu version.
+1. **Create the VM** in the Oracle console: Ubuntu 24.04, shape `VM.Standard.A1.Flex` (arm64) with 1 OCPU and 6 GB, your SSH key, and SSH allowed from your own address only. The scripts refuse another processor type or Ubuntu version.
 2. **Prepare it.** This installs updates, the services and `cloudflared`.
 
    ```bash
    scp -r deploy/oci gemlife-prod:gemlife-setup && ssh -t gemlife-prod 'sudo ./gemlife-setup/bootstrap-host.sh prod'
    ```
 
-3. **Fill in the settings** on the server. Use a new password, not the one on your Mac. The account ID must be the one that owns the data you will copy.
+3. **Make the backup key and the bucket**: follow [Set up the off-server copies](#set-up-the-off-server-copies). A deploy is refused while a setting still has its `<placeholder>`.
+4. **Fill in the settings** on the server. Use a new password, not the one on your Mac. The account ID must be the one that owns the data you will copy.
 
    ```bash
    ssh -t gemlife-prod 'sudo cp -n /etc/gemlife/gemlife.env.example /etc/gemlife/gemlife.env && sudo nano /etc/gemlife/gemlife.env'
    ```
 
-4. **Protect the address before it exists.** In Cloudflare Zero Trust, create an Access application for the API hostname with two policies: *Service Auth* for the dashboard's service token, and *Allow* for your email. Create a second one for the SSH hostname with your email only.
-5. **Connect the Tunnel.** Create a Tunnel, run its install command on the server, then add the two hostnames: the API to `http://127.0.0.1:8180` and SSH to `ssh://localhost:22`.
-6. **Close SSH to the internet.** Once SSH works through the Tunnel, remove the SSH rule from the VM's security list.
-7. **Deploy** (next section), then [bring the data over](#bring-the-data-over).
-8. **Check it** with [the live checks](#live-checks).
+5. **Protect the address before it exists.** In Cloudflare Zero Trust, create an Access application for the API hostname with two policies: *Service Auth* for the dashboard's service token, and *Allow* for your email. Create a second one for the SSH hostname with your email only.
+6. **Connect the Tunnel.** Create a Tunnel, run its install command on the server, then add the two hostnames: the API to `http://127.0.0.1:8180` and SSH to `ssh://localhost:22`.
+7. **Close SSH to the internet.** Once SSH works through the Tunnel, remove the SSH rule from the VM's security list.
+8. **Deploy** ([Release](#release)), then [bring the data over](#bring-the-data-over).
+9. **Check it** with [the live checks](#live-checks).
+
+## Set up the off-server copies
+
+Creating the bucket, the token and the key each needs the owner's yes. Install the two tools on your Mac first:
+
+```bash
+brew install age rclone
+```
+
+**1. Make the key pair, on your Mac only.** The command asks for a passphrase, saves the private key locked with it, and prints the public key (`age1...`).
+
+```bash
+(umask 077; age-keygen | age --encrypt --passphrase --armor > ~/gemlife-backup-key.age)
+```
+
+- **Private key:** keep `gemlife-backup-key.age` and its passphrase in your password manager, and a second copy of both somewhere else, such as a USB stick in a safe place. Never put it on the server, in this repository, in a chat or in R2.
+- **Test it:** run this on the copy you stored. It must print the same `age1...` key.
+
+  ```bash
+  age --decrypt ~/gemlife-backup-key.age | age-keygen -y
+  ```
+
+- **If you lose it, every copy in R2 is unreadable, for good.** Nobody can reset it. Make a new pair, put the new public key on the server, and the copies from then on open with the new key.
+- **If someone else gets it:** do the same, and treat the older copies as readable by them.
+
+**2. Create the bucket** in the Cloudflare dashboard under **R2**, used for nothing else, for example `gemlife-backups`. Leave its public URL and custom domain off.
+
+**3. Add its two rules** in the bucket's **Settings**:
+
+| Rule | Prefix | Value | Why |
+|---|---|---|---|
+| [Bucket lock](https://developers.cloudflare.com/r2/buckets/bucket-locks/) | none, so all objects | 30 days | Nobody can delete or overwrite a newer copy, even with the server's token |
+| [Object lifecycle](https://developers.cloudflare.com/r2/buckets/object-lifecycles/) | none, so all objects | Delete after 90 days | Old personal data doesn't pile up. The server never deletes a copy |
+
+- **What the lock covers:** if the server is broken into, you have 30 days to notice before the last good copies can be deleted.
+- **Cost:** [R2 includes 10 GB a month](https://developers.cloudflare.com/r2/pricing/). 90 nights fit while one night's copy is under about 100 MB. For bigger copies, lower the 90 days or pay for the rest.
+
+**4. Create two [R2 API tokens](https://developers.cloudflare.com/r2/api/tokens/)**, each applied to this one bucket only:
+
+| Token | Permission | Where it lives |
+|---|---|---|
+| Server | Object Read & Write | `/etc/gemlife/gemlife.env` on the server, nowhere else |
+| Mac | Object Read only | Your password manager |
+
+Neither can change the bucket's rules; that takes an Admin token, which nothing here needs.
+
+**5. Fill in the server's settings:** `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `BACKUP_PUBLIC_KEY`, in the same file as the others.
+
+**6. Check it** once the server has a backup: run `sudo systemctl start gemlife-offsite`, then [bring one copy back](#restore-from-r2).
 
 ## Release
 
@@ -80,15 +137,18 @@ deploy/oci/deploy.sh gemlife-prod --env prod --rollback
 
 ## Back up and restore
 
-- **When:** every night around 08:00 UTC, and before each deploy. The newest 14 are kept.
+- **When:** every night around 08:00 UTC, and before each deploy. The newest 14 are kept on the server.
 - **What:** [the full backup](Live-Database-Backups.md) of the database, and an archive of the uploaded files.
-- **If one fails:** the service shows as failed and earlier backups stay. Nothing sends an alert yet.
-- **To do (owner, #581):** choose where a copy off the server goes. Until then, losing the server loses its backups.
+- **Off the server:** after each successful backup, `gemlife-offsite` encrypts the snapshot with its manifest, and the file archive, and sends them to R2. The CSVs stay on the server.
+- **If a backup fails:** the service shows as failed and earlier backups stay. Nothing sends an alert yet.
+- **If a copy to R2 fails, or R2 isn't set up:** `gemlife-offsite` shows as failed and the log says why. The local backups stay, and the next run sends every one the bucket misses. Deploys and rollbacks still work; the next deploy prints a warning.
 
 | Task | Command on the server |
 |---|---|
 | Back up now | `sudo systemctl start gemlife-backup` |
 | See the last result | `systemctl status gemlife-backup` |
+| Send the copies to R2 now | `sudo systemctl start gemlife-offsite` |
+| See the last copy's result | `systemctl status gemlife-offsite` |
 | List backups | `sudo ls /var/backups/gemlife/database /var/backups/gemlife/files` |
 | Test a backup, changing nothing | `sudo gemlife-restore --check <backup>` |
 | Restore a backup | `sudo gemlife-restore <backup> --files <archive>` |
@@ -98,16 +158,61 @@ deploy/oci/deploy.sh gemlife-prod --env prod --rollback
 
 **Example:** `sudo gemlife-restore --check gemlife-backup-prod-20270105T080412Z-1a2b3c4d` answers `Checked: 47 tables and 1200 rows match the backup's list.`
 
+## Restore from R2
+
+Use this when the server or its backups are gone. The copy is opened on your Mac, because the private key never goes on the server.
+
+1. **List the copies.** Each command asks for the bucket, its address (`https://<account ID>.r2.cloudflarestorage.com`) and the Mac's token.
+
+   ```bash
+   deploy/oci/fetch-offsite.sh list prod
+   ```
+
+2. **Fetch one backup and the file archive made just after it.** It asks for the key's passphrase, once for each, and checks the snapshot against its manifest.
+
+   ```bash
+   deploy/oci/fetch-offsite.sh get prod ~/gemlife-backup-key.age ~/gemlife-restore <backup> <archive>
+   ```
+
+3. **Send it to the server.** On a new server, [set it up](#set-up-a-server) and deploy first.
+
+   ```bash
+   scp -r ~/gemlife-restore gemlife-prod:gemlife-restore
+   ```
+
+   ```bash
+   ssh -t gemlife-prod 'sudo cp -r gemlife-restore/database gemlife-restore/files /var/backups/gemlife/ && sudo chown -R gemlife:gemlife /var/backups/gemlife && rm -r gemlife-restore'
+   ```
+
+4. **Test, then restore** with `gemlife-restore`, as in the table above.
+5. **Delete `~/gemlife-restore`** on your Mac. It holds your data unencrypted.
+
+**Example:** `deploy/oci/fetch-offsite.sh get prod ~/gemlife-backup-key.age ~/gemlife-restore gemlife-backup-prod-20270105T080412Z-1a2b3c4d gemlife-files-20270105T080415Z.tar.gz` ends with `Opened and checked: …`.
+
+**After a break-in:** pick a copy from before it. Encryption keeps others from reading a copy, but whoever controls the server can send bad ones under new names.
+
+## Refresh the Mac copy
+
+The Mac copy is for reading while you're offline. **Anything changed in it is lost at the next refresh**, and nothing goes from the Mac to the server.
+
+1. **Update Gem Life on the Mac** to the release the server runs, so the app and the database match.
+2. **Fetch the newest backup** as in steps 1 and 2 of [Restore from R2](#restore-from-r2).
+3. **Quit Gem Life**, and wait until no backup is running.
+4. **Move the old copy aside:** the file in `DATABASE_PATH_PROD`, and the ones beside it ending in `-wal`, `-shm` or `-journal` if they exist. Leaving those behind damages the new copy.
+5. **Put the new one in its place:** copy the `.sqlite` file from `~/gemlife-restore/database/<backup>/` to the exact path in `DATABASE_PATH_PROD`.
+6. **Files:** move the old `ASSET_DIRECTORY` folder aside, make an empty one with the same name, and unpack the archive into it with `tar -xzf <archive> -C <folder>`.
+7. **Open Gem Life**, check it, then delete `~/gemlife-restore` and what you moved aside.
+
 ## Bring the data over
 
 **Before real data is copied:** the rollout checks in [Deployment-Security.md](Deployment-Security.md) must pass, including the review of who owns each row.
 
 1. **Back up on the Mac:** quit Gem Life, then run `Scripts/gemlife backup --environment prod`.
 2. **Archive the uploaded files** in your `ASSET_DIRECTORY` as `gemlife-files-<time>.tar.gz`, for example `gemlife-files-20270105T080000Z.tar.gz`.
-3. **Copy both** into `/var/backups/gemlife/database/` and `/var/backups/gemlife/files/` on the server.
+3. **Copy both** into `/var/backups/gemlife/database/` and `/var/backups/gemlife/files/` on the server, then run `sudo chown -R gemlife:gemlife /var/backups/gemlife` there.
 4. **Test, then restore** with the commands above. A server takes only backups from its own environment.
 
-**To do (owner, #581):** decide which copy is the main one afterwards. Two copies that are both edited can't be merged. Recommended: the server, with the Mac copy refreshed from its backups.
+**From then on, the server is the main copy** (owner, 27 Dec 2026, #581). Stop editing on the Mac: two copies that are both edited can't be merged. [Refresh the Mac copy](#refresh-the-mac-copy) from the server's backups instead.
 
 ## Live checks
 
@@ -116,9 +221,10 @@ deploy/oci/deploy.sh gemlife-prod --env prod --rollback
 - **Dashboard:** with the Mac off, it lists goals and saves one.
 - **Restart:** after `sudo reboot`, the API and the Tunnel come back by themselves.
 - **Backup:** `gemlife-restore --check` passes on a backup made on the server.
+- **Copy in R2:** `gemlife-offsite` succeeds, a copy fetched with the Mac's token opens with your key and passes `gemlife-restore --check`, and deleting that copy in the dashboard is refused by the bucket lock.
 
 ## What runs where
 
-- **Rehearsed:** [`deploy/oci/rehearse.sh`](../deploy/oci/rehearse.sh) runs all of this in CI except Cloudflare, the SSH part of `deploy.sh`, and the VM itself.
+- **Rehearsed:** [`deploy/oci/rehearse.sh`](../deploy/oci/rehearse.sh) runs all of this in CI except Cloudflare, the SSH part of `deploy.sh`, and the VM itself. For R2 it uses a local S3 server, so the real bucket, its token and its rules are proved by the live checks.
 - **Changing a script here:** `deploy.sh` and `host-release.sh` are used from your checkout. The installed services, and the `gemlife-` commands, change only when you run `bootstrap-host.sh` on the server again.
 - **Merging doesn't deploy.** The server changes only when someone runs `deploy.sh`.
