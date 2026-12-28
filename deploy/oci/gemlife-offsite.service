@@ -1,0 +1,28 @@
+# Sends encrypted copies of the backups to Cloudflare R2 (#826). gemlife-backup.service starts it
+# after each successful backup. It is a service of its own so that an R2 outage shows as a failure
+# here, and never fails the backup that a deploy waits for.
+
+[Unit]
+Description=Copy the Gem Life backups off this server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=gemlife
+Group=gemlife
+UMask=0077
+EnvironmentFile=/etc/gemlife/gemlife.env
+ExecStart=/usr/local/sbin/gemlife-offsite
+TimeoutStartSec=2h
+Nice=10
+SyslogIdentifier=gemlife-offsite
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+# It only reads the backups; its working files go to a private /tmp.
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
