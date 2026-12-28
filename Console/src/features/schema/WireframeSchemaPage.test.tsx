@@ -8,6 +8,9 @@ import { api } from "@gemsforge/engine/api";
 import type { SchemaPageTable } from "@gemsforge/engine/types";
 import { WireframeSchemaPage } from "./WireframeSchemaPage";
 
+const shell = vi.hoisted(() => ({ publish: vi.fn() }));
+vi.mock("../workspace/AppShell", () => ({ useAppShell: shell.publish }));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -288,5 +291,105 @@ describe("WireframeSchemaPage Trash", () => {
 
     await openInspector();
     expect(screen.queryByRole("button", { name: "Move record to Trash" })).not.toBeInTheDocument();
+  });
+});
+
+describe("WireframeSchemaPage counts and columns (#830)", () => {
+  const goalColumns = ["ID", "HubID", "DueStart", "Title", "Project", "Status"].map((name) => ({
+    name,
+    dataType: "TEXT",
+    nullable: name !== "ID" && name !== "HubID",
+    primaryKey: name === "ID",
+    defaultValue: null,
+  }));
+  const rows = Array.from({ length: 43 }, (_, index) => ({
+    ID: `goal-${index}`,
+    HubID: "hub-1",
+    DueStart: null,
+    Title: `Sample goal ${index}`,
+    Project: "project-1",
+    Status: "Next",
+  }));
+  const goals = { name: "Goals", columns: goalColumns, supportsServerQuery: true };
+
+  function mountGoals(workspaceState?: object) {
+    setup(
+      [{ id: "relation-project", tableName: "Goals", name: "Project", kind: "Relation", sourceColumnName: "Project" }],
+      [],
+    );
+    vi.spyOn(api, "getSchemaPageRecords").mockResolvedValue({
+      table: goals,
+      rows,
+      totalCount: 44,
+      limit: 100,
+      offset: 0,
+    });
+    vi.spyOn(api, "listTrash").mockResolvedValue([
+      { tableName: "Goals", recordID: "goal-archived" },
+      { tableName: "Projects", recordID: "project-9" },
+    ] as never);
+    vi.spyOn(api, "getTableColumnDefinitions").mockResolvedValue([
+      { tableName: "Goals", columnName: "Title", propertyType: "Title", options: [] },
+    ] as never);
+    vi.spyOn(api, "querySchemaPageRecords").mockImplementation(async (_table, request) => {
+      const found = rows.filter((row) => !request.search || row.Title.endsWith(` ${request.search}`));
+      return { records: found.slice(0, 9).map((row) => ({ row, groupKey: null })), total: found.length } as never;
+    });
+    if (workspaceState)
+      vi.spyOn(api, "getTableView").mockImplementation(
+        async (_table, viewType) =>
+          ({
+            view: {
+              viewID: `view-${viewType}`,
+              tableName: "Goals",
+              viewType,
+              updatedAt: "2026-12-27T00:00:00Z",
+              workspaceState: JSON.stringify(workspaceState),
+            },
+          }) as never,
+      );
+    mount("/schema/Goals");
+  }
+
+  // The grid takes longer than the default second to draw when the whole suite runs at once.
+  const drawn = { timeout: 5000 };
+  const sidebarCount = () => shell.publish.mock.lastCall?.[0].recordCount;
+
+  const headings = () =>
+    screen
+      .getAllByRole("columnheader")
+      .sort((left, right) => Number(left.getAttribute("aria-colindex")) - Number(right.getAttribute("aria-colindex")))
+      .map((heading) => heading.textContent?.trim());
+
+  it("counts the whole table, not the page, and leaves out records in Trash", async () => {
+    mountGoals();
+    expect(await screen.findByText("43 records", {}, drawn)).toBeInTheDocument();
+    await waitFor(() => expect(sidebarCount()).toBe(43));
+  });
+
+  it("shows the matches in the header and keeps the table's total in the sidebar while searching", async () => {
+    mountGoals();
+    await screen.findByText("43 records", {}, drawn);
+    fireEvent.click(screen.getByRole("button", { name: "Search goals" }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "7" } });
+    expect(await screen.findByText("1 record", {}, drawn)).toBeInTheDocument();
+    await waitFor(() => expect(sidebarCount()).toBe(43));
+  });
+
+  it("opens the table on the title, status and relation, with the ID last and only once", async () => {
+    mountGoals();
+    await screen.findByText("43 records", {}, drawn);
+    fireEvent.click(screen.getByRole("tab", { name: "Table view" }));
+    await waitFor(() => expect(headings().slice(0, 3)).toEqual(["Title", "Status", "Project"]), drawn);
+    expect(headings().at(-1)).toBe("Id");
+    expect(headings().filter((heading) => /^id$/i.test(heading ?? ""))).toHaveLength(1);
+  });
+
+  it("keeps a saved column order", async () => {
+    mountGoals({
+      activeViewId: "table",
+      propertyConfigurations: { table: { order: ["DueStart", "Status", "Title"], hiddenIds: ["id"] } },
+    });
+    await waitFor(() => expect(headings().slice(0, 3)).toEqual(["Due Start", "Status", "Title"]), drawn);
   });
 });

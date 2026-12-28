@@ -2612,6 +2612,16 @@ dialog::backdrop {
 .record-utilities-search-controls {
   margin-left: auto;
 }
+/* An open search box needs room for itself and the buttons beside it. Without it, the group takes its own line. */
+.wireframe-standalone .demo-toolbar > .record-utilities-compact:has(.record-utilities-search-field) {
+  flex: 1 1 26rem;
+}
+/* On narrower windows it always does, so the New record button stays beside it instead of wrapping alone. */
+@media (max-width: 1279px) {
+  .wireframe-standalone .demo-toolbar > .record-utilities-compact:has(.record-utilities-search-field) {
+    flex-basis: calc(100% - 4rem);
+  }
+}
 .wireframe-standalone .demo-toolbar .record-utilities-compact .compact-icon-button,
 .wireframe-standalone .demo-toolbar .table-kit-property-button,
 .wireframe-standalone .demo-toolbar .table-kit-settings-trigger,
