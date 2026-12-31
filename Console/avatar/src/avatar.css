@@ -194,6 +194,10 @@
  * The phone picture is 9:16. Its ceiling and the bare floor in front of the rug are cut off, so the page scrolls less: what
  * shows is 64% of the height, from 16% down. The picture keeps its full size inside, so every hotspot stays in place.
  */
+/* Objects are layered within the picture only, so none is drawn over the page tools that stick to the top. */
+.gem-room-window {
+  isolation: isolate;
+}
 .gem-room-window.is-phone {
   aspect-ratio: 9 / 10.24;
   overflow: hidden;
