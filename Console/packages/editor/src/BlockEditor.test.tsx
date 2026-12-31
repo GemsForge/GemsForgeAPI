@@ -14,12 +14,14 @@ const block = (id: string, kind = "Text", props = {}): EditorBlock => ({
   content: { text: id },
   props,
 });
+/** The writing area is on the page a moment before React has drawn the tools that work on it. */
+const toolsReady = () =>
+  waitFor(() => expect(screen.getByRole("button", { name: "Block actions" })).toHaveProperty("disabled", false));
 async function open(blocks: EditorBlock[]) {
   const adapter = createMemoryAdapter(blocks);
   const view = render(<BlockEditor adapter={adapter} label="Page content" />);
   const page = await screen.findByRole("textbox", { name: "Page content" });
-  // The writing area is on the page a moment before React has drawn the tools that work on it.
-  await waitFor(() => expect(screen.getByRole("button", { name: "Block actions" })).toHaveProperty("disabled", false));
+  await toolsReady();
   return { adapter, page, ...view };
 }
 
@@ -108,15 +110,13 @@ describe("BlockEditor", () => {
       },
     };
     render(<BlockEditor adapter={adapter} label="Page content" />);
-    // Drawn once the page is ready to listen.
-    const ready = () =>
-      waitFor(() => expect(screen.getByRole("button", { name: "Block actions" })).toHaveProperty("disabled", false));
     await screen.findByRole("checkbox", { name: "Mine" });
-    await ready();
+    // The page listens for changes from the same moment.
+    await toolsReady();
     blocks = [block("Theirs", "Todo", { checked: false })];
     act(() => changed());
     const theirs = await screen.findByRole("checkbox", { name: "Theirs" });
-    await ready();
+    await toolsReady();
     fireEvent.click(theirs);
     blocks = [block("Later", "Todo", { checked: false })];
     act(() => changed());
@@ -168,6 +168,7 @@ describe("BlockEditor", () => {
       />,
     );
     await screen.findByRole("textbox");
+    await toolsReady();
     fireEvent.click(screen.getByRole("button", { name: "Block actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Original…" }));
     expect(run).toHaveBeenCalledWith({ fileID: "file-1", name: "bean.png" });
@@ -179,8 +180,10 @@ describe("BlockEditor", () => {
       />,
     );
     await screen.findByText("words");
+    await toolsReady();
     fireEvent.click(screen.getByRole("button", { name: "Block actions" }));
-    expect(screen.queryByRole("menuitem", { name: "Original…" })).toBeNull();
+    const menu = screen.getByRole("menu", { name: "Block actions" });
+    expect(within(menu).queryByRole("menuitem", { name: "Original…" })).toBeNull();
   });
 
   it("loads a page again when coming back to it", async () => {
