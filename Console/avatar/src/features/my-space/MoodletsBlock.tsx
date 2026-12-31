@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQueries } from "@tanstack/react-query";
+import { Check, PencilLine, Smile, TriangleAlert, Watch } from "lucide-react";
 import { Link } from "react-router-dom";
 import { GemButton, GemTextField, GSelectField } from "@gemsforge/ui-tamagui";
 import type { AppBlockChanges, EditorBlock } from "@gemsforge/editor";
@@ -11,6 +12,7 @@ import { DialogCheckbox, WorkspaceDialog } from "@gemsforge/engine/features/work
 import { viewPath } from "@gemsforge/engine/features/workspace/workspaceTargets";
 import { useNow } from "@gemsforge/engine/hooks/useNow";
 import { moodletLimits, readMoodlets, writeHud, type Moodlet, type MoodletsWidget } from "../gem-life/hudSettings";
+import { RecordIcon } from "../gem-life/RecordIcon";
 import { PanelFrame } from "./PanelFrame";
 import { ViewsNote } from "./ViewsNote";
 
@@ -26,6 +28,7 @@ export function MoodletsBlock({
   return (
     <PanelFrame
       title="Moodlets"
+      icon={Smile}
       isSet={widget !== null}
       ask="No chips yet. Name one, such as Walk done, and pick the saved view that proves it."
       action="Add a chip"
@@ -47,9 +50,7 @@ export function MoodletsBlock({
 
 /** Why the API couldn't read a chip's view. It refuses a day (422) when the view has no date field. */
 const reasonFor = (item: Moodlet, error: Error) =>
-  item.only_today && "status" in error && error.status === 422
-    ? "its view needs a date field to count only today's records."
-    : error.message;
+  item.only_today && "status" in error && error.status === 422 ? "its view needs a date field." : error.message;
 
 function Chips({ items }: { items: readonly Moodlet[] }) {
   const today = useNow().format("YYYY-MM-DD");
@@ -66,13 +67,18 @@ function Chips({ items }: { items: readonly Moodlet[] }) {
       {isLoading ? <p role="status">Loading records…</p> : null}
       {shown.length > 0 ? (
         <ul className="gem-moodlets" aria-label="Moodlets">
-          {shown.map(({ item }) => (
-            <li key={item.id}>
-              <Link to={viewPath(item.binding.view_id)}>
-                {item.label} <span className="gem-room-source">{sourceLabels[item.source]}</span>
-              </Link>
-            </li>
-          ))}
+          {shown.map(({ item }) => {
+            const Source = item.source === "measured" ? Watch : PencilLine;
+            return (
+              <li key={item.id}>
+                <Link to={viewPath(item.binding.view_id)} title={`${item.label}, ${sourceLabels[item.source]}`}>
+                  <RecordIcon name={item.label} fallback={Check} />
+                  {item.label} <span className="sr-only">{sourceLabels[item.source]}</span>
+                  <Source size={14} aria-hidden="true" className="gem-room-source" />
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       ) : !isLoading && unread.length === 0 ? (
         <p>None right now. A chip shows once its view has a record.</p>
@@ -81,7 +87,8 @@ function Chips({ items }: { items: readonly Moodlet[] }) {
         <div role="alert" className="gem-moodlets-unread">
           {unread.map(({ item, answer }) => (
             <p key={item.id}>
-              Couldn&apos;t check {item.label}: {answer.error ? reasonFor(item, answer.error) : null}
+              <TriangleAlert size={18} aria-hidden="true" /> Couldn&apos;t check {item.label}:{" "}
+              {answer.error ? reasonFor(item, answer.error) : null}
             </p>
           ))}
           <button

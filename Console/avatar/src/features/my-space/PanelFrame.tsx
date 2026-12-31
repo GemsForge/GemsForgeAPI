@@ -1,5 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Settings2 } from "lucide-react";
+import { Settings2, type LucideIcon } from "lucide-react";
 import { ArrangingContext } from "../../screens/arranging";
 
 /**
@@ -8,6 +8,7 @@ import { ArrangingContext } from "../../screens/arranging";
  */
 export function PanelFrame({
   title,
+  icon: Icon,
   isSet,
   ask,
   action,
@@ -15,6 +16,7 @@ export function PanelFrame({
   children,
 }: {
   title: string;
+  icon: LucideIcon;
   isSet: boolean;
   /** Said while nothing is chosen. */
   ask: string;
@@ -41,7 +43,10 @@ export function PanelFrame({
   return (
     <section className="gem-room-panel is-open" aria-labelledby={id}>
       <div className="gem-room-panel-head">
-        <h2 id={id}>{title}</h2>
+        <h2 id={id}>
+          <Icon size={18} aria-hidden="true" />
+          {title}
+        </h2>
         {isSet && canSave ? (
           <button
             ref={settingsButton}

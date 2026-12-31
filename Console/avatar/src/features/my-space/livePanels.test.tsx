@@ -167,6 +167,15 @@ describe("Moodlets", () => {
     expect(screen.queryByText(/Walk done/)).not.toBeInTheDocument();
   });
 
+  it("picks a chip's picture from its name, and hides it from screen readers", async () => {
+    show(MoodletsBlock, moodlets(chip("chip-1", "Walk done", "V1"), chip("chip-2", "Restarted", "V1")));
+    const walk = await screen.findByRole("link", { name: "Walk done you logged" });
+    expect(walk.querySelector("svg")).toHaveClass("lucide-footprints");
+    expect(walk.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    const other = screen.getByRole("link", { name: "Restarted you logged" });
+    expect(other.querySelector("svg")).toHaveClass("lucide-check");
+  });
+
   it("asks only for today's records when the chip says so", async () => {
     show(MoodletsBlock, moodlets(chip("chip-1", "Walk done", "V2", { only_today: true })));
     expect(await screen.findByText(/None right now/)).toBeInTheDocument();

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Target } from "lucide-react";
 import { Link } from "react-router-dom";
 import { GemButton, GemTextField, GSelectField } from "@gemsforge/ui-tamagui";
 import type { AppBlockChanges, EditorBlock } from "@gemsforge/editor";
@@ -19,6 +20,7 @@ export function FocusBlock({ block, onChange }: { block: EditorBlock; onChange: 
   return (
     <PanelFrame
       title={widget?.title ?? "Focus"}
+      icon={Target}
       isSet={widget !== null}
       ask="Nothing is chosen yet. Pick a saved view, and its first record shows here."
       action="Choose a view"
@@ -52,9 +54,13 @@ function FocusRecord({ widget }: { widget: FocusWidget }) {
       <QueryFeedback query={first} />
       {data && !record ? <p>Nothing in this view right now.</p> : null}
       {record ? (
-        <div className="gem-focus">
-          <Link to={record.href}>{record.title}</Link>
-          {record.facts?.length ? (
+        <Link to={record.href} className="gem-focus">
+          {record.title}
+        </Link>
+      ) : null}
+      {data ? (
+        <div className="gem-focus-more">
+          {record?.facts?.length ? (
             <dl>
               {record.facts.map((fact) => (
                 <div key={fact.id}>
@@ -64,10 +70,8 @@ function FocusRecord({ widget }: { widget: FocusWidget }) {
               ))}
             </dl>
           ) : null}
+          <Link to={viewPath(viewID)}>{data.total > 1 ? `Open the view (${data.total})` : "Open the view"}</Link>
         </div>
-      ) : null}
-      {data ? (
-        <Link to={viewPath(viewID)}>{data.total > 1 ? `Open the view (${data.total})` : "Open the view"}</Link>
       ) : null}
     </>
   );

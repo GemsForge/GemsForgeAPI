@@ -82,6 +82,7 @@ The palette comes from the direction doc. The role and opacity of each colour ar
 - **Edge:** one 1 px champagne-gold line.
 - **Reduced transparency:** use solid forest when the person's system asks for it.
 - **Beside or under a room:** no box. My Space's Today, Focus, Moodlets and Your numbers are open text under a thin rule, in the page's own light colours. **Why:** the owner found the filled cards "blocky" (31 Dec 2026, [PR 837](https://github.com/GemsForge/GemsForgeAPI/pull/837)). The exact style is proposed.
+- **Icons in those panels:** every heading, chip and measure has a small line icon, and rows stay short so a phone scrolls less. **Why:** "So much scrolling and not enough icons" (owner, 31 Dec 2026, PR 837). An icon is decoration beside a name. A chip shows its source as an icon, with the words for screen readers and on hover; numbers keep the words.
 
 ### Type, shape and motion
 

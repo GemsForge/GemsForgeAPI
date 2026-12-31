@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { Activity, PencilLine, Plus, Target, Watch } from "lucide-react";
 import { Link } from "react-router-dom";
 import dayjs from "dayjs";
 import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
@@ -10,6 +11,7 @@ import {
 import { useSchemaPageTablesQuery } from "@gemsforge/engine/data/workflowQueries";
 import { useNow } from "@gemsforge/engine/hooks/useNow";
 import { formatRecordNumber } from "@gemsforge/engine/table-kit/numberFormatters";
+import { RecordIcon } from "../gem-life/RecordIcon";
 import { WellnessForm } from "./WellnessForm";
 import {
   hasWellnessColumns,
@@ -86,7 +88,16 @@ export function WellnessNumbersBlock() {
   const id = useId();
   return (
     <section className="gem-room-panel is-open" aria-labelledby={id}>
-      <h2 id={id}>Your numbers</h2>
+      <div className="gem-room-panel-head">
+        <h2 id={id}>
+          <Activity size={18} aria-hidden="true" />
+          Your numbers
+        </h2>
+        <Link to="/health-wellness" className="gem-room-add" aria-label="Log an entry or set a target">
+          <Plus size={18} aria-hidden="true" />
+          Log
+        </Link>
+      </div>
       <WithLog
         missing={(log) => (
           <>
@@ -107,12 +118,7 @@ export function WellnessNumbersBlock() {
 
 function WellnessNumbers() {
   const { day, targets, measures } = useTodayMeasures();
-  return (
-    <>
-      <TodayMeasures day={day} targets={targets} measures={measures} />
-      <Link to="/health-wellness">Log an entry or set a target</Link>
-    </>
-  );
+  return <TodayMeasures day={day} targets={targets} measures={measures} />;
 }
 
 function useTodayMeasures() {
@@ -140,9 +146,16 @@ function TodayMeasures({ day, targets, measures }: ReturnType<typeof useTodayMea
   );
 }
 
-const Source = ({ source }: { source: WellnessSource }) => (
-  <span className="gem-room-source">{sourceLabels[source]}</span>
-);
+const sourceIcons = { measured: Watch, "you-logged": PencilLine, "your-target": Target } as const;
+function Source({ source }: { source: WellnessSource }) {
+  const Icon = sourceIcons[source];
+  return (
+    <span className="gem-room-source">
+      <Icon size={14} aria-hidden="true" />
+      {sourceLabels[source]}
+    </span>
+  );
+}
 
 function WellnessToday() {
   const id = useId();
@@ -210,7 +223,10 @@ function Measure({ measure: { name, numbers, target } }: { measure: TodayMeasure
   const otherUnit = target && numbers.length > 0 && !numbers.some(({ unit }) => sameUnit(unit, target.unit));
   return (
     <li>
-      <h3>{name}</h3>
+      <h3>
+        <RecordIcon name={name} fallback={Activity} />
+        {name}
+      </h3>
       {numbers.length === 0 ? <span>Nothing logged today</span> : null}
       {numbers.map(({ quantity, unit, source, entries }, index) => (
         <span key={index} className="gem-health-number">

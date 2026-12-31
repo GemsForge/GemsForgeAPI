@@ -163,11 +163,56 @@
   --gem-room-gold: var(--gem-wireframe-accent);
   --gem-room-lime: var(--gem-wireframe-action-dark);
   --gem-room-forest: transparent;
-  padding: 1rem 0.5rem;
+  gap: 0.6rem;
+  padding: 0.75rem 0.5rem;
   border: 0;
   border-top: 1px solid var(--gem-wireframe-border-strong);
   border-radius: 0;
   background: none;
+}
+.gem-room-panel.is-open :is(h2, h3),
+.gem-health-measures h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.gem-room-panel.is-open svg {
+  flex: none;
+}
+.gem-room-panel.is-open h2 svg {
+  color: var(--gem-room-gold);
+}
+/* Each of Today's sections takes one line until it has a list to show. */
+.gem-room-panel.is-open > section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.6rem;
+}
+.gem-room-panel.is-open > section > ul {
+  flex-basis: 100%;
+}
+.gem-room-panel.is-open h3 {
+  margin: 0;
+}
+.gem-room-panel.is-open .gem-health-measures {
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+}
+.gem-room-panel.is-open .gem-health-measures li {
+  align-content: start;
+  padding: 0;
+}
+.gem-room-source svg {
+  margin-right: 0.2rem;
+  vertical-align: -0.15em;
+}
+.gem-room-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  margin-block: -0.6rem;
+  padding-inline: 0.5rem;
 }
 .gem-room-panel-head {
   display: flex;
@@ -201,28 +246,27 @@
   background: none;
 }
 .gem-focus {
-  display: grid;
-  gap: 0.5rem;
-}
-.gem-focus > a {
+  justify-self: start;
   font-size: 1.5rem;
   line-height: 1.25;
   font-weight: 700;
 }
-.gem-focus dl {
-  display: grid;
-  gap: 0.25rem;
+.gem-focus-more,
+.gem-focus-more dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
   margin: 0;
 }
-.gem-focus dl > div {
+.gem-focus-more dl > div {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 0.5rem;
 }
-.gem-focus dt {
+.gem-focus-more dt {
   color: var(--gem-room-gold);
 }
-.gem-focus dd {
+.gem-focus-more dd {
   margin: 0;
 }
 .gem-room-panel .gem-moodlets {
@@ -239,7 +283,7 @@
   align-items: center;
   gap: 0 0.4rem;
   min-height: 44px;
-  padding: 0.35rem 0.9rem;
+  padding: 0.35rem 0.75rem;
   border: 1px solid var(--gem-room-gold);
   border-radius: 999px;
   text-decoration: none;
@@ -250,8 +294,15 @@
 }
 .gem-moodlets-unread {
   display: grid;
-  gap: 0.5rem;
-  justify-items: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.gem-moodlets-unread p {
+  grid-column: 1;
+}
+.gem-moodlets-unread svg {
+  vertical-align: -0.2em;
 }
 .gem-room-panel a:focus-visible {
   outline: 3px solid;
