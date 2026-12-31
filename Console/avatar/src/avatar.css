@@ -121,6 +121,87 @@
     margin: 0 -0.75rem;
   }
 }
+.avatar-app-short {
+  display: none;
+}
+/* A phone's menu is one row of icons with short names, and the room's own controls take one line (#836). */
+@media (max-width: 40rem) {
+  .avatar-app > main {
+    gap: 0.75rem;
+    padding-block: 0.75rem 1.5rem;
+  }
+  .avatar-app-bar {
+    gap: 0;
+    padding-block: 0.25rem;
+  }
+  .avatar-app-bar nav {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .avatar-app-bar nav a {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.15rem;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 0.15rem;
+    text-align: center;
+    font-size: 0.75rem;
+  }
+  .avatar-app-bar nav svg {
+    width: 20px;
+    height: 20px;
+  }
+  .avatar-app-full {
+    display: none;
+  }
+  .avatar-app-short {
+    display: inline;
+  }
+  .avatar-app .content-heading {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+  .avatar-app .content-heading > div:first-child {
+    flex: 1 1 12rem;
+  }
+  .avatar-app .content-heading .muted {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+  .avatar-app .gem-room {
+    padding: 0.5rem;
+  }
+  .avatar-app .gem-room-main {
+    gap: 0.5rem;
+  }
+  .avatar-app .gem-room-bar {
+    flex-wrap: nowrap;
+    padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  }
+  .avatar-app .gem-room-bar .gem-room-badge {
+    display: none; /* the menu above already shows it */
+  }
+  .avatar-app .gem-room-bar time {
+    flex: 1;
+    font-size: 0.875rem;
+  }
+}
+/*
+ * The phone picture is 9:16. Its ceiling and the bare floor in front of the rug are cut off, so the page scrolls less: what
+ * shows is 64% of the height, from 16% down. The picture keeps its full size inside, so every hotspot stays in place.
+ */
+.gem-room-window.is-phone {
+  aspect-ratio: 9 / 10.24;
+  overflow: hidden;
+  border-radius: 0.75rem;
+}
+.gem-room-window.is-phone > .gem-room-picture {
+  margin-top: calc(-16% * 16 / 9); /* a margin's percentage counts from the width */
+}
 .avatar-app .content-heading {
   flex-wrap: wrap;
   margin-bottom: 0;

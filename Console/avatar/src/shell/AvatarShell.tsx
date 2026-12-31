@@ -6,6 +6,14 @@ import { ScreenBoundary } from "@gemsforge/engine/components/ScreenBoundary";
 import { useHubRefresh } from "@gemsforge/engine/data/hubRefresh";
 import { avatarScreens } from "../screens/avatarScreens";
 
+/** A menu entry's name. Phones show the short one under the icon; the link's label is always the full one. */
+const MenuName = ({ full, short }: { full: string; short: string }) => (
+  <>
+    <span className="avatar-app-full">{full}</span>
+    <span className="avatar-app-short">{short}</span>
+  </>
+);
+
 /** The rooms' own frame: our gem badge, the rooms, the pages and the way back to the Console. */
 export function AvatarShell() {
   useHubRefresh();
@@ -30,19 +38,19 @@ export function AvatarShell() {
           Gem Life
         </span>
         <nav aria-label="Avatar app">
-          {avatarScreens.map(({ id, title, path, icon: Icon }) => (
-            <NavLink key={id} to={path}>
+          {avatarScreens.map(({ id, title, shortTitle, path, icon: Icon }) => (
+            <NavLink key={id} to={path} aria-label={title}>
               <Icon size={16} aria-hidden="true" />
-              {title}
+              <MenuName full={title} short={shortTitle} />
             </NavLink>
           ))}
           <NavLink to="/pages">
             <FileText size={16} aria-hidden="true" />
             Pages
           </NavLink>
-          <Link to="/console">
+          <Link to="/console" aria-label="Open the Console">
             <SquareArrowOutUpRight size={16} aria-hidden="true" />
-            Open the Console
+            <MenuName full="Open the Console" short="Console" />
           </Link>
         </nav>
         <LocalSessionStatus />

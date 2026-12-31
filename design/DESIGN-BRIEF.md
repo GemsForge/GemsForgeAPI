@@ -96,7 +96,7 @@ The palette comes from the direction doc. The role and opacity of each colour ar
 
 - **Desktop:** the scene leads, with one panel beside it.
 - **Tablet:** the scene on top and the panels below, with the same objects.
-- **Phone:** a tall version of the room, a row of object chips, then the panels. Every target is at least 44 px. List view is one tap away.
+- **Phone:** the menu is one row of icons with short names. Then a tall version of the room with its ceiling and front floor cut off, a row of object chips, and the panels, so Today starts on the first screen (owner: "Shorten menu and room", 31 Dec 2026, PR 837). Every target is at least 44 px. List view is one tap away.
 - **Create My Gem:** section rail on the left, avatar in the centre on a lit platform, choices on the right, Back and Next at the bottom.
 - **Keyboard:** Tab moves between objects in the scene's own order, and Enter opens one.
 - **List view:** shows every object and its purpose without the picture.
