@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BlockEditor, createMemoryAdapter } from "@gemsforge/editor";
 import "@gemsforge/editor/editor.css";
 import { presentError } from "@gemsforge/engine/components/errorPresentation";
 import { useWorkspacePagesQuery } from "@gemsforge/engine/data/workspaceQueries";
 import { PageBlocks } from "@gemsforge/engine/features/workspace/PageBlocks";
 import { ScreenHeading } from "../shell/ScreenHeading";
+import { ArrangingContext } from "./arranging";
 import { avatarAppBlocks } from "./avatarAppBlocks";
 import type { AvatarScreenDefinition } from "./avatarScreens";
 import { defaultBlocks, pageOfScreen, useArrangeScreenMutation, useResetScreenMutation } from "./screenPages";
@@ -24,8 +25,18 @@ export function AvatarScreen({ screen }: { screen: AvatarScreenDefinition }) {
   const error = arrange.error ?? reset.error;
   const isEditing = isArranging && page !== undefined;
 
+  const arrangeButton = useRef<HTMLButtonElement>(null);
+  const startArranging = () => {
+    // A panel's own button goes away with the layout it is in, so the focus moves to the one that stays.
+    arrangeButton.current?.focus();
+    arrange.reset();
+    reset.reset();
+    if (page) setIsArranging(true);
+    else arrange.mutate(undefined, { onSuccess: () => setIsArranging(true) });
+  };
+
   return (
-    <>
+    <ArrangingContext value={{ canSave: isEditing, start: isBusy || !pages.data ? null : startArranging }}>
       <ScreenHeading title={screen.title} description={screen.description}>
         {isEditing ? (
           <button
@@ -38,14 +49,15 @@ export function AvatarScreen({ screen }: { screen: AvatarScreenDefinition }) {
           </button>
         ) : null}
         <button
+          ref={arrangeButton}
           type="button"
           className="secondary-button"
-          disabled={isBusy || !pages.data}
+          disabled={!pages.data}
+          aria-disabled={isBusy} // not disabled while busy: that would drop the focus it holds
           onClick={() => {
-            arrange.reset();
-            reset.reset();
-            if (page) setIsArranging(!isArranging);
-            else arrange.mutate(undefined, { onSuccess: () => setIsArranging(true) });
+            if (isBusy) return;
+            if (isEditing) setIsArranging(false);
+            else startArranging();
           }}
         >
           {isEditing ? "Done" : arrange.isPending ? "Getting it ready…" : "Arrange"}
@@ -71,6 +83,6 @@ export function AvatarScreen({ screen }: { screen: AvatarScreenDefinition }) {
           <BlockEditor adapter={original} label={screen.title} appBlocks={avatarAppBlocks} layout="grid" isReadOnly />
         </div>
       )}
-    </>
+    </ArrangingContext>
   );
 }

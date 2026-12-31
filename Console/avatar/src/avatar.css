@@ -153,3 +153,93 @@
 .avatar-app .is-read-only :is(.dash-settings, .linked-block-settings) {
   display: none;
 }
+
+/* My Space's live panels (#836) */
+.gem-room-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.gem-room-settings {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -0.6rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--gem-room-gold);
+  cursor: pointer;
+}
+.gem-room-settings:hover {
+  color: var(--gem-room-lime);
+}
+.gem-room-panel > .gem-room-button {
+  justify-self: start;
+}
+.gem-room-panel .gem-room-panel {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.gem-focus {
+  display: grid;
+  gap: 0.5rem;
+}
+.gem-focus > a {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.gem-focus dl {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+.gem-focus dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+}
+.gem-focus dt {
+  color: var(--gem-room-gold);
+}
+.gem-focus dd {
+  margin: 0;
+}
+.gem-room-panel .gem-moodlets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.gem-moodlets li {
+  padding: 0;
+}
+.gem-moodlets a {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.4rem;
+  min-height: 44px;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--gem-room-gold);
+  border-radius: 999px;
+  text-decoration: none;
+}
+.gem-moodlets a:hover {
+  border-color: var(--gem-room-lime);
+  text-decoration: underline;
+}
+.gem-moodlets-unread {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.gem-room-panel a:focus-visible {
+  outline: 3px solid;
+  outline-color: var(--gem-room-lime) !important; /* the canvas sets its own colour with !important */
+  outline-offset: 2px;
+}

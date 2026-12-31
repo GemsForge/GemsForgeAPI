@@ -8,6 +8,9 @@ export const avatarBlockKind = "Metric";
 export const avatarBlockNames = {
   room: { name: "Room", size: "L", path: "/my-space" },
   today: { name: "Today", size: "S", path: "/my-space" },
+  focus: { name: "Focus", size: "S", path: "/my-space" },
+  moodlets: { name: "Moodlets", size: "S", path: "/my-space" },
+  numbers: { name: "Your numbers", size: "S", path: "/my-space" },
   "my-gem": { name: "Create My Gem", size: "L", path: "/my-gem" },
   "wellness-today": { name: "Wellness today", size: "M", path: "/health-wellness" },
   "wellness-add": { name: "Add to the wellness log", size: "M", path: "/health-wellness" },

@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, APIError } from "@gemsforge/engine/api";
 import type { SchemaPageTable } from "@gemsforge/engine/types";
-import { WellnessAddBlock, WellnessTodayBlock } from "./WellnessBlocks";
+import { WellnessAddBlock, WellnessNumbersBlock, WellnessTodayBlock } from "./WellnessBlocks";
 import {
   parseWellnessRow,
   todayMeasures,
@@ -35,7 +35,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(rows: Row[], where: "tables" | "availableTables" | "none" = "tables", found = table) {
+function setup(
+  rows: Row[],
+  where: "tables" | "availableTables" | "none" = "tables",
+  found = table,
+  blocks = (
+    <>
+      <WellnessTodayBlock />
+      <WellnessAddBlock />
+    </>
+  ),
+) {
   const lists = { tables: [] as SchemaPageTable[], availableTables: [] as SchemaPageTable[] };
   if (where !== "none") lists[where] = [found];
   vi.spyOn(api, "getSchemaPageTables").mockImplementation(async () => structuredClone(lists));
@@ -53,10 +63,7 @@ function setup(rows: Row[], where: "tables" | "availableTables" | "none" = "tabl
   const patch = vi.spyOn(api, "patchSchemaPageRecord").mockResolvedValue(undefined);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter>
-        <WellnessTodayBlock />
-        <WellnessAddBlock />
-      </MemoryRouter>
+      <MemoryRouter>{blocks}</MemoryRouter>
     </QueryClientProvider>,
   );
   return { create, patch, lists };
@@ -202,6 +209,30 @@ describe("Health and Wellness", () => {
   it("leaves a WellnessLog table with other columns alone", async () => {
     setup([], "availableTables", { ...table, columns: table.columns.slice(1) });
     expect(await screen.findByRole("alert")).toHaveTextContent("Nothing was changed");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+describe("Your numbers in a room", () => {
+  it("shows today's numbers and targets with their sources", async () => {
+    setup(
+      [row("1", "Water", "3", "cups", "you-logged"), row("2", "Water", "8", "cups", "your-target")],
+      "tables",
+      table,
+      <WellnessNumbersBlock />,
+    );
+    await screen.findByRole("heading", { level: 3, name: "Water" });
+    expect(measure("Water")).toHaveTextContent("3 cupsyou logged8 cupsyour target");
+    expect(screen.getByRole("link", { name: "Log an entry or set a target" })).toHaveAttribute(
+      "href",
+      "/health-wellness",
+    );
+  });
+
+  it("points to Health and Wellness before there is a log, and creates nothing", async () => {
+    setup([], "none", table, <WellnessNumbersBlock />);
+    expect(await screen.findByText("Your wellness log isn't set up yet.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Health and Wellness" })).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

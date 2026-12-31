@@ -252,6 +252,19 @@ and the List view. Each room's files are in `public/gem-life/<room>/`:
 My Space's Today panel reads the same query hooks as the Workspace and stores
 nothing of its own.
 
+**Live panels (My Space, #836):** three blocks draw the HUD's widgets from existing records.
+
+- **Focus** shows the first record of a saved view, in that view's own sort.
+- **Moodlets** show a chip while its saved view has a record. **Only today's records** uses the
+  view's date field, because a saved view has no "is today" filter. A view that can't be read is
+  named as unread, never shown as a chip.
+- **Your numbers** shows today's wellness numbers and targets, with the same reader as Health and Wellness.
+- **Settings:** `features/gem-life/hudSettings.ts` reads and writes the widget in the block's `props.hud`,
+  in the shape of `hud.schema.json`. They are offered only where the page saves (`screens/arranging.ts`).
+- **A room arranged before #836** keeps its blocks. Add the new ones from its block menu.
+
+**Example:** `{ "avatar": "focus", "hud": { "type": "focus", "id": "focus", "title": "Focus", "binding": { "table": "SampleGoals", "view_id": "view-focus" } } }`
+
 **Health and Wellness (avatar app, `/health-wellness`, #633):** the log and the targets are one
 ordinary Schema Builder table, `WellnessLog`, read and written through the same
 `/schema-builder/tables` routes as the Workspace. The API has no code for it. The

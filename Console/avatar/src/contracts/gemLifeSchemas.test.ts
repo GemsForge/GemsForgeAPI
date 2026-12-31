@@ -4,6 +4,13 @@ import { fileURLToPath } from "node:url";
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import { parseHotspots, parseScene, scenePath, sceneRoutes } from "../features/gem-life/scene";
+import {
+  readFocus,
+  readMoodlets,
+  writeHud,
+  type FocusWidget,
+  type MoodletsWidget,
+} from "../features/gem-life/hudSettings";
 import { avatarManifestPath, parseAvatarManifest } from "../features/my-gem/avatarManifest";
 
 // Gem Life Console contracts live in /schemas/gem-life at the repository root
@@ -150,6 +157,22 @@ describe("Gem Life schemas", () => {
     const moodlet = clone(mySpace);
     delete moodlet.hud.panel[2].items[0].source;
     expect(isValid(ids.scene, moodlet).ok).toBe(false);
+  });
+
+  it("accept what the Focus and Moodlets blocks save, which reads back the same", () => {
+    const binding = { table: "SampleTasks", view_id: "view-1" };
+    const focus: FocusWidget = { type: "focus", id: "focus", title: "Focus", binding };
+    const chip = { id: "chip-1", label: "Walk done", source: "you-logged", only_today: true, binding } as const;
+    const moodlets: MoodletsWidget = { type: "moodlets", id: "moodlets", items: [chip] };
+    const scene = clone(mySpace);
+    scene.hud.panel = [focus, moodlets];
+    expect(isValid(ids.scene, scene)).toEqual({ ok: true, errors: "No errors" });
+    const kept = { avatar: "focus", grid: { width: 4 } };
+    const saved = writeHud({ props: kept }, focus);
+    expect(saved.props).toMatchObject(kept);
+    expect(readFocus({ props: saved.props! })).toEqual(focus);
+    expect(readMoodlets({ props: writeHud({ props: kept }, moodlets).props! })).toEqual(moodlets);
+    expect(readMoodlets({ props: saved.props! })).toBeNull();
   });
 
   it("reject game HUD widgets such as currency or levels", () => {

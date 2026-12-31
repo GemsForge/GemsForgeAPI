@@ -216,6 +216,11 @@
                   "you-logged"
                 ]
               },
+              "only_today": {
+                "description": "Count only today's records, by the view's own date field, so a chip such as 'Walk done' clears the next day. Without a date field the view can't be read this way.",
+                "type": "boolean",
+                "default": false
+              },
               "binding": {
                 "$ref": "#/$defs/view_binding"
               }
