@@ -143,6 +143,7 @@ GemsForgeAPI/
 │       ├── ForgeKeeperService.swift
 │       └── GemHueService.swift
 ├── Tools/
+│   ├── action-mcp/
 │   └── notebook-mcp/
 │       ├── server.mjs
 │       ├── lib/
@@ -356,6 +357,9 @@ Scripts and agents use named client tokens (`gfc_…`) whose scopes reach only
 - `Tools/notebook-mcp/` is the local stdio MCP server (`gemsforge-notebooks`) that
   gives Claude Code, Codex and notebook pages in the Claude desktop app the notebook
   routes as tools, with a client token from Keychain (#660).
+- `Tools/action-mcp/` is the local stdio MCP server (`gemsforge-actions`) that runs approved
+  actions on the owner's Mac, such as starting this API, after a dialog on the Mac (#834). See
+  [`Tools/action-mcp/README.md`](../Tools/action-mcp/README.md).
 
 See [`Notebooks.md`](Notebooks.md) for endpoints, sign-in and the import, and
 [`Tools/notebook-mcp/README.md`](../Tools/notebook-mcp/README.md) for the bridge's setup.
