@@ -2,10 +2,10 @@ import { createBridge } from "../lib/bridge.mjs";
 import { createRunner } from "../lib/runner.mjs";
 
 /** A bridge wired to a pretend Mac. Nothing here starts a program, shows a dialog or opens a database. */
-export function fakeMac({ port = "free", running = false, answer = true, ready = () => undefined, onStart, onStop, onConfirm, startSeconds } = {}) {
+export function fakeMac({ port = "free", running = false, answer = true, ready = () => undefined, onStart, onStop, onConfirm, onLog, startSeconds } = {}) {
   const mac = { port, running, asked: [], starts: 0, stops: 0, log: [] };
   const runLog = {
-    add: (action, result) => mac.log.push({ action, result }),
+    add: (action, result) => { onLog?.(mac, result); mac.log.push({ action, result }); },
     recent: () => [...mac.log].reverse(),
   };
   const job = {

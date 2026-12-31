@@ -28,13 +28,14 @@ flowchart TB
 - **Approved list only:** `lib/actions.mjs` holds each program and its arguments. An unlisted name or any extra text is refused before anything runs. No shell reads what a caller sends.
 - **You confirm on the Mac:** the dialog shows the exact command. Cancel, no answer in 60 seconds, or no screen all mean no. Agents get the same dialog as the page. Claude may also show its own approval first.
 - **No open port:** the bridge talks over stdin and stdout, and only checks `127.0.0.1:8180`.
-- **No second copy from here:** if port 8180 is in use, nothing is started. It is checked before the dialog, after it, and again by the job.
+- **No second copy from here:** if port 8180 is in use, nothing is started. It is checked before the dialog, after it, and again by the job. A Gem Life started on another port (`API_PORT`) isn't seen.
 - **Stop is limited:** Stop only stops the `com.gemsforge.api` job. A copy started another way is left alone.
-- **Logs:** `~/Library/Logs/gemsforge-actions.log` keeps time, action and result only. The API's own output goes to `~/Library/Logs/gemsforge-api.log`.
+- **Same command as shown:** if the installed files change while Claude is open, the bridge refuses to run until you reopen Claude.
+- **Logs:** `~/Library/Logs/gemsforge-actions.log` keeps time, action and result only, and records your OK before anything runs. If it can't be written, nothing runs. The API's own output goes to `~/Library/Logs/gemsforge-api.log`.
 
 ## Install
 
-**Rule:** a merge changes nothing on the Mac. Only an install does, and the owner approves the command it shows first.
+**Rule:** merging a change to the bridge changes nothing on the Mac until you install it, and the owner approves the command it shows first. The API itself is whatever release build is in `~/GemsForgeAPI`, so rebuilding there changes what Start runs.
 
 1. **Preview:** `node Tools/action-mcp/install.mjs` prints the folder, the login setting and the exact command.
 2. **Install:** add `--apply`. It copies the bridge to `~/Library/Application Support/GemsForge/action-mcp`.
@@ -50,7 +51,7 @@ flowchart TB
 
 - **Turn on:** `node Tools/action-mcp/install.mjs --login --apply`. From the next login the API starts without a dialog, if port 8180 is free.
 - **Turn off:** `node Tools/action-mcp/install.mjs --no-login --apply`. The buttons keep working.
-- **Known conflict:** `Scripts/run-gem-life.sh` takes another port when 8180 is in use, so opening Gem Life while this API runs starts a second API on the same database. Stop the API first. Keep login start off until that is fixed.
+- **Gem Life won't open while this API runs:** `Scripts/run-gem-life.sh` starts its own API on 8180 and quits with "already in use" if the port is taken. Stop this API first. With login start on, you would do that every time.
 
 ## Use it from a page
 
@@ -82,4 +83,5 @@ showResult(payload.result, payload.message); // running, cancelled, failed, alre
 | **Mac not reachable** | Open the page in the Claude desktop app on this Mac, and check the server is in Claude's settings |
 | **Running, but no Stop** | Something else started the API, such as Gem Life or a terminal. Stop it there |
 | **Failed** | Read the end of `~/Library/Logs/gemsforge-api.log` |
+| **Helper was updated** | Quit and reopen Claude |
 | **Hasn't been built** | Build the release API (`node Scripts/build-gem-life.mjs`) |

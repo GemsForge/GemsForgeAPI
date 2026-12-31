@@ -12,7 +12,7 @@ test("start: asks with the exact command, runs, and reports running only once he
   assert.equal(result.ok, true);
   assert.match(mac.asked[0].command, /GEMLIFE_ENVIRONMENT=prod .*GemsForgeAPI serve --hostname 127\.0\.0\.1 --port 8180$/);
   assert.equal(mac.starts, 1);
-  assert.deepEqual(mac.log, [{ action: START, result: "running" }]);
+  assert.deepEqual(mac.log.map((row) => row.result), ["confirmed", "running"]);
 });
 
 test("cancel runs nothing", async () => {
@@ -84,5 +84,38 @@ test("list_actions shows the state, exact commands and recent runs", async () =>
   const { structuredContent } = (await call("list_actions", {})).result;
   assert.equal(structuredContent.state, "running");
   assert.equal(structuredContent.actions.length, 2);
-  assert.deepEqual(structuredContent.runs, [{ action: START, result: "running" }]);
+  assert.deepEqual(structuredContent.runs[0], { action: START, result: "running" });
+});
+
+test("the OK is on file before anything starts, and no log means no start", async () => {
+  let logged;
+  const first = fakeMac({ onStart: (m) => { logged = m.log.map((row) => row.result); m.running = true; m.port = "healthy"; return true; } });
+  await first.runner.run(START);
+  assert.deepEqual(logged, ["confirmed"]);
+  const { mac, runner } = fakeMac({ onLog: () => { throw new Error("disk full"); } });
+  assert.equal((await runner.run(START)).result, "failed");
+  assert.equal(mac.starts, 0);
+});
+
+test("a log problem at the end doesn't hide that the API is running", async () => {
+  const { runner } = fakeMac({ onLog: (_, result) => { if (result === "running") throw new Error("disk full"); } });
+  const result = await runner.run(START);
+  assert.equal(result.result, "running");
+  assert.match(result.message, /run log couldn't be written/);
+});
+
+test("nothing runs when the job's state is unknown, and Stop doesn't claim success", async () => {
+  const unknown = fakeMac({ port: "healthy", running: undefined });
+  unknown.mac.running = undefined;
+  for (const name of [START, STOP]) assert.equal((await unknown.runner.run(name)).result, "failed");
+  assert.equal(unknown.mac.starts + unknown.mac.stops, 0);
+  const lost = fakeMac({ port: "healthy", running: true, onStop: (m) => { m.running = undefined; return true; } });
+  assert.equal((await lost.runner.run(STOP)).result, "failed");
+});
+
+test("files changed while the question is open: nothing runs", async () => {
+  let changed;
+  const { mac, runner } = fakeMac({ ready: () => changed, onConfirm: () => { changed = "Updated."; } });
+  assert.equal((await runner.run(START)).result, "failed");
+  assert.equal(mac.starts, 0);
 });

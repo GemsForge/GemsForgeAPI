@@ -15,10 +15,14 @@ export function createRunLog(path, now = () => new Date()) {
       let text;
       try { text = readFileSync(path, "utf8"); } catch { return []; }
       const rows = [];
-      for (const line of text.trim().split("\n").slice(-limit).reverse()) {
+      let newer;
+      for (const line of text.trim().split("\n").reverse()) {
+        if (rows.length === limit) break;
         try {
           const { at, action, result } = JSON.parse(line);
-          rows.push({ at, action, result });
+          // "confirmed" only matters when the outcome never got written.
+          if (result !== "confirmed" || newer !== action) rows.push({ at, action, result });
+          newer = action;
         } catch { /* Skip a damaged line. */ }
       }
       return rows;

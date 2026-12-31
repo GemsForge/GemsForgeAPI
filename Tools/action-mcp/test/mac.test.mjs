@@ -39,19 +39,26 @@ test("only a click on Run is a yes, and the command is passed as data", async ()
 
 test("the launchd job: state, reload before start, stop by label only", async () => {
   const calls = [];
-  let loaded = true;
+  let listed = { ok: true, code: 0, stdout: '{ "Label" = "com.gemsforge.api"; "PID" = 12; }' };
   const exec = async (program, args) => {
     calls.push([program, ...args].join(" "));
-    if (args[0] === "list") return { ok: loaded, stdout: '{ "Label" = "com.gemsforge.api"; "PID" = 12; }' };
+    if (args[0] === "list") return listed;
     return { ok: true, stdout: "" };
   };
   const job = createJob({ plist: "/x/api.plist", uid: 501, exec, wait: async () => {} });
   assert.deepEqual(await job.state(), { loaded: true, running: true });
   assert.equal(await job.start(), true);
+  assert.ok(calls.every((call) => call.startsWith("/bin/launchctl list")), "a running job is never reloaded");
+  listed = { ok: true, code: 0, stdout: '{ "LastExitStatus" = 0; }' };
+  calls.length = 0;
+  assert.equal(await job.start(), true);
   assert.equal(await job.stop(), true);
-  assert.deepEqual(calls.slice(2), ["/bin/launchctl bootout gui/501/com.gemsforge.api", "/bin/launchctl bootstrap gui/501 /x/api.plist", "/bin/launchctl kill SIGTERM gui/501/com.gemsforge.api"]);
-  loaded = false;
+  assert.deepEqual(calls.slice(1), ["/bin/launchctl bootout gui/501/com.gemsforge.api", "/bin/launchctl bootstrap gui/501 /x/api.plist", "/bin/launchctl kill SIGTERM gui/501/com.gemsforge.api"]);
+  listed = { ok: false, code: 113, stdout: "" };
   assert.deepEqual(await job.state(), { loaded: false, running: false });
+  listed = { ok: false, code: null, stdout: "" };
+  assert.deepEqual(await job.state(), { loaded: false, running: undefined });
+  assert.equal(await job.start(), false);
 });
 
 test("probe tells healthy, busy and free apart", async (t) => {
@@ -80,6 +87,10 @@ test("the run log keeps time, action and result, newest first", (t) => {
   log.add("b", "stopped");
   assert.deepEqual(log.recent(1), [{ at: "2026-01-02T03:04:05.000Z", action: "b", result: "stopped" }]);
   assert.equal(log.recent().length, 2);
+  log.add("a", "confirmed");
+  log.add("a", "running");
+  log.add("b", "confirmed");
+  assert.deepEqual(log.recent().map((row) => row.result), ["confirmed", "running", "stopped", "running"]);
 });
 
 test("install previews by default, and login start is opt-in and reversible", (t) => {
@@ -97,8 +108,9 @@ test("install previews by default, and login start is opt-in and reversible", (t
   const text = readFileSync(plan.loginPlist, "utf8");
   assert.match(text, /run-api\.mjs/);
   assert.doesNotMatch(text, /KeepAlive/);
-  applyPlan(plan, root, "x");
-  assert.ok(existsSync(plan.loginPlist));
+  assert.match(text, /--login/);
+  assert.doesNotMatch(readFileSync(join(plan.installed, "com.gemsforge.api.plist"), "utf8"), /--login/);
+  assert.equal(installPlan({ args: [], home, node }).login, "on");
   applyPlan(installPlan({ args: ["--no-login"], home, node }), root, "x");
   assert.equal(existsSync(plan.loginPlist), false);
 });

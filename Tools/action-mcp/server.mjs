@@ -10,13 +10,19 @@ import { probe } from "./lib/health.mjs";
 import { confirmOnMac, createJob } from "./lib/mac.mjs";
 import { actionLogPath, createRunLog } from "./lib/runlog.mjs";
 import { createRunner } from "./lib/runner.mjs";
+import { changedSince, fingerprint } from "./lib/version.mjs";
 
 const home = homedir();
+const folder = fileURLToPath(new URL(".", import.meta.url));
+const started = fingerprint(folder);
 const plist = fileURLToPath(new URL("./com.gemsforge.api.plist", import.meta.url));
 const runLog = createRunLog(actionLogPath(home));
 const log = (text) => process.stderr.write(`[gemsforge-actions] ${text}\n`);
 
-const ready = () => {
+const ready = (kind) => {
+  const changed = changedSince(folder, started);
+  if (changed) return changed;
+  if (kind !== "start") return undefined;
   if (!existsSync(plist)) return "The utility isn't installed here (README, Install).";
   if (!existsSync(resolveService(home).program)) return "The API hasn't been built (no release build in ~/GemsForgeAPI).";
   return undefined;
