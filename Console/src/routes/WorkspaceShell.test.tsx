@@ -16,8 +16,8 @@ import { AuthProvider } from "@gemsforge/engine/auth/AuthProvider";
 import { clearSession, saveSession } from "@gemsforge/engine/auth/session";
 import type { Education } from "@gemsforge/engine/types";
 import { AppRoutes } from "./AppRoutes";
+import { lazyScreen } from "../test/lazyScreen";
 
-const lazyScreen = { timeout: 5000 };
 type LayoutType = "Table" | "List" | "Gallery" | "Grid";
 const view = (viewID: string, tableName: string, viewType: LayoutType, day: number) => ({
   viewID,
