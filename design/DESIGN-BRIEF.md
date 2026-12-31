@@ -81,6 +81,8 @@ The palette comes from the direction doc. The role and opacity of each colour ar
 - **Limit:** gold text drops to 4.28 at 85%, so don't go lower than 90%.
 - **Edge:** one 1 px champagne-gold line.
 - **Reduced transparency:** use solid forest when the person's system asks for it.
+- **Beside or under a room:** no box. My Space's Today, Focus, Moodlets and Your numbers are open text under a thin rule, in the page's own light colours. **Why:** the owner found the filled cards "blocky" (31 Dec 2026, [PR 837](https://github.com/GemsForge/GemsForgeAPI/pull/837)). The exact style is proposed.
+- **Icons in those panels:** every heading, chip and measure has a small line icon, and rows stay short so a phone scrolls less. **Why:** "So much scrolling and not enough icons" (owner, 31 Dec 2026, PR 837). An icon is decoration beside a name. A chip shows its source as an icon, with the words for screen readers and on hover; numbers keep the words.
 
 ### Type, shape and motion
 
@@ -94,7 +96,7 @@ The palette comes from the direction doc. The role and opacity of each colour ar
 
 - **Desktop:** the scene leads, with one panel beside it.
 - **Tablet:** the scene on top and the panels below, with the same objects.
-- **Phone:** a tall version of the room, a row of object chips, then the panels. Every target is at least 44 px. List view is one tap away.
+- **Phone:** the menu is one row of icons with short names. Then a tall version of the room with its ceiling and front floor cut off, a row of object chips, and the panels, so Today starts on the first screen (owner: "Shorten menu and room", 31 Dec 2026, PR 837). Every target is at least 44 px. List view is one tap away.
 - **Create My Gem:** section rail on the left, avatar in the centre on a lit platform, choices on the right, Back and Next at the bottom.
 - **Keyboard:** Tab moves between objects in the scene's own order, and Enter opens one.
 - **List view:** shows every object and its purpose without the picture.

@@ -58,6 +58,8 @@ beforeEach(() => {
   vi.spyOn(api, "listRootPages").mockResolvedValue([] as never);
   vi.spyOn(api, "listSpaces").mockResolvedValue([]);
   vi.spyOn(api, "listTables").mockResolvedValue([]);
+  vi.spyOn(api, "listViews").mockResolvedValue([]);
+  vi.spyOn(api, "getSchemaPageTables").mockResolvedValue({ tables: [], availableTables: [] });
   vi.spyOn(api, "listPageBacklinks").mockResolvedValue([]);
   vi.spyOn(api, "listWorkspacePages").mockImplementation(async () => [...pages]);
   vi.spyOn(api, "listPageBlocks").mockImplementation(async () => blocks);
@@ -131,6 +133,9 @@ describe("the avatar app", () => {
     expect(blocks.map(({ kind, props }) => [kind, props])).toEqual([
       ["Metric", { avatar: "room", grid: { width: 9 } }],
       ["Metric", { avatar: "today", grid: { width: 3 } }],
+      ["Metric", { avatar: "focus", grid: { width: 5 } }],
+      ["Metric", { avatar: "moodlets", grid: { width: 4 } }],
+      ["Metric", { avatar: "numbers", grid: { width: 3 } }],
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Add block" })).not.toBeInTheDocument());
@@ -140,6 +145,19 @@ describe("the avatar app", () => {
     expect(await screen.findByRole("group", { name: "My Space" })).toBeInTheDocument();
     expect(pages.at(-1)).toMatchObject({ title: "My Space", cover: null });
     expect(api.createWorkspacePage).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers a panel's settings only while the room is being arranged", { timeout: 15_000 }, async () => {
+    open("/my-space");
+    const setUp = await screen.findByRole("button", { name: "Arrange this room to set up Focus" });
+    expect(screen.queryByRole("button", { name: "Choose a view" })).not.toBeInTheDocument();
+    await waitFor(() => expect(setUp).toBeEnabled());
+    fireEvent.click(setUp);
+    expect(await screen.findByRole("button", { name: "Choose a view" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Done" })).toHaveFocus();
+    expect(await screen.findByRole("button", { name: "Add a chip" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByRole("button", { name: "Arrange this room to set up Focus" })).toBeInTheDocument();
   });
 
   it("removes a half-made page and says so when arranging fails", async () => {

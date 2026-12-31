@@ -85,8 +85,9 @@ schemas/gem-life/
 - **`shortcut`:** **`label`**, **`action`** (same as a scene action).
 - **`list`:** **`title`**, **`binding`** (with `view_id`), `max_items`, `empty_text`.
 - **`focus`:** **`title`**, **`binding`** (with `view_id`); shows the view's first row.
-- **`moodlets`:** **`items`**, up to 6, each **`id`**, **`label`** (24 characters at most), **`source`**, **`binding`**.
+- **`moodlets`:** **`items`**, up to 6, each **`id`**, **`label`** (24 characters at most), **`source`**, **`binding`**, `only_today` (count only today's records, by the view's date field).
 - **`measure`:** **`label`**, **`value`** (binding with `column`), **`unit`**, **`source`** (`measured` or `you-logged`), `target` (`number` or `binding`, always `your-target`).
+- **In the app:** the shipped `scene.json` can't name a view, because its ID belongs to one owner's database. So the Focus and Moodlets blocks keep their widget in the block's own `props.hud`, in this shape (#836).
 - **Example:** "6,200 of 8,000 steps · measured" is a `measure` with a fixed `target`.
 
 ### avatar

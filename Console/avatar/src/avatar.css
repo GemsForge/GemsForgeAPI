@@ -121,6 +121,91 @@
     margin: 0 -0.75rem;
   }
 }
+.avatar-app-short {
+  display: none;
+}
+/* A phone's menu is one row of icons with short names, and the room's own controls take one line (#836). */
+@media (max-width: 40rem) {
+  .avatar-app > main {
+    gap: 0.75rem;
+    padding-block: 0.75rem 1.5rem;
+  }
+  .avatar-app-bar {
+    gap: 0;
+    padding-block: 0.25rem;
+  }
+  .avatar-app-bar nav {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .avatar-app-bar nav a {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.15rem;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 0.15rem;
+    text-align: center;
+    font-size: 0.75rem;
+  }
+  .avatar-app-bar nav svg {
+    width: 20px;
+    height: 20px;
+  }
+  .avatar-app-full {
+    display: none;
+  }
+  .avatar-app-short {
+    display: inline;
+  }
+  .avatar-app .content-heading {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+  .avatar-app .content-heading > div:first-child {
+    flex: 1 1 12rem;
+  }
+  .avatar-app .content-heading .muted {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+  .avatar-app .gem-room {
+    padding: 0.5rem;
+  }
+  .avatar-app .gem-room-main {
+    gap: 0.5rem;
+  }
+  .avatar-app .gem-room-bar {
+    flex-wrap: nowrap;
+    padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  }
+  .avatar-app .gem-room-bar .gem-room-badge {
+    display: none; /* the menu above already shows it */
+  }
+  .avatar-app .gem-room-bar time {
+    flex: 1;
+    font-size: 0.875rem;
+  }
+}
+/*
+ * The phone picture is 9:16. Its ceiling and the bare floor in front of the rug are cut off, so the page scrolls less: what
+ * shows is 64% of the height, from 16% down. The picture keeps its full size inside, so every hotspot stays in place.
+ */
+/* Objects are layered within the picture only, so none is drawn over the page tools that stick to the top. */
+.gem-room-window {
+  isolation: isolate;
+}
+.gem-room-window.is-phone {
+  aspect-ratio: 9 / 10.24;
+  overflow: hidden;
+  border-radius: 0.75rem;
+}
+.gem-room-window.is-phone > .gem-room-picture {
+  margin-top: calc(-16% * 16 / 9); /* a margin's percentage counts from the width */
+}
 .avatar-app .content-heading {
   flex-wrap: wrap;
   margin-bottom: 0;
@@ -152,4 +237,160 @@
 /* A page that is only shown offers no settings that it wouldn't save. */
 .avatar-app .is-read-only :is(.dash-settings, .linked-block-settings) {
   display: none;
+}
+
+/*
+ * My Space's live panels (#836) sit on the page beside and under the room, not over its picture. So they are
+ * open text under a thin rule, with no box, and the room's colours are swapped for ones that read on a light page.
+ */
+.gem-room-panel.is-open {
+  --gem-room-cream: var(--gem-wireframe-text);
+  --gem-room-gold: var(--gem-wireframe-accent);
+  --gem-room-lime: var(--gem-wireframe-action-dark);
+  --gem-room-forest: transparent;
+  gap: 0.6rem;
+  padding: 0.75rem 0.5rem;
+  border: 0;
+  border-top: 1px solid var(--gem-wireframe-border-strong);
+  border-radius: 0;
+  background: none;
+}
+.gem-room-panel.is-open :is(h2, h3),
+.gem-health-measures h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.gem-room-panel.is-open svg {
+  flex: none;
+}
+.gem-room-panel.is-open h2 svg {
+  color: var(--gem-room-gold);
+}
+/* Each of Today's sections takes one line until it has a list to show. */
+.gem-room-panel.is-open > section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.6rem;
+}
+.gem-room-panel.is-open > section > ul {
+  flex-basis: 100%;
+}
+.gem-room-panel.is-open h3 {
+  margin: 0;
+}
+.gem-room-panel.is-open .gem-health-measures {
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+}
+.gem-room-panel.is-open .gem-health-measures li {
+  align-content: start;
+  padding: 0;
+}
+.gem-room-source svg {
+  margin-right: 0.2rem;
+  vertical-align: -0.15em;
+}
+.gem-room-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  margin-block: -0.6rem;
+  padding-inline: 0.5rem;
+}
+.gem-room-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.gem-room-settings {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: -0.6rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--gem-room-gold);
+  cursor: pointer;
+}
+.gem-room-settings:hover {
+  color: var(--gem-room-lime);
+}
+.gem-room-panel > .gem-room-button {
+  justify-self: start;
+}
+.gem-room-panel .gem-room-panel {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.gem-focus {
+  justify-self: start;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+}
+.gem-focus-more,
+.gem-focus-more dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+.gem-focus-more dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+}
+.gem-focus-more dt {
+  color: var(--gem-room-gold);
+}
+.gem-focus-more dd {
+  margin: 0;
+}
+.gem-room-panel .gem-moodlets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.gem-moodlets li {
+  padding: 0;
+}
+.gem-moodlets a {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.4rem;
+  min-height: 44px;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--gem-room-gold);
+  border-radius: 999px;
+  text-decoration: none;
+}
+.gem-moodlets a:hover {
+  border-color: var(--gem-room-lime);
+  text-decoration: underline;
+}
+.gem-moodlets-unread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.gem-moodlets-unread p {
+  grid-column: 1;
+}
+.gem-moodlets-unread svg {
+  vertical-align: -0.2em;
+}
+.gem-room-panel a:focus-visible {
+  outline: 3px solid;
+  outline-color: var(--gem-room-lime) !important; /* the canvas sets its own colour with !important */
+  outline-offset: 2px;
 }
