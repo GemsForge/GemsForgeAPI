@@ -488,7 +488,7 @@ function LoadedPage({
     >
       <div className="block-editor-head">
         <div className="block-editor-bar" role="group" aria-label="Page tools" hidden={isReadOnly}>
-          <button type="button" onClick={() => session?.openBlockMenu()}>
+          <button type="button" disabled={!session} onClick={() => session?.openBlockMenu()}>
             <span aria-hidden="true">+</span> Add block
           </button>
           <MenuButton
@@ -525,7 +525,7 @@ function LoadedPage({
                 aria-label={name}
                 title={`${name} (${keys})`}
                 aria-pressed={editor?.isActive(mark) ?? false}
-                disabled={inCode}
+                disabled={!editor || inCode}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => editor?.chain().focus().toggleMark(mark).run()}
               >

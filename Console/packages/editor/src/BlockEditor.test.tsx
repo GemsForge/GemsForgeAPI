@@ -49,6 +49,26 @@ describe("BlockEditor", () => {
     await waitFor(() => expect(adapter.blocks().map((item) => item.kind)).toEqual(["Text", "Todo"]));
   });
 
+  it("keeps every page tool off until the editor can use it", async () => {
+    const firstDrawn = new Promise<HTMLElement>((resolve) => {
+      const watcher = new MutationObserver(() => {
+        const tools = screen.queryByRole("group", { name: "Page tools" });
+        if (!tools) return;
+        watcher.disconnect();
+        // Read now: a moment later the editor is there.
+        resolve(tools.cloneNode(true) as HTMLElement);
+      });
+      watcher.observe(document.body, { childList: true, subtree: true });
+    });
+    render(<BlockEditor adapter={createMemoryAdapter([block("First")])} label="Page content" />);
+    const early = within(await firstDrawn).getAllByRole("button");
+    expect(early.map((tool) => tool.textContent)).toContain("+ Add block");
+    expect(early.filter((tool) => !(tool as HTMLButtonElement).disabled)).toEqual([]);
+    await toolsReady();
+    for (const name of ["Add block", "Bold", "Italic", "Underline", "Strikethrough", "Inline code"])
+      expect(screen.getByRole("button", { name })).toHaveProperty("disabled", false);
+  });
+
   it("chooses a block with the keyboard, and Escape closes the menu", async () => {
     const { page } = await open([block("First")]);
     fireEvent.click(screen.getByRole("button", { name: "Add block" }));
