@@ -154,7 +154,21 @@
   display: none;
 }
 
-/* My Space's live panels (#836) */
+/*
+ * My Space's live panels (#836) sit on the page beside and under the room, not over its picture. So they are
+ * open text under a thin rule, with no box, and the room's colours are swapped for ones that read on a light page.
+ */
+.gem-room-panel.is-open {
+  --gem-room-cream: var(--gem-wireframe-text);
+  --gem-room-gold: var(--gem-wireframe-accent);
+  --gem-room-lime: var(--gem-wireframe-action-dark);
+  --gem-room-forest: transparent;
+  padding: 1rem 0.5rem;
+  border: 0;
+  border-top: 1px solid var(--gem-wireframe-border-strong);
+  border-radius: 0;
+  background: none;
+}
 .gem-room-panel-head {
   display: flex;
   align-items: center;
@@ -191,7 +205,8 @@
   gap: 0.5rem;
 }
 .gem-focus > a {
-  font-size: 1.25rem;
+  font-size: 1.5rem;
+  line-height: 1.25;
   font-weight: 700;
 }
 .gem-focus dl {

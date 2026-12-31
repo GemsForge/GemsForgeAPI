@@ -133,9 +133,9 @@ describe("the avatar app", () => {
     expect(blocks.map(({ kind, props }) => [kind, props])).toEqual([
       ["Metric", { avatar: "room", grid: { width: 9 } }],
       ["Metric", { avatar: "today", grid: { width: 3 } }],
-      ["Metric", { avatar: "focus", grid: { width: 4 } }],
+      ["Metric", { avatar: "focus", grid: { width: 5 } }],
       ["Metric", { avatar: "moodlets", grid: { width: 4 } }],
-      ["Metric", { avatar: "numbers", grid: { width: 4 } }],
+      ["Metric", { avatar: "numbers", grid: { width: 3 } }],
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Add block" })).not.toBeInTheDocument());

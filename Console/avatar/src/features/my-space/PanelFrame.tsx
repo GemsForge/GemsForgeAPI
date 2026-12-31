@@ -39,7 +39,7 @@ export function PanelFrame({
     if (document.activeElement === document.body) settingsButton.current?.focus();
   }, [isOpen, isSet]);
   return (
-    <section className="gem-room-panel" aria-labelledby={id}>
+    <section className="gem-room-panel is-open" aria-labelledby={id}>
       <div className="gem-room-panel-head">
         <h2 id={id}>{title}</h2>
         {isSet && canSave ? (

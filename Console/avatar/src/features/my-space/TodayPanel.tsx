@@ -27,7 +27,7 @@ export function TodayPanel() {
   const edited = pages.data?.filter((page) => page.updatedAt && dayjs(page.updatedAt).isSame(now, "day"));
 
   return (
-    <section className="gem-room-panel" aria-labelledby={`${id}-today`}>
+    <section className="gem-room-panel is-open" aria-labelledby={`${id}-today`}>
       <h2 id={`${id}-today`}>Today</h2>
       <section aria-labelledby={`${id}-spending`}>
         <h3 id={`${id}-spending`}>Spending</h3>

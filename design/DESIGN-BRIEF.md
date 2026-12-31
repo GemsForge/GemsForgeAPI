@@ -81,6 +81,7 @@ The palette comes from the direction doc. The role and opacity of each colour ar
 - **Limit:** gold text drops to 4.28 at 85%, so don't go lower than 90%.
 - **Edge:** one 1 px champagne-gold line.
 - **Reduced transparency:** use solid forest when the person's system asks for it.
+- **Beside or under a room:** no box. My Space's Today, Focus, Moodlets and Your numbers are open text under a thin rule, in the page's own light colours. **Why:** the owner found the filled cards "blocky" (31 Dec 2026, [PR 837](https://github.com/GemsForge/GemsForgeAPI/pull/837)). The exact style is proposed.
 
 ### Type, shape and motion
 

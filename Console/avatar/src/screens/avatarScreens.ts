@@ -23,9 +23,9 @@ export const avatarScreens: readonly AvatarScreenDefinition[] = [
     blocks: [
       { name: "room", width: 9 },
       { name: "today", width: 3 },
-      { name: "focus", width: 4 },
+      { name: "focus", width: 5 },
       { name: "moodlets", width: 4 },
-      { name: "numbers", width: 4 },
+      { name: "numbers", width: 3 },
     ],
   },
   {
