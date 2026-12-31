@@ -10,6 +10,7 @@ import { api } from "@gemsforge/engine/api";
 import { tamaguiConfig } from "@gemsforge/ui-tamagui";
 import { AuthProvider } from "@gemsforge/engine/auth/AuthProvider";
 import { clearSession, saveSession } from "@gemsforge/engine/auth/session";
+import { lazyScreen } from "../test/lazyScreen";
 
 afterEach(() => {
   cleanup();
@@ -26,8 +27,6 @@ function HistoryControls() {
     </>
   );
 }
-// MVP2 collection screens are large lazy chunks; give slower CI runners time to load them.
-const lazyScreen = { timeout: 5000 };
 function BrokenScreen(): never {
   throw new Error("employment render failed");
 }
