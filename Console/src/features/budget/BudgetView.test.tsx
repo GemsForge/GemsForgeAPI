@@ -163,6 +163,14 @@ describe("budget page", { timeout: 15_000 }, () => {
     fireEvent.click(within(form).getByRole("button", { name: "Log it" }));
     expect(await screen.findByText("Logged $12.40 to Groceries on March 1, 2031.")).toBeTruthy();
     expect(log).toHaveBeenCalledWith({ date: "2031-03-01", item: "Market", categoryID: 1, amount: 12.4 });
+
+    fireEvent.change(within(form).getByRole("textbox", { name: /Description/ }), { target: { value: "Returned" } });
+    fireEvent.change(within(form).getByRole("textbox", { name: /Amount/ }), { target: { value: "5" } });
+    fireEvent.click(within(form).getByRole("checkbox", { name: "Refund" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Log it" }));
+    expect(await screen.findByText("Logged a refund of $5.00 to Groceries on March 1, 2031.")).toBeTruthy();
+    expect(log).toHaveBeenLastCalledWith({ date: "2031-03-01", item: "Returned", categoryID: 1, amount: -5 });
+    expect(within(form).getByRole<HTMLInputElement>("checkbox", { name: "Refund" }).checked).toBe(false);
   });
 
   it("adds a category with its target", async () => {

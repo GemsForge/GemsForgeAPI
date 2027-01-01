@@ -22,6 +22,7 @@ export function LogForm({
   const itemField = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const [item, setItem] = useState("");
   const [amount, setAmount] = useState("");
+  const [refund, setRefund] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [day, setDay] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ item?: string; amount?: string; date?: string }>({});
@@ -43,12 +44,13 @@ export function LogForm({
     setErrors(problems);
     if (!value || Object.keys(problems).length > 0) return;
     const logged = await onLog(
-      { date, item: item.trim(), categoryID: category.categoryID, amount: value },
+      { date, item: item.trim(), categoryID: category.categoryID, amount: refund ? -value : value },
       category.name,
     );
     if (!logged) return;
     setItem("");
     setAmount("");
+    setRefund(false);
     itemField.current?.focus();
   };
 
@@ -98,6 +100,9 @@ export function LogForm({
         error={errors.date}
         onChange={(event: ChangeEvent<HTMLInputElement>) => setDay(event.target.value)}
       />
+      <label className="budget-check">
+        <input type="checkbox" checked={refund} onChange={(event) => setRefund(event.target.checked)} /> Refund
+      </label>
       <GemButton type="submit" disabled={pending}>
         {pending ? "Logging…" : "Log it"}
       </GemButton>

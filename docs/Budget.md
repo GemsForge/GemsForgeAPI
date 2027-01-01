@@ -9,6 +9,7 @@
 | **See a month** | **Budget** in the sidebar, then the arrows beside the month |
 | **See one category** | Its name in **Where the money went**, its slice of the ring, or the buttons under the month |
 | **Log money in or out** | **Log money**, beside the month |
+| **Log a refund** | **Log money**, then tick **Refund**. It is saved as an amount below zero, as in the sheet |
 | **Change a target or kind** | The pencil beside a category. Enter, or leaving the field, saves it |
 | **Add a category** | **New category**, at the foot of the Budget card |
 | **Open an entry** | Its description in **Transactions** |

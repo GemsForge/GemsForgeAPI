@@ -1837,6 +1837,19 @@
   /* Level with the fields, which keep space below them. */
   margin-bottom: 0.8rem;
 }
+.budget-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  margin-bottom: 0.8rem;
+}
+.budget-check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--gem-wireframe-heading);
+  color-scheme: light; /* an empty box stays light on cream */
+}
 .budget-form input[type="date"] {
   color-scheme: light; /* keeps the browser's own calendar button dark on cream */
 }

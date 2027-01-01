@@ -158,7 +158,7 @@ export function BudgetView() {
               pending={log.isPending}
               onLog={(transaction, category) =>
                 run(
-                  `Logged ${money(transaction.amount)} to ${category} on ${formatDay(transaction.date, { month: "long", day: "numeric", year: "numeric" })}.`,
+                  `Logged ${transaction.amount < 0 ? "a refund of " : ""}${money(Math.abs(transaction.amount))} to ${category} on ${formatDay(transaction.date, { month: "long", day: "numeric", year: "numeric" })}.`,
                   () => log.mutateAsync(transaction),
                 )
               }

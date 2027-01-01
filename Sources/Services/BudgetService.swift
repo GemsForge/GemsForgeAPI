@@ -166,7 +166,7 @@ struct BudgetService: Sendable {
         guard input.kind != nil || input.monthlyAmount != nil else {
             throw Abort(.unprocessableEntity, reason: "Send a kind or a monthly amount.")
         }
-        if let amount = input.monthlyAmount { try Self.check(amount, "The monthly amount", allowsZero: true) }
+        if let amount = input.monthlyAmount { try Self.checkTarget(amount) }
         guard try await ExpenseCategoryService(database: database, hubID: hubID).find(id: categoryID) != nil else {
             throw Abort(.notFound, reason: "No budget category \(categoryID).")
         }
@@ -190,7 +190,10 @@ struct BudgetService: Sendable {
         guard Self.isCalendarDate(input.date) else {
             throw Abort(.unprocessableEntity, reason: "The date must be a real date, written as YYYY-MM-DD.")
         }
-        try Self.check(input.amount, "The amount", allowsZero: false)
+        // Below zero is money coming back, such as a refund, as in the sheet.
+        guard abs(input.amount) <= Self.largestAmount, Self.cents(input.amount) != 0 else {
+            throw Abort(.unprocessableEntity, reason: "The amount can't be zero, or more than 1,000,000,000.")
+        }
         let notes = input.notes?.trimmingCharacters(in: .whitespacesAndNewlines)
         let hubID = hubID
         return try await database.transaction { database in
@@ -223,12 +226,9 @@ struct BudgetService: Sendable {
     /// Whole cents, so adding amounts never shows a stray fraction.
     static func cents(_ amount: Double) -> Double { (amount * 100).rounded() / 100 }
 
-    private static func check(_ amount: Double, _ label: String, allowsZero: Bool) throws {
-        guard amount <= largestAmount else {
-            throw Abort(.unprocessableEntity, reason: "\(label) must be 1,000,000,000 or less.")
-        }
-        guard amount.isFinite, allowsZero ? amount >= 0 : cents(amount) > 0 else {
-            throw Abort(.unprocessableEntity, reason: "\(label) must be \(allowsZero ? "zero or more" : "more than zero").")
+    private static func checkTarget(_ amount: Double) throws {
+        guard (0...largestAmount).contains(amount) else {
+            throw Abort(.unprocessableEntity, reason: "The monthly amount must be from zero to 1,000,000,000.")
         }
     }
 

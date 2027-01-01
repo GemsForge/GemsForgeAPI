@@ -222,13 +222,33 @@ final class BudgetTests: XCTestCase {
         }
     }
 
+    func testARefundLowersSpendingAndCanStillBeEdited() async throws {
+        try await B.withBudget { c in
+            registerExpenseTransactionRoutes(c.app)
+            try await B.log(c, amount: 30)
+            try await B.log(c, item: "Returned", amount: -4.25)
+            let spent = try await B.month(c)
+            XCTAssertEqual(try B.category(spent, 904).logged, 25.75)
+            // An edit of another field keeps the refund, and its total can change.
+            try await B.send(c, .PATCH, "transactions/TRX-0042", body: ["item": "Book returned"], expect: .ok)
+            try await B.send(c, .PATCH, "transactions/TRX-0042", body: ["total": -5.0], expect: .ok)
+            let row = try await ExpenseTransaction.query(on: c.app.db).filter(\.$id == "TRX-0042").first()
+            let saved = try XCTUnwrap(row)
+            XCTAssertEqual(saved.item, "Book returned")
+            XCTAssertEqual(saved.total, -5)
+            let after = try await B.month(c)
+            XCTAssertEqual(try B.category(after, 904).logged, 25)
+        }
+    }
+
     func testLoggingRefusesWhatItCannotCount() async throws {
         try await B.withBudget { c in
             try await B.log(c, date: "2031-02-30", expect: .unprocessableEntity)
             try await B.log(c, date: "2031-3-1", expect: .unprocessableEntity)
             try await B.log(c, item: "  ", expect: .unprocessableEntity)
             try await B.log(c, amount: 0.001, expect: .unprocessableEntity)
-            try await B.log(c, amount: -4, expect: .unprocessableEntity)
+            try await B.log(c, amount: -0.001, expect: .unprocessableEntity)
+            try await B.log(c, amount: -1e12, expect: .unprocessableEntity)
             try await B.log(c, category: 950, expect: .unprocessableEntity)
             let total = try await WorkspaceTestSupport.count("Transactions", on: c.sql)
             XCTAssertEqual(total, 10)
