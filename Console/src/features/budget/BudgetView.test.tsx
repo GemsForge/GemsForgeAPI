@@ -37,6 +37,10 @@ const budget = (month: string, extra: Partial<Budget> = {}): Budget => ({
     },
   ],
   uncounted: 1,
+  services: [
+    { serviceID: 70, name: "Lantern Power" },
+    { serviceID: 71, name: "Rent portal", type: "Housing" },
+  ],
   ...extra,
 });
 
@@ -47,11 +51,13 @@ afterEach(() => {
 });
 
 function setup(path = "/budget?month=2031-03", read = (month: string) => Promise.resolve(budget(month))) {
+  Element.prototype.scrollIntoView = vi.fn();
   vi.spyOn(api, "getHealth").mockResolvedValue(true);
   vi.spyOn(api, "listTables").mockResolvedValue([]);
   vi.spyOn(api, "getSchemaPageTables").mockResolvedValue({ tables: [], availableTables: [] });
   const getBudget = vi.spyOn(api, "getBudget").mockImplementation(read);
   const setBudgetTarget = vi.spyOn(api, "setBudgetTarget").mockResolvedValue(undefined);
+  const setService = vi.spyOn(api, "setBudgetService").mockResolvedValue(undefined);
   const log = vi.spyOn(api, "logBudgetTransaction").mockResolvedValue({} as ExpenseTransaction);
   saveSession({ token: "test-session", expiresAt: "2099-01-01T00:00:00Z" });
   render(
@@ -65,7 +71,7 @@ function setup(path = "/budget?month=2031-03", read = (month: string) => Promise
       </TamaguiProvider>
     </QueryClientProvider>,
   );
-  return { getBudget, setBudgetTarget, log };
+  return { getBudget, setBudgetTarget, setService, log };
 }
 
 const lazyScreen = { timeout: 5000 };
@@ -85,7 +91,7 @@ describe("budget page", { timeout: 15_000 }, () => {
     expect(screen.getByText("$1,000.00 still to come")).toBeTruthy();
     expect(screen.getByText(/1 transaction isn't counted in any month/)).toBeTruthy();
     const entries = screen.getByRole("region", { name: "Transactions" });
-    expect(within(entries).getByRole("row", { name: "Mar 2 Market Groceries -$240.00" })).toBeTruthy();
+    expect(within(entries).getByRole("row", { name: /^Mar 2 Market Groceries -\$240\.00/ })).toBeTruthy();
     expect(within(entries).getByRole("link", { name: "Payday" }).getAttribute("href")).toBe(
       "/transactions/record/TRX-0002",
     );
@@ -122,7 +128,7 @@ describe("budget page", { timeout: 15_000 }, () => {
     fireEvent.click(await screen.findByRole("button", { name: "Download transactions" }, lazyScreen));
     expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("transactions-2031-03-groceries.csv");
     expect(await file?.text()).toContain(
-      "Date,Description,Category,Kind,Amount\r\n2031-03-02,Market,Groceries,Expense,-240\r\n",
+      "Date,Description,Category,Kind,Amount,Service\r\n2031-03-02,Market,Groceries,Expense,-240,\r\n",
     );
   });
 
@@ -171,6 +177,66 @@ describe("budget page", { timeout: 15_000 }, () => {
     expect(await screen.findByText("Logged a refund of $5.00 to Groceries on March 1, 2031.")).toBeTruthy();
     expect(log).toHaveBeenLastCalledWith({ date: "2031-03-01", item: "Returned", categoryID: 1, amount: -5 });
     expect(within(form).getByRole<HTMLInputElement>("checkbox", { name: "Refund" }).checked).toBe(false);
+  });
+
+  it("opens a transaction's service, and chooses, changes and clears it", async () => {
+    const linked = (month: string) =>
+      budget(month, {
+        transactions: [{ ...budget(month).transactions[1], serviceID: 71 }, budget(month).transactions[0]],
+      });
+    const { setService } = setup(undefined, (month) => Promise.resolve(linked(month)));
+    const entries = await screen.findByRole("region", { name: "Transactions" }, lazyScreen);
+    expect(within(entries).getByRole("link", { name: "Market" }).getAttribute("href")).toBe(
+      "/service-accounts/record/71",
+    );
+    expect(within(entries).getByText("Rent portal")).toBeTruthy();
+    expect(within(entries).getByRole("link", { name: "Payday" }).getAttribute("href")).toBe(
+      "/transactions/record/TRX-0002",
+    );
+
+    fireEvent.click(within(entries).getByRole("button", { name: "Service for Market" }));
+    expect(within(entries).getByRole("link", { name: "Open this transaction" }).getAttribute("href")).toBe(
+      "/transactions/record/TRX-0001",
+    );
+    const choose = async (name: string) => {
+      fireEvent.click(within(entries).getByRole("combobox", { name: "Service Market belongs to" }));
+      fireEvent.keyDown(await screen.findByRole("option", { name }), { key: "Enter" });
+    };
+    await choose("Lantern Power");
+    expect(await screen.findByText("Market now opens Lantern Power.")).toBeTruthy();
+    await choose("No service");
+    expect(await screen.findByText("Market has no service now.")).toBeTruthy();
+    expect(setService.mock.calls).toEqual([
+      ["TRX-0001", 70],
+      ["TRX-0001", null],
+    ]);
+  });
+
+  it("logs money with a service", async () => {
+    const { log } = setup();
+    fireEvent.click(await screen.findByRole("button", { name: "Log money" }, lazyScreen));
+    const form = await screen.findByRole("form", { name: "Log money in or out" });
+    fireEvent.change(within(form).getByRole("textbox", { name: /Description/ }), { target: { value: "Rent" } });
+    fireEvent.change(within(form).getByRole("textbox", { name: /Amount/ }), { target: { value: "900" } });
+    fireEvent.click(within(form).getByRole("combobox", { name: "Service" }));
+    fireEvent.keyDown(await screen.findByRole("option", { name: "Rent portal" }), { key: "Enter" });
+    fireEvent.click(within(form).getByRole("button", { name: "Log it" }));
+    await waitFor(() =>
+      expect(log).toHaveBeenCalledWith({
+        date: "2031-03-01",
+        item: "Rent",
+        categoryID: 1,
+        amount: 900,
+        serviceID: 71,
+      }),
+    );
+  });
+
+  it("offers no service field when there are no services", async () => {
+    setup(undefined, (month) => Promise.resolve(budget(month, { services: [] })));
+    fireEvent.click(await screen.findByRole("button", { name: "Log money" }, lazyScreen));
+    expect(screen.queryByRole("combobox", { name: "Service" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Service for Market" })).toBeNull();
   });
 
   it("adds a category with its target", async () => {

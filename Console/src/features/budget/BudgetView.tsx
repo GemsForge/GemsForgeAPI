@@ -9,6 +9,7 @@ import {
   useAddBudgetCategoryMutation,
   useBudgetQuery,
   useLogBudgetTransactionMutation,
+  useSetBudgetServiceMutation,
   useSetBudgetTargetMutation,
 } from "@gemsforge/engine/data/budgetQueries";
 import { addMonths, formatDay, isDay, today } from "@gemsforge/engine/table-kit";
@@ -51,6 +52,7 @@ export function BudgetView() {
   const budget = useBudgetQuery(month);
   const setTarget = useSetBudgetTargetMutation();
   const add = useAddBudgetCategoryMutation();
+  const setService = useSetBudgetServiceMutation();
   const log = useLogBudgetTransactionMutation();
   const [status, setStatus] = useState<{ message: string; error?: boolean } | null>(null);
 
@@ -154,6 +156,7 @@ export function BudgetView() {
               key={open?.categoryID}
               first={open?.categoryID}
               categories={categories}
+              services={budget.data.services}
               month={month}
               pending={log.isPending}
               onLog={(transaction, category) =>
@@ -244,7 +247,14 @@ export function BudgetView() {
                       {adding ? addForm : null}
                     </BudgetCard>
                   )}
-                  <Transactions key={open?.categoryID ?? "all"} budget={budget.data} open={open} />
+                  <Transactions
+                    key={open?.categoryID ?? "all"}
+                    budget={budget.data}
+                    open={open}
+                    onSaveService={({ transactionID }, serviceID, success) =>
+                      run(success, () => setService.mutateAsync({ transactionID, serviceID }))
+                    }
+                  />
                 </div>
               </div>
             </>

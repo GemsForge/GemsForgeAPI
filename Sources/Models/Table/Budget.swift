@@ -31,6 +31,15 @@ struct BudgetEntryResponse: Content, Sendable, Equatable {
     let item: String
     let categoryID: Int
     let amount: Double
+    /// The service it belongs to (#848), when it has one that isn't in Trash.
+    var serviceID: Int? = nil
+}
+
+/// A service a transaction can belong to (#848).
+struct BudgetServiceResponse: Content, Sendable, Equatable {
+    let serviceID: Int
+    let name: String
+    let type: String?
 }
 
 /// What one category added up to in one month.
@@ -60,6 +69,8 @@ struct BudgetResponse: Content, Sendable, Equatable {
     let history: [BudgetMonthResponse]
     /// Transactions in no month's totals, because they have no usable date or no amount.
     let uncounted: Int
+    /// The services a transaction can belong to, by name.
+    let services: [BudgetServiceResponse]
 }
 
 /// Changes a category's target. A field that is left out keeps its saved value.
@@ -75,4 +86,10 @@ struct BudgetTransactionRequest: Content, Sendable {
     let categoryID: Int
     let amount: Double
     var notes: String? = nil
+    var serviceID: Int? = nil
+}
+
+/// The service a transaction belongs to. Leave `serviceID` out, or send null, to clear it.
+struct BudgetServiceRequest: Content, Sendable {
+    var serviceID: Int? = nil
 }

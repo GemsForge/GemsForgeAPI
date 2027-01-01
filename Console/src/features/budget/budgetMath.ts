@@ -1,5 +1,5 @@
 import { formatRecordNumber } from "@gemsforge/engine/table-kit";
-import type { Budget, BudgetCategory, BudgetKind } from "@gemsforge/engine/types";
+import type { Budget, BudgetCategory, BudgetKind, BudgetService } from "@gemsforge/engine/types";
 
 export const money = (amount: number) => formatRecordNumber(amount, "currency");
 
@@ -100,3 +100,18 @@ export const budgetKinds = (["Expense", "Income", "Transfer"] satisfies BudgetKi
   value: kind,
   label: kind,
 }));
+
+/** The choices for a transaction's service (#848). Two with the same name also show their type or number. */
+export function serviceOptions(services: readonly BudgetService[]) {
+  return [
+    { value: noService, label: "No service" },
+    ...services.map(({ serviceID, name, type }) => ({
+      value: String(serviceID),
+      label:
+        services.filter((other) => other.name === name).length > 1 ? `${name} (${type || `no. ${serviceID}`})` : name,
+    })),
+  ];
+}
+
+/** A choice's value can't be empty. */
+export const noService = "none";

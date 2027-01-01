@@ -1694,6 +1694,7 @@
 }
 /* Amounts line up on the right. */
 .budget-table :is(th, td):last-child,
+.budget-entries .budget-amount,
 .budget-table:not(.budget-entries) :is(th, td):not(:first-child) {
   text-align: right;
   white-space: nowrap;
@@ -1719,6 +1720,34 @@
 }
 .budget-entries td:first-child {
   white-space: nowrap;
+}
+/* On the narrowest phones the day goes under its month, which leaves room for the pencil. */
+@container (max-width: 19rem) {
+  .budget-entries tr > td:first-child:not(.budget-editor) {
+    min-width: 2.1rem;
+    overflow-wrap: normal;
+    white-space: normal;
+  }
+}
+.budget-entries .budget-edit {
+  width: 1.75rem;
+  padding-inline: 0;
+}
+.budget-entries .budget-edit button {
+  width: 1.75rem;
+  padding: 0;
+}
+.budget-entries td.budget-editor {
+  text-align: left;
+  white-space: normal;
+}
+.budget-editor > .budget-row-fields {
+  align-items: center;
+  padding-top: 0.25rem;
+}
+.budget-service {
+  display: block;
+  font-weight: 400;
 }
 .budget-entries a {
   color: inherit;
@@ -1808,7 +1837,8 @@
 .budget-left[data-tone="bad"] {
   color: var(--gem-area-garnet);
 }
-.budget-row .budget-row-end button {
+.budget-row .budget-row-end button,
+.budget-entries .budget-edit button {
   min-height: 0;
   height: 1.5rem;
   padding: 0 0.35rem;
@@ -1862,10 +1892,15 @@
     min-height: 2.25rem;
   }
   .budget-download,
-  .budget-row .budget-row-end button {
+  .budget-row .budget-row-end button,
+  .budget-entries .budget-edit button {
     min-width: 2.25rem;
     height: auto;
     min-height: 2.25rem;
+  }
+  /* A narrow table keeps room for its words, so here the height makes the target. */
+  .budget-entries .budget-edit button {
+    min-width: 1.75rem;
   }
   .budget-legend th > a,
   .budget-entries th > a {

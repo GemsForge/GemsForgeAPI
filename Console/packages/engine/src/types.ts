@@ -229,6 +229,15 @@ export interface BudgetEntry {
   item: string;
   categoryID: number;
   amount: number;
+  /** The service it belongs to (#848), when it has one that isn't in Trash. */
+  serviceID?: number | null;
+}
+
+/** A service a transaction can belong to (#848). */
+export interface BudgetService {
+  serviceID: number;
+  name: string;
+  type?: string | null;
 }
 
 export interface Budget {
@@ -248,6 +257,8 @@ export interface Budget {
   }[];
   /** Transactions in no month's totals, because they have no usable date or no amount. */
   uncounted: number;
+  /** The services a transaction can belong to, by name. */
+  services: BudgetService[];
 }
 
 export interface BudgetTransactionCreate {
@@ -256,6 +267,7 @@ export interface BudgetTransactionCreate {
   categoryID: number;
   amount: number;
   notes?: string;
+  serviceID?: number;
 }
 
 /** One part of the owner's life inside a Domain (#699): Domain → Area → Record. */

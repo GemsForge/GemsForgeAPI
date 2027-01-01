@@ -715,6 +715,12 @@ export const api = {
   /** A field that is left out keeps its saved value. */
   setBudgetTarget: (categoryID: number, target: Partial<Pick<BudgetCategory, "kind" | "monthlyAmount">>) =>
     request<void>(`/budget/targets/${categoryID}`, { method: "PUT", body: JSON.stringify(target) }),
+  /** Chooses a transaction's service, or clears it with null (#848). */
+  setBudgetService: (transactionID: string, serviceID: number | null) =>
+    request<void>(`/budget/transactions/${encodeURIComponent(transactionID)}/service`, {
+      method: "PUT",
+      body: JSON.stringify({ serviceID }),
+    }),
   logBudgetTransaction: (transaction: BudgetTransactionCreate) =>
     request<ExpenseTransaction>("/budget/transactions", { method: "POST", body: JSON.stringify(transaction) }),
   listLifeAreas: (includeArchived: boolean, signal?: AbortSignal) =>
