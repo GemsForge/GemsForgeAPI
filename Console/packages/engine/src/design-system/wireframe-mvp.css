@@ -1449,19 +1449,19 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.5rem;
-  margin-top: 1rem;
+  margin-top: 0.25rem;
 }
 .budget-month {
-  min-width: 9rem;
+  min-width: 7.5rem;
   margin: 0;
   color: var(--gem-wireframe-heading);
-  font-size: 1.15rem;
+  font-size: 1rem;
   font-weight: 650;
   text-align: center;
 }
 .budget {
   container-type: inline-size;
-  margin-top: 1rem;
+  margin-top: 0.5rem;
   color: var(--gem-wireframe-text);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -1475,18 +1475,18 @@
 .budget-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
 }
 .budget-chips a {
   display: inline-flex;
   align-items: center;
-  min-height: 2.25rem;
-  padding: 0 0.85rem;
+  min-height: 1.75rem;
+  padding: 0 0.65rem;
   border: 1px solid var(--gem-wireframe-field-border);
   border-radius: 999px;
   color: var(--gem-wireframe-text);
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   text-decoration: none;
 }
 .budget-chips a:hover {
@@ -1503,7 +1503,7 @@
 .budget-column {
   display: grid;
   align-content: start;
-  gap: 1rem;
+  gap: 0.75rem;
   min-width: 0;
 }
 @container (min-width: 46rem) {
@@ -1514,9 +1514,9 @@
 .budget-card {
   container-type: inline-size;
   min-width: 0;
-  padding: 1rem 1.15rem;
+  padding: 0.65rem 0.85rem;
   border: 1px solid var(--gem-wireframe-border);
-  border-radius: 0.9rem;
+  border-radius: 0.7rem;
   background: color-mix(in srgb, var(--gem-wireframe-surface) 35%, white);
 }
 .budget-card.is-lead {
@@ -1529,30 +1529,30 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.25rem 0.75rem;
-  min-height: 2rem;
-  margin-bottom: 0.5rem;
+  min-height: 1.5rem;
+  margin-bottom: 0.25rem;
 }
 .budget-card-head h2 {
   margin: 0;
   color: var(--gem-wireframe-heading);
-  font-size: 1.05rem;
+  font-size: 0.9rem;
   font-weight: 650;
 }
 .budget-big {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.25rem;
   color: var(--gem-wireframe-heading);
-  font-size: clamp(2rem, 14cqi, 2.75rem);
+  font-size: clamp(1.6rem, 11cqi, 1.9rem);
   font-weight: 700;
   line-height: 1.1;
 }
 .budget-note {
   margin: 0;
   color: var(--gem-wireframe-muted);
-  font-size: 0.85rem;
+  font-size: 0.75rem;
 }
 .budget-message {
-  margin: 0.5rem 0 0;
-  font-size: 0.95rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.8rem;
 }
 .budget-line {
   display: flex;
@@ -1563,8 +1563,8 @@
 }
 .budget-meter {
   overflow: hidden;
-  height: 0.6rem;
-  margin: 0.25rem 0;
+  height: 0.4rem;
+  margin: 0.15rem 0;
   border-radius: 999px;
   background: var(--gem-wireframe-border);
 }
@@ -1578,13 +1578,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  min-height: 2rem;
+  min-height: 1.5rem;
   padding: 0 0.25rem;
   border: 0;
   background: transparent;
   color: var(--gem-wireframe-action-dark);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -1593,8 +1593,8 @@
 .budget-dot {
   display: inline-block;
   flex: none;
-  width: 0.7rem;
-  height: 0.7rem;
+  width: 0.6rem;
+  height: 0.6rem;
   border-radius: 999px;
 }
 .budget-bars {
@@ -1602,13 +1602,13 @@
   grid-template-columns: auto repeat(6, minmax(0, 1fr));
   margin-top: 0.5rem;
   color: var(--gem-wireframe-muted);
-  font-size: 0.8rem;
+  font-size: 0.7rem;
 }
 .budget-axis {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: 10rem;
+  height: 6.5rem;
   padding-right: 0.4rem;
   line-height: 0;
   text-align: right;
@@ -1628,7 +1628,7 @@
   justify-content: center;
   gap: 2px;
   width: 100%;
-  height: 10rem;
+  height: 6.5rem;
   border-bottom: 1px solid var(--gem-wireframe-field-border);
   background: linear-gradient(var(--gem-wireframe-border), var(--gem-wireframe-border)) 0 50% / 100% 1px no-repeat;
 }
@@ -1642,8 +1642,8 @@
   border-radius: 3px 3px 0 0;
 }
 .budget-details {
-  margin-top: 0.75rem;
-  font-size: 0.9rem;
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
 }
 .budget-details > summary {
   color: var(--gem-wireframe-action-dark);
@@ -1651,14 +1651,15 @@
   cursor: pointer;
 }
 .budget-facts {
-  margin: 0.75rem 0 0;
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
 }
 .budget-facts > div {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 0.75rem;
-  padding: 0.5rem 0;
+  padding: 0.25rem 0;
   border-top: 1px solid var(--gem-wireframe-border);
 }
 .budget-facts dd {
@@ -1668,11 +1669,11 @@
 .budget-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.95rem;
+  font-size: 0.85rem;
 }
 .budget-table th,
 .budget-table td {
-  padding: 0.55rem 0.4rem;
+  padding: 0.3rem 0.35rem;
   border: 0;
   border-bottom: 1px solid var(--gem-wireframe-border);
   background: transparent;
@@ -1681,7 +1682,7 @@
 }
 .budget-table thead th {
   color: var(--gem-wireframe-muted);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 .budget-table tbody th {
@@ -1749,7 +1750,7 @@
 .budget-ring {
   position: relative;
   width: 100%;
-  max-width: 15rem;
+  max-width: 10.5rem;
   margin: 0 auto;
 }
 .budget-ring svg {
@@ -1771,13 +1772,13 @@
   display: grid;
   place-content: center;
   color: var(--gem-wireframe-muted);
-  font-size: 0.8rem;
+  font-size: 0.7rem;
   text-align: center;
   pointer-events: none;
 }
 .budget-ring-middle strong {
   color: var(--gem-wireframe-heading);
-  font-size: 1.15rem;
+  font-size: 0.95rem;
 }
 .budget-rows {
   margin: 0;
@@ -1785,7 +1786,8 @@
   list-style: none;
 }
 .budget-row {
-  padding: 0.35rem 0 0.6rem;
+  padding: 0.2rem 0 0.35rem;
+  font-size: 0.85rem;
 }
 .budget-row + .budget-row {
   border-top: 1px solid var(--gem-wireframe-border);
@@ -1797,7 +1799,7 @@
   gap: 0.35rem;
 }
 .budget-left {
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   font-weight: 600;
 }
 .budget-left[data-tone="watch"] {
@@ -1805,6 +1807,11 @@
 }
 .budget-left[data-tone="bad"] {
   color: var(--gem-area-garnet);
+}
+.budget-row .budget-row-end button {
+  min-height: 0;
+  height: 1.5rem;
+  padding: 0 0.35rem;
 }
 .budget-row-fields {
   display: flex;
@@ -1820,7 +1827,7 @@
   font-size: 0.85rem;
 }
 .budget-card.budget-form {
-  margin: 0 0 1rem;
+  margin: 0 0 0.75rem;
 }
 .budget-form > .life-areas-heading {
   flex-basis: 100%;
@@ -1835,6 +1842,26 @@
 }
 .budget-foot {
   margin-top: 1.5rem;
+}
+/* Under a finger the small controls grow back to a comfortable size. */
+@media (pointer: coarse) {
+  .budget-chips a {
+    min-height: 2.25rem;
+  }
+  .budget-download,
+  .budget-row .budget-row-end button {
+    min-width: 2.25rem;
+    height: auto;
+    min-height: 2.25rem;
+  }
+  .budget-legend th > a,
+  .budget-entries th > a {
+    min-height: 1.75rem;
+  }
+  .budget-entries th > a {
+    display: inline-flex;
+    align-items: center;
+  }
 }
 
 /* Places and what is in them (#709). They share the life areas' rows and headings. */
