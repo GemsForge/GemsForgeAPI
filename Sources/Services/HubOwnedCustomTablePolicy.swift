@@ -63,6 +63,8 @@ enum HubOwnedCustomTablePolicy {
         "FileSources",
         // Where a paper original is kept, shown by the file and its place (#709).
         "FilePlaces",
+        // Budget targets have their own routes (#846).
+        "BudgetTargets",
     ]
 
     /// Tables created by repository migrations are never user-owned tables,
@@ -78,7 +80,7 @@ enum HubOwnedCustomTablePolicy {
         "GemLifeProfiles", "GemLifeLooks", "GemLifeCompanions",
         "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
-        "LifeAreas", "RecordLinks", "FileSources", "LifePlaces", "FilePlaces",
+        "LifeAreas", "RecordLinks", "FileSources", "LifePlaces", "FilePlaces", "BudgetTargets",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {

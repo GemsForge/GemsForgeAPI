@@ -187,6 +187,9 @@ renames, reorders (Move up and Move down buttons), archives and restores areas,
 and sets each table's and budget category's area. An area's `HueToken` names a
 `--gem-area-*` colour in `styles.css`.
 
+**Budget (`/budget`, #846):** `features/budget/` shows one month at a time (`?month=YYYY-MM`) and one category with `&category=`. Narrow cards sit beside wide ones in `BudgetCards.tsx`. `budgetMath.ts` holds
+the words and alert steps; the API adds up the amounts. See `docs/Budget.md`.
+
 **Places (`/places`, #709):** `features/places/` draws the tree, a page per place, the floor
 plan with its pins and the Home Inventory location match. `packages/engine/src/data/placeQueries.ts`
 owns the data. Things are linked with the usual relation picker, and `isPlacesTable` in

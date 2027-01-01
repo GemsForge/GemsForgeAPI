@@ -101,6 +101,9 @@ const WireframeDomainsPage = lazy(() =>
     default: module.WireframeDomainsPage,
   })),
 );
+const BudgetView = lazy(() =>
+  import("../features/budget/BudgetView").then((module) => ({ default: module.BudgetView })),
+);
 const LifeAreasView = lazy(() =>
   import("../features/life-areas/LifeAreasView").then((module) => ({ default: module.LifeAreasView })),
 );
@@ -451,6 +454,7 @@ export function AppRoutes() {
           ))}
           <Route path="workspace" element={<Workspace />} />
           <Route path="domains" element={<WireframeDomainsPage />} />
+          <Route path="budget" element={<BudgetView />} />
           <Route path="life-areas" element={<LifeAreasView />} />
           <Route path="places" element={<PlacesView />} />
           <Route path="places/match-locations" element={<InventoryLocationsView />} />

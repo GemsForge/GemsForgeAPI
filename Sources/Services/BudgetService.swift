@@ -1,0 +1,239 @@
+import Fluent
+import Foundation
+import SQLKit
+import Vapor
+
+/// The monthly budget of one hub (#846): each category's target, what its transactions add up to in a
+/// month, and quick entry of a transaction.
+///
+/// Nothing is stored twice: every amount logged is added up from `Transactions` when it is asked for.
+struct BudgetService: Sendable {
+    static let schema = "BudgetTargets"
+    /// How many months the trend covers, with the month asked for.
+    static let historyLength = 6
+    static let largestAmount = 1_000_000_000.0
+    static let needsUpdate = Abort(
+        .serviceUnavailable, reason: "This database needs its update before it can hold a budget. Open Repository migrations."
+    )
+
+    let database: any Database
+    let hubID: String
+
+    private func sql() async throws -> any SQLDatabase {
+        guard let sql = database as? any SQLDatabase,
+              try await WorkspaceSchemaSQL.tableExists(Self.schema, on: sql)
+        else { throw Self.needsUpdate }
+        return sql
+    }
+
+    // MARK: Reading
+
+    private struct CategoryRow: Decodable {
+        let id: Int
+        let name: String
+        let kind: String
+        let planned: Double
+        let logged: Double
+        let isTrashed: Int
+    }
+
+    /// The day part of a transaction's date, or NULL when the text isn't a date the budget can place.
+    private static let day = """
+        CASE WHEN t."TransactionDate" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]*' THEN t."TransactionDate" END
+        """
+    /// The same amount the Expense Tracker shows for a transaction.
+    private static let amount = #"COALESCE(t."Total", t."PaidPrice")"#
+
+    func month(_ month: String) async throws -> BudgetResponse {
+        guard Self.isCalendarDate("\(month)-01") else {
+            throw Abort(.badRequest, reason: "month must be written as YYYY-MM.")
+        }
+        let sql = try await sql()
+        let rows = try await sql.raw("""
+            SELECT c."CategoryID" AS "id", c."Category" AS "name",
+                   COALESCE(b."Kind", 'Expense') AS "kind",
+                   CAST(COALESCE(b."MonthlyAmount", 0) AS REAL) AS "planned",
+                   CAST(COALESCE((
+                       SELECT SUM(\(unsafeRaw: Self.amount)) FROM "Transactions" t
+                       WHERE t."CategoryID" = c."CategoryID" AND t."HubID" = \(bind: hubID)
+                         AND substr(\(unsafeRaw: Self.day), 1, 7) = \(bind: month)
+                         AND NOT \(inTrash("Transactions", #"t."TransactionID""#))
+                   ), 0) AS REAL) AS "logged",
+                   \(inTrash("BudgetCategories", #"c."CategoryID""#)) AS "isTrashed"
+            FROM "BudgetCategories" c
+            LEFT JOIN "BudgetTargets" b ON b."CategoryID" = c."CategoryID" AND b."HubID" = c."HubID"
+            WHERE c."HubID" = \(bind: hubID)
+            ORDER BY c."Category" COLLATE NOCASE, c."CategoryID"
+            """).all(decoding: CategoryRow.self)
+        let uncounted = try await sql.raw("""
+            SELECT COUNT(*) AS "total" FROM "Transactions" t
+            WHERE t."HubID" = \(bind: hubID)
+              AND ((\(unsafeRaw: Self.day)) IS NULL OR \(unsafeRaw: Self.amount) IS NULL)
+              AND NOT \(inTrash("Transactions", #"t."TransactionID""#))
+            """).first()?.decode(column: "total", as: Int.self) ?? 0
+
+        // The same transactions the totals count, so the list never shows one they leave out.
+        let transactions = try await sql.raw("""
+            SELECT t."TransactionID" AS "transactionID", substr(\(unsafeRaw: Self.day), 1, 10) AS "date",
+                   t."Item" AS "item", t."CategoryID" AS "categoryID", CAST(\(unsafeRaw: Self.amount) AS REAL) AS "amount"
+            FROM "Transactions" t
+            JOIN "BudgetCategories" c ON c."CategoryID" = t."CategoryID" AND c."HubID" = t."HubID"
+            WHERE t."HubID" = \(bind: hubID) AND substr(\(unsafeRaw: Self.day), 1, 7) = \(bind: month)
+              AND \(unsafeRaw: Self.amount) IS NOT NULL
+              AND NOT \(inTrash("Transactions", #"t."TransactionID""#))
+            ORDER BY t."TransactionDate" DESC, t."TransactionID" DESC
+            """).all(decoding: BudgetEntryResponse.self)
+
+        let categories = rows
+            // A category in Trash stays while money was logged to it, so the month still adds up.
+            .filter { $0.isTrashed == 0 || $0.logged != 0 }
+            .map { row in
+                BudgetCategoryResponse(
+                    categoryID: row.id, name: row.name, kind: BudgetKind(rawValue: row.kind) ?? .expense,
+                    monthlyAmount: Self.cents(row.planned), logged: Self.cents(row.logged)
+                )
+            }
+        func total(_ kind: BudgetKind) -> BudgetTotalResponse {
+            let matching = categories.filter { $0.kind == kind }
+            return BudgetTotalResponse(
+                planned: Self.cents(matching.reduce(0) { $0 + $1.monthlyAmount }),
+                logged: Self.cents(matching.reduce(0) { $0 + $1.logged })
+            )
+        }
+        return BudgetResponse(
+            month: month, spending: total(.expense), income: total(.income), categories: categories,
+            transactions: transactions.map { .init(transactionID: $0.transactionID, date: $0.date, item: $0.item, categoryID: $0.categoryID, amount: Self.cents($0.amount)) },
+            history: try await history(endingIn: month, kinds: Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0.kind) }), on: sql),
+            uncounted: uncounted
+        )
+    }
+
+    private struct HistoryRow: Decodable {
+        let month: String
+        let id: Int
+        let logged: Double
+    }
+
+    private func history(endingIn month: String, kinds: [Int: String], on sql: any SQLDatabase) async throws -> [BudgetMonthResponse] {
+        let months = Self.months(endingIn: month)
+        let rows = try await sql.raw("""
+            SELECT substr(\(unsafeRaw: Self.day), 1, 7) AS "month", t."CategoryID" AS "id",
+                   CAST(SUM(\(unsafeRaw: Self.amount)) AS REAL) AS "logged"
+            FROM "Transactions" t
+            WHERE t."HubID" = \(bind: hubID) AND \(unsafeRaw: Self.amount) IS NOT NULL
+              AND substr(\(unsafeRaw: Self.day), 1, 7) BETWEEN \(bind: months[0]) AND \(bind: month)
+              AND NOT \(inTrash("Transactions", #"t."TransactionID""#))
+            GROUP BY 1, 2
+            ORDER BY 1, 2
+            """).all(decoding: HistoryRow.self)
+        return months.map { month in
+            let logged = rows.filter { $0.month == month && kinds[$0.id] != nil }
+            func total(_ kind: BudgetKind) -> Double {
+                Self.cents(logged.filter { kinds[$0.id] == kind.rawValue }.reduce(0) { $0 + $1.logged })
+            }
+            return BudgetMonthResponse(
+                month: month, spending: total(.expense), income: total(.income),
+                categories: logged.map { .init(categoryID: $0.id, logged: Self.cents($0.logged)) }
+            )
+        }
+    }
+
+    /// The month and the ones before it, oldest first.
+    static func months(endingIn month: String) -> [String] {
+        let parts = month.split(separator: "-").compactMap { Int($0) }
+        let last = parts[0] * 12 + parts[1] - 1
+        return (0..<historyLength).reversed().map { back in
+            let index = max(0, last - back)
+            return String(format: "%04d-%02d", index / 12, index % 12 + 1)
+        }
+    }
+
+    private func inTrash(_ table: String, _ id: String) -> SQLQueryString {
+        var query: SQLQueryString = #"EXISTS (SELECT 1 FROM "TrashEntries" e WHERE e."HubID" = \#(bind: hubID) AND e."TableName" IN ("#
+        for (index, name) in HubOwnedCustomTablePolicy.savedTableNames(for: table).enumerated() {
+            if index > 0 { query.appendInterpolation(unsafeRaw: ", ") }
+            query.appendInterpolation(bind: name)
+        }
+        query.appendInterpolation(unsafeRaw: #") AND e."RecordID" = CAST(\#(id) AS TEXT))"#)
+        return query
+    }
+
+    // MARK: Writing
+
+    /// Another hub's category answers 404.
+    func setTarget(categoryID: Int, _ input: BudgetTargetRequest) async throws {
+        let sql = try await sql()
+        guard input.kind != nil || input.monthlyAmount != nil else {
+            throw Abort(.unprocessableEntity, reason: "Send a kind or a monthly amount.")
+        }
+        if let amount = input.monthlyAmount { try Self.check(amount, "The monthly amount", allowsZero: true) }
+        guard try await ExpenseCategoryService(database: database, hubID: hubID).find(id: categoryID) != nil else {
+            throw Abort(.notFound, reason: "No budget category \(categoryID).")
+        }
+        let kind = input.kind?.rawValue
+        let amount = input.monthlyAmount.map(Self.cents)
+        try await sql.raw("""
+            INSERT INTO "BudgetTargets" ("CategoryID", "HubID", "Kind", "MonthlyAmount")
+            VALUES (\(bind: categoryID), \(bind: hubID), COALESCE(\(bind: kind), 'Expense'), COALESCE(\(bind: amount), 0))
+            ON CONFLICT ("CategoryID") DO UPDATE SET
+                "HubID" = excluded."HubID",
+                "Kind" = COALESCE(\(bind: kind), "Kind"),
+                "MonthlyAmount" = COALESCE(\(bind: amount), "MonthlyAmount")
+            """).run()
+    }
+
+    /// Saves a transaction under the next free `TRX-` ID.
+    func log(_ input: BudgetTransactionRequest) async throws -> ExpenseTransaction {
+        _ = try await sql()
+        let item = input.item.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !item.isEmpty else { throw Abort(.unprocessableEntity, reason: "Enter a description.") }
+        guard Self.isCalendarDate(input.date) else {
+            throw Abort(.unprocessableEntity, reason: "The date must be a real date, written as YYYY-MM-DD.")
+        }
+        try Self.check(input.amount, "The amount", allowsZero: false)
+        let notes = input.notes?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hubID = hubID
+        return try await database.transaction { database in
+            guard try await ExpenseCategoryService(database: database, hubID: hubID).find(id: input.categoryID) != nil else {
+                throw Abort(.unprocessableEntity, reason: "Choose one of your budget categories.")
+            }
+            let transaction = ExpenseTransaction(
+                id: try await Self.nextID(on: database), item: item, categoryID: input.categoryID,
+                transactionDate: input.date, total: Self.cents(input.amount), notes: notes?.isEmpty == false ? notes : nil
+            )
+            try await ExpenseTransactionService(database: database, hubID: hubID).save(transaction)
+            return transaction
+        }
+    }
+
+    /// IDs are unique across hubs, so this looks at every hub's. It reads nothing else of theirs.
+    private static func nextID(on database: any Database) async throws -> String {
+        guard let sql = database as? any SQLDatabase else { throw needsUpdate }
+        let last = try await sql.raw("""
+            SELECT COALESCE(MAX(CAST(substr("TransactionID", 5) AS INTEGER)), 0) AS "last" FROM "Transactions"
+            WHERE "TransactionID" GLOB 'TRX-[0-9]*' AND substr("TransactionID", 5) NOT GLOB '*[^0-9]*'
+              AND length("TransactionID") <= 16
+            """).first()?.decode(column: "last", as: Int.self) ?? 0
+        let number = String(last + 1)
+        return "TRX-" + String(repeating: "0", count: max(0, 4 - number.count)) + number
+    }
+
+    // MARK: Checks
+
+    /// Whole cents, so adding amounts never shows a stray fraction.
+    static func cents(_ amount: Double) -> Double { (amount * 100).rounded() / 100 }
+
+    private static func check(_ amount: Double, _ label: String, allowsZero: Bool) throws {
+        guard amount.isFinite, amount <= largestAmount, allowsZero ? amount >= 0 : cents(amount) > 0 else {
+            throw Abort(.unprocessableEntity, reason: "\(label) must be \(allowsZero ? "zero or more" : "more than zero").")
+        }
+    }
+
+    static func isCalendarDate(_ text: String) -> Bool {
+        guard text.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}/) != nil else { return false }
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        return DateComponents(
+            calendar: Calendar(identifier: .gregorian), year: parts[0], month: parts[1], day: parts[2]
+        ).isValidDate
+    }
+}

@@ -154,6 +154,7 @@ current Notes-import boundary.
   sets the rule for database-enforced relationships and documents exceptions.
 - [`docs/Database-Relationship-Inventory.md`](docs/Database-Relationship-Inventory.md)
   records the read-only DEV relationship audit and known test-schema gaps.
+- [`docs/Budget.md`](docs/Budget.md) explains the monthly budget, its math and its routes.
 - [`docs/Places.md`](docs/Places.md) explains places, what is in them and avatar rooms.
 - [`docs/Local-Development.md`](docs/Local-Development.md) explains building,
   testing, running, branching, and private-hosting assumptions.

@@ -104,6 +104,8 @@ export default defineConfig(({ mode }) => {
           "/relations",
           // Places and what is in them (#709).
           "/places",
+          // The monthly budget and its targets (#846).
+          "/budget",
           "/tables",
           // Spaces, pages, views and sidebar pins behind the compact shell (#668).
           "/spaces",

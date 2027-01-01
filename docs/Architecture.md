@@ -471,6 +471,7 @@ FileMetadata feature files are organized with the other table-backed features:
   `Services/InventoryLocationService.swift`, `Services/FilePlaceService.swift`,
   `Routes/PlaceRoutes.swift` and `Migrations/CreatePlaces.swift` hold places, what is in them and
   where a file's paper original is kept (#709). See [`Places.md`](Places.md).
+- `BudgetTargets`: a budget category's kind and monthly amount (#846). See [`Budget.md`](Budget.md).
 - `Tests/GemsForgeAPITests/FileMetadataRouteTests.swift` verifies the route
   contract and path/ownership validation.
 

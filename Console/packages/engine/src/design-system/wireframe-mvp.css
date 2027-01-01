@@ -1443,6 +1443,400 @@
   gap: 0.25rem;
 }
 
+/* The monthly budget (#846). */
+.budget-months {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 1rem;
+}
+.budget-month {
+  min-width: 9rem;
+  margin: 0;
+  color: var(--gem-wireframe-heading);
+  font-size: 1.15rem;
+  font-weight: 650;
+  text-align: center;
+}
+.budget {
+  container-type: inline-size;
+  margin-top: 1rem;
+  color: var(--gem-wireframe-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.budget-jump {
+  margin-left: auto;
+}
+.budget-icon {
+  color: var(--gem-wireframe-text);
+}
+.budget-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.budget-chips a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--gem-wireframe-field-border);
+  border-radius: 999px;
+  color: var(--gem-wireframe-text);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.budget-chips a:hover {
+  background: var(--gem-wireframe-surface-raised);
+}
+.budget-chips a[aria-current] {
+  border-color: var(--gem-wireframe-heading);
+  background: var(--gem-wireframe-heading);
+  color: var(--gem-wireframe-surface);
+  font-weight: 650;
+}
+/* A narrow column beside a wide one. Each stacks its own cards, so neither leaves holes. */
+.budget-columns,
+.budget-column {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+}
+@container (min-width: 46rem) {
+  .budget-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}
+.budget-card {
+  container-type: inline-size;
+  min-width: 0;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--gem-wireframe-border);
+  border-radius: 0.9rem;
+  background: color-mix(in srgb, var(--gem-wireframe-surface) 35%, white);
+}
+.budget-card.is-lead {
+  border-color: transparent;
+  background: var(--gem-wireframe-surface-raised);
+}
+.budget-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  min-height: 2rem;
+  margin-bottom: 0.5rem;
+}
+.budget-card-head h2 {
+  margin: 0;
+  color: var(--gem-wireframe-heading);
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+.budget-big {
+  margin: 0 0 0.5rem;
+  color: var(--gem-wireframe-heading);
+  font-size: clamp(2rem, 14cqi, 2.75rem);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.budget-note {
+  margin: 0;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.85rem;
+}
+.budget-message {
+  margin: 0.5rem 0 0;
+  font-size: 0.95rem;
+}
+.budget-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+.budget-meter {
+  overflow: hidden;
+  height: 0.6rem;
+  margin: 0.25rem 0;
+  border-radius: 999px;
+  background: var(--gem-wireframe-border);
+}
+.budget-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--gem-area-peridot) 70%, var(--gem-wireframe-text));
+}
+.budget-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--gem-wireframe-action-dark);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.budget-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+}
+.budget-bars {
+  display: grid;
+  grid-template-columns: auto repeat(6, minmax(0, 1fr));
+  margin-top: 0.5rem;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.8rem;
+}
+.budget-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 10rem;
+  padding-right: 0.4rem;
+  line-height: 0;
+  text-align: right;
+}
+.budget-bar-month {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+}
+.budget-bar-month.is-current {
+  color: var(--gem-wireframe-heading);
+  font-weight: 700;
+}
+.budget-bar-pair {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  height: 10rem;
+  border-bottom: 1px solid var(--gem-wireframe-field-border);
+  background: linear-gradient(var(--gem-wireframe-border), var(--gem-wireframe-border)) 0 50% / 100% 1px no-repeat;
+}
+.is-current > .budget-bar-pair {
+  border-radius: 0.4rem 0.4rem 0 0;
+  background: var(--gem-wireframe-gold-light);
+}
+.budget-bar-pair > span {
+  width: 32%;
+  max-width: 1.25rem;
+  border-radius: 3px 3px 0 0;
+}
+.budget-details {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+.budget-details > summary {
+  color: var(--gem-wireframe-action-dark);
+  font-weight: 600;
+  cursor: pointer;
+}
+.budget-facts {
+  margin: 0.75rem 0 0;
+}
+.budget-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--gem-wireframe-border);
+}
+.budget-facts dd {
+  margin: 0;
+  font-weight: 650;
+}
+.budget-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.budget-table th,
+.budget-table td {
+  padding: 0.55rem 0.4rem;
+  border: 0;
+  border-bottom: 1px solid var(--gem-wireframe-border);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.budget-table thead th {
+  color: var(--gem-wireframe-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.budget-table tbody th {
+  font-weight: 600;
+}
+.budget-table tfoot :is(th, td) {
+  border-bottom: 0;
+  font-weight: 700;
+}
+/* Amounts line up on the right. */
+.budget-table :is(th, td):last-child,
+.budget-table:not(.budget-entries) :is(th, td):not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+}
+/* Room for a usual word, so only a long one breaks. */
+.budget-entries :is(td, th):nth-child(2):not(:last-child),
+.budget-entries td:nth-child(3):not(:last-child),
+.budget-legend tbody th {
+  min-width: 5rem;
+}
+@container (max-width: 19rem) {
+  .budget-table {
+    font-size: 0.8rem;
+  }
+  .budget-table th,
+  .budget-table td {
+    padding-inline: 0.2rem;
+  }
+  .budget-entries :is(td, th):nth-child(2):not(:last-child),
+  .budget-entries td:nth-child(3):not(:last-child) {
+    min-width: 3.9rem;
+  }
+}
+.budget-entries td:first-child {
+  white-space: nowrap;
+}
+.budget-entries a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+.budget-where {
+  display: grid;
+  align-items: center;
+  gap: 1rem;
+}
+@container (min-width: 32rem) {
+  .budget-where {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+.budget-legend th > a {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+.budget-legend a:hover {
+  text-decoration: underline;
+}
+.budget-legend tr[data-active] {
+  background: var(--gem-wireframe-gold-light);
+}
+.budget-ring {
+  position: relative;
+  width: 100%;
+  max-width: 15rem;
+  margin: 0 auto;
+}
+.budget-ring svg {
+  display: block;
+  transform: rotate(-90deg);
+}
+.budget-ring circle {
+  fill: none;
+  stroke-width: 12;
+  cursor: pointer;
+  pointer-events: stroke;
+}
+.budget-ring circle[data-dim] {
+  opacity: 0.3;
+}
+.budget-ring-middle {
+  position: absolute;
+  inset: 20%;
+  display: grid;
+  place-content: center;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.8rem;
+  text-align: center;
+  pointer-events: none;
+}
+.budget-ring-middle strong {
+  color: var(--gem-wireframe-heading);
+  font-size: 1.15rem;
+}
+.budget-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.budget-row {
+  padding: 0.35rem 0 0.6rem;
+}
+.budget-row + .budget-row {
+  border-top: 1px solid var(--gem-wireframe-border);
+}
+.budget-row-end,
+.budget-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.budget-left {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.budget-left[data-tone="watch"] {
+  color: var(--gem-wireframe-action-dark);
+}
+.budget-left[data-tone="bad"] {
+  color: var(--gem-area-garnet);
+}
+.budget-row-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+}
+.budget-field {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--gem-wireframe-muted);
+  font-size: 0.85rem;
+}
+.budget-card.budget-form {
+  margin: 0 0 1rem;
+}
+.budget-form > .life-areas-heading {
+  flex-basis: 100%;
+  margin: 0;
+}
+.budget-form button[type="submit"] {
+  /* Level with the fields, which keep space below them. */
+  margin-bottom: 0.8rem;
+}
+.budget-form input[type="date"] {
+  color-scheme: light; /* keeps the browser's own calendar button dark on cream */
+}
+.budget-foot {
+  margin-top: 1.5rem;
+}
+
 /* Places and what is in them (#709). They share the life areas' rows and headings. */
 /* Clear of the top bar, which stays in view, when Edit opens a place here (#822). */
 #place-details {
