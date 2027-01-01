@@ -43,6 +43,7 @@ import http from "node:http";
 import { writeFileSync } from "node:fs";
 const port = Number(process.argv[process.argv.indexOf("--port") + 1]);
 writeFileSync(process.env.FAKE_PIDS + "/api.pid", String(process.pid));
+writeFileSync(process.env.FAKE_PIDS + "/../api-environment", process.env.GEMLIFE_ENVIRONMENT ?? "");
 http.createServer((request, response) => response.end("ok")).listen(port, "127.0.0.1");
 process.on("SIGTERM", () => {
   if (!process.env.FAKE_API_STUCK) setTimeout(() => process.exit(0), Number(process.env.FAKE_API_STOP_MS ?? 0));
@@ -153,8 +154,9 @@ async function waitFor(check, what, timeout = 30_000) {
  * Starts GemLife as a terminal would: in a process group of its own, so a Ctrl-C can go to the whole group.
  * Resolves once the host has started, with the process, its exit and the pids of everything it started.
  */
-async function startGemLife({ production, env = {}, editScript, command = [launcherBinary] }) {
+async function startGemLife({ production, env = {}, dotenv, editScript, command = [launcherBinary] }) {
   const root = makeRoot(editScript);
+  if (dotenv) writeFileSync(join(root, ".env"), dotenv);
   const apiPort = await freePort();
   const child = spawn(command[0], command.slice(1), {
     cwd: root,
@@ -292,8 +294,48 @@ test("production database: starts with DATABASE_PATH_PROD and no DATABASE_PATH",
 
 test("production database: names the missing DATABASE_PATH_PROD", () => {
   const root = makeRoot();
-  const env = { ...process.env, GEMLIFE_ENVIRONMENT: "prod", DATABASE_PATH: "/synthetic/dev.sqlite", DATABASE_PATH_PROD: "" };
+  const env = { ...process.env, GEM_LIFE_PRODUCTION: "1", GEMLIFE_ENVIRONMENT: "prod", DATABASE_PATH: "/synthetic/dev.sqlite", DATABASE_PATH_PROD: "" };
   const result = spawnSync("bash", [join(root, "Scripts/run-gem-life.sh")], { cwd: root, env, encoding: "utf8" });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /DATABASE_PATH_PROD is required for the prod database/);
+});
+
+for (const database of ["fit", "prod"]) {
+  test(`development: refuses the ${database} database before starting anything`, () => {
+    const root = makeRoot();
+    const env = { ...process.env, GEM_LIFE_PRODUCTION: "0", GEMLIFE_ENVIRONMENT: database, DATABASE_PATH: "/synthetic/dev.sqlite" };
+    const result = spawnSync("bash", [join(root, "Scripts/run-gem-life.sh")], { cwd: root, env, encoding: "utf8" });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, new RegExp(`use the dev database, not ${database}\\. Add GEM_LIFE_PRODUCTION=1`));
+    assert.doesNotMatch(result.stdout, /Starting GemsForgeAPI/);
+  });
+}
+
+const devPortBusy = !(await portIsFree(8181));
+const skipDev = (consoleBusy || devPortBusy) && `port ${consoleBusy ? consolePort : 8181} is in use`;
+test("development: opens dev on port 8181 even when .env names prod", { skip: skipDev }, async () => {
+  const run = await startGemLife({
+    production: false,
+    env: { GEMLIFE_ENVIRONMENT: undefined, API_PORT: undefined },
+    dotenv: "GEMLIFE_ENVIRONMENT=prod\nDATABASE_PATH_PROD=/synthetic/prod.sqlite\n",
+  });
+  assert.match(run.output(), /http:\/\/127\.0\.0\.1:8181 with the dev database/);
+  assert.equal(readFileSync(join(run.root, ".build/gemlife-api-port"), "utf8").trim(), "8181");
+  assert.equal(readFileSync(join(run.root, "api-environment"), "utf8"), "dev");
+  process.kill(run.child.pid, "SIGTERM");
+  await run.exited;
+  await assertAllStopped(run);
+});
+
+test("production: opens the database .env names, and leaves no port for a development Console", async () => {
+  const run = await startGemLife({
+    production: true,
+    env: { GEMLIFE_ENVIRONMENT: undefined },
+    dotenv: "GEMLIFE_ENVIRONMENT=prod\nDATABASE_PATH_PROD=/synthetic/prod.sqlite\n",
+  });
+  assert.match(run.output(), /with the prod database/);
+  assert.equal(existsSync(join(run.root, ".build/gemlife-api-port")), false);
+  process.kill(run.child.pid, "SIGTERM");
+  await run.exited;
+  await assertAllStopped(run);
 });

@@ -158,6 +158,7 @@ Local facts for GemsForge/GemsForgeAPI. Where they differ from the shared block 
 
 ### Environments
 - `GEMLIFE_ENVIRONMENT` selects `dev`, `fit` or `prod`; each has its own database and backup keys (`DATABASE_PATH*`, `LIVE_DATABASE_BACKUP_DIRECTORY*`). The default is `dev`, never `prod`. See `docs/Workflow-Operations.md` and `docs/Database-Promotion-Workflow.md`.
+- **Development always runs on `dev`; `prod` is only for everyday use** (owner decision, 1 Jan 2027, [project thread](https://claude.ai/code/project/chan_018MnEGNTHG9FR2ZxG9Eepgc?thread=cmsg_018MnEGNTHG9FR2ZxG9EepgcDJJbTyJ3b6qSZiASx4eoG7), #855). `swift run GemLife` without `GEM_LIFE_PRODUCTION=1` opens `dev` on port 8181 whatever `.env` says, and stops if it is asked for `fit` or `prod`. The everyday app keeps port 8180, so never point a development Console at 8180.
 - Everything runs locally on the owner's Mac; there is no hosted environment yet (hosting is #581).
 - **`fit` is staging** (owner decision, 12 Dec 2026, recorded in #582). Until a hosted environment exists, "checked on staging" means the `staging` build was run against the `fit` database and passed the smoke check below.
 

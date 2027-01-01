@@ -5,6 +5,8 @@ set -Eeuo pipefail
 
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+exported_environment="${GEMLIFE_ENVIRONMENT:-}"
+
 # Load values from the ignored local .env without replacing explicit exports.
 if [[ -f "$repository_root/.env" ]]; then
   while IFS='=' read -r key value; do
@@ -19,6 +21,20 @@ if [[ -f "$repository_root/.env" ]]; then
     fi
     export "$key=$value"
   done < "$repository_root/.env"
+fi
+
+# Development always runs on the dev database; production is for everyday use (owner decision, 1 Jan 2027).
+# A database named in .env is for packaged runs. One named on the command line was asked for, so it stops the run.
+if [[ "${GEM_LIFE_PRODUCTION:-0}" == "1" ]]; then
+  default_api_port=8180
+else
+  default_api_port=8181
+  asked_for="$(printf '%s' "$exported_environment" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+  if [[ "$asked_for" == "fit" || "$asked_for" == "prod" ]]; then
+    echo "Development runs use the dev database, not ${asked_for}. Add GEM_LIFE_PRODUCTION=1 to open the packaged app on ${asked_for}." >&2
+    exit 1
+  fi
+  if [[ -z "$exported_environment" ]]; then export GEMLIFE_ENVIRONMENT=dev; fi
 fi
 
 # The API reads the path of the selected environment, so that is the one required here (#737).
@@ -39,7 +55,7 @@ fi
 
 api_host="127.0.0.1"
 if [[ -n "${API_HOST+x}" ]]; then api_host="$API_HOST"; fi
-requested_api_port="${API_PORT:-8180}"
+requested_api_port="${API_PORT:-$default_api_port}"
 api_port=""
 api_port_file="$repository_root/.build/gemlife-api-port"
 temp_root="${TMPDIR:-/tmp}"
@@ -185,9 +201,12 @@ trap 'cleanup 129' HUP
 
 acquire_port_lock
 api_port="$(node "$repository_root/Scripts/select-api-port.mjs" "$api_host" "$requested_api_port")"
-mkdir -p "$(dirname "$api_port_file")"
-printf '%s\n' "$api_port" > "$api_port_file"
-echo "Starting GemsForgeAPI on http://${api_host}:${api_port}…"
+if [[ "${GEM_LIFE_PRODUCTION:-0}" != "1" ]]; then
+  # Only Vite reads this file, so a packaged run never points a development Console at everyday data.
+  mkdir -p "$(dirname "$api_port_file")"
+  printf '%s\n' "$api_port" > "$api_port_file"
+fi
+echo "Starting GemsForgeAPI on http://${api_host}:${api_port} with the ${database_environment} database…"
 cd "$repository_root"
 if [[ "${GEM_LIFE_PRODUCTION:-0}" == "1" ]]; then
   binary_directory="$(swift build -c release --show-bin-path)"
