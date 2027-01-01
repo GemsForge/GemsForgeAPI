@@ -29,7 +29,8 @@ database and does not run a production migration at startup.
 The existing SQLite `NUMERIC` fields are represented as Swift `Double` in this
 first API slice. This preserves compatibility with the current database while
 leaving room for a dedicated money type if exact financial arithmetic becomes
-necessary. Amounts and discounts are validated as non-negative values.
+necessary. Prices and discounts are validated as non-negative values. `Total` can be
+below zero, which records a refund (#846).
 
 ## Service operations
 

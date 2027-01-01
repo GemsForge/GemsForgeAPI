@@ -342,6 +342,25 @@ PRAGMA foreign_key_check; -- no rows
 **Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
 **Rollback:** an older build ignores both tables. To remove them, restore the pre-migration backup.
 
+## Budget targets (#846)
+
+**What changes:** `CreateBudgetTargets` creates one empty table, `BudgetTargets`. No existing row or table changes.
+The migration stops, changing nothing, only if you made a table named `BudgetTargets` yourself.
+
+**Order:** start a build that includes #846 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, **Budget** says that the database needs its update.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "BudgetTargets"; -- 0 right after the migration
+SELECT COUNT(*) FROM "Transactions"; -- same count as before
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** an older build ignores the table. To remove it, restore the pre-migration backup.
+
 ## Flexible record links (#700)
 
 **What changes:** `CreateRecordLinks` creates `RecordLinks`, adds `ShowsOnTarget` and

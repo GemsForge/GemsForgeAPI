@@ -2,6 +2,9 @@ import { nativePathOf } from "./bridge/filePicker";
 import type {
   Address,
   AddressCreate,
+  Budget,
+  BudgetCategory,
+  BudgetTransactionCreate,
   Domain,
   DomainCreate,
   Education,
@@ -705,6 +708,15 @@ export const api = {
   /** `areaID: ""` clears the category's area; leaving it out keeps it. */
   updateExpenseCategory: (category: Pick<ExpenseCategory, "id" | "name"> & { areaID?: string }) =>
     request<ExpenseCategory>(`/expense-categories/${category.id}`, { method: "PUT", body: JSON.stringify(category) }),
+  createExpenseCategory: (name: string) =>
+    request<ExpenseCategory>("/expense-categories", { method: "POST", body: JSON.stringify({ name }) }),
+  /** `month` is `YYYY-MM`. */
+  getBudget: (month: string, signal?: AbortSignal) => request<Budget>(`/budget?month=${month}`, { signal }),
+  /** A field that is left out keeps its saved value. */
+  setBudgetTarget: (categoryID: number, target: Partial<Pick<BudgetCategory, "kind" | "monthlyAmount">>) =>
+    request<void>(`/budget/targets/${categoryID}`, { method: "PUT", body: JSON.stringify(target) }),
+  logBudgetTransaction: (transaction: BudgetTransactionCreate) =>
+    request<ExpenseTransaction>("/budget/transactions", { method: "POST", body: JSON.stringify(transaction) }),
   listLifeAreas: (includeArchived: boolean, signal?: AbortSignal) =>
     request<LifeArea[]>(`/life-areas${includeArchived ? "?includeArchived=true" : ""}`, { signal }),
   createLifeArea: (payload: LifeAreaWrite) =>

@@ -49,6 +49,9 @@ const number = z
     "Enter a non-negative number.",
   );
 
+/** A total below zero is a refund. */
+const signedNumber = z.string().refine((value) => value === "" || /^-?\d+(\.\d+)?$/.test(value), "Enter a number.");
+
 /** Build the canonical Transaction field contract from the current category options. */
 export function createTransactionFieldDefinitions(options: {
   categories: readonly Option[];
@@ -72,7 +75,7 @@ export function createTransactionFieldDefinitions(options: {
     },
     { name: "regularPrice", label: "Regular price", schema: number, type: "number" },
     { name: "paidPrice", label: "Paid price", schema: number, type: "number" },
-    { name: "total", label: "Total", schema: number, type: "number" },
+    { name: "total", label: "Total", schema: signedNumber, type: "number" },
     { name: "discount", label: "Discount", schema: number, type: "number" },
     { name: "notes", label: "Notes", schema: optional, multiline: true },
     {

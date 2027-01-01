@@ -133,6 +133,7 @@ const moreScreens = new Set([
   "/",
   "/my-space",
   "/my-gem",
+  "/budget",
   "/workspace",
   "/domains",
   "/life-areas",

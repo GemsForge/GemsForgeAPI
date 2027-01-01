@@ -84,6 +84,7 @@ enum EntryPoint {
         registerLifeAreaRoutes(app)
         registerRelationRoutes(app)
         registerPlaceRoutes(app)
+        registerBudgetRoutes(app)
         registerGemLifeAssetRoutes(app)
 
         do {

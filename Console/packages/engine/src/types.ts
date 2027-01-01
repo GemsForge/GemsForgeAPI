@@ -210,6 +210,54 @@ export interface ExpenseCategory {
   areaID?: string | null;
 }
 
+/** How a budget category counts (#846). A transfer is neither spending nor income. */
+export type BudgetKind = "Expense" | "Income" | "Transfer";
+
+export interface BudgetCategory {
+  categoryID: number;
+  name: string;
+  kind: BudgetKind;
+  monthlyAmount: number;
+  /** What its transactions add up to in the month. */
+  logged: number;
+}
+
+export interface BudgetEntry {
+  transactionID: string;
+  /** `YYYY-MM-DD`. */
+  date: string;
+  item: string;
+  categoryID: number;
+  amount: number;
+}
+
+export interface Budget {
+  /** `YYYY-MM`. */
+  month: string;
+  spending: { planned: number; logged: number };
+  income: { planned: number; logged: number };
+  categories: BudgetCategory[];
+  /** Every transaction the month counts, latest first. */
+  transactions: BudgetEntry[];
+  /** The month and the five before it, oldest first. A category with nothing logged in a month is left out of it. */
+  history: {
+    month: string;
+    spending: number;
+    income: number;
+    categories: Pick<BudgetCategory, "categoryID" | "logged">[];
+  }[];
+  /** Transactions in no month's totals, because they have no usable date or no amount. */
+  uncounted: number;
+}
+
+export interface BudgetTransactionCreate {
+  date: string;
+  item: string;
+  categoryID: number;
+  amount: number;
+  notes?: string;
+}
+
 /** One part of the owner's life inside a Domain (#699): Domain → Area → Record. */
 export interface LifeArea {
   areaID: string;
