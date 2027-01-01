@@ -19,11 +19,11 @@ const temp = (t) => { const dir = mkdtempSync(join(tmpdir(), "action-mcp-")); t.
 
 test("the shown command matches what runs", () => {
   const { cwd, program, args, env } = resolveService("/home/x");
-  assert.equal(startCommand(), 'cd ~/GemsForgeAPI && GEMLIFE_ENVIRONMENT=prod DATABASE_PATH_PROD="$HOME/DBeaver/GemLife_DB_prod.sqlite" LIVE_DATABASE_BACKUP_DIRECTORY_PROD="$HOME/DBeaver/database-backups/prod" .build/release/GemsForgeAPI serve --hostname 127.0.0.1 --port 8180');
+  assert.equal(startCommand(), 'cd ~/GemsForgeAPI && GEMLIFE_ENVIRONMENT=prod DATABASE_PATH_PROD="$HOME/DBeaver/GemLife_DB_prod.sqlite" LIVE_DATABASE_BACKUP_DIRECTORY_PROD="$HOME/DBeaver/database-backups/prod" GEM_LIFE_ASSETS_DIRECTORY="$HOME/GemsForgeAPI/.build/release/GemsForgeAPI_GemLifeHost.bundle/Contents/Resources/Console" .build/release/GemsForgeAPI serve --hostname 127.0.0.1 --port 8180');
   assert.equal(cwd, "/home/x/GemsForgeAPI");
   assert.equal(program, "/home/x/GemsForgeAPI/.build/release/GemsForgeAPI");
   assert.deepEqual(args, ["serve", "--hostname", "127.0.0.1", "--port", "8180"]);
-  assert.deepEqual(env, { GEMLIFE_ENVIRONMENT: "prod", DATABASE_PATH_PROD: "/home/x/DBeaver/GemLife_DB_prod.sqlite", LIVE_DATABASE_BACKUP_DIRECTORY_PROD: "/home/x/DBeaver/database-backups/prod" });
+  assert.deepEqual(env, { GEMLIFE_ENVIRONMENT: "prod", DATABASE_PATH_PROD: "/home/x/DBeaver/GemLife_DB_prod.sqlite", LIVE_DATABASE_BACKUP_DIRECTORY_PROD: "/home/x/DBeaver/database-backups/prod", GEM_LIFE_ASSETS_DIRECTORY: "/home/x/GemsForgeAPI/.build/release/GemsForgeAPI_GemLifeHost.bundle/Contents/Resources/Console" });
 });
 
 test("only a click on Run is a yes, and the command is passed as data", async () => {
