@@ -1472,31 +1472,26 @@
 .budget-icon {
   color: var(--gem-wireframe-text);
 }
-.budget-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-bottom: 0.75rem;
-}
-.budget-chips a {
+/* A category's name opens it, in its budget row and back again from its own cards (#848). */
+.budget-name,
+.budget-back {
   display: inline-flex;
   align-items: center;
-  min-height: 1.75rem;
-  padding: 0 0.65rem;
-  border: 1px solid var(--gem-wireframe-field-border);
-  border-radius: 999px;
+  gap: 0.25rem;
   color: var(--gem-wireframe-text);
-  font-size: 0.8rem;
+  font-weight: 700;
   text-decoration: none;
 }
-.budget-chips a:hover {
-  background: var(--gem-wireframe-surface-raised);
+.budget-name:hover,
+.budget-back:hover {
+  text-decoration: underline;
 }
-.budget-chips a[aria-current] {
-  border-color: var(--gem-wireframe-heading);
-  background: var(--gem-wireframe-heading);
-  color: var(--gem-wireframe-surface);
-  font-weight: 650;
+.budget-back {
+  justify-self: start;
+  min-height: 1.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  scroll-margin-top: 5rem; /* clear of the top bar, which stays in view */
 }
 /* A narrow column beside a wide one. Each stacks its own cards, so neither leaves holes. */
 .budget-columns,
@@ -1888,7 +1883,8 @@
 }
 /* Under a finger the small controls grow back to a comfortable size. */
 @media (pointer: coarse) {
-  .budget-chips a {
+  .budget-name,
+  .budget-back {
     min-height: 2.25rem;
   }
   .budget-download,

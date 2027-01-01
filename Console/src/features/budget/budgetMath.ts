@@ -115,3 +115,7 @@ export function serviceOptions(services: readonly BudgetService[]) {
 
 /** A choice's value can't be empty. */
 export const noService = "none";
+
+/** Where focus goes when a category opens, and when it closes again (#848). */
+export const allCategoriesID = "budget-all-categories";
+export const categoryLinkID = (categoryID: number) => `budget-category-${categoryID}`;

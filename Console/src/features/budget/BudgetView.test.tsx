@@ -113,8 +113,21 @@ describe("budget page", { timeout: 15_000 }, () => {
     fireEvent.click(screen.getByRole("button", { name: "Next month" }));
     expect(await screen.findByRole("heading", { name: "April 2031" })).toBeTruthy();
     expect(await screen.findByRole("region", { name: "Groceries transactions" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "All" }));
+    fireEvent.click(screen.getByRole("link", { name: "All categories" }));
     expect(await screen.findByRole("region", { name: "Transactions" })).toBeTruthy();
+  });
+
+  it("opens a category from its name in the Budget card, and puts focus back on it afterwards", async () => {
+    setup();
+    const card = await screen.findByRole("region", { name: "Budget" }, lazyScreen);
+    fireEvent.click(within(card).getByRole("link", { name: "Groceries" }));
+    expect(await screen.findByRole("region", { name: "Groceries transactions" })).toBeTruthy();
+    const back = screen.getByRole("link", { name: "All categories" });
+    await waitFor(() => expect(document.activeElement).toBe(back));
+
+    fireEvent.click(back);
+    const again = await screen.findByRole("region", { name: "Budget" });
+    await waitFor(() => expect(document.activeElement).toBe(within(again).getByRole("link", { name: "Groceries" })));
   });
 
   it("downloads what the transactions table shows", async () => {

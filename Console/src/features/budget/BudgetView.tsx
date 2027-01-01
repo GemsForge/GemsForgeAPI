@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GemButton } from "@gemsforge/ui-tamagui";
@@ -27,7 +27,7 @@ import {
   type SaveTarget,
 } from "./BudgetCards";
 import { AddCategoryForm, LogForm } from "./BudgetForms";
-import { categoryColors, money } from "./budgetMath";
+import { allCategoriesID, categoryColors, categoryLinkID, money } from "./budgetMath";
 
 /** The API's own reason says what to fix, such as a database that needs its update. */
 function messageFor(error: unknown) {
@@ -79,6 +79,13 @@ export function BudgetView() {
   };
   const categories = budget.data?.categories ?? [];
   const open = categories.find(({ categoryID }) => String(categoryID) === params.get("category"));
+  const openID = open?.categoryID;
+  // A category's name in its budget row and All categories each go away when used, so focus moves from one to the other.
+  const nextFocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (nextFocus.current) document.getElementById(nextFocus.current)?.focus();
+    nextFocus.current = null;
+  }, [openID]);
   const colors = categoryColors(categories);
   const hrefFor = (category?: BudgetCategory) => `?${new URLSearchParams(query(month, category?.categoryID))}`;
   const save: SaveTarget = (category, target, success) =>
@@ -175,24 +182,18 @@ export function BudgetView() {
             </section>
           ) : (
             <>
-              <nav className="budget-chips" aria-label="Transactions by category">
-                <Link to={hrefFor()} aria-current={open ? undefined : "true"}>
-                  All
-                </Link>
-                {categories.map((category) => (
-                  <Link
-                    key={category.categoryID}
-                    to={hrefFor(category)}
-                    aria-current={category === open ? "true" : undefined}
-                  >
-                    {category.name}
-                  </Link>
-                ))}
-              </nav>
               <div className="budget-columns">
                 <div className="budget-column">
                   {open ? (
                     <>
+                      <Link
+                        id={allCategoriesID}
+                        className="budget-back"
+                        to={hrefFor()}
+                        onClick={() => (nextFocus.current = categoryLinkID(open.categoryID))}
+                      >
+                        <ChevronLeft size={16} aria-hidden /> All categories
+                      </Link>
                       <CategoryLead
                         key={open.categoryID}
                         category={open}
@@ -212,6 +213,8 @@ export function BudgetView() {
                         kinds={["Income", "Transfer"]}
                         categories={categories}
                         colors={colors}
+                        hrefFor={hrefFor}
+                        onOpen={() => (nextFocus.current = allCategoriesID)}
                         onSave={save}
                       />
                     </>
@@ -233,6 +236,8 @@ export function BudgetView() {
                       kinds={["Expense"]}
                       categories={categories}
                       colors={colors}
+                      hrefFor={hrefFor}
+                      onOpen={() => (nextFocus.current = allCategoriesID)}
                       onSave={save}
                     >
                       <GemButton

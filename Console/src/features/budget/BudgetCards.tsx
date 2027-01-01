@@ -6,6 +6,7 @@ import { formatDay, today } from "@gemsforge/engine/table-kit";
 import { recordPath } from "@gemsforge/engine/features/workspace/viewValues";
 import type { Budget, BudgetCategory, BudgetEntry, BudgetKind } from "@gemsforge/engine/types";
 import {
+  categoryLinkID,
   budgetKinds,
   cents,
   chartTop,
@@ -154,7 +155,7 @@ export function CategoryLead({
       <p className="budget-big">{money(amount)}</p>
       <p className="budget-note">{words}</p>
       <ul className="budget-rows">
-        <BudgetRow category={category} color={color} onSave={onSave} named={false} />
+        <BudgetRow category={category} color={color} onSave={onSave} />
       </ul>
     </Card>
   );
@@ -450,6 +451,8 @@ export function BudgetCard({
   kinds,
   categories,
   colors,
+  hrefFor,
+  onOpen,
   onSave,
   children,
 }: {
@@ -459,6 +462,8 @@ export function BudgetCard({
   kinds: readonly BudgetKind[];
   categories: readonly BudgetCategory[];
   colors: Map<number, string>;
+  hrefFor: (category?: BudgetCategory) => string;
+  onOpen: () => void;
   onSave: SaveTarget;
   children?: ReactNode;
 }) {
@@ -472,6 +477,8 @@ export function BudgetCard({
             key={category.categoryID}
             category={category}
             color={colors.get(category.categoryID)}
+            to={hrefFor(category)}
+            onOpen={onOpen}
             onSave={onSave}
           />
         ))}
@@ -644,14 +651,16 @@ export type SaveTarget = (
 function BudgetRow({
   category,
   color,
+  to,
+  onOpen,
   onSave,
-  named = true,
 }: {
   category: BudgetCategory;
   color?: string;
+  /** Opens the category. Left out on the category's own card, which already carries its name and what is left. */
+  to?: string;
+  onOpen?: () => void;
   onSave: SaveTarget;
-  /** False where the card already carries the name and what is left. */
-  named?: boolean;
 }) {
   const { name, kind, monthlyAmount, logged } = category;
   const [editing, setEditing] = useState(false);
@@ -685,9 +694,16 @@ function BudgetRow({
   return (
     <li className="budget-row">
       <div className="budget-line">
-        <strong>{named ? name : "This month"}</strong>
+        {to ? (
+          <Link id={categoryLinkID(category.categoryID)} className="budget-name" to={to} onClick={onOpen}>
+            {name}
+            <ChevronRight size={14} aria-hidden />
+          </Link>
+        ) : (
+          <strong>This month</strong>
+        )}
         <span className="budget-row-end">
-          {kind === "Transfer" || (!named && kind === "Expense") ? null : <LeftWords category={category} />}
+          {kind === "Transfer" || (!to && kind === "Expense") ? null : <LeftWords category={category} />}
           <GemButton
             variant="quiet"
             tone="secondary"
