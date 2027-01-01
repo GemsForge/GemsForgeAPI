@@ -224,7 +224,10 @@ struct BudgetService: Sendable {
     static func cents(_ amount: Double) -> Double { (amount * 100).rounded() / 100 }
 
     private static func check(_ amount: Double, _ label: String, allowsZero: Bool) throws {
-        guard amount.isFinite, amount <= largestAmount, allowsZero ? amount >= 0 : cents(amount) > 0 else {
+        guard amount <= largestAmount else {
+            throw Abort(.unprocessableEntity, reason: "\(label) must be 1,000,000,000 or less.")
+        }
+        guard amount.isFinite, allowsZero ? amount >= 0 : cents(amount) > 0 else {
             throw Abort(.unprocessableEntity, reason: "\(label) must be \(allowsZero ? "zero or more" : "more than zero").")
         }
     }
