@@ -5,6 +5,7 @@ import {
   leftText,
   perDay,
   readAmount,
+  serviceOptions,
   spendingMessage,
   spendingShares,
   toCSV,
@@ -13,6 +14,12 @@ import {
 } from "./budgetMath";
 
 describe("budget math", () => {
+  it("tells two services with one name apart", () => {
+    const named = (serviceID: number, name: string, type?: string) => ({ serviceID, name, type });
+    const labels = serviceOptions([named(1, "Bank", "Card"), named(2, "Bank"), named(3, "Power")]);
+    expect(labels.map(({ label }) => label)).toEqual(["No service", "Bank (Card)", "Bank (no. 2)", "Power"]);
+  });
+
   it("reads an amount the way it is typed", () => {
     expect(readAmount("$1,200.505")).toBe(1200.51);
     expect(readAmount(" 40 ")).toBe(40);

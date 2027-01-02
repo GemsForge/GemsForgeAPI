@@ -7,12 +7,14 @@
 | To do | Where |
 |---|---|
 | **See a month** | **Budget** in the sidebar, then the arrows beside the month |
-| **See one category** | Its name in **Where the money went**, its slice of the ring, or the buttons under the month |
+| **See one category** | Its name in **Budget**, **Income and transfers** or **Where the money went**, or its slice of the ring. **All categories** goes back |
 | **Log money in or out** | **Log money**, beside the month |
 | **Log a refund** | **Log money**, then tick **Refund**. It is saved as an amount below zero, as in the sheet |
 | **Change a target or kind** | The pencil beside a category. Enter, or leaving the field, saves it |
 | **Add a category** | **New category**, at the foot of the Budget card |
-| **Open an entry** | Its description in **Transactions** |
+| **Open a service** | An entry's description in **Transactions**, once the entry has a service. Without one, the description opens the entry |
+| **Choose a service** | **Service** in **Log money**, or the pencil beside an entry. **No service** clears it |
+| **Open an entry that has a service** | The pencil beside it, then **Open this transaction** |
 | **Download** | **Download** on a card saves that table as a CSV file, which any spreadsheet opens |
 
 **Example:** *Groceries* has a target of $450. Log $64.15 to it on 13 March, and March shows $64.15 spent and $385.85 left.
@@ -33,21 +35,23 @@
 
 - **`BudgetTargets`** holds the kind and monthly amount, one row for each `BudgetCategories` row. A category without one is an Expense with no target.
 - **Nothing is stored twice:** what was logged is added up from `Transactions` each time.
+- **A transaction's service** (#848) is a link in the **Service** relation between Transactions and Services, made the first time one is chosen. The service's page lists its transactions under **Relations**. The Budget page keeps one service for each entry; if the relation's own screens link more, it opens the first.
+- **Why a relation:** the service is optional and both pages show the link, so no table changed. A reference every row needs, such as its category, stays a foreign key.
 - **Without the table,** every route answers 503 and the page links to **Local Databases**. See [Budget targets in the promotion workflow](Database-Promotion-Workflow.md#budget-targets-846).
 
 **Routes** (owner sessions only; another hub's category answers 404):
 
 | Route | Does |
 |---|---|
-| `GET /budget?month=YYYY-MM` | The month's totals, categories and transactions, and six months of history |
+| `GET /budget?month=YYYY-MM` | The month's totals, categories and transactions, six months of history, and the services to choose from |
 | `PUT /budget/targets/:categoryID` | Sets the kind, the monthly amount or both; answers 204 |
-| `POST /budget/transactions` | Saves a transaction under the next `TRX-` ID; answers 201 |
+| `POST /budget/transactions` | Saves a transaction under the next `TRX-` ID, with a `serviceID` if you send one; answers 201 |
+| `PUT /budget/transactions/:id/service` | Chooses the entry's service, or clears it with `{ "serviceID": null }`; answers 204 |
 
-**Example:** `PUT /budget/targets/12` with `{ "monthlyAmount": 450 }` keeps the category's kind.
+**Example:** `PUT /budget/targets/12` with `{ "monthlyAmount": 450 }` keeps the category's kind. `PUT /budget/transactions/TRX-0101/service` with `{ "serviceID": 2 }` makes that entry's description open service 2.
 
 ## What comes later
 
-**Next:** a description opens its service, such as rent opening the service you pay it through ([#848](https://github.com/GemsForge/GemsForgeAPI/issues/848)).
-Quarterly, yearly and year-end views follow.
+**Views:** quarterly, yearly and year-end.
 
 **Roadmap:** accounts, loans, linked addresses, bills, cards, investments, syncing with the sheet and its dashboard are mapped in [#847](https://github.com/GemsForge/GemsForgeAPI/issues/847).

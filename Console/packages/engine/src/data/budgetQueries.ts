@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { api } from "../api";
 import type { BudgetCategory, BudgetKind, BudgetTransactionCreate } from "../types";
 import { lifeQueryKeys } from "./lifeQueries";
+import { relationQueryKeys } from "./relationQueries";
 
 /** The monthly budget (#846). */
 export const budgetQueryKeys = {
@@ -57,6 +58,21 @@ export function useLogBudgetTransactionMutation() {
       Promise.all([
         client.invalidateQueries({ queryKey: budgetQueryKeys.all }),
         client.invalidateQueries({ queryKey: lifeQueryKeys.transactions }),
+        client.invalidateQueries({ queryKey: relationQueryKeys.all }),
+      ]),
+  });
+}
+
+/** Chooses or clears a transaction's service (#848). Both records' pages list the link, so they are read again too. */
+export function useSetBudgetServiceMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ transactionID, serviceID }: { transactionID: string; serviceID: number | null }) =>
+      api.setBudgetService(transactionID, serviceID),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: budgetQueryKeys.all }),
+        client.invalidateQueries({ queryKey: relationQueryKeys.all }),
       ]),
   });
 }

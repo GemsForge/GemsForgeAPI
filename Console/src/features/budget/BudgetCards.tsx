@@ -1,18 +1,21 @@
-import { useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { Fragment, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { AlertTriangle, ChevronRight, Download, Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
 import { GemButton, GemTextField, GSelectField } from "@gemsforge/ui-tamagui";
 import { formatDay, today } from "@gemsforge/engine/table-kit";
 import { recordPath } from "@gemsforge/engine/features/workspace/viewValues";
-import type { Budget, BudgetCategory, BudgetKind } from "@gemsforge/engine/types";
+import type { Budget, BudgetCategory, BudgetEntry, BudgetKind } from "@gemsforge/engine/types";
 import {
+  categoryLinkID,
   budgetKinds,
   cents,
   chartTop,
   leftText,
   money,
+  noService,
   perDay,
   readAmount,
+  serviceOptions,
   spendingMessage,
   spendingShares,
   toCSV,
@@ -152,7 +155,7 @@ export function CategoryLead({
       <p className="budget-big">{money(amount)}</p>
       <p className="budget-note">{words}</p>
       <ul className="budget-rows">
-        <BudgetRow category={category} color={color} onSave={onSave} named={false} />
+        <BudgetRow category={category} color={color} onSave={onSave} />
       </ul>
     </Card>
   );
@@ -448,6 +451,8 @@ export function BudgetCard({
   kinds,
   categories,
   colors,
+  hrefFor,
+  onOpen,
   onSave,
   children,
 }: {
@@ -457,6 +462,8 @@ export function BudgetCard({
   kinds: readonly BudgetKind[];
   categories: readonly BudgetCategory[];
   colors: Map<number, string>;
+  hrefFor: (category?: BudgetCategory) => string;
+  onOpen: () => void;
   onSave: SaveTarget;
   children?: ReactNode;
 }) {
@@ -470,6 +477,8 @@ export function BudgetCard({
             key={category.categoryID}
             category={category}
             color={colors.get(category.categoryID)}
+            to={hrefFor(category)}
+            onOpen={onOpen}
             onSave={onSave}
           />
         ))}
@@ -481,14 +490,35 @@ export function BudgetCard({
 
 const firstRows = 8;
 
-/** The month's transactions, or one category's. Money out has a minus sign. */
-export function Transactions({ budget, open }: { budget: Budget; open?: BudgetCategory }) {
+export type SaveService = (entry: BudgetEntry, serviceID: number | null, success: string) => Promise<boolean>;
+
+/**
+ * The month's transactions, or one category's. Money out has a minus sign. A description opens the service
+ * it belongs to (#848), or the transaction when it has none.
+ */
+export function Transactions({
+  budget,
+  open,
+  onSaveService,
+}: {
+  budget: Budget;
+  open?: BudgetCategory;
+  onSaveService: SaveService;
+}) {
   const [all, setAll] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const options = serviceOptions(budget.services);
   const rows = budget.transactions
     .filter(({ categoryID }) => !open || categoryID === open.categoryID)
     .map((entry) => {
       const category = budget.categories.find(({ categoryID }) => categoryID === entry.categoryID);
-      return { ...entry, category, signed: category?.kind === "Expense" ? cents(-entry.amount) : entry.amount };
+      const service = entry.serviceID ? options.find(({ value }) => value === String(entry.serviceID)) : undefined;
+      return {
+        ...entry,
+        category,
+        service,
+        signed: category?.kind === "Expense" ? cents(-entry.amount) : entry.amount,
+      };
     });
   const slug = open ? `-${open.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : "";
   return (
@@ -501,13 +531,14 @@ export function Transactions({ budget, open }: { budget: Budget; open?: BudgetCa
             label="Download transactions"
             name={`transactions-${budget.month}${slug}`}
             rows={() => [
-              ["Date", "Description", "Category", "Kind", "Amount"],
-              ...rows.map(({ date, item, category, signed }) => [
+              ["Date", "Description", "Category", "Kind", "Amount", "Service"],
+              ...rows.map(({ date, item, category, signed, service }) => [
                 date,
                 item,
                 category?.name ?? "",
                 category?.kind ?? "",
                 signed,
+                service?.label ?? "",
               ]),
             ]}
           />
@@ -523,20 +554,81 @@ export function Transactions({ budget, open }: { budget: Budget; open?: BudgetCa
               <th scope="col">Date</th>
               <th scope="col">Description</th>
               {open ? null : <th scope="col">Category</th>}
-              <th scope="col">Amount</th>
+              <th scope="col" className="budget-amount">
+                Amount
+              </th>
+              {budget.services.length > 0 ? (
+                <th scope="col" className="budget-edit">
+                  <span className="sr-only">Service</span>
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
-            {(all ? rows : rows.slice(0, firstRows)).map(({ transactionID, date, item, category, signed }) => (
-              <tr key={transactionID}>
-                <td>{formatDay(date, { month: "short", day: "numeric" })}</td>
-                <th scope="row">
-                  <Link to={recordPath({ tableName: "ExpenseTransaction", recordID: transactionID })}>{item}</Link>
-                </th>
-                {open ? null : <td>{category?.name}</td>}
-                <td>{money(signed)}</td>
-              </tr>
-            ))}
+            {(all ? rows : rows.slice(0, firstRows)).map((entry) => {
+              const { transactionID, date, item, category, service, signed } = entry;
+              const transactionPath = recordPath({ tableName: "ExpenseTransaction", recordID: transactionID });
+              const isEditing = editing === transactionID;
+              return (
+                <Fragment key={transactionID}>
+                  <tr>
+                    <td>{formatDay(date, { month: "short", day: "numeric" })}</td>
+                    <th scope="row">
+                      <Link
+                        to={service ? recordPath({ tableName: "Services", recordID: service.value }) : transactionPath}
+                      >
+                        {item}
+                      </Link>
+                      {service ? <span className="budget-note budget-service">{service.label}</span> : null}
+                    </th>
+                    {open ? null : <td>{category?.name}</td>}
+                    <td className="budget-amount">{money(signed)}</td>
+                    {budget.services.length > 0 ? (
+                      <td className="budget-edit">
+                        <GemButton
+                          variant="quiet"
+                          tone="secondary"
+                          aria-expanded={isEditing}
+                          aria-label={`Service for ${item}`}
+                          onClick={() => setEditing(isEditing ? null : transactionID)}
+                        >
+                          <Pencil size={16} className="budget-icon" aria-hidden />
+                        </GemButton>
+                      </td>
+                    ) : null}
+                  </tr>
+                  {isEditing ? (
+                    <tr>
+                      <td colSpan={open ? 4 : 5} className="budget-editor">
+                        <div className="budget-row-fields">
+                          <div className="budget-field">
+                            <span aria-hidden>Service</span>
+                            <GSelectField
+                              wireframe
+                              width="medium"
+                              label={`Service ${item} belongs to`}
+                              showLabel={false}
+                              value={service?.value ?? noService}
+                              options={options}
+                              onChange={(value) =>
+                                void onSaveService(
+                                  entry,
+                                  value === noService ? null : Number(value),
+                                  value === noService
+                                    ? `${item} has no service now.`
+                                    : `${item} now opens ${options.find((option) => option.value === value)?.label}.`,
+                                )
+                              }
+                            />
+                          </div>
+                          <Link to={transactionPath}>Open this transaction</Link>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       )}
@@ -559,14 +651,16 @@ export type SaveTarget = (
 function BudgetRow({
   category,
   color,
+  to,
+  onOpen,
   onSave,
-  named = true,
 }: {
   category: BudgetCategory;
   color?: string;
+  /** Opens the category. Left out on the category's own card, which already carries its name and what is left. */
+  to?: string;
+  onOpen?: () => void;
   onSave: SaveTarget;
-  /** False where the card already carries the name and what is left. */
-  named?: boolean;
 }) {
   const { name, kind, monthlyAmount, logged } = category;
   const [editing, setEditing] = useState(false);
@@ -600,9 +694,16 @@ function BudgetRow({
   return (
     <li className="budget-row">
       <div className="budget-line">
-        <strong>{named ? name : "This month"}</strong>
+        {to ? (
+          <Link id={categoryLinkID(category.categoryID)} className="budget-name" to={to} onClick={onOpen}>
+            {name}
+            <ChevronRight size={14} aria-hidden />
+          </Link>
+        ) : (
+          <strong>This month</strong>
+        )}
         <span className="budget-row-end">
-          {kind === "Transfer" || (!named && kind === "Expense") ? null : <LeftWords category={category} />}
+          {kind === "Transfer" || (!to && kind === "Expense") ? null : <LeftWords category={category} />}
           <GemButton
             variant="quiet"
             tone="secondary"

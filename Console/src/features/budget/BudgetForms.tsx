@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { GemButton, GemTextField, GSelectField } from "@gemsforge/ui-tamagui";
 import { isDay, today } from "@gemsforge/engine/table-kit";
-import type { BudgetCategory, BudgetKind, BudgetTransactionCreate } from "@gemsforge/engine/types";
-import { budgetKinds, readAmount } from "./budgetMath";
+import type { BudgetCategory, BudgetKind, BudgetService, BudgetTransactionCreate } from "@gemsforge/engine/types";
+import { budgetKinds, noService, readAmount, serviceOptions } from "./budgetMath";
 
 /** Opens under the month, ready to type in. */
 export function LogForm({
   categories,
+  services,
   first,
   month,
   pending,
   onLog,
 }: {
   categories: readonly BudgetCategory[];
+  services: readonly BudgetService[];
   /** The category to start on, when one is open. */
   first?: number;
   month: string;
@@ -24,6 +26,7 @@ export function LogForm({
   const [amount, setAmount] = useState("");
   const [refund, setRefund] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const [service, setService] = useState(noService);
   const [day, setDay] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ item?: string; amount?: string; date?: string }>({});
   const category =
@@ -44,13 +47,20 @@ export function LogForm({
     setErrors(problems);
     if (!value || Object.keys(problems).length > 0) return;
     const logged = await onLog(
-      { date, item: item.trim(), categoryID: category.categoryID, amount: refund ? -value : value },
+      {
+        date,
+        item: item.trim(),
+        categoryID: category.categoryID,
+        amount: refund ? -value : value,
+        ...(service === noService ? {} : { serviceID: Number(service) }),
+      },
       category.name,
     );
     if (!logged) return;
     setItem("");
     setAmount("");
     setRefund(false);
+    setService(noService);
     itemField.current?.focus();
   };
 
@@ -91,6 +101,16 @@ export function LogForm({
         options={categories.map((option) => ({ value: String(option.categoryID), label: option.name }))}
         onChange={setPicked}
       />
+      {services.length > 0 ? (
+        <GSelectField
+          wireframe
+          width="medium"
+          label="Service"
+          value={service}
+          options={serviceOptions(services)}
+          onChange={setService}
+        />
+      ) : null}
       <GemTextField
         label="Date"
         type="date"

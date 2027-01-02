@@ -83,6 +83,33 @@ private enum B {
         try await send(c, .POST, "budget/transactions", token: token, body: body, expect: status, line: line)
     }
 
+    /// Two services in hub A and one in hub B.
+    static func withServices(_ body: @escaping @Sendable (Context) async throws -> Void) async throws {
+        try await withBudget { c in
+            try await c.sql.raw("""
+                INSERT INTO "Services" ("ServiceID", "HubID", "Service", "Type") VALUES
+                    (70, 'hub-a', 'Rent portal', 'Housing'), (71, 'hub-a', 'Lantern Power', NULL), (79, 'hub-b', 'Other hub', NULL)
+                """).run()
+            try await body(c)
+        }
+    }
+
+    static func service(
+        _ c: Context, _ transaction: String, _ service: Int?, expect status: HTTPStatus = .noContent, line: UInt = #line
+    ) async throws {
+        let body = BudgetServiceRequest(serviceID: service)
+        try await send(c, .PUT, "budget/transactions/\(transaction)/service", body: body, expect: status, line: line)
+    }
+
+    /// What service 71's own page shows under Relations, or nil when it has no relation.
+    static func links(_ c: Context) async throws -> RecordRelationResponse? {
+        let table = try await WorkspaceTable.query(on: c.app.db)
+            .filter(\.$hubID == "hub-a").filter(\.$physicalName == "Services").first()
+        guard let table else { return nil }
+        return try await RecordLinkService(database: c.app.db, hubID: "hub-a")
+            .recordRelations(tableID: try table.requireID(), recordID: "71").first
+    }
+
     static func trash(_ c: Context, _ table: String, _ id: String) async throws {
         try await TrashEntry(hubID: "hub-a", tableName: table, recordID: id, title: id, snapshot: "{}").save(on: c.app.db)
     }
@@ -252,6 +279,81 @@ final class BudgetTests: XCTestCase {
             try await B.log(c, category: 950, expect: .unprocessableEntity)
             let total = try await WorkspaceTestSupport.count("Transactions", on: c.sql)
             XCTAssertEqual(total, 10)
+        }
+    }
+
+    // MARK: Services
+
+    func testATransactionHasOneServiceThatCanChangeAndClear() async throws {
+        try await B.withServices { c in
+            let before = try await B.month(c)
+            XCTAssertEqual(before.services, [
+                .init(serviceID: 71, name: "Lantern Power", type: nil), .init(serviceID: 70, name: "Rent portal", type: "Housing"),
+            ])
+            XCTAssertTrue(before.transactions.allSatisfy { $0.serviceID == nil })
+            // Reading, and clearing what was never set, make no relation.
+            try await B.service(c, "TRX-0007", nil)
+            let unmade = try await B.links(c)
+            XCTAssertNil(unmade)
+
+            try await B.service(c, "TRX-0007", 70)
+            try await B.service(c, "TRX-0007", 70)
+            try await B.service(c, "TRX-0007", 71)
+            try await B.service(c, "TRX-0015", 71)
+            let chosen = try await B.month(c)
+            XCTAssertEqual(chosen.transactions.first { $0.transactionID == "TRX-0007" }?.serviceID, 71)
+            XCTAssertEqual(chosen.transactions.filter { $0.serviceID != nil }.count, 2)
+            XCTAssertEqual(chosen.spending, before.spending)
+            // The service's own page lists its transactions.
+            let links = try await B.links(c)
+            XCTAssertEqual(links?.relation.side, .target)
+            XCTAssertEqual(links?.links.map(\.recordID).sorted(), ["TRX-0007", "TRX-0015"])
+
+            try await B.service(c, "TRX-0007", nil)
+            let cleared = try await B.links(c)
+            XCTAssertEqual(cleared?.links.map(\.recordID), ["TRX-0015"])
+        }
+    }
+
+    func testLoggingCanChooseAService() async throws {
+        try await B.withServices { c in
+            func body(_ service: Int) -> BudgetTransactionRequest {
+                .init(date: "2031-03-01", item: "Rent", categoryID: 904, amount: 900, serviceID: service)
+            }
+            try await B.send(c, .POST, "budget/transactions", body: body(70), expect: .created)
+            let budget = try await B.month(c)
+            XCTAssertEqual(budget.transactions.first { $0.transactionID == "TRX-0041" }?.serviceID, 70)
+            // A service that can't be linked saves nothing.
+            try await B.send(c, .POST, "budget/transactions", body: body(79), expect: .unprocessableEntity)
+            let after = try await B.month(c)
+            XCTAssertEqual(after, budget)
+        }
+    }
+
+    func testAServiceInTrashIsNotOfferedOrOpened() async throws {
+        try await B.withServices { c in
+            try await B.service(c, "TRX-0007", 70)
+            try await B.trash(c, "Services", "70")
+            let budget = try await B.month(c)
+            XCTAssertEqual(budget.services.map(\.serviceID), [71])
+            XCTAssertTrue(budget.transactions.allSatisfy { $0.serviceID == nil })
+            try await B.service(c, "TRX-0008", 70, expect: .conflict)
+            try await B.service(c, "TRX-0007", 71)
+            let replaced = try await B.month(c)
+            XCTAssertEqual(replaced.transactions.first { $0.transactionID == "TRX-0007" }?.serviceID, 71)
+        }
+    }
+
+    func testAnotherHubsServicesAndTransactionsStayApart() async throws {
+        try await B.withServices { c in
+            try await B.service(c, "TRX-0007", 79, expect: .unprocessableEntity)
+            try await B.service(c, "TRX-0040", 70, expect: .notFound)
+            try await B.service(c, "TRX-0040", nil, expect: .notFound)
+            try await B.service(c, "TRX-9999", 70, expect: .notFound)
+            let mine = try await B.month(c)
+            XCTAssertTrue(mine.transactions.allSatisfy { $0.serviceID == nil })
+            let other = try await B.month(c, token: c.b)
+            XCTAssertEqual(other.services.map(\.serviceID), [79])
         }
     }
 
