@@ -22,7 +22,7 @@
 
 ## Writing on a page (#701)
 
-**What it is:** `/p/:pageId` in the Console edits the page's blocks with `@gemsforge/editor`, a package with no Gem Life code in it. How it works, its shortcuts and its adapter: [the package README](../Console/packages/editor/README.md).
+**What it is:** `/p/:pageId` in the Console edits the page's blocks with `@gemsforge/editor`, a package with no Gem Life code in it. How it works, its shortcuts and its adapter: [the package README](https://github.com/GemsForge/ui/blob/master/packages/editor/README.md).
 
 **New kinds:** `Quote`, `BulletedList`, `NumberedList` and `Code`. The editor writes all four (`Code` since #705).
 
