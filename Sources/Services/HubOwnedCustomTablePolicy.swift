@@ -73,6 +73,8 @@ enum HubOwnedCustomTablePolicy {
         "BudgetTargets",
         // Balances are kept by the Accounts page (#859).
         "AccountBalances",
+        // Chats have their own routes, for the operator only (#862).
+        "ChatConversations", "ChatMessages",
     ]
 
     /// Tables created by repository migrations are never user-owned tables,
@@ -89,7 +91,7 @@ enum HubOwnedCustomTablePolicy {
         "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
         "LifeAreas", "RecordLinks", "FileSources", "LifePlaces", "FilePlaces", "BudgetTargets",
-        "FinancialAccounts", "AccountBalances",
+        "FinancialAccounts", "AccountBalances", "ChatConversations", "ChatMessages",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {

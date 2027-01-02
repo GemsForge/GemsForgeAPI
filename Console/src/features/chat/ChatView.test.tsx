@@ -1,0 +1,261 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { TamaguiProvider } from "tamagui";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { tamaguiConfig } from "@gemsforge/ui-tamagui";
+import { api, APIError, type WorkspaceTable } from "@gemsforge/engine/api";
+import { AuthProvider } from "@gemsforge/engine/auth/AuthProvider";
+import { clearSession, saveSession } from "@gemsforge/engine/auth/session";
+import type {
+  ChatAgent,
+  ChatConversation,
+  ChatConversationDetail,
+  ChatMessage,
+  ChatStreamEvent,
+} from "@gemsforge/engine/types";
+import { AppRoutes } from "../../routes/AppRoutes";
+
+// Made-up chats only (#862).
+const time = "2031-03-10T09:05:00Z";
+const garden: ChatConversation = {
+  conversationID: "garden",
+  title: "When do I plant beans?",
+  agent: "claude",
+  createdAt: time,
+  updatedAt: time,
+};
+const message = (messageID: number, author: ChatMessage["author"], body: string, extra = {}): ChatMessage => ({
+  messageID,
+  author,
+  body,
+  sources: [],
+  outcome: "complete",
+  createdAt: time,
+  ...extra,
+});
+const answer = message(2, "agent", "Plant them in **May**. <b>Not bold</b> ![pic](https://example.com/p.png)", {
+  sources: [{ app: "Notion", title: "Garden plan", url: "https://example.com/plan", opened: true }],
+});
+const ready: ChatAgent = { id: "claude", name: "Claude", state: "ready" };
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  clearSession();
+});
+
+/** A question whose stream the test writes. */
+function stream() {
+  const listeners: { event: (event: ChatStreamEvent) => void; end: () => void; fail: (error: Error) => void }[] = [];
+  const ask = vi.spyOn(api, "askChat").mockImplementation(
+    (_, event) =>
+      new Promise<void>((end, fail) => {
+        listeners.push({ event, end, fail });
+      }),
+  );
+  return { ask, listeners };
+}
+
+function setup(path = "/chat", agent = ready, messages = [message(1, "owner", garden.title), answer]) {
+  const saved: ChatConversationDetail = { conversation: garden, messages, isAnswering: false };
+  vi.spyOn(api, "getHealth").mockResolvedValue(true);
+  vi.spyOn(api, "listTables").mockResolvedValue([] as WorkspaceTable[]);
+  vi.spyOn(api, "getSchemaPageTables").mockResolvedValue({ tables: [], availableTables: [] });
+  const agents = vi.spyOn(api, "listChatAgents").mockResolvedValue([agent]);
+  const list = vi.spyOn(api, "listChats").mockResolvedValue([garden]);
+  const get = vi.spyOn(api, "getChat").mockImplementation(() => Promise.resolve({ ...saved }));
+  saveSession({ token: "test-session", expiresAt: "2099-01-01T00:00:00Z" });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
+        <AuthProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </TamaguiProvider>
+    </QueryClientProvider>,
+  );
+  return { agents, list, get, saved };
+}
+
+const box = () => screen.findByRole("textbox", { name: "Ask Claude" }, { timeout: 4000 });
+const type = async (text: string) => {
+  const field = await box();
+  fireEvent.change(field, { target: { value: text } });
+  return field;
+};
+
+describe("ChatView", () => {
+  it("asks a new question and shows the answer, its app and its source as they come", async () => {
+    const { ask, listeners } = stream();
+    const { saved } = setup("/chat", ready, []);
+    const field = await type("When do I plant beans?");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+    fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
+    expect(ask).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(ask.mock.calls[0][0]).toEqual({ conversationID: undefined, text: "When do I plant beans?" });
+    expect(field).toHaveValue("");
+
+    const [{ event, end }] = listeners;
+    saved.messages = [message(1, "owner", garden.title)];
+    saved.isAnswering = true;
+    act(() => {
+      event({ type: "started", conversation: garden });
+      event({
+        type: "apps",
+        apps: [
+          { name: "Notion", canLook: true },
+          { name: "Canva", canLook: false },
+        ],
+      });
+      event({ type: "words", text: "Let me look." });
+      event({ type: "startedOver" });
+      event({ type: "looking", app: "Notion" });
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: garden.title })).toBeVisible();
+    expect(screen.getAllByText("Looking in Notion…")[0]).toBeVisible();
+    expect(screen.queryByText("Let me look.")).toBeNull();
+    expect(screen.getByText("Not used here yet")).toBeVisible();
+    expect(screen.getByText("1 app")).toBeVisible();
+
+    act(() => {
+      event({ type: "source", source: answer.sources[0] });
+      event({ type: "words", text: "Plant them in **May**." });
+    });
+    expect(await screen.findByText("May")).toBeVisible();
+    expect(screen.getByRole("link", { name: /Garden plan/ })).toHaveAttribute("href", "https://example.com/plan");
+
+    saved.messages = [message(1, "owner", garden.title), answer];
+    saved.isAnswering = false;
+    act(() => {
+      event({ type: "saved", message: answer });
+      end();
+    });
+    expect(await screen.findByRole("button", { name: "Notion, 1 opened" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByText(garden.title, { selector: ".chat-question" })).toHaveLength(1);
+    expect(screen.getByText("Claude answered.")).toBeInTheDocument();
+  });
+
+  it("shows an answer's Markdown without running its HTML or loading its pictures", async () => {
+    setup("/chat/garden");
+    expect(await screen.findByText("May", { selector: "strong" }, { timeout: 4000 })).toBeVisible();
+    expect(screen.queryByText("Not bold", { selector: "b" })).toBeNull();
+    expect(document.querySelector(".chat-answer img")).toBeNull();
+    expect(screen.getByRole("link", { name: "pic" })).toHaveAttribute("rel", "noreferrer");
+  });
+
+  it("opens the sources under the answer where there is no column", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width"),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    setup("/chat/garden");
+    const chip = await screen.findByRole("button", { name: "Notion, 1 opened" }, { timeout: 4000 });
+    expect(chip).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(chip);
+    expect(screen.getByRole("link", { name: /Garden plan/ })).toBeVisible();
+    fireEvent.click(chip);
+    expect(screen.queryByRole("link", { name: /Garden plan/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All chats" }));
+    expect(within(screen.getByRole("navigation", { name: "Past chats" })).getByText(garden.title)).toBeVisible();
+  });
+
+  it.each([
+    ["missing" as const, "Claude isn't on this Mac yet."],
+    ["signedOut" as const, "Claude is signed out."],
+  ])("says what to do when Claude is %s, and keeps past chats readable", async (state, words) => {
+    const { agents } = setup("/chat/garden", { ...ready, state });
+    expect(await screen.findByText(words, undefined, { timeout: 4000 })).toBeVisible();
+    expect(screen.getByText("May")).toBeVisible();
+    await type("Hello");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    agents.mockResolvedValue([ready]);
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+    expect(screen.queryByText(words)).toBeNull();
+  });
+
+  it("puts the question back when it couldn't be asked", async () => {
+    const { listeners } = stream();
+    setup();
+    const field = await type("Hello");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    act(() => listeners[0].fail(new APIError("Three answers are being written already.", 429)));
+    expect(await screen.findByText("Three answers are being written already.")).toBeVisible();
+    expect(field).toHaveValue("Hello");
+  });
+
+  it("asks a failed question again", async () => {
+    const { ask } = stream();
+    setup("/chat/garden", ready, [
+      message(1, "owner", garden.title),
+      message(2, "agent", "", { outcome: "failed", problem: "Claude took too long." }),
+    ]);
+    fireEvent.click(await screen.findByRole("button", { name: "Ask again" }, { timeout: 4000 }));
+    expect(ask.mock.calls[0][0]).toEqual({ conversationID: "garden", text: garden.title });
+  });
+
+  it("stops an answer", async () => {
+    stream();
+    const stop = vi.spyOn(api, "stopChat").mockResolvedValue(undefined);
+    setup("/chat/garden");
+    await screen.findByText("May", undefined, { timeout: 4000 });
+    await type("And peas?");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop answering" }));
+    expect(stop).toHaveBeenCalledWith("garden");
+  });
+
+  it("deletes a chat only after a second click", async () => {
+    const remove = vi.spyOn(api, "deleteChat").mockResolvedValue(undefined);
+    setup("/chat/garden");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete" }, { timeout: 4000 }));
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Delete this chat" })).getByRole("button", { name: "Delete" }),
+    );
+    expect(await screen.findByText("What would you like to know?")).toBeVisible();
+    expect(remove).toHaveBeenCalledWith("garden");
+  });
+
+  it("says when the database needs its update", async () => {
+    const { list } = setup();
+    list.mockRejectedValue(new APIError("This database isn't ready for chats.", 503));
+    cleanup();
+    vi.spyOn(api, "listChats").mockRejectedValue(new APIError("This database isn't ready for chats.", 503));
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <TamaguiProvider config={tamaguiConfig} defaultTheme="light">
+          <AuthProvider>
+            <MemoryRouter initialEntries={["/chat"]}>
+              <AppRoutes />
+            </MemoryRouter>
+          </AuthProvider>
+        </TamaguiProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Your database needs its update", undefined, { timeout: 4000 })).toBeVisible();
+  });
+});
+
+describe("askChat", () => {
+  it("reads a stream whose lines are split anywhere", async () => {
+    const bytes = new TextEncoder().encode('{"type":"words","text":"Café"}\n{"type":"startedOver"}\n');
+    const body = new ReadableStream({
+      start(controller) {
+        for (let at = 0; at < bytes.length; at += 5) controller.enqueue(bytes.slice(at, at + 5));
+        controller.close();
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body)));
+    const events: ChatStreamEvent[] = [];
+    await api.askChat({ text: "Hi" }, (event) => events.push(event));
+    expect(events).toEqual([{ type: "words", text: "Café" }, { type: "startedOver" }]);
+  });
+});

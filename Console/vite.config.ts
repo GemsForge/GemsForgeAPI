@@ -110,6 +110,8 @@ export default defineConfig(({ mode }) => {
           // Accounts, balances and net worth (#859).
           "/financial-accounts",
           "/finances",
+          // Chats with Claude (#862).
+          "/chat",
           "/tables",
           // Spaces, pages, views and sidebar pins behind the compact shell (#668).
           "/spaces",

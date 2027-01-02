@@ -17,7 +17,7 @@ export function useMonthParam() {
 }
 
 /** The API's own reason says what to fix, such as a database that needs its update. */
-function messageFor(error: unknown) {
+export function messageFor(error: unknown) {
   return error instanceof APIError && (error.status === 503 || (error.status >= 400 && error.status < 500))
     ? error.message
     : presentError(error).message;
