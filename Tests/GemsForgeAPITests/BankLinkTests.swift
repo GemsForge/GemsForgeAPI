@@ -236,7 +236,7 @@ final class BankLinkTests: XCTestCase {
             c.plaid.edit { $0.changes = [.init(added: [.line("a", "2031-03-04", 10, "ONE")])] }
             let bank = try await c.linkMatched()
             c.plaid.edit { $0.failure = "ITEM_LOGIN_REQUIRED" }
-            try await c.send(.POST, "bank-links/\(bank.bankLinkID)/update", expect: .badGateway)
+            try await c.send(.POST, "bank-links/\(bank.bankLinkID)/update", expect: .failedDependency)
             let broken = try await c.list().banks[0]
             XCTAssertTrue(broken.needsApproval)
             XCTAssertEqual(broken.problem, "The bank wants you to approve again.")

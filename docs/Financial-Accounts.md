@@ -31,7 +31,7 @@
 
 - **`FinancialAccounts`** holds the name, bank, group and closing date. **`AccountBalances`** holds one amount for each account and day.
 - **Not `Accounts`:** that older table holds sign-ins.
-- **No numbers:** a name or bank with seven or more digits in a row, spaces and dashes included, is refused, because it reads as an account or card number. The last four digits are fine. Nothing here signs in to a bank.
+- **No numbers:** a name or bank with seven or more digits in a row, spaces and dashes included, is refused, because it reads as an account or card number. The last four digits are fine. Nothing in these tables signs in to a bank; see [Linked banks](Linked-Banks.md) for daily updates.
 - **Addresses and transactions** are [flexible relations](Architecture.md), so neither table gained a column.
 - **Other record tools** can't change these columns, so the number check always runs.
 
@@ -51,4 +51,4 @@
 
 ## What comes later
 
-**To do:** daily updates through Plaid ([#851](https://github.com/GemsForge/GemsForgeAPI/issues/851)), and loan terms and holdings ([#847](https://github.com/GemsForge/GemsForgeAPI/issues/847)).
+**To do:** loan terms and holdings ([#847](https://github.com/GemsForge/GemsForgeAPI/issues/847)).

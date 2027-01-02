@@ -18,10 +18,8 @@ import { Card } from "../budget/BudgetCards";
 import { messageFor, NeedsUpdate, needsUpdate, StatusLines, useStatus } from "../budget/MonthPage";
 import { WireframeSystemPage } from "../workspace/WireframeSystemPages";
 import { fullDay, isOwed, readBalance } from "./accountText";
-import { LeftAlone, NewEntries, PossibleMatches } from "./ImportReview";
-import { decide, layoutFields, missingText, plural, readText, type Choices } from "./importText";
-
-const noChoices: Choices = { matches: new Map(), skipped: new Set(), categories: new Map() };
+import { LeftAlone, LineReview } from "./ImportReview";
+import { decide, focusOnMount, layoutFields, missingText, noChoices, plural, readText } from "./importText";
 
 /**
  * Brings a bank's file into an account (#850): choose the file, decide about its lines, confirm once. Nothing
@@ -121,7 +119,6 @@ export function ImportView() {
   };
 
   const error = needsUpdate(imports.error) ? imports.error : overview.error;
-  const possible = preview?.lines.filter((line) => line.status === "Possible") ?? [];
 
   return (
     <WireframeSystemPage
@@ -229,44 +226,12 @@ export function ImportView() {
                       </h2>
                       <LeftAlone preview={preview} />
                     </div>
-                    {possible.length > 0 ? (
-                      <PossibleMatches
-                        lines={possible}
-                        choices={choices}
-                        onChoose={(lines, choice) =>
-                          setChoices({
-                            ...choices,
-                            matches: new Map([...choices.matches, ...lines.map(({ line }) => [line, choice] as const)]),
-                            skipped: new Set(
-                              [...choices.skipped].filter((skip) => !lines.some(({ line }) => line === skip)),
-                            ),
-                          })
-                        }
-                      />
-                    ) : null}
-                    <NewEntries
-                      groups={plan.groups}
-                      skipped={choices.skipped}
+                    <LineReview
+                      preview={preview}
+                      choices={choices}
+                      onChange={setChoices}
                       categories={budget.data?.categories ?? []}
                       services={budget.data?.services ?? []}
-                      uncategorized={plan.uncategorized}
-                      onCategory={(groups, categoryID) =>
-                        setChoices({
-                          ...choices,
-                          categories: new Map([
-                            ...choices.categories,
-                            ...groups.map(({ key }) => [key, categoryID] as const),
-                          ]),
-                        })
-                      }
-                      onSkip={(lines, skip) => {
-                        const skipped = new Set(choices.skipped);
-                        for (const { line } of lines) {
-                          if (skip) skipped.add(line);
-                          else skipped.delete(line);
-                        }
-                        setChoices({ ...choices, skipped });
-                      }}
                     />
                     <section className="budget-card import-confirm" aria-label="Confirm the import">
                       {preview.balance ? (
@@ -379,8 +344,6 @@ function ColumnChoices({
 }
 
 const pastID = "budget-past";
-/** The Undo button goes away when its question opens, so focus moves into the question. */
-const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 /** Every import, newest first. Undo asks once more, because it removes entries. */
 function PastImports({

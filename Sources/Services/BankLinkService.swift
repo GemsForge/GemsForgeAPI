@@ -75,7 +75,7 @@ struct BankLinkService: Sendable {
     /// Plaid and the Keychain, in words the owner can act on.
     private func plainly<Output>(_ work: () async throws -> Output) async throws -> Output {
         do { return try await work() } catch let failure as PlaidClient.Failure {
-            throw Abort(.badGateway, reason: failure.reason)
+            throw Abort(.failedDependency, reason: failure.reason)
         } catch is SecretStoreFailure { throw Self.noKeychain }
     }
 
@@ -197,7 +197,7 @@ struct BankLinkService: Sendable {
         do { result = try await plaid.pageResult(parts.last ?? "") } catch let failure as PlaidClient.Failure where failure.code == "INVALID_LINK_TOKEN" {
             try await plainly { try await setup.secrets.remove(setup.pageName(hubID)) }
             return .init(state: .stopped)
-        } catch let failure as PlaidClient.Failure { throw Abort(.badGateway, reason: failure.reason) }
+        } catch let failure as PlaidClient.Failure { throw Abort(.failedDependency, reason: failure.reason) }
         let sessions = result.link_sessions ?? []
         let publicTokens = sessions.flatMap { $0.results?.item_add_results ?? [] }.map(\.public_token)
         let isDone = sessions.contains { $0.finished_at != nil }
@@ -214,7 +214,7 @@ struct BankLinkService: Sendable {
             let login: PlaidClient.Login
             do { login = try await plaid.exchange(token) } catch let failure as PlaidClient.Failure where failure.code == "INVALID_PUBLIC_TOKEN" {
                 continue // Collected earlier, or too old.
-            } catch let failure as PlaidClient.Failure { throw Abort(.badGateway, reason: failure.reason) }
+            } catch let failure as PlaidClient.Failure { throw Abort(.failedDependency, reason: failure.reason) }
             added.append(try await plainly { try await add(login, plaid: plaid, on: sql) })
         }
         try await plainly { try await setup.secrets.remove(setup.pageName(hubID)) }
@@ -345,7 +345,7 @@ struct BankLinkService: Sendable {
                 UPDATE "BankLinks" SET "Problem" = \(bind: reason), "NeedsApproval" = \(bind: needsApproval ? 1 : 0), "CheckedAt" = \(bind: Date().ISO8601Format())
                 WHERE "BankLinkID" = \(bind: id) AND "HubID" = \(bind: hubID)
                 """).run()
-            throw Abort(.badGateway, reason: reason)
+            throw Abort(.failedDependency, reason: reason)
         }
     }
 

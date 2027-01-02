@@ -4,12 +4,68 @@ import type { BankFilePreview, BankLine, BudgetCategory, BudgetService } from "@
 import { Card } from "../budget/BudgetCards";
 import { money } from "../budget/budgetMath";
 import { fullDay } from "./accountText";
-import { categoryOptions, plural, signedMoney, type Choices, type LineGroup } from "./importText";
+import { categoryOptions, decide, plural, signedMoney, type Choices, type LineGroup } from "./importText";
+
+/** Possible matches and new entries, for a file (#850) or a linked bank (#851). */
+export function LineReview({
+  preview,
+  choices,
+  onChange,
+  categories,
+  services,
+}: {
+  preview: BankFilePreview;
+  choices: Choices;
+  onChange: (choices: Choices) => void;
+  categories: readonly BudgetCategory[];
+  services: readonly BudgetService[];
+}) {
+  const plan = decide(preview, choices);
+  const possible = preview.lines.filter(({ status }) => status === "Possible");
+  return (
+    <>
+      {possible.length > 0 ? (
+        <PossibleMatches
+          lines={possible}
+          choices={choices}
+          onChoose={(lines, choice) =>
+            onChange({
+              ...choices,
+              matches: new Map([...choices.matches, ...lines.map(({ line }) => [line, choice] as const)]),
+              skipped: new Set([...choices.skipped].filter((skip) => !lines.some(({ line }) => line === skip))),
+            })
+          }
+        />
+      ) : null}
+      <NewEntries
+        groups={plan.groups}
+        skipped={choices.skipped}
+        categories={categories}
+        services={services}
+        uncategorized={plan.uncategorized}
+        onCategory={(groups, categoryID) =>
+          onChange({
+            ...choices,
+            categories: new Map([...choices.categories, ...groups.map(({ key }) => [key, categoryID] as const)]),
+          })
+        }
+        onSkip={(lines, skip) => {
+          const skipped = new Set(choices.skipped);
+          for (const { line } of lines) {
+            if (skip) skipped.add(line);
+            else skipped.delete(line);
+          }
+          onChange({ ...choices, skipped });
+        }}
+      />
+    </>
+  );
+}
 
 const pageSize = 40;
 
 /** Entries that may already be here. Each one is the owner's to decide, one by one or all at once. */
-export function PossibleMatches({
+function PossibleMatches({
   lines,
   choices,
   onChoose,
@@ -94,7 +150,7 @@ function ShowMore({ shown, total, onMore }: { shown: number; total: number; onMo
 }
 
 /** What will be added. Lines that read alike share a row and a category. */
-export function NewEntries({
+function NewEntries({
   groups,
   skipped,
   categories,
@@ -125,7 +181,7 @@ export function NewEntries({
         "entries",
       )}
     >
-      {groups.length === 0 ? <p className="budget-message">Nothing new in this file.</p> : null}
+      {groups.length === 0 ? <p className="budget-message">No new entries.</p> : null}
       {open.length > 1 ? (
         <GSelectField
           wireframe

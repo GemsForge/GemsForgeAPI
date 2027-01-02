@@ -65,6 +65,6 @@
 
 **Without the tables,** every route answers 503 and the page links to **Local Databases**. See [Bank imports in the promotion workflow](Database-Promotion-Workflow.md#bank-imports-850).
 
-## What comes later
+## Without a file
 
-**To do:** daily updates through Plaid ([#851](https://github.com/GemsForge/GemsForgeAPI/issues/851)), with the same matching, preview and undo.
+**Linked banks** bring the same entries in every day, with the same matching, review and undo ([#851](https://github.com/GemsForge/GemsForgeAPI/issues/851)). See [Linked banks](Linked-Banks.md).

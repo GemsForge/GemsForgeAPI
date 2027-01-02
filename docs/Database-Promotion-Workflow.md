@@ -471,3 +471,24 @@ PRAGMA foreign_key_check; -- no rows
 
 **Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
 **Rollback:** an older build ignores both tables. To remove them, restore the pre-migration backup.
+
+## Linked banks (#851)
+
+**What changes:** `CreateBankLinks` creates three empty tables, `BankLinks`, `BankLinkAccounts` and `BankLines`. No existing
+row or table changes. The migration stops, changing nothing, only if you made a table with one of those names yourself.
+
+**Order:** migrate `CreateBankImports` (#850) first or in the same run. Start a build that includes #851 on the
+environment's database, then open **Repository migrations** and run **Confirm backup and migrate**. Until that
+finishes, **Linked banks** says that the database needs its update.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "BankLinks"; -- 0 right after the migration
+SELECT COUNT(*) FROM "Transactions"; -- same count as before
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval. Linking a real bank needs its own.
+**Rollback:** unlink each bank first, so Plaid stops too. An older build ignores the tables. To remove them, restore
+the pre-migration backup.

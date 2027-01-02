@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { AccountBalance, FinancialAccountWrite } from "../types";
+import type { AccountBalance, BankLineDecision, FinancialAccountWrite } from "../types";
 import { budgetQueryKeys } from "./budgetQueries";
 import { lifeQueryKeys } from "./lifeQueries";
 import { relationQueryKeys } from "./relationQueries";
@@ -75,6 +75,12 @@ export function usePreviewBankFileMutation() {
   return useMutation({ mutationFn: api.previewBankFile });
 }
 
+/** Banks linked through Plaid (#851). */
+export const bankLinkQueryKeys = {
+  all: ["bank-links"] as const,
+  waiting: (accountID: number) => ["bank-links", "waiting", accountID] as const,
+};
+
 /** An import adds entries, links and a balance, so every page that shows one is read again. */
 function useImportChange<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
   const client = useQueryClient();
@@ -84,6 +90,7 @@ function useImportChange<Input, Output>(mutationFn: (input: Input) => Promise<Ou
       Promise.all(
         [
           bankImportQueryKeys.all,
+          bankLinkQueryKeys.all,
           accountQueryKeys.all,
           budgetQueryKeys.all,
           relationQueryKeys.all,
@@ -95,3 +102,42 @@ function useImportChange<Input, Output>(mutationFn: (input: Input) => Promise<Ou
 
 export const useImportBankFileMutation = () => useImportChange(api.importBankFile);
 export const useUndoBankImportMutation = () => useImportChange(api.undoBankImport);
+
+export function useBankLinksQuery() {
+  return useQuery({ queryKey: bankLinkQueryKeys.all, queryFn: ({ signal }) => api.listBankLinks(signal) });
+}
+
+export function useWaitingBankLinesQuery(accountID: number) {
+  return useQuery({
+    queryKey: bankLinkQueryKeys.waiting(accountID),
+    queryFn: ({ signal }) => api.getWaitingBankLines(accountID, signal),
+  });
+}
+
+export const useFinishBankLinkMutation = () => useImportChange(() => api.finishBankLinkPage());
+export const useMatchBankAccountMutation = () =>
+  useImportChange(({ id, ...match }: { id: number; accountID?: number; isNew?: boolean }) =>
+    api.matchBankLinkAccount(id, match),
+  );
+export const useUnlinkBankMutation = () => useImportChange(api.unlinkBank);
+export const useSaveWaitingMutation = () =>
+  useImportChange(({ accountID, ...input }: { accountID: number; key: string; decisions: BankLineDecision[] }) =>
+    api.saveWaitingBankLines(accountID, input),
+  );
+
+/** A failed update changes the link too: it keeps what went wrong. */
+export function useUpdateBankMutation() {
+  const client = useQueryClient();
+  const update = useImportChange(api.updateBankLink);
+  return {
+    ...update,
+    mutateAsync: async (bankLinkID: number) => {
+      try {
+        await update.mutateAsync(bankLinkID);
+      } catch (error) {
+        await client.invalidateQueries({ queryKey: bankLinkQueryKeys.all });
+        throw error;
+      }
+    },
+  };
+}

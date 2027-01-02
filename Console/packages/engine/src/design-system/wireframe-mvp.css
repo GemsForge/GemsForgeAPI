@@ -2003,6 +2003,23 @@
 .import-past > li:first-child {
   border-top: 0;
 }
+/* Linked banks (#851). Beside Add account, the two other ways in stay quieter. */
+.budget-months .import-link {
+  border: 1px solid var(--gem-wireframe-action-dark);
+  background: transparent;
+  color: var(--gem-wireframe-action-dark);
+}
+.bank-go {
+  gap: 0.4rem;
+  min-height: 2.25rem;
+}
+.bank-problem {
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--gem-wireframe-action-dark);
+}
+.bank-actions {
+  margin-top: 0.5rem;
+}
 @container (max-width: 30rem) {
   .import-group-head {
     grid-template-columns: minmax(0, 1fr) auto;
