@@ -5,7 +5,7 @@ interface for exercising the private API. The Vapor-served `Public/` root is
 now a guidance page; it does not load protected data anonymously.
 
 For an integrated local run, start `swift run GemLife`; the API uses the
-standard local port `8180`, and the Console's Vite proxy reads that port
+development port `8181` and the dev database, and the Console's Vite proxy reads that port
 automatically. The fixed-port commands below are for standalone testing.
 
 ## Start it
@@ -14,13 +14,13 @@ Configure `DATABASE_PATH`, then run the API from the repository directory:
 
 ```bash
 export DATABASE_PATH="/absolute/path/to/GemLife_DB_rebuild.sqlite"
-swift run GemsForgeAPI serve --hostname 127.0.0.1 --port 8180
+swift run GemsForgeAPI serve --hostname 127.0.0.1 --port 8181
 ```
 
-Open `http://127.0.0.1:8180/` for the guidance page, then use the React
+Open `http://127.0.0.1:8181/` for the guidance page, then use the React
 Console at `http://127.0.0.1:4173/` for sign-in and protected records.
 
-The examples use port `8180` for both integrated and standalone API launches.
+The examples use port `8181` for both integrated and standalone API launches.
 For a second standalone instance, choose another port explicitly and set
 `VITE_API_TARGET` to match:
 
@@ -64,11 +64,11 @@ npm run build
 
 ### React console
 
-Start the Vapor API on port `8180`, then start the React console:
+Start the Vapor API on port `8181`, then start the React console:
 
 ```bash
 cd Console
-VITE_API_TARGET="http://127.0.0.1:8180" npm run dev
+VITE_API_TARGET="http://127.0.0.1:8181" npm run dev
 ```
 
 Open `http://127.0.0.1:4173/`.

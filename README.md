@@ -279,11 +279,11 @@ npm run build
 Use `npm run format:check` when reviewing formatting-only changes. These checks
 validate the Console bundle and do not replace the Swift API test suite.
 
-To run the API against a selected database:
+To run the API against a development database:
 
 ```bash
 DATABASE_PATH="/absolute/path/to/GemLife_DB_rebuild.sqlite" \
-swift run GemsForgeAPI serve --hostname 127.0.0.1 --port 8180
+swift run GemsForgeAPI serve --hostname 127.0.0.1 --port 8181
 ```
 
 ## Run the integrated Gem Life app in development
@@ -295,7 +295,7 @@ Run the app launcher from the `GemsForgeAPI` repository root (not from
 swift run GemLife
 ```
 
-The launcher starts the API on port `8180` and waits for the Console at `http://127.0.0.1:4173/`,
+The launcher starts the API on port `8181` with the dev database, whatever `.env` says, and waits for the Console at `http://127.0.0.1:4173/`,
 then opens the native `GemLifeHost` window. Its Vite proxy follows the API port
 selected by the launcher. It reuses this project's Console if it is already
 running, and stops only processes it started when you press `Ctrl-C`.

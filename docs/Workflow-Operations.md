@@ -52,20 +52,28 @@ swift run GemLife
 waits for it, and then opens the native `GemLifeHost` window. Press Ctrl-C to
 stop the services started by the launcher.
 
-The launcher uses the standard local API port `8180` by default. Set `API_PORT`
+**Database:** a development run always uses the dev database, even when `.env` names
+another one. Production is only for everyday use (owner decision, 1 Jan 2027,
+[project thread](https://claude.ai/code/project/chan_018MnEGNTHG9FR2ZxG9Eepgc?thread=cmsg_018MnEGNTHG9FR2ZxG9EepgcDJJbTyJ3b6qSZiASx4eoG7), #855).
+Asking for another one, such as `GEMLIFE_ENVIRONMENT=fit swift run GemLife`, stops
+before anything starts. To check `fit` or open `prod`, run the packaged app with
+`GEM_LIFE_PRODUCTION=1`.
+
+**Port:** a development run uses port `8181` by default and the packaged app uses
+`8180`, so both can run at once. Set `API_PORT`
 when intentionally running another local instance; the launcher fails clearly
 if the selected port is occupied instead of silently choosing a random port.
 The selected port is printed at startup and exposed to the Console's Vite proxy
-through an ignored runtime file under `.build/`. The React console can also be
+through an ignored runtime file under `.build/`, which a packaged run doesn't write. The React console can also be
 run independently from `Console/` with `VITE_API_TARGET` set to the API port.
 
 ### Stop local listeners
 
-If the API or Console remains running after a terminal session ends, stop the
-standard local listeners with:
+If a development API or Console remains running after a terminal session ends, stop
+its listeners with the commands below. They leave the everyday app on `8180` alone:
 
 ~~~bash
-for port in 8180 4173; do
+for port in 8181 4173; do
   lsof -tiTCP:$port -sTCP:LISTEN | xargs kill 2>/dev/null
 done
 ~~~
@@ -73,7 +81,7 @@ done
 Verify that both ports are free:
 
 ~~~bash
-lsof -nP -iTCP:8180 -sTCP:LISTEN
+lsof -nP -iTCP:8181 -sTCP:LISTEN
 lsof -nP -iTCP:4173 -sTCP:LISTEN
 ~~~
 

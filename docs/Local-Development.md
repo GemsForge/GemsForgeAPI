@@ -63,12 +63,13 @@ The active testing console is the React + TypeScript project in `Console/`.
 The legacy `Public/` root now provides sign-in guidance only and makes no
 anonymous API requests.
 
-For a standalone API and Console session, choose a free API port and set the
-same target for the Console. For example:
+For a standalone API and Console session, start the API on `8181` with the dev
+database, and set the same target for the Console. Never use `8180`, where the
+everyday app runs on production data. For example:
 
 ```bash
 cd Console
-VITE_API_TARGET="http://127.0.0.1:8180" \
+VITE_API_TARGET="http://127.0.0.1:8181" \
 npm run dev
 ```
 
