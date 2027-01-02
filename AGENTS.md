@@ -1,6 +1,6 @@
 # GemsForge project agent context
 
-<!-- gemsforge:agents-block:start v0.27.0 (managed by GemsForge/platform; edit it there, not here) -->
+<!-- gemsforge:agents-block:start v0.28.0 (managed by GemsForge/platform; edit it there, not here) -->
 ## GemsForge shared rules
 
 These rules apply in every GemsForge repository and to every AI agent (Claude Code, Codex or any other). The project section of this file adds local facts: stack, commands, environments, release branch. Where the two differ, the **project section wins** for local facts, and **this block wins** for safety and approval boundaries.
@@ -54,6 +54,7 @@ The lead agent owns story creation, planning, implementation, review and the sta
 - Design work: follow the `design-brief` skill; read the brief in full first.
 - **GemsForge UI first, then suggest** (owner request, 14 Dec 2026, platform #114): build screens with `@gemsforge/ui` components and `@gemsforge/tokens` before writing your own. Whenever you work on a screen that uses them, end the delivery report with up to 3 **UI suggestions**: a local component that should come from `@gemsforge/ui`, raw values that should be tokens, or a missing shared piece worth a GemsForge/ui story. Offer them; don't build them unasked.
 - **Default size for apps** (owner decision, 1 Jan 2027, `decisions/0020`): `@gemsforge/tokens` is sized for an app by default. Your own CSS uses `--fs-*`, `--space-*` and `--target-min` instead of fixed pixels. An app's page doesn't scroll at 1280×800: long content scrolls in its own pane. A marketing or long reading page sets `data-size="large"` on `<html>`, and may scroll.
+- **Easy to scan by default** (owner decision, 1 Jan 2027, `decisions/0021`): without being asked, an app screen opens with what needs the reader and one next step, shows lists as a table grouped by status (plus a Board button when work moves through stages), colors status strongly (solid labels, tinted rows, always a word, written once), shows each thing in a table or board as a picture or a word and never both (an app is its logo; a person, kind or status is a word), and explains a process as a flow map. Use the `@gemsforge/ui` parts. Skip a pick only where it doesn't fit, such as a form, and say so.
 - Visuals: any diagram, flowchart, timeline, chart or image you make (in a PR, issue, doc, Notion page, chat or app) follows the `visuals` skill without being asked: brand Mermaid theme, title and caption, `check-visual.mjs`, render and look at the image. Default Mermaid or chat colours are a defect. A client's deliverable uses the client's brand.
 - If a check can't run, say exactly what was not verified. Never present unverified work as complete.
 
