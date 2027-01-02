@@ -5,7 +5,7 @@ metadata:
   layer: brand
   plugin: ai-workspace-kit/visuals
 ---
-<!-- Managed by GemsForge/platform v0.26.0 (skills/visuals/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.27.0 (skills/visuals/SKILL.md). Edit it there, not here. -->
 
 # GemsForge visuals
 

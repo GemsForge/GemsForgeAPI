@@ -5,7 +5,7 @@ metadata:
   layer: engine
   plugin: ai-workspace-kit/verify-ui
 ---
-<!-- Managed by GemsForge/platform v0.26.0 (skills/verify-ui/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.27.0 (skills/verify-ui/SKILL.md). Edit it there, not here. -->
 
 # Verify UI work before reporting it
 
@@ -24,7 +24,7 @@ For every screen the change touches:
 ## 3. Check
 - **Accessibility:** run axe (`scripts/capture.mjs` does this). Fix serious and critical findings.
 - **Keyboard:** reach and operate every control the change touches; focus is visible and in order; dialogs return focus.
-- **Layout:** no horizontal scroll at 390px; nothing overlaps or clips.
+- **Layout:** no horizontal scroll at 390px; nothing overlaps or clips. An app has no page scroll at 1280×800: `scripts/capture.mjs` fails a page on `@gemsforge/tokens` that scrolls, unless it sets `data-size="large"`. For a long page that is meant to scroll, such as a report, pass `--allow-scroll` and say why. Long content scrolls in its own pane, which you can scroll with the keyboard.
 - **Brief:** mark each item in `design/DESIGN-BRIEF.md` §7 "Never" pass or fail.
 - **Reference:** compare with `design/prototype.html` or the catalog story for the component. Name any difference and whether it is intended.
 - **Tokens:** no new raw hex colours or `!important` outside token files.
