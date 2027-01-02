@@ -117,7 +117,7 @@ flowchart TD
    ssh aura-fit "grep -c aura-fit-github-deploy ~/.ssh/authorized_keys"
    ```
 
-6. **Give the server its new name** on your Mac, then do [Set up a server](#set-up-a-server) from step 2. `aura-fit` keeps working as a second name.
+6. **Add the server's new name** on your Mac, then do [Set up a server](#set-up-a-server) from step 2. `aura-fit` keeps working as a second name until step 8.
 
    ```bash
    sed -i '' 's/^Host aura-fit$/Host aura-fit gemlife-prod/' ~/.ssh/config
@@ -128,6 +128,38 @@ flowchart TD
    ```bash
    ssh -t gemlife-prod 'sudo rm -rf /opt/aura-api /var/lib/aura-fit /var/backups/aura-fit /etc/aura-api /usr/local/sbin/aura-fit-backup /etc/systemd/system/aura-api.service /etc/systemd/system/aura-fit-backup.service /etc/systemd/system/aura-fit-backup.timer && sudo systemctl daemon-reload && sudo userdel aura'
    ```
+
+8. **Rename the server everywhere**, so nothing still says Aura. It waits until here because Aura can't come back after step 7.
+
+   | Where | Old name | New name |
+   |---|---|---|
+   | Oracle console, the instance's name | `aura-fit` | `gemlife-prod` |
+   | The server's own name | what `hostname` prints | `gemlife-prod` |
+   | Cloudflare Tunnel | `aura-api-fit` | `gemlife-prod` |
+   | SSH address | `aura-ssh-fit.gemsforge.com` | `gemlife-ssh.gemsforge.com` |
+   | Cloudflare Access application for SSH | **Aura SSH FIT** | **Gem Life SSH** |
+   | Your Mac's SSH settings | `aura-fit`, `aura-fit-direct` | `gemlife-prod`, `gemlife-prod-direct` |
+
+   - **Rename the server itself:**
+
+     ```bash
+     ssh -t gemlife-prod 'echo "127.0.1.1 gemlife-prod" | sudo tee -a /etc/hosts && sudo hostnamectl set-hostname gemlife-prod'
+     ```
+
+   - **Add the new SSH address beside the old one.** In Cloudflare, rename the Access application and add the new address to it first, so the address is never open without your sign-in. Then add it to the Tunnel, to `ssh://localhost:22`. Keep the old one for now.
+   - **Switch your Mac to the new names.** This keeps the old settings in `~/.ssh/config.aura`.
+
+     ```bash
+     sed -i.aura -e 's/^Host aura-fit gemlife-prod$/Host gemlife-prod/' -e 's/^Host aura-fit-direct$/Host gemlife-prod-direct/' -e 's/aura-ssh-fit\.gemsforge\.com/gemlife-ssh.gemsforge.com/' ~/.ssh/config
+     ```
+
+   - **Test it.** This must print `gemlife-prod`. If it doesn't, run `cp ~/.ssh/config.aura ~/.ssh/config` and stop.
+
+     ```bash
+     ssh gemlife-prod hostname
+     ```
+
+   - **Only then remove the old address** from the Tunnel, the Access application and DNS. Rename the Tunnel and the Oracle instance in their consoles; neither restarts anything.
 
 **Undo, before step 7:** start Aura, then turn its deploys on again. If step 5 is done, its deploys also need a new key and token.
 
