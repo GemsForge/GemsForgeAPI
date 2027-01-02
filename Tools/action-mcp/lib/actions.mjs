@@ -16,6 +16,8 @@ export const SERVICE = Object.freeze({
   homeEnv: Object.freeze({
     DATABASE_PATH_PROD: "DBeaver/GemLife_DB_prod.sqlite",
     LIVE_DATABASE_BACKUP_DIRECTORY_PROD: "DBeaver/database-backups/prod",
+    // The built screens. Without this the API answers but `/app/` is a 503.
+    GEM_LIFE_ASSETS_DIRECTORY: "GemsForgeAPI/.build/release/GemsForgeAPI_GemLifeHost.bundle/Contents/Resources/Console",
   }),
 });
 

@@ -80,6 +80,7 @@ showResult(payload.result, payload.message); // running, cancelled, failed, alre
 
 | You see | Fix |
 |---|---|
+| **`/app/` shows an error but `/health` says ok** | The built screens weren't found. Reinstall the bridge (**Install**), then Stop and Start the API. If it stays, rebuild with `node Scripts/build-gem-life.mjs` |
 | **Mac not reachable** | Open the page in the Claude desktop app on this Mac, and check the server is in Claude's settings |
 | **Running, but no Stop** | Something else started the API, such as Gem Life or a terminal. Stop it there |
 | **Failed** | Read the end of `~/Library/Logs/gemsforge-api.log` |
