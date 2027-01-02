@@ -187,7 +187,8 @@
 | `File` | A column holding a file's ID. It has no target table. |
 
 **Rules:**
-- **Tables:** only tables in the hub's registry that still exist. System tables, and links to them, are left out.
+- **Tables:** only tables in the hub's registry that still exist. System tables, and links to them, are left out, except those with `managedBy`.
+- **Tables with `managedBy`:** `BudgetTargets` (#853) is shown beside `BudgetCategories`, view only, because only the Budget page changes it. It isn't registered, so the sidebar, record pages, CSV import and Trash never see it.
 - **One line per column:** a column with a Relation property is listed as that relation only.
 - **Known links without a foreign key:** a transaction's category and subcategory count as `Database` links, as they do in views across tables (#667).
 - **Fields:** every column except `HubID`, plus flexible relations and lookups, which have no column.

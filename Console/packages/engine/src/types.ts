@@ -356,6 +356,8 @@ export interface SchemaMapTable {
   isBuiltIn: boolean;
   /** Only tables the owner created take new fields. */
   canAddFields: boolean;
+  /** The page that looks after this table, such as Budget. The map only shows it. */
+  managedBy?: string | null;
   fields: SchemaMapField[];
 }
 

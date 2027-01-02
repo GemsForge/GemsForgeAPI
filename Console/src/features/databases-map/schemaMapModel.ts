@@ -7,6 +7,9 @@ export const linkKindLabels: Readonly<Record<SchemaMapLink["kind"], string>> = {
   File: "File link",
 };
 
+/** Where each page that looks after its own table opens. */
+export const managedPaths: Readonly<Record<string, string>> = { Budget: "/budget" };
+
 /** The map narrowed to one Space, or to all when `spaceID` is empty. A link shows only when both its tables do. */
 export function visibleMap(map: SchemaMap, spaceID: string, showsFiles: boolean): SchemaMap {
   const tables = map.tables.filter((table) => !spaceID || table.spaceID === spaceID);
@@ -28,7 +31,7 @@ export type ReviewItem =
 /**
  * Relationships to review: links the database has but views don't show, then tables linked to no other
  * table. Always worked out from the whole map, so a link to another Space still counts. File links
- * don't, because they join no two tables.
+ * don't, because they join no two tables. A table its own page looks after has nothing to review.
  */
 export function reviewItems(map: SchemaMap, spaceID: string): ReviewItem[] {
   const byID = new Map(map.tables.map((table) => [table.tableID, table]));
@@ -40,11 +43,11 @@ export function reviewItems(map: SchemaMap, spaceID: string): ReviewItem[] {
     const target = link.targetTableID ? byID.get(link.targetTableID) : undefined;
     if (!table || !target) continue;
     if (table !== target) linked.add(table.tableID).add(target.tableID);
-    if (link.kind === "Database" && (inSpace(table) || inSpace(target)))
+    if (link.kind === "Database" && !table.managedBy && (inSpace(table) || inSpace(target)))
       items.push({ kind: "Link only", table, target, link });
   }
   for (const table of map.tables)
-    if (inSpace(table) && !linked.has(table.tableID)) items.push({ kind: "Not linked", table });
+    if (inSpace(table) && !table.managedBy && !linked.has(table.tableID)) items.push({ kind: "Not linked", table });
   return items;
 }
 

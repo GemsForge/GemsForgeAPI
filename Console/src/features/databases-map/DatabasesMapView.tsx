@@ -21,7 +21,7 @@ import {
 import { AddFieldDialog, AddTableDialog } from "./SchemaDialogs";
 import { MOVE_STEP, SchemaMapCanvas } from "./SchemaMapCanvas";
 import { defaultPositions, onCanvas, parsePositions, type Point, type Positions } from "./schemaMapLayout";
-import { linkKindLabels, linksOf, reviewItems, visibleMap, type ReviewItem } from "./schemaMapModel";
+import { linkKindLabels, linksOf, managedPaths, reviewItems, visibleMap, type ReviewItem } from "./schemaMapModel";
 import "./databases-map.css";
 
 const tabs = [
@@ -77,7 +77,9 @@ export function DatabasesMapView() {
     return { name: space?.name ?? "No Space", hue: lifeAreaHue(space?.hueToken) };
   };
   const pathOf = (tableID: string) => {
-    const name = whole?.tables.find((table) => table.tableID === tableID)?.physicalName ?? "";
+    const table = whole?.tables.find((candidate) => candidate.tableID === tableID);
+    if (table?.managedBy) return managedPaths[table.managedBy] ?? "/";
+    const name = table?.physicalName ?? "";
     const entry = builtInCollection(name) ?? {
       label: name,
       tableName: name,
@@ -325,6 +327,7 @@ function SelectedTable({
       <p>
         {spaceName} · {countOf(table.fields.length, "field")} · {countOf(links.length, "link")}
       </p>
+      {table.managedBy ? <p>View only here. The {table.managedBy} page changes it.</p> : null}
       {links.length ? (
         <ul>
           {links.map(({ link, other }) => (
@@ -341,7 +344,7 @@ function SelectedTable({
         </ul>
       ) : null}
       <div className="databases-map-selected-actions">
-        <Link to={path}>Open {table.title}</Link>
+        <Link to={path}>{table.managedBy ? `Open the ${table.managedBy} page` : `Open ${table.title}`}</Link>
         {onMove ? (
           <div role="group" aria-label={`Move ${table.title}`}>
             {moves.map(({ label, icon: Icon, by }) => (
@@ -461,13 +464,15 @@ function TableList({
                     >
                       Show on map
                     </button>
-                    <button
-                      type="button"
-                      aria-label={`+ Relation for ${table.title}`}
-                      onClick={() => onAdd("relation", table.tableID)}
-                    >
-                      + Relation
-                    </button>
+                    {table.managedBy ? null : (
+                      <button
+                        type="button"
+                        aria-label={`+ Relation for ${table.title}`}
+                        onClick={() => onAdd("relation", table.tableID)}
+                      >
+                        + Relation
+                      </button>
+                    )}
                     {table.canAddFields ? (
                       <button
                         type="button"
