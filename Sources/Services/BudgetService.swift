@@ -293,8 +293,9 @@ struct BudgetService: Sendable {
             guard try await ExpenseCategoryService(database: database, hubID: hubID).find(id: input.categoryID) != nil else {
                 throw Abort(.unprocessableEntity, reason: "Choose one of your budget categories.")
             }
+            var ids = try await Self.nextIDs(on: database)
             let transaction = ExpenseTransaction(
-                id: try await Self.nextID(on: database), item: item, categoryID: input.categoryID,
+                id: ids.next(), item: item, categoryID: input.categoryID,
                 transactionDate: input.date, total: Self.cents(input.amount), notes: notes?.isEmpty == false ? notes : nil
             )
             try await ExpenseTransactionService(database: database, hubID: hubID).save(transaction)
@@ -313,16 +314,26 @@ struct BudgetService: Sendable {
         }
     }
 
+    /// Free `TRX-` IDs, one after the other. Use them in the transaction that asked for them.
+    struct TransactionIDs: Sendable {
+        fileprivate var last: Int
+
+        mutating func next() -> String {
+            last += 1
+            let number = String(last)
+            return "TRX-" + String(repeating: "0", count: max(0, 4 - number.count)) + number
+        }
+    }
+
     /// IDs are unique across hubs, so this looks at every hub's. It reads nothing else of theirs.
-    private static func nextID(on database: any Database) async throws -> String {
+    static func nextIDs(on database: any Database) async throws -> TransactionIDs {
         guard let sql = database as? any SQLDatabase else { throw needsUpdate }
         let last = try await sql.raw("""
             SELECT COALESCE(MAX(CAST(substr("TransactionID", 5) AS INTEGER)), 0) AS "last" FROM "Transactions"
             WHERE "TransactionID" GLOB 'TRX-[0-9]*' AND substr("TransactionID", 5) NOT GLOB '*[^0-9]*'
               AND length("TransactionID") <= 16
             """).first()?.decode(column: "last", as: Int.self) ?? 0
-        let number = String(last + 1)
-        return "TRX-" + String(repeating: "0", count: max(0, 4 - number.count)) + number
+        return TransactionIDs(last: last)
     }
 
     // MARK: Checks

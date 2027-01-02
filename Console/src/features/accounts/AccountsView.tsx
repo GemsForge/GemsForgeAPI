@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Plus } from "lucide-react";
+import { ChevronLeft, Plus, Upload } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GemButton } from "@gemsforge/ui-tamagui";
 import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
@@ -95,12 +95,15 @@ export function AccountsView() {
     >
       <MonthNav month={month} thisMonth={thisMonth} onOpen={openMonth}>
         {overview.data && !overview.error && accounts.length > 0 ? (
-          <GemButton
-            id={editButtonID}
-            className="budget-jump"
-            aria-expanded={editing}
-            onClick={() => setEditing(!editing)}
+          <Link
+            className="wireframe-system-action budget-jump import-link"
+            to={`/accounts/import${open ? `?account=${open.accountID}` : ""}`}
           >
+            <Upload size={18} aria-hidden /> Import a file
+          </Link>
+        ) : null}
+        {overview.data && !overview.error && accounts.length > 0 ? (
+          <GemButton id={editButtonID} aria-expanded={editing} onClick={() => setEditing(!editing)}>
             {open ? (
               "Edit account"
             ) : (
@@ -208,8 +211,8 @@ export function AccountsView() {
             </div>
           ) : null}
           <p className="life-areas-hint budget-foot">
-            Each month shows the last balance dated on or before its end. Balances stay as you typed them: nothing here
-            signs in to a bank.
+            Each month shows the last balance dated on or before its end. Balances come from you, or from a file you
+            import: nothing here signs in to a bank.
           </p>
         </div>
       ) : null}

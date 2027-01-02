@@ -1,6 +1,10 @@
 import { nativePathOf } from "./bridge/filePicker";
 import type {
   AccountBalance,
+  BankFile,
+  BankFilePreview,
+  BankImport,
+  BankImportCreate,
   Address,
   AddressCreate,
   Budget,
@@ -749,6 +753,14 @@ export const api = {
     request<void>(`/financial-accounts/${accountID}/balances`, { method: "PUT", body: JSON.stringify(balance) }),
   removeAccountBalance: (accountID: number, balanceID: number) =>
     request<void>(`/financial-accounts/${accountID}/balances/${balanceID}`, { method: "DELETE" }),
+  listBankImports: (signal?: AbortSignal) => request<BankImport[]>("/bank-imports", { signal }),
+  /** Reads a bank's file and compares it. Saves nothing (#850). */
+  previewBankFile: (file: BankFile) =>
+    request<BankFilePreview>("/bank-imports/preview", { method: "POST", body: JSON.stringify(file) }),
+  importBankFile: (input: BankImportCreate) =>
+    request<BankImport>("/bank-imports", { method: "POST", body: JSON.stringify(input) }),
+  /** Removes the entries the import added and puts back the balance it replaced. */
+  undoBankImport: (importID: number) => request<void>(`/bank-imports/${importID}`, { method: "DELETE" }),
   listChatAgents: (signal?: AbortSignal) => request<ChatAgent[]>("/chat/agents", { signal }),
   listChatSkills: (signal?: AbortSignal) => request<ChatSkill[]>("/chat/skills", { signal }),
   /** The owner's yes or no to one change the agent asked about. */

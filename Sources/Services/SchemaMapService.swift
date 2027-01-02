@@ -66,6 +66,8 @@ struct SchemaMapService: Sendable {
     static let managedTables: [String: (managedBy: String, beside: String)] = [
         BudgetService.schema: ("Budget", "BudgetCategories"),
         FinancialAccountService.balancesSchema: ("Accounts", FinancialAccountService.schema),
+        BankImportService.schema: ("Accounts", FinancialAccountService.schema),
+        BankImportService.entriesSchema: ("Accounts", FinancialAccountService.schema),
     ]
 
     func map() async throws -> SchemaMapResponse {

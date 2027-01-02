@@ -224,6 +224,21 @@ struct RecordLinkService: Sendable {
         }
     }
 
+    /// Links records that were just made, or have no link yet, each to one other. The caller has checked that
+    /// both are in the hub: this skips `addLinks`' look at every record, which a long list can't wait for.
+    func addFirstLinks(_ relationID: String, _ pairs: [(source: String, target: String)]) async throws {
+        let (own, other) = try await tables(of: relationID, side: .source)
+        let links = pairs.map {
+            RecordLink(
+                hubID: hubID, definitionID: relationID, sourceTableID: own.id, sourceRecordID: $0.source,
+                targetTableID: other.id, targetRecordID: $0.target, sortOrder: 0
+            )
+        }
+        for start in stride(from: 0, to: links.count, by: 200) {
+            try await links[start..<min(start + 200, links.count)].map { $0 }.create(on: database)
+        }
+    }
+
     func removeLink(_ relationID: String, linkID: String) async throws {
         _ = try await relation(relationID)
         guard let link = try await RecordLink.query(on: database)

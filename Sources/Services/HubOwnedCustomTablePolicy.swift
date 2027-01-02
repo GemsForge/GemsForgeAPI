@@ -73,6 +73,8 @@ enum HubOwnedCustomTablePolicy {
         "BudgetTargets",
         // Balances are kept by the Accounts page (#859).
         "AccountBalances",
+        // Imports have their own routes, which undo them (#850).
+        "BankImports", "BankImportEntries",
         // Chats have their own routes, for the operator only (#862).
         "ChatConversations", "ChatMessages",
     ]
@@ -92,6 +94,7 @@ enum HubOwnedCustomTablePolicy {
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
         "LifeAreas", "RecordLinks", "FileSources", "LifePlaces", "FilePlaces", "BudgetTargets",
         "FinancialAccounts", "AccountBalances", "ChatConversations", "ChatMessages",
+        "BankImports", "BankImportEntries",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {
