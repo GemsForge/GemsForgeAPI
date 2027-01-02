@@ -157,7 +157,8 @@ current Notes-import boundary.
   records the read-only DEV relationship audit and known test-schema gaps.
 - [`docs/Budget.md`](docs/Budget.md) explains the monthly budget, its math and its routes.
 - [`docs/Financial-Accounts.md`](docs/Financial-Accounts.md) explains accounts, balances and net worth.
-- [`docs/Chat.md`](docs/Chat.md) explains the Chat page, how it asks Claude and what Claude can't do.
+- [`docs/Chat.md`](docs/Chat.md) explains the Chat page, skills, and how Claude asks before it
+  changes anything.
 - [`docs/Places.md`](docs/Places.md) explains places, what is in them and avatar rooms.
 - [`docs/Local-Development.md`](docs/Local-Development.md) explains building,
   testing, running, branching, and private-hosting assumptions.

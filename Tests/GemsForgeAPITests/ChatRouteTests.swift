@@ -13,14 +13,28 @@ private struct ScriptedAgent: ChatAgent {
     let id = "claude"
     let name = "Claude"
     let prompts = NIOLockedValueBox<[String]>([])
+    /// Asked about before the script runs (#864).
+    var change: ChatChange? = nil
     let script: @Sendable (String, AsyncThrowingStream<ChatAgentEvent, any Error>.Continuation) -> Void
 
     func state() async -> ChatAgentState { .ready }
 
-    func answer(_ prompt: String) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
+    func answer(_ prompt: String, mayChange: @escaping @Sendable (ChatChange) async -> Bool) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
         prompts.withLockedValue { $0.append(prompt) }
-        return AsyncThrowingStream { script(prompt, $0) }
+        return AsyncThrowingStream { stream in
+            guard let change else { return script(prompt, stream) }
+            let work = Task {
+                let isAllowed = await mayChange(change)
+                stream.yield(.source(ChatSource(
+                    app: change.app, title: change.summary, url: nil, opened: false, change: isAllowed ? .done : .refused
+                )))
+                script(prompt, stream)
+            }
+            stream.onTermination = { _ in work.cancel() }
+        }
     }
+
+    static let diary = ChatChange(id: "c1", app: "Notion", action: "Create pages", summary: "Create pages: Bean diary", details: [.init(label: "Title", value: "Bean diary")])
 
     static let page = ChatSource(app: "Notion", title: "Garden plan", url: "https://example.com/garden", opened: true)
 
@@ -46,6 +60,22 @@ final class ChatRouteTests: XCTestCase {
         let a: String
         let b: String
 
+        /// Waits until a change is asked about, and returns its conversation.
+        func waiting() async throws -> ChatConversationDetail? {
+            for _ in 0..<200 {
+                if let id = try await list().first?.conversationID, case let detail = try await open(id), detail.waiting != nil { return detail }
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            return nil
+        }
+
+        func decide(_ isAllowed: Bool, _ path: String, token: String? = nil, expect status: HTTPStatus, line: UInt = #line) async throws {
+            try await app.test(.POST, path, beforeRequest: { request in
+                request.headers.bearerAuthorization = .init(token: token ?? a)
+                try request.content.encode(ChatChangeAnswer(isAllowed: isAllowed))
+            }) { response async in XCTAssertEqual(response.status, status, response.body.string, line: line) }
+        }
+
         @discardableResult
         func send(_ method: HTTPMethod, _ path: String, token: String? = nil, body: ChatAskRequest? = nil, expect status: HTTPStatus, line: UInt = #line) async throws -> ByteBuffer {
             let result = NIOLockedValueBox(ByteBuffer())
@@ -59,8 +89,8 @@ final class ChatRouteTests: XCTestCase {
             return result.withLockedValue { $0 }
         }
 
-        func ask(_ text: String, in id: String? = nil, line: UInt = #line) async throws -> [ChatStreamEvent] {
-            let body = try await send(.POST, "chat/ask", body: ChatAskRequest(conversationID: id, text: text), expect: .ok, line: line)
+        func ask(_ text: String, in id: String? = nil, skill: String? = nil, line: UInt = #line) async throws -> [ChatStreamEvent] {
+            let body = try await send(.POST, "chat/ask", body: ChatAskRequest(conversationID: id, text: text, skill: skill), expect: .ok, line: line)
             return try body.string.split(separator: "\n").map { try JSONDecoder().decode(ChatStreamEvent.self, from: Data($0.utf8)) }
         }
 
@@ -79,10 +109,12 @@ final class ChatRouteTests: XCTestCase {
         }
     }
 
-    private func withChat(_ agent: ScriptedAgent, _ body: @escaping @Sendable (Context) async throws -> Void) async throws {
+    private func withChat(
+        _ agent: ScriptedAgent, skills: URL = URL(fileURLWithPath: "/nowhere"), _ body: @escaping @Sendable (Context) async throws -> Void
+    ) async throws {
         try await WorkspaceTestSupport.withProfileDatabase { app, sql in
             app.middleware.use(SessionAuthenticationMiddleware(operatorAccountID: "account-a"))
-            registerChatRoutes(app, agent: agent)
+            registerChatRoutes(app, agent: agent, skills: ChatSkills(folders: [skills]))
             let a = try await NotebookTestSupport.seedSession(on: app.db, accountID: "account-a", hubID: "hub-a")
             let b = try await NotebookTestSupport.seedSession(on: app.db, accountID: "account-b", hubID: "hub-b")
             try await body(Context(app: app, sql: sql, agent: agent, a: a, b: b))
@@ -190,6 +222,126 @@ final class ChatRouteTests: XCTestCase {
             XCTAssertEqual(last?.author, .agent)
             XCTAssertEqual(last?.outcome, .complete)
             await c.app.server.shutdown()
+        }
+    }
+
+    private func answering(_ change: ChatChange = ScriptedAgent.diary) -> ScriptedAgent {
+        ScriptedAgent(change: change) { _, stream in
+            stream.yield(.finished("All set."))
+            stream.finish()
+        }
+    }
+
+    func testAChangeWaitsForTheOwnerAndIsAnsweredOnce() async throws {
+        for isAllowed in [true, false] {
+            try await withChat(answering()) { c in
+                async let asked = c.ask("Start a bean diary")
+                let found = try await c.waiting()
+                let detail = try XCTUnwrap(found)
+                XCTAssertEqual(detail.waiting, ScriptedAgent.diary)
+                XCTAssertTrue(detail.isAnswering)
+                XCTAssertEqual(detail.messages.count, 1)
+                let path = "chat/conversations/\(detail.conversation.conversationID)/changes/c1"
+                try await c.decide(true, path, token: c.b, expect: .forbidden)
+                try await c.sql.raw(#"INSERT INTO "ChatConversations" VALUES ('mine', 'hub-a', 'Other', 'claude', '2031', '2031')"#).run()
+                try await c.decide(true, "chat/conversations/mine/changes/c1", expect: .conflict)
+                try await c.decide(isAllowed, path, expect: .noContent)
+                try await c.decide(!isAllowed, path, expect: .conflict)
+                let events = try await asked
+                XCTAssertEqual(events.map(\.type), [.started, .asking, .answered, .source, .saved])
+                XCTAssertEqual(events.last?.message?.sources.map(\.change), [isAllowed ? .done : .refused])
+                _ = try await c.list()
+            }
+        }
+    }
+
+    func testNoAnswerOrAStopIsANo() async throws {
+        let runner = ChatRunner(agent: answering(), waitingTime: .milliseconds(50))
+        try await withChat(answering()) { c in
+            let store = ChatStore(database: c.app.db, hubID: "hub-a")
+            var last: ChatMessageResponse?
+            for await event in try await runner.ask("Start a diary", in: nil, store: store, saveIn: store, logger: c.app.logger) {
+                last = event.message ?? last
+            }
+            XCTAssertEqual(last?.sources.first?.change, .refused)
+
+            async let asked = c.ask("Start another")
+            let found = try await c.waiting()
+            let id = try XCTUnwrap(found).conversation.conversationID
+            try await c.send(.POST, "chat/conversations/\(id)/stop", expect: .noContent)
+            let stopped = try await asked.last?.message
+            XCTAssertEqual(stopped?.outcome, .stopped)
+            XCTAssertEqual(stopped?.sources.map(\.change), [.refused])
+        }
+    }
+
+    func testAStopAfterAYesSaysItMayHaveBeenMade() async throws {
+        struct Slow: ChatAgent {
+            let id = "claude"
+            let name = "Claude"
+            func state() async -> ChatAgentState { .ready }
+            func answer(_: String, mayChange: @escaping @Sendable (ChatChange) async -> Bool) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
+                AsyncThrowingStream { _ in Task { _ = await mayChange(ScriptedAgent.diary) } }
+            }
+        }
+        try await withChat(answering()) { c in
+            let store = ChatStore(database: c.app.db, hubID: "hub-a")
+            let runner = ChatRunner(agent: Slow())
+            var last: ChatMessageResponse?
+            for await event in try await runner.ask("Start a diary", in: nil, store: store, saveIn: store, logger: c.app.logger) {
+                let id = try await c.list().first?.conversationID ?? ""
+                if event.type == .asking { await runner.answer("c1", in: id, isAllowed: true) }
+                if event.type == .answered { Task { await runner.stop(id) } }
+                last = event.message ?? last
+            }
+            XCTAssertEqual(last?.outcome, .stopped)
+            XCTAssertEqual(last?.sources, [ChatSource(app: "Notion", title: "Create pages: Bean diary", url: nil, opened: false, change: .unknown)])
+        }
+    }
+
+    func testAFailedAnswerThatChangedSomethingIsKeptAndToldToTheAgent() async throws {
+        let agent = ScriptedAgent { _, stream in
+            stream.yield(.source(ChatSource(app: "Notion", title: "Create pages: Diary", url: nil, opened: false, change: .done)))
+            stream.finish(throwing: ChatAgentFailure.limit)
+        }
+        try await withChat(agent) { c in
+            let id = try await c.start("Start a diary")
+            _ = try await c.ask("Start a diary", in: id)
+            let count = try await c.open(id).messages.count
+            XCTAssertEqual(count, 4)
+            let prompt = try XCTUnwrap(c.agent.prompts.withLockedValue { $0.last })
+            XCTAssertTrue(prompt.contains("- Done: Notion, Create pages: Diary"), prompt)
+        }
+    }
+
+    func testUsesAChosenSkill() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("GemsForgeAPI-Skills-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func write(_ path: String, _ text: String) throws {
+            let file = folder.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: file)
+        }
+        try write("garden/SKILL.md", "---\nname: garden\ndescription: >\n  Plans the\n  garden.\nversion: 1\n---\nAlways name the month.")
+        try write("garden/references/soil.md", "Use compost.")
+        try write("garden/scripts/run.sh", "echo no")
+        try write("garden/.hidden.md", "Hidden")
+        try write("long/SKILL.md", String(repeating: "x", count: ChatSkills.maximumLength + 1))
+        try write("no-skill/README.md", "Nothing")
+        try await withChat(.answering("In May."), skills: folder) { c in
+            let list = try JSONDecoder().decode([ChatSkillResponse].self, from: await c.send(.GET, "chat/skills", expect: .ok))
+            XCTAssertEqual(list, [.init(name: "garden", description: "Plans the garden."), .init(name: "long", description: "")])
+            try await c.send(.GET, "chat/skills", token: c.b, expect: .forbidden)
+            let events = try await c.ask("When?", skill: "garden")
+            XCTAssertEqual(events.last?.message?.sources.first, ChatSource(app: "Skill", title: "garden", url: nil, opened: true))
+            let prompt = try XCTUnwrap(c.agent.prompts.withLockedValue { $0.last })
+            XCTAssertTrue(prompt.contains("Always name the month.") && prompt.contains("Use compost.") && prompt.hasSuffix("When?"), prompt)
+            XCTAssertFalse(prompt.contains("echo no") || prompt.contains("Hidden") || prompt.contains("description:"), prompt)
+            let saved = try await c.open(try XCTUnwrap(events.first?.conversation?.conversationID))
+            XCTAssertEqual(saved.messages.first?.body, "When?")
+            for name in ["long", "../garden", "gone"] {
+                try await c.send(.POST, "chat/ask", body: ChatAskRequest(text: "Hi", skill: name), expect: .unprocessableEntity)
+            }
         }
     }
 

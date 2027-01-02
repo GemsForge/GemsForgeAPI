@@ -9,6 +9,7 @@ import { AuthProvider } from "@gemsforge/engine/auth/AuthProvider";
 import { clearSession, saveSession } from "@gemsforge/engine/auth/session";
 import type {
   ChatAgent,
+  ChatChange,
   ChatConversation,
   ChatConversationDetail,
   ChatMessage,
@@ -58,12 +59,21 @@ function stream() {
   return { ask, listeners };
 }
 
-function setup(path = "/chat", agent = ready, messages = [message(1, "owner", garden.title), answer]) {
-  const saved: ChatConversationDetail = { conversation: garden, messages, isAnswering: false };
+function setup(
+  path = "/chat",
+  agent = ready,
+  messages = [message(1, "owner", garden.title), answer],
+  waiting?: ChatChange,
+) {
+  const saved: ChatConversationDetail = { conversation: garden, messages, isAnswering: !!waiting, waiting };
   vi.spyOn(api, "getHealth").mockResolvedValue(true);
   vi.spyOn(api, "listTables").mockResolvedValue([] as WorkspaceTable[]);
   vi.spyOn(api, "getSchemaPageTables").mockResolvedValue({ tables: [], availableTables: [] });
   const agents = vi.spyOn(api, "listChatAgents").mockResolvedValue([agent]);
+  vi.spyOn(api, "listChatSkills").mockResolvedValue([
+    { name: "garden-diary", description: "Keeps the garden diary." },
+    { name: "recipes", description: "" },
+  ]);
   const list = vi.spyOn(api, "listChats").mockResolvedValue([garden]);
   const get = vi.spyOn(api, "getChat").mockImplementation(() => Promise.resolve({ ...saved }));
   saveSession({ token: "test-session", expiresAt: "2099-01-01T00:00:00Z" });
@@ -97,7 +107,11 @@ describe("ChatView", () => {
     fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
     expect(ask).not.toHaveBeenCalled();
     fireEvent.keyDown(field, { key: "Enter" });
-    expect(ask.mock.calls[0][0]).toEqual({ conversationID: undefined, text: "When do I plant beans?" });
+    expect(ask.mock.calls[0][0]).toEqual({
+      conversationID: undefined,
+      skill: undefined,
+      text: "When do I plant beans?",
+    });
     expect(field).toHaveValue("");
 
     const [{ event, end }] = listeners;
@@ -198,7 +212,91 @@ describe("ChatView", () => {
       message(2, "agent", "", { outcome: "failed", problem: "Claude took too long." }),
     ]);
     fireEvent.click(await screen.findByRole("button", { name: "Ask again" }, { timeout: 4000 }));
-    expect(ask.mock.calls[0][0]).toEqual({ conversationID: "garden", text: garden.title });
+    expect(ask.mock.calls[0][0]).toEqual({ conversationID: "garden", skill: undefined, text: garden.title });
+  });
+
+  const change: ChatChange = {
+    id: "c1",
+    app: "Notion",
+    action: "Create pages",
+    summary: "Create pages: Bean diary",
+    details: [
+      { label: "Title", value: "Bean diary" },
+      { label: "Content", value: "Sown today\nBy the fence" },
+    ],
+  };
+  const skillSource = { app: "Skill", title: "garden-diary", opened: true };
+
+  it("uses the chosen skill, shows a change and makes it only when it is allowed", async () => {
+    const { ask, listeners } = stream();
+    const decide = vi.spyOn(api, "answerChatChange").mockResolvedValue(undefined);
+    const { saved } = setup("/chat/garden");
+    await screen.findByText("May", undefined, { timeout: 4000 });
+    fireEvent.change(await screen.findByRole("combobox", { name: "Skill" }), { target: { value: "garden-diary" } });
+    expect(screen.getByText("Keeps the garden diary.")).toBeVisible();
+    await type("Start a bean diary");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(ask.mock.calls[0][0]).toEqual({
+      conversationID: "garden",
+      text: "Start a bean diary",
+      skill: "garden-diary",
+    });
+    const [{ event, end }] = listeners;
+    act(() => {
+      event({ type: "started", conversation: garden });
+      event({ type: "source", source: skillSource });
+      event({ type: "asking", change });
+    });
+    const card = await screen.findByRole("region", { name: "Create pages in Notion?" });
+    expect(within(card).getByText(/Sown today/)).toHaveTextContent("Sown today By the fence");
+    expect(screen.getByText("with garden-diary")).toBeVisible();
+    expect(decide).not.toHaveBeenCalled();
+    fireEvent.click(within(card).getByRole("button", { name: "Allow" }));
+    expect(decide).toHaveBeenCalledWith("garden", "c1", true);
+    const done = {
+      app: "Notion",
+      title: change.summary,
+      url: "https://example.com/b",
+      opened: false,
+      change: "done" as const,
+    };
+    act(() => {
+      event({ type: "answered", change });
+      event({ type: "source", source: done });
+    });
+    expect(screen.queryByRole("region", { name: "Create pages in Notion?" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Create pages: Bean diary/ })).toBeVisible();
+    const last = message(4, "agent", "It's ready.", { sources: [skillSource, done] });
+    saved.messages = [...saved.messages, message(3, "owner", "Start a bean diary"), last];
+    act(() => {
+      event({ type: "saved", message: last });
+      end();
+    });
+    expect(await screen.findByText("It's ready.")).toBeVisible();
+    expect(screen.getByText("Done in Notion")).toBeVisible();
+    // A change isn't a lookup.
+    expect(screen.queryByText("Notion, 1 found")).toBeNull();
+  });
+
+  it("shows a waiting change again when the chat is reopened, and says when it is too late", async () => {
+    const decide = vi
+      .spyOn(api, "answerChatChange")
+      .mockRejectedValue(new APIError("This change isn't waiting for an answer any more.", 409));
+    setup("/chat/garden", ready, [message(1, "owner", "Start a bean diary")], change);
+    fireEvent.click(await screen.findByRole("button", { name: "Don't allow" }, { timeout: 4000 }));
+    expect(decide).toHaveBeenCalledWith("garden", "c1", false);
+    expect(await screen.findByText("This change isn't waiting for an answer any more.")).toBeVisible();
+  });
+
+  it("keeps the last answer's skill until another is chosen", async () => {
+    const { ask } = stream();
+    setup("/chat/garden", ready, [message(1, "owner", "Hi"), message(2, "agent", "Hello", { sources: [skillSource] })]);
+    const picker = await screen.findByRole("combobox", { name: "Skill" }, { timeout: 4000 });
+    await waitFor(() => expect(picker).toHaveValue("garden-diary"));
+    fireEvent.change(picker, { target: { value: "" } });
+    await type("More");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(ask.mock.calls[0][0].skill).toBeUndefined();
   });
 
   it("stops an answer", async () => {
@@ -220,7 +318,7 @@ describe("ChatView", () => {
     fireEvent.click(
       within(screen.getByRole("group", { name: "Delete this chat" })).getByRole("button", { name: "Delete" }),
     );
-    expect(await screen.findByText("What would you like to know?")).toBeVisible();
+    expect(await screen.findByText("What would you like to do?")).toBeVisible();
     expect(remove).toHaveBeenCalledWith("garden");
   });
 

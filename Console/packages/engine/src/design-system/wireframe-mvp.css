@@ -2694,6 +2694,82 @@ button.places-toggle:hover {
 .chat-rows :is(a, strong) {
   font-weight: 600;
 }
+.chat-agent > small {
+  color: var(--gem-wireframe-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+/* A change that waits for the owner's answer. */
+.chat-change {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--gem-wireframe-action);
+  border-radius: 0.75rem;
+  background: var(--gem-wireframe-surface);
+}
+.chat-change h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+.chat-change-details {
+  max-height: 40dvh;
+  overflow-y: auto;
+  border-block: 1px solid var(--gem-wireframe-border);
+}
+.chat-change dl {
+  margin: 0;
+}
+.chat-change dl > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr);
+  gap: 0.15rem 0.75rem;
+  padding: 0.45rem 0;
+}
+.chat-change dl > div + div {
+  border-top: 1px solid var(--gem-wireframe-border);
+}
+.chat-change dt {
+  color: var(--gem-wireframe-muted);
+  font-size: 0.8rem;
+  line-height: 1.55rem;
+}
+.chat-change dd {
+  margin: 0;
+  color: var(--gem-wireframe-heading);
+  white-space: pre-wrap;
+}
+.chat-skill {
+  max-width: 14rem;
+}
+.chat-skill svg {
+  flex: none;
+}
+.chat-skill select {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.chat-skill:has(select:focus-visible) {
+  outline: 2px solid var(--gem-wireframe-action);
+  outline-offset: 2px;
+}
+.chat-skill select:focus-visible {
+  outline: none !important;
+}
+.chat-skill-note {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .chat-welcome {
   display: flex;
   flex: 1 1 0;
@@ -2837,6 +2913,12 @@ button.places-toggle:hover {
   /* iPhones zoom in on a smaller field. */
   .chat-composer textarea {
     font-size: 1rem;
+  }
+  .chat-change dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chat-skill select {
+    min-height: 2.25rem;
   }
   .chat-past .chat-new,
   .chat-can-full {

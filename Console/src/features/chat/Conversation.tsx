@@ -1,20 +1,24 @@
-import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   ArrowUp,
   CalendarDays,
+  Check,
+  CircleHelp,
   ExternalLink,
-  Eye,
+  Hand,
   FileText,
   Mail,
   NotebookText,
   Plug,
   Sparkles,
   Square,
+  WandSparkles,
+  X,
 } from "lucide-react";
 import { GemButton } from "@gemsforge/ui-tamagui";
 import type { LiveAnswer } from "@gemsforge/engine/data/chatQueries";
-import type { ChatMessage, ChatSource } from "@gemsforge/engine/types";
-import { appSources, listedSources } from "./chatText";
+import type { ChatChange, ChatMessage, ChatSkill, ChatSource } from "@gemsforge/engine/types";
+import { appSources, askedChanges, changeQuestion, changeResult, listedSources, usedSkill } from "./chatText";
 import { Markdown } from "./Markdown";
 
 export function AppIcon({ app }: { app: string }) {
@@ -60,7 +64,86 @@ export function SourceList({ sources }: { sources: readonly ChatSource[] }) {
   );
 }
 
-function Answer({ agent, children }: { agent: string; children: ReactNode }) {
+/** What an answer changed, what the owner refused and what failed. */
+function ChangeList({ sources }: { sources: readonly ChatSource[] }) {
+  const changes = askedChanges(sources);
+  if (changes.length === 0) return null;
+  return (
+    <ul className="chat-rows chat-changes" aria-label="Changes">
+      {changes.map((source, index) => (
+        <li key={index}>
+          {source.change === "done" ? (
+            <Check size={16} aria-hidden />
+          ) : source.change === "unknown" ? (
+            <CircleHelp size={16} aria-hidden />
+          ) : (
+            <X size={16} aria-hidden />
+          )}
+          <span>
+            {source.url ? (
+              <a href={source.url} target="_blank" rel="noreferrer">
+                {source.title}
+                <ExternalLink size={14} aria-hidden />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            ) : (
+              <strong>{source.title}</strong>
+            )}
+            <small>{changeResult(source)}</small>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A change the agent wants to make, with everything in it. It happens only on Allow, and only this once. */
+function ChangeRequest({
+  agent,
+  change,
+  onAnswer,
+}: {
+  agent: string;
+  change: ChatChange;
+  onAnswer: (change: ChatChange, isAllowed: boolean) => Promise<void>;
+}) {
+  const [isSending, setIsSending] = useState(false);
+  const titleID = useId();
+  const answer = (isAllowed: boolean) => {
+    setIsSending(true);
+    void onAnswer(change, isAllowed).finally(() => setIsSending(false));
+  };
+  return (
+    <section className="chat-change" aria-labelledby={titleID}>
+      <h3 id={titleID}>
+        <AppIcon app={change.app} /> {changeQuestion(change)}
+      </h3>
+      <p className="chat-note">{agent} waits for your answer. This is everything it would send:</p>
+      {/* It can scroll, so the keyboard has to reach it. */}
+      <div className="chat-change-details" tabIndex={0} role="group" aria-label="What would be sent">
+        {change.details.length === 0 ? <p className="chat-note">No details.</p> : null}
+        <dl>
+          {change.details.map(({ label, value }, index) => (
+            <div key={index}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className="chat-actions">
+        <GemButton tone="primary" disabled={isSending} onClick={() => answer(true)}>
+          Allow
+        </GemButton>
+        <GemButton tone="secondary" disabled={isSending} onClick={() => answer(false)}>
+          Don&apos;t allow
+        </GemButton>
+      </div>
+    </section>
+  );
+}
+
+function Answer({ agent, skill, children }: { agent: string; skill?: string; children: ReactNode }) {
   return (
     <div className="chat-answer">
       <h2 className="chat-agent">
@@ -68,6 +151,7 @@ function Answer({ agent, children }: { agent: string; children: ReactNode }) {
           <Sparkles size={16} />
         </span>
         {agent}
+        {skill ? <small>with {skill}</small> : null}
       </h2>
       {children}
     </div>
@@ -132,6 +216,9 @@ export interface ConversationProps {
   inlineSources: boolean;
   onAskAgain: (question: string) => void;
   canAsk: boolean;
+  /** A change that waits for the owner. */
+  waiting?: ChatChange;
+  onAnswerChange: (change: ChatChange, isAllowed: boolean) => Promise<void>;
 }
 
 /** The questions and answers of one chat. It doesn't know which page it is on, so a side panel can show it too. */
@@ -145,6 +232,8 @@ export function Conversation({
   inlineSources,
   onAskAgain,
   canAsk,
+  waiting,
+  onAnswerChange,
 }: ConversationProps) {
   const last = messages.at(-1);
   // The saved messages can already have the question that is being answered.
@@ -155,9 +244,23 @@ export function Conversation({
   useLayoutEffect(() => {
     const box = scroller.current;
     if (box && isAtEnd.current) box.scrollTop = box.scrollHeight;
-  }, [messages, live]);
+  }, [messages, live, waiting]);
+  // The box gets smaller when the message box below it grows, which would cut off the end.
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (isAtEnd.current) box.scrollTop = box.scrollHeight;
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
 
-  const progress = live?.looking ? `Looking in ${live.looking}…` : `${agent} is answering…`;
+  const progress = waiting
+    ? `${agent} asks: ${changeQuestion(waiting)}`
+    : live?.looking
+      ? `Looking in ${live.looking}…`
+      : `${agent} is answering…`;
   return (
     <div
       ref={scroller}
@@ -177,7 +280,7 @@ export function Conversation({
             {message.body}
           </p>
         ) : (
-          <Answer key={message.messageID} agent={agent}>
+          <Answer key={message.messageID} agent={agent} skill={usedSkill(message.sources)}>
             {message.body ? <Markdown text={message.body} /> : null}
             {message.outcome === "stopped" ? <p className="chat-note">You stopped this answer.</p> : null}
             {message.problem ? <p className="chat-problem">{message.problem}</p> : null}
@@ -191,6 +294,7 @@ export function Conversation({
                 Ask again
               </GemButton>
             ) : null}
+            <ChangeList sources={message.sources} />
             <LookedIn
               sources={message.sources}
               isShown={shownSources === message.messageID}
@@ -207,9 +311,14 @@ export function Conversation({
         </p>
       ) : null}
       {live || isAnswering ? (
-        <Answer agent={agent}>
+        <Answer agent={agent} skill={live ? usedSkill(live.sources) : undefined}>
+          {live ? <ChangeList sources={live.sources} /> : null}
           {live?.words ? <Markdown text={live.words} /> : null}
-          {!live?.words || live.looking ? <p className="chat-note">{progress}</p> : null}
+          {waiting ? (
+            <ChangeRequest key={waiting.id} agent={agent} change={waiting} onAnswer={onAnswerChange} />
+          ) : !live?.words || live.looking ? (
+            <p className="chat-note">{progress}</p>
+          ) : null}
         </Answer>
       ) : null}
       {isUnanswered ? (
@@ -234,9 +343,12 @@ export function Composer({
   onStop,
   isAnswering,
   canAsk,
+  skills,
+  skill,
+  onSkill,
 }: {
   agent: string;
-  /** How many connected apps it can look in. Undefined until it has said. */
+  /** How many connected apps it can use. Undefined until it has said. */
   apps?: number;
   text: string;
   onText: (text: string) => void;
@@ -245,6 +357,10 @@ export function Composer({
   onStop?: () => void;
   isAnswering: boolean;
   canAsk: boolean;
+  skills: readonly ChatSkill[];
+  /** The chosen skill's name, or "". */
+  skill: string;
+  onSkill: (name: string) => void;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const noteID = useId();
@@ -293,10 +409,21 @@ export function Composer({
               <Plug size={15} aria-hidden /> {apps} {apps === 1 ? "app" : "apps"}
             </span>
           ) : null}
+          {skills.length > 0 ? (
+            <span className="chat-tag chat-skill">
+              <WandSparkles size={15} aria-hidden />
+              <select aria-label="Skill" value={skill} onChange={(event) => onSkill(event.target.value)}>
+                <option value="">No skill</option>
+                {skills.map(({ name }) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            </span>
+          ) : null}
           <span className="chat-can">
-            <Eye size={15} aria-hidden />
-            <span className="chat-can-full">Can look, can&apos;t change</span>
-            <span className="chat-can-short">Read only</span>
+            <Hand size={15} aria-hidden />
+            <span className="chat-can-full">Asks before a change</span>
+            <span className="chat-can-short">Asks first</span>
           </span>
           {isAnswering ? (
             <button type="button" className="chat-send" aria-label="Stop answering" disabled={!onStop} onClick={onStop}>
@@ -309,6 +436,9 @@ export function Composer({
           )}
         </div>
       </div>
+      {skill ? (
+        <p className="chat-note chat-skill-note">{skills.find(({ name }) => name === skill)?.description}</p>
+      ) : null}
       <p id={noteID} className="chat-note">
         Your messages, and what {agent} reads to answer them, go to{" "}
         {agent === "Claude" ? "Anthropic" : `${agent}'s maker`}.

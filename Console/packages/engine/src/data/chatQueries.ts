@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import type { ChatAgent, ChatSource, ChatStreamEvent } from "../types";
+import type { ChatAgent, ChatChange, ChatSource, ChatStreamEvent } from "../types";
 
 /** Chats with an agent (#862). */
 export const chatQueryKeys = {
   agents: ["chat", "agents"] as const,
+  skills: ["chat", "skills"] as const,
   list: ["chat", "list"] as const,
   one: (conversationID: string) => ["chat", "one", conversationID] as const,
 };
@@ -15,6 +16,14 @@ export function useChatAgentsQuery() {
   return useQuery({
     queryKey: chatQueryKeys.agents,
     queryFn: ({ signal }) => api.listChatAgents(signal),
+    staleTime: 60_000,
+  });
+}
+
+export function useChatSkillsQuery() {
+  return useQuery({
+    queryKey: chatQueryKeys.skills,
+    queryFn: ({ signal }) => api.listChatSkills(signal),
     staleTime: 60_000,
   });
 }
@@ -50,6 +59,8 @@ export interface LiveAnswer {
   /** The app it is looking in now. */
   looking?: string;
   sources: ChatSource[];
+  /** What it waits for the owner to allow. */
+  waiting?: ChatChange;
   /** The message it became. */
   savedAs?: number;
 }
@@ -67,6 +78,10 @@ const withEvent = (answer: LiveAnswer, event: ChatStreamEvent): LiveAnswer => {
       return { ...answer, words: answer.words + event.text, looking: undefined };
     case "startedOver":
       return { ...answer, words: "" };
+    case "asking":
+      return { ...answer, waiting: event.change, looking: undefined };
+    case "answered":
+      return { ...answer, waiting: undefined };
     case "saved":
       return { ...answer, savedAs: event.message?.messageID };
     default:
@@ -87,7 +102,11 @@ export function useLiveAnswers() {
 
   /** Settles when the answer is saved. `onStarted` gets the conversation's ID. */
   const ask = useCallback(
-    async (conversationID: string | undefined, text: string, onStarted: (conversationID: string) => void) => {
+    async (
+      question: { conversationID?: string; text: string; skill?: string },
+      onStarted: (conversationID: string) => void,
+    ) => {
+      const { conversationID, text } = question;
       const signal = listening.current?.signal;
       let key = conversationID ?? newChat;
       // React runs these later, so each keeps the key it was made with.
@@ -98,7 +117,7 @@ export function useLiveAnswers() {
       setAnswers((all) => ({ ...all, [conversationID ?? newChat]: { question: text, words: "", sources: [] } }));
       try {
         await api.askChat(
-          { conversationID, text },
+          question,
           (event) => {
             if (event.type === "started") {
               const id = event.conversation.conversationID;
