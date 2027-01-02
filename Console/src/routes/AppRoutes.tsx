@@ -101,6 +101,19 @@ const WireframeDomainsPage = lazy(() =>
     default: module.WireframeDomainsPage,
   })),
 );
+const AccountsView = lazy(() =>
+  import("../features/accounts/AccountsView").then((module) => ({ default: module.AccountsView })),
+);
+const ImportView = lazy(() =>
+  import("../features/accounts/ImportView").then((module) => ({ default: module.ImportView })),
+);
+const BanksView = lazy(() =>
+  import("../features/accounts/BanksView").then((module) => ({ default: module.BanksView })),
+);
+const ChatView = lazy(() => import("../features/chat/ChatView").then((module) => ({ default: module.ChatView })));
+const BudgetView = lazy(() =>
+  import("../features/budget/BudgetView").then((module) => ({ default: module.BudgetView })),
+);
 const LifeAreasView = lazy(() =>
   import("../features/life-areas/LifeAreasView").then((module) => ({ default: module.LifeAreasView })),
 );
@@ -161,7 +174,9 @@ function WireframeCanvas() {
   useEffect(() => () => clearTimeout(timer.current), []);
   // Changing a table's layout changes its address without opening another screen (see viewAddress.ts).
   const navigationState = location.state as ScreenState;
-  const screenKey = navigationState?.screenKey ?? location.pathname;
+  // Every chat is the same screen, so an answer keeps arriving while another chat is open (#862).
+  const screenPath = location.pathname.startsWith("/chat/") ? "/chat" : location.pathname;
+  const screenKey = navigationState?.screenKey ?? screenPath;
   const shownScreen = useRef<string | null>(null);
   useEffect(() => {
     if (navigationState?.screenKey && shownScreen.current === screenKey) return;
@@ -451,6 +466,11 @@ export function AppRoutes() {
           ))}
           <Route path="workspace" element={<Workspace />} />
           <Route path="domains" element={<WireframeDomainsPage />} />
+          <Route path="budget" element={<BudgetView />} />
+          <Route path="chat/:conversationID?" element={<ChatView />} />
+          <Route path="accounts" element={<AccountsView />} />
+          <Route path="accounts/import" element={<ImportView />} />
+          <Route path="accounts/banks" element={<BanksView />} />
           <Route path="life-areas" element={<LifeAreasView />} />
           <Route path="places" element={<PlacesView />} />
           <Route path="places/match-locations" element={<InventoryLocationsView />} />

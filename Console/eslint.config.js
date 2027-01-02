@@ -30,28 +30,4 @@ export default tseslint.config(
       "jsx-a11y/no-noninteractive-tabindex": "off",
     },
   },
-  {
-    // The editor package must run in any app, so it may only import itself, Tiptap, React and
-    // the code colouring library (#701, #705).
-    files: ["packages/editor/src/**/*.{ts,tsx}"],
-    plugins: { "jsx-a11y": jsxA11y, "react-hooks": reactHooks },
-    rules: {
-      ...reactHooks.configs.recommended.rules,
-      ...jsxA11y.configs.recommended.rules,
-      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              regex:
-                "^(?!\\./|@tiptap/(core|pm|starter-kit)(/|$)|lowlight$|highlight\\.js(/lib/languages/|$)|react$|react-dom|vitest$|@testing-library/).+",
-              message: "The editor package can't depend on an app. Pass what it needs through EditorAdapter.",
-            },
-          ],
-        },
-      ],
-      "no-restricted-globals": ["error", "fetch", "localStorage", "sessionStorage"],
-    },
-  },
 );

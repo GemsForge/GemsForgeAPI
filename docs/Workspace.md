@@ -22,7 +22,7 @@
 
 ## Writing on a page (#701)
 
-**What it is:** `/p/:pageId` in the Console edits the page's blocks with `@gemsforge/editor`, a package with no Gem Life code in it. How it works, its shortcuts and its adapter: [the package README](../Console/packages/editor/README.md).
+**What it is:** `/p/:pageId` in the Console edits the page's blocks with `@gemsforge/editor`, a package with no Gem Life code in it. How it works, its shortcuts and its adapter: [the package README](https://github.com/GemsForge/ui/blob/master/packages/editor/README.md).
 
 **New kinds:** `Quote`, `BulletedList`, `NumberedList` and `Code`. The editor writes all four (`Code` since #705).
 
@@ -81,8 +81,9 @@
 |---|---|
 | `/spaces` | List, read, create, update (no parent loops), delete. |
 | `/tables` | List (`?spaceID`), read, rename, re-icon, move to a space, set its life area (`areaID`). |
-| `/pages` | List (by space, parent, record), CRUD with `If-Match`, `/:id/backlinks`, `PUT /:id/share`. |
+| `/pages` | List (by space, parent, record), CRUD with `If-Match`; `POST` may send the page's first `blocks`, saved with it or not at all (#868), `/:id/backlinks`, `PUT /:id/share`. |
 | `/pages/:pageID/blocks`, `/blocks/:blockID` | Block CRUD with `If-Match` and `afterID`/`beforeID` placement. |
+| `POST /pages/:pageID/blocks/append` | Adds `{blocks: [{id, parentID?, kind, content?, props?}]}` after what is on the page, all or nothing, at most 5,000 (#868). `id` only names a block inside the request. |
 | `/tables/:tableID/fields` | The fields a table offers to views (#667). |
 | `/views` | Views by ID: create, read, save, delete, `PUT /:id/default`, `GET`/`PUT /:id/sources`. |
 | `/views/:viewID/rows`, `/views/:viewID/summary` | A view's records from every table it reads, and one number for a widget. See [Saved view rows](View-Query-Execution.md#saved-view-rows-667). |
@@ -105,6 +106,8 @@
 **Example:** "Moving plan" mentions "Packing list" in a sentence and shows the board "Trips by status". Packing list then shows "Linked from: Moving plan".
 
 **Client tokens:** the `workspace:read` scope allows `GET` on these routes only, for read-only apps such as the avatar app. Since #667 that includes record values, through `/views/:viewID/rows`, `/summary` and `/tables/:tableID/fields`: one engine answers the Console and other apps (owner decision, 18 Dec 2026, recorded in #667).
+
+**Keys for AI tools (#868):** `pages:read` opens only spaces, pages and blocks, without records, views or the pages that belong to records. `pages:add` may make a page or add blocks at the end of one, and nothing else. The [`gemlife` server](../Tools/workspace-mcp/README.md) uses both.
 
 **Sharing:** `PUT /pages/:id/share` with `Link` returns a `gfs_` token once and stores only its SHA-256. The public read route waits for hosting (#581).
 
@@ -187,7 +190,8 @@
 | `File` | A column holding a file's ID. It has no target table. |
 
 **Rules:**
-- **Tables:** only tables in the hub's registry that still exist. System tables, and links to them, are left out.
+- **Tables:** only tables in the hub's registry that still exist. System tables, and links to them, are left out, except those with `managedBy`.
+- **Tables with `managedBy`:** `BudgetTargets` (#853) is shown beside `BudgetCategories`, view only, because only the Budget page changes it. It isn't registered, so the sidebar, record pages, CSV import and Trash never see it.
 - **One line per column:** a column with a Relation property is listed as that relation only.
 - **Known links without a foreign key:** a transaction's category and subcategory count as `Database` links, as they do in views across tables (#667).
 - **Fields:** every column except `HubID`, plus flexible relations and lookups, which have no column.

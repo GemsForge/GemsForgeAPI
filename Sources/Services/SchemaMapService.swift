@@ -26,6 +26,8 @@ struct SchemaMapTableResponse: Content, Sendable, Equatable {
     let isBuiltIn: Bool
     /// Whether `POST /live-database/fields/preview` accepts this table: only tables the owner created.
     let canAddFields: Bool
+    /// The Console page that looks after this table (#853), which the map only shows. Nil for the hub's own tables.
+    var managedBy: String? = nil
     let fields: [SchemaMapFieldResponse]
 }
 
@@ -54,10 +56,22 @@ struct SchemaMapResponse: Content, Sendable, Equatable {
 }
 
 /// Reads one hub's tables, fields and links for the Databases map (#673). It only reads: a table is
-/// on the map once `GET /tables` has registered it, so the workspace's own system tables never are.
+/// on the map once `GET /tables` has registered it. Of the workspace's own system tables, only `managedTables` are.
 struct SchemaMapService: Sendable {
     let database: any Database
     let hubID: String
+
+    /// Tables only their own page changes, each shown beside the table it belongs to (#853). The map reads
+    /// their structure and nothing else: they stay protected from every generic tool.
+    static let managedTables: [String: (managedBy: String, beside: String)] = [
+        BudgetService.schema: ("Budget", "BudgetCategories"),
+        FinancialAccountService.balancesSchema: ("Accounts", FinancialAccountService.schema),
+        BankImportService.schema: ("Accounts", FinancialAccountService.schema),
+        BankImportService.entriesSchema: ("Accounts", FinancialAccountService.schema),
+        "BankLinks": ("Accounts", FinancialAccountService.schema),
+        "BankLinkAccounts": ("Accounts", FinancialAccountService.schema),
+        "BankLines": ("Accounts", FinancialAccountService.schema),
+    ]
 
     func map() async throws -> SchemaMapResponse {
         let schema = try await LiveSchemaService(database: database).inspect()
@@ -89,6 +103,18 @@ struct SchemaMapService: Sendable {
                 fields: try fields(of: table, tableID: tableID, definitions: columns, properties: own, relations: relations, registry: registry)
             ))
             links += columnLinks(of: table, tableID: tableID, properties: own, tableIDs: tableIDs)
+        }
+        for (name, managed) in Self.managedTables.sorted(by: { $0.key < $1.key }) {
+            guard let table = live[name], let index = tables.firstIndex(where: { $0.physicalName == managed.beside }) else { continue }
+            let owner = tables[index]
+            // It has no row in the registry, so its ID comes from the table beside it, which is the hub's own.
+            let tableID = "\(owner.tableID):\(name)"
+            tables.insert(SchemaMapTableResponse(
+                tableID: tableID, physicalName: name, title: WorkspaceTableRegistry.defaultTitle(for: name), icon: nil,
+                spaceID: owner.spaceID, areaID: owner.areaID, isBuiltIn: true, canAddFields: false, managedBy: managed.managedBy,
+                fields: try fields(of: table, tableID: tableID, definitions: [], properties: [], relations: [], registry: [])
+            ), at: index + 1)
+            links += columnLinks(of: table, tableID: tableID, properties: [], tableIDs: tableIDs)
         }
         links += relations.map {
             SchemaMapLinkResponse(

@@ -27,3 +27,18 @@ Enter/Space actions, Escape and dialog focus return, 200% zoom, and VoiceOver
 on macOS. Test real layouts at narrow widths; jsdom cannot validate visual
 focus rings, screen-reader pronunciation, or clipping. Do not claim a complete
 VoiceOver audit from unit tests alone.
+
+## Known axe false alarm: wide code and tables in the block editor
+
+- **What axe says:** `scrollable-region-focusable` (serious), on code blocks and simple tables that are wider than an
+  editable page, mostly at phone width.
+- **Why it is a false alarm:** nothing is out of reach. The text cursor moves into the code or the cells, and they scroll
+  with it. axe looks for a Tab stop and doesn't count the cursor.
+- **Leave it as it is:** a Tab stop on each of them would only add stops inside the text. `scrollByKey` in
+  the shared package's `codeBlock.ts` (GemsForge/ui) leaves them out on purpose.
+- **Read-only pages are different:** there is no cursor, so each code block and table must be a Tab stop that the arrow
+  keys scroll. The same finding there is a real defect.
+- **Tested (31 Dec 2026):** Chromium at 390 px on the package's demo page, by keyboard. **Not tested:** Safari's engine, which
+  the Gem Life app uses.
+
+**Example:** in the demo's Swift code, End scrolls to the end of a long line and Home scrolls back.

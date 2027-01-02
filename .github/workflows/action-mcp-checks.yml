@@ -1,0 +1,19 @@
+# Action bridge (#834): its tests use Node built-ins only, so there is nothing to install.
+name: Action bridge checks
+on:
+  pull_request:
+    paths: ['Tools/action-mcp/**', '.github/workflows/action-mcp-checks.yml']
+  push:
+    branches: [staging, master]
+    paths: ['Tools/action-mcp/**', '.github/workflows/action-mcp-checks.yml']
+permissions:
+  contents: read
+jobs:
+  action-mcp:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: node --test Tools/action-mcp/test/*.test.mjs

@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { Activity, PencilLine, Plus, Target, Watch } from "lucide-react";
 import { Link } from "react-router-dom";
 import dayjs from "dayjs";
 import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
@@ -10,6 +11,7 @@ import {
 import { useSchemaPageTablesQuery } from "@gemsforge/engine/data/workflowQueries";
 import { useNow } from "@gemsforge/engine/hooks/useNow";
 import { formatRecordNumber } from "@gemsforge/engine/table-kit/numberFormatters";
+import { RecordIcon } from "../gem-life/RecordIcon";
 import { WellnessForm } from "./WellnessForm";
 import {
   hasWellnessColumns,
@@ -81,31 +83,91 @@ export function WellnessAddBlock() {
   );
 }
 
-const Source = ({ source }: { source: WellnessSource }) => (
-  <span className="gem-room-source">{sourceLabels[source]}</span>
-);
-
-function WellnessToday() {
+/** Today's numbers and targets for a room (#836), read from the same log as Health and Wellness. */
+export function WellnessNumbersBlock() {
   const id = useId();
+  return (
+    <section className="gem-room-panel is-open" aria-labelledby={id}>
+      <div className="gem-room-panel-head">
+        <h2 id={id}>
+          <Activity size={18} aria-hidden="true" />
+          Your numbers
+        </h2>
+        <Link to="/health-wellness" className="gem-room-add" aria-label="Log an entry or set a target">
+          <Plus size={18} aria-hidden="true" />
+          Log
+        </Link>
+      </div>
+      <WithLog
+        missing={(log) => (
+          <>
+            <p>
+              {log === "unusable"
+                ? `Your ${wellnessTable} table doesn't have the columns these numbers need.`
+                : "Your wellness log isn't set up yet."}
+            </p>
+            <Link to="/health-wellness">Open Health and Wellness</Link>
+          </>
+        )}
+      >
+        <WellnessNumbers />
+      </WithLog>
+    </section>
+  );
+}
+
+function WellnessNumbers() {
+  const { day, targets, measures } = useTodayMeasures();
+  return <TodayMeasures day={day} targets={targets} measures={measures} />;
+}
+
+function useTodayMeasures() {
   const today = useNow().format("YYYY-MM-DD");
   const day = useWellnessDayQuery(today);
   const targets = useWellnessTargetsQuery();
-  const recent = useRecentWellnessQuery();
   const measures = day.data && targets.data && todayMeasures(day.data.entries, targets.data.entries, today);
+  return { day, targets, measures };
+}
+
+function TodayMeasures({ day, targets, measures }: ReturnType<typeof useTodayMeasures>) {
+  return (
+    <>
+      <QueryFeedback query={day.error ? day : targets} />
+      {measures?.length === 0 ? <p>Nothing logged today, and no targets yet.</p> : null}
+      {measures?.length ? (
+        <ul className="gem-health-measures">
+          {measures.map((measure) => (
+            <Measure key={measure.name} measure={measure} />
+          ))}
+        </ul>
+      ) : null}
+      {day.data?.more ? <p role="alert">Only 200 of today&apos;s rows were read, so totals are too low.</p> : null}
+    </>
+  );
+}
+
+const sourceIcons = { measured: Watch, "you-logged": PencilLine, "your-target": Target } as const;
+function Source({ source }: { source: WellnessSource }) {
+  const Icon = sourceIcons[source];
+  return (
+    <span className="gem-room-source">
+      <Icon size={14} aria-hidden="true" />
+      {sourceLabels[source]}
+    </span>
+  );
+}
+
+function WellnessToday() {
+  const id = useId();
+  const measured = useTodayMeasures();
+  const recent = useRecentWellnessQuery();
   const logPath = `/schema/${wellnessTable}`;
 
   return (
     <div className="gem-room-panel">
       <section aria-labelledby={`${id}-today`}>
         <h2 id={`${id}-today`}>Today</h2>
-        <QueryFeedback query={day.error ? day : targets} />
-        {measures?.length === 0 ? <p>Nothing logged today, and no targets yet.</p> : null}
-        <ul className="gem-health-measures">
-          {measures?.map((measure) => (
-            <Measure key={measure.name} measure={measure} />
-          ))}
-        </ul>
-        {day.data?.more ? <p role="alert">Only 200 of today&apos;s rows were read, so totals are too low.</p> : null}
+        <TodayMeasures {...measured} />
       </section>
       <section aria-labelledby={`${id}-recent`}>
         <h3 id={`${id}-recent`}>Latest in the log</h3>
@@ -161,7 +223,10 @@ function Measure({ measure: { name, numbers, target } }: { measure: TodayMeasure
   const otherUnit = target && numbers.length > 0 && !numbers.some(({ unit }) => sameUnit(unit, target.unit));
   return (
     <li>
-      <h3>{name}</h3>
+      <h3>
+        <RecordIcon name={name} fallback={Activity} />
+        {name}
+      </h3>
       {numbers.length === 0 ? <span>Nothing logged today</span> : null}
       {numbers.map(({ quantity, unit, source, entries }, index) => (
         <span key={index} className="gem-health-number">

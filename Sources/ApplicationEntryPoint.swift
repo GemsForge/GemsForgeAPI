@@ -84,6 +84,13 @@ enum EntryPoint {
         registerLifeAreaRoutes(app)
         registerRelationRoutes(app)
         registerPlaceRoutes(app)
+        registerBudgetRoutes(app)
+        registerFinancialAccountRoutes(app)
+        registerBankImportRoutes(app)
+        let bankLinks = BankLinkSetup.fromEnvironment(app)
+        registerBankLinkRoutes(app, setup: bankLinks)
+        app.lifecycle.use(BankUpdateSchedule(setup: bankLinks))
+        registerChatRoutes(app)
         registerGemLifeAssetRoutes(app)
 
         do {

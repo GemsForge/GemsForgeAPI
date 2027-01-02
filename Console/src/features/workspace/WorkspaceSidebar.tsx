@@ -4,6 +4,7 @@ import {
   FileText,
   Folder,
   LayoutDashboard,
+  MessagesSquare,
   Plus,
   Settings2,
   Star,
@@ -133,6 +134,7 @@ const moreScreens = new Set([
   "/",
   "/my-space",
   "/my-gem",
+  "/budget",
   "/workspace",
   "/domains",
   "/life-areas",
@@ -291,6 +293,7 @@ export function WorkspaceSidebar({
         ) : null}
       </div>
       <div className="workspace-sidebar-scroll">
+        <SidebarRow to="/chat" label="Chat" icon={MessagesSquare} />
         <SidebarSection label="Favourites" {...section("favourites")}>
           {favourites.length === 0 ? (
             <p className="sidebar-empty">Pin a table or page from its page actions.</p>

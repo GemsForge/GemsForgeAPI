@@ -5,7 +5,7 @@ enum HubOwnedCustomTablePolicy {
     static let liveRecordTables: Set<String> = [
         "Addresses", "Education", "Employment", "Transactions", "BudgetCategories",
         "BudgetSubcategories", "ForgeKeeper", "GemHues", "GemHueImages", "HomeInventory",
-        "Services", "ServiceLogoAssets", "LifePlaces",
+        "Services", "ServiceLogoAssets", "LifePlaces", "FinancialAccounts",
     ]
 
     /// Live tables already represented by a purpose-built Wireframe collection.
@@ -20,11 +20,17 @@ enum HubOwnedCustomTablePolicy {
         "LifePlaces": [
             "ParentPlaceID", "Kind", "ImageFileMetadataID", "FloorPlanFileMetadataID", "PinX", "PinY", "SceneID", "SceneObjectID",
         ],
+        // An account number must never be saved in one (#859).
+        "FinancialAccounts": ["Name", "Institution", "Kind", "ClosedOn"],
     ]
 
     /// The Console page that sets a table's workflow-owned columns.
     static func workflowPage(for table: String) -> String {
-        table == "LifePlaces" ? "Places" : "Life areas"
+        switch table {
+        case "LifePlaces": "Places"
+        case "FinancialAccounts": "Accounts"
+        default: "Life areas"
+        }
     }
 
     /// Whether the generic record page and CSV import must leave this column alone.
@@ -63,6 +69,14 @@ enum HubOwnedCustomTablePolicy {
         "FileSources",
         // Where a paper original is kept, shown by the file and its place (#709).
         "FilePlaces",
+        // Budget targets have their own routes (#846).
+        "BudgetTargets",
+        // Balances are kept by the Accounts page (#859).
+        "AccountBalances",
+        // Imports have their own routes, which undo them (#850), and so do linked banks (#851).
+        "BankImports", "BankImportEntries", "BankLinks", "BankLinkAccounts", "BankLines",
+        // Chats have their own routes, for the operator only (#862).
+        "ChatConversations", "ChatMessages",
     ]
 
     /// Tables created by repository migrations are never user-owned tables,
@@ -78,7 +92,9 @@ enum HubOwnedCustomTablePolicy {
         "GemLifeProfiles", "GemLifeLooks", "GemLifeCompanions",
         "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
-        "LifeAreas", "RecordLinks", "FileSources", "LifePlaces", "FilePlaces",
+        "LifeAreas", "RecordLinks", "FileSources", "LifePlaces", "FilePlaces", "BudgetTargets",
+        "FinancialAccounts", "AccountBalances", "ChatConversations", "ChatMessages",
+        "BankImports", "BankImportEntries", "BankLinks", "BankLinkAccounts", "BankLines",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {

@@ -56,6 +56,8 @@ struct PageWriteRequest: Content, Sendable {
     var recordID: String?
     var afterID: String?
     var beforeID: String?
+    /// What a new page starts with. Only for creating: the page and its blocks are saved together (#868).
+    var blocks: [RecordPageBlockRequest]?
 }
 
 struct PageShareRequest: Content, Sendable {
@@ -95,17 +97,21 @@ func registerPageRoutes(_ app: Application) {
             query = query.filter(\.$recordID == recordID)
         }
         let trashed = try await RecordPageService(hubID: hubID).trashedPageIDs(on: request.db)
+        if !request.maySeeRecordPages { query = query.filter(\.$recordTableID == nil) }
         return try await query.sort(\.$sortKey).all().filter { !trashed.contains($0.id ?? "") }.map(PageResponse.init)
     }
 
     pages.get(":pageID") { request async throws -> PageResponse in
-        let hubID = try request.requireAuthenticatedHubID()
-        return try PageResponse(try await WorkspaceRules.page(try WorkspaceRules.requireParameter(request, "pageID"), hubID: hubID, on: request.db))
+        try PageResponse(try await request.visiblePage(try WorkspaceRules.requireParameter(request, "pageID"), on: request.db))
     }
 
-    pages.post { request async throws -> Response in
+    pages.on(.POST, body: .collect(maxSize: "2mb")) { request async throws -> Response in
         let hubID = try request.requireAuthenticatedHubID()
         let input = try request.content.decode(PageWriteRequest.self)
+        // A record keeps its text in its body until its page is made, so a page made too early would hide it.
+        guard request.authenticatedClientTokenScopes == nil || (input.recordTableID == nil && input.recordID == nil) else {
+            throw Abort(.forbidden, reason: "A client token can't make a record's page.")
+        }
         let page = try await request.db.transaction { database -> Page in
             let page = Page(hubID: hubID, title: try WorkspaceRules.requireText(input.title, label: "Title"), sortKey: "V")
             switch (input.recordTableID, input.recordID) {
@@ -124,6 +130,7 @@ func registerPageRoutes(_ app: Application) {
             } catch let error as any DatabaseError where error.isConstraintFailure {
                 throw Abort(.conflict, reason: "That record already has a page.")
             }
+            if let blocks = input.blocks { _ = try await PageBlocks.create(blocks, on: page, hubID: hubID, database: database) }
             return page
         }
         let response = Response(status: .created)
@@ -138,6 +145,9 @@ func registerPageRoutes(_ app: Application) {
         let expected = try NotebookRules.expectedVersion(request)
         guard input.recordTableID == nil, input.recordID == nil else {
             throw Abort(.unprocessableEntity, reason: "A page's record can't change.")
+        }
+        guard input.blocks == nil else {
+            throw Abort(.unprocessableEntity, reason: "Only a new page takes blocks here. Use its blocks routes.")
         }
         let page = try await request.db.transaction { database -> Page in
             let page = try await WorkspaceRules.page(id, hubID: hubID, on: database)
@@ -214,6 +224,19 @@ func registerPageRoutes(_ app: Application) {
         try await page.save(on: database)
         return PageShareResponse(pageID: try page.requireID(), shareMode: input.mode, shareToken: token)
         }
+    }
+}
+
+extension Request {
+    /// A record's page holds that record's text. A client token sees it only with `workspace:read`, which opens
+    /// the records too (#868).
+    var maySeeRecordPages: Bool { authenticatedClientTokenScopes?.contains(.workspaceRead) ?? true }
+
+    /// The hub's page, or 404 when there is none or this request may not see it.
+    func visiblePage(_ id: String, on database: any Database) async throws -> Page {
+        let page = try await WorkspaceRules.page(id, hubID: requireAuthenticatedHubID(), on: database)
+        guard page.recordTableID == nil || maySeeRecordPages else { throw Abort(.notFound, reason: "No page \(id).") }
+        return page
     }
 }
 

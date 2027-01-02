@@ -95,10 +95,13 @@ and Gallery keep their screen. `drawsFromRows` in `workspaceTargets.ts` decides.
   (`/v/<view ID>?day=2027-01-01`), so Back from a record returns to the same place.
 - **Records:** open at their own table's address, never under the view's.
 
-**Page editor (#701):** `/p/:pageId` writes with `packages/editor`.
+**Page editor (#701):** `/p/:pageId` writes with `@gemsforge/editor`.
 
-- **Boundary:** the package may import only Tiptap, React and its own files; a lint rule
-  checks it. `/editor-demo.html` runs it on the dev server without the API.
+- **Where it lives:** the shared package is built and tested in
+  [GemsForge/ui](https://github.com/GemsForge/ui/tree/master/packages/editor) (#872), with its demo page.
+  The Console installs its release file from `vendor/gemsforge/`, so `npm ci` needs no registry token.
+- **Fixing or updating it:** change it in GemsForge/ui, then follow
+  [Updating the editor](#updating-the-shared-block-editor).
 - **Gem Life's side:** `features/workspace/gemLifeEditor.ts` loads, saves and uploads
   through `api.ts`, and keeps each block's API ID and version. `workspace-shell.css` sets
   the editor's colours and sizes from the Gem Life tokens.
@@ -187,6 +190,9 @@ renames, reorders (Move up and Move down buttons), archives and restores areas,
 and sets each table's and budget category's area. An area's `HueToken` names a
 `--gem-area-*` colour in `styles.css`.
 
+**Budget (`/budget`, #846):** `features/budget/` shows one month at a time (`?month=YYYY-MM`) and one category with `&category=`. Narrow cards sit beside wide ones in `BudgetCards.tsx`. `budgetMath.ts` holds
+the words and alert steps; the API adds up the amounts. See `docs/Budget.md`.
+
 **Places (`/places`, #709):** `features/places/` draws the tree, a page per place, the floor
 plan with its pins and the Home Inventory location match. `packages/engine/src/data/placeQueries.ts`
 owns the data. Things are linked with the usual relation picker, and `isPlacesTable` in
@@ -252,6 +258,19 @@ and the List view. Each room's files are in `public/gem-life/<room>/`:
 My Space's Today panel reads the same query hooks as the Workspace and stores
 nothing of its own.
 
+**Live panels (My Space, #836):** three blocks draw the HUD's widgets from existing records.
+
+- **Focus** shows the first record of a saved view, in that view's own sort.
+- **Moodlets** show a chip while its saved view has a record. **Only today's records** uses the
+  view's date field, because a saved view has no "is today" filter. A view that can't be read is
+  named as unread, never shown as a chip.
+- **Your numbers** shows today's wellness numbers and targets, with the same reader as Health and Wellness.
+- **Settings:** `features/gem-life/hudSettings.ts` reads and writes the widget in the block's `props.hud`,
+  in the shape of `hud.schema.json`. They are offered only where the page saves (`screens/arranging.ts`).
+- **A room arranged before #836** keeps its blocks. Add the new ones from its block menu.
+
+**Example:** `{ "avatar": "focus", "hud": { "type": "focus", "id": "focus", "title": "Focus", "binding": { "table": "SampleGoals", "view_id": "view-focus" } } }`
+
 **Health and Wellness (avatar app, `/health-wellness`, #633):** the log and the targets are one
 ordinary Schema Builder table, `WellnessLog`, read and written through the same
 `/schema-builder/tables` routes as the Workspace. The API has no code for it. The
@@ -297,8 +316,8 @@ The implementation remains in the existing `GemsForgeAPI` repository:
 ```text
 Console/
 ├── packages/
-│   ├── editor/          private @gemsforge/editor workspace package
 │   └── ui/              private @gemsforge/ui-tamagui workspace package
+├── vendor/gemsforge/    released @gemsforge packages, such as the block editor
 ├── src/
 │   ├── components/       Console-specific composition and legacy adapters
 │   ├── features/         feature-specific screens
@@ -310,6 +329,18 @@ Console/
 ```
 
 The SwiftUI host will be added to the same repository and must not be implemented as a copied sibling project.
+
+## Updating the shared block editor
+
+1. **Download the new version and check it**, from `Console/vendor/gemsforge/`:
+   ```sh
+   gh release download @gemsforge/editor@0.2.0 --repo GemsForge/ui
+   shasum -a 256 -c gemsforge-editor-0.2.0.tgz.sha256
+   ```
+2. **Install it**, from `Console/`: `npm install ./vendor/gemsforge/gemsforge-editor-0.2.0.tgz`.
+3. **Remove** the old version's file and the `.sha256` file, then run the usual checks.
+
+**Example:** the numbers above are for a move from 0.1.0 to 0.2.0.
 
 ## State ownership
 

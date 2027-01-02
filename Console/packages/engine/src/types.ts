@@ -210,6 +210,252 @@ export interface ExpenseCategory {
   areaID?: string | null;
 }
 
+/** How a budget category counts (#846). A transfer is neither spending nor income. */
+export type BudgetKind = "Expense" | "Income" | "Transfer";
+
+export interface BudgetCategory {
+  categoryID: number;
+  name: string;
+  kind: BudgetKind;
+  monthlyAmount: number;
+  /** What its transactions add up to in the month. */
+  logged: number;
+}
+
+export interface BudgetEntry {
+  transactionID: string;
+  /** `YYYY-MM-DD`. */
+  date: string;
+  item: string;
+  categoryID: number;
+  amount: number;
+  /** The service it belongs to (#848), when it has one that isn't in Trash. */
+  serviceID?: number | null;
+  /** The account it was paid from (#859). */
+  accountID?: number | null;
+}
+
+/** An account a transaction can be paid from (#859). */
+export interface BudgetAccount {
+  accountID: number;
+  name: string;
+  institution?: string | null;
+  isClosed: boolean;
+}
+
+/** A service a transaction can belong to (#848). */
+export interface BudgetService {
+  serviceID: number;
+  name: string;
+  type?: string | null;
+}
+
+export interface Budget {
+  /** `YYYY-MM`. */
+  month: string;
+  spending: { planned: number; logged: number };
+  income: { planned: number; logged: number };
+  categories: BudgetCategory[];
+  /** Every transaction the month counts, latest first. */
+  transactions: BudgetEntry[];
+  /** The month and the five before it, oldest first. A category with nothing logged in a month is left out of it. */
+  history: {
+    month: string;
+    spending: number;
+    income: number;
+    categories: Pick<BudgetCategory, "categoryID" | "logged">[];
+  }[];
+  /** Transactions in no month's totals, because they have no usable date or no amount. */
+  uncounted: number;
+  /** The services a transaction can belong to, by name. */
+  services: BudgetService[];
+  /** The accounts a transaction can be paid from, by name. Empty before the database has accounts. */
+  accounts: BudgetAccount[];
+}
+
+export interface BudgetTransactionCreate {
+  date: string;
+  item: string;
+  categoryID: number;
+  amount: number;
+  notes?: string;
+  serviceID?: number;
+  accountID?: number;
+}
+
+/** What an account is (#859). Cash and investments count for net worth; cards and loans count against it. */
+export type FinancialAccountKind = "Cash" | "Investment" | "Card" | "Loan";
+
+export interface FinancialAccountWrite {
+  name: string;
+  institution: string | null;
+  kind: FinancialAccountKind;
+  /** `YYYY-MM-DD`, or null while the account is open. */
+  closedOn: string | null;
+}
+
+export interface FinancialAccount extends Omit<FinancialAccountWrite, "institution" | "closedOn"> {
+  accountID: number;
+  institution?: string | null;
+  closedOn?: string | null;
+  /** What is in the account, or owed on a card or loan, at the end of the month asked for. None before its first balance. */
+  balance?: number | null;
+  /** The day that balance was true, `YYYY-MM-DD`. */
+  balanceDate?: string | null;
+}
+
+export interface AccountBalance {
+  balanceID: number;
+  date: string;
+  amount: number;
+}
+
+/** What the open accounts added up to at the end of one month. */
+export interface NetWorth {
+  /** `YYYY-MM`. */
+  month: string;
+  cash: number;
+  invested: number;
+  cards: number;
+  loans: number;
+  netWorth: number;
+}
+
+export interface FinanceOverview {
+  total: NetWorth;
+  /** Every account, closed ones too, by name. */
+  accounts: FinancialAccount[];
+  /** The month and the five before it, oldest first. */
+  history: NetWorth[];
+}
+
+/** Which column of a bank's CSV file holds what, by position from zero (#850). */
+export interface BankFileLayout {
+  date?: number | null;
+  description?: number | null;
+  amount?: number | null;
+  moneyOut?: number | null;
+  moneyIn?: number | null;
+  /** A column that says debit or credit beside an amount without a sign. */
+  direction?: number | null;
+  balance?: number | null;
+  /** Money out is written above zero, as some card companies do. */
+  flipsSigns: boolean;
+}
+
+/** A bank's file to read into an account (#850). */
+export interface BankFile {
+  accountID: number;
+  fileName: string;
+  text: string;
+  layout?: BankFileLayout;
+  /** Which account in the file, when it holds more than one. */
+  statement?: number;
+}
+
+/** One line of a bank's file, compared with what is already here. */
+export interface BankLine {
+  line: number;
+  date: string;
+  description: string;
+  /** Below zero is money out of the account. */
+  amount: number;
+  status: "New" | "Imported" | "Possible";
+  match?: {
+    transactionID: string;
+    item: string;
+    date: string;
+    amount: number;
+    category?: string | null;
+    /** The account it is in, when that is another one: the other side of a transfer. */
+    otherAccount?: string | null;
+  } | null;
+  /** The same for lines that read alike. */
+  group: string;
+  categoryID?: number | null;
+  serviceID?: number | null;
+  looksLikeTransfer: boolean;
+}
+
+/** What a file would bring in. Nothing is saved yet. */
+export interface BankFilePreview {
+  format: string;
+  columns: { index: number; name: string; sample: string }[];
+  layout?: BankFileLayout | null;
+  statements: { index: number; name: string; lines: number }[];
+  /** What to choose before the lines can be read. */
+  problem?: string | null;
+  lines: BankLine[];
+  /** Lines that were left out, and why. */
+  unread: string[];
+  balance?: { date: string; amount: number } | null;
+  key: string;
+}
+
+export interface BankLineDecision {
+  line: number;
+  action: "Add" | "Same" | "Skip";
+  categoryID?: number;
+}
+
+export interface BankImportCreate {
+  file: BankFile;
+  /** The preview's key. The import is refused when the entries changed since. */
+  key: string;
+  decisions: BankLineDecision[];
+  /** The balance to save on the file's date. */
+  balance?: number;
+}
+
+/** A file that was imported, which can be undone. */
+export interface BankImport {
+  importID: number;
+  accountID: number;
+  account: string;
+  fileName: string;
+  importedOn: string;
+  added: number;
+  matched: number;
+  from: string;
+  to: string;
+  balanceDate?: string | null;
+}
+
+/** One account at a bank linked through Plaid (#851). */
+export interface BankLinkAccount {
+  bankLinkAccountID: number;
+  name: string;
+  kind: FinancialAccount["kind"];
+  /** The Gem Life account it fills, once it is matched. */
+  accountID?: number | null;
+  /** Entries that wait for the owner, and ones the bank hasn't settled. */
+  waiting: number;
+  pending: number;
+}
+
+export interface BankLink {
+  bankLinkID: number;
+  institution: string;
+  environment: "Sandbox" | "Production";
+  updatedAt?: string | null;
+  problem?: string | null;
+  needsApproval: boolean;
+  approvalEndsOn?: string | null;
+  accounts: BankLinkAccount[];
+}
+
+export interface BankLinks {
+  /** Plaid's made-up banks, or real ones. */
+  environment: "Sandbox" | "Production";
+  /** What to do before a bank can be linked. */
+  missing?: string | null;
+  loginsUsed: number;
+  loginLimit: number;
+  /** A page at Plaid was opened and its result hasn't been collected. */
+  hasOpenPage: boolean;
+  banks: BankLink[];
+}
+
 /** One part of the owner's life inside a Domain (#699): Domain → Area → Record. */
 export interface LifeArea {
   areaID: string;
@@ -296,6 +542,8 @@ export interface SchemaMapTable {
   isBuiltIn: boolean;
   /** Only tables the owner created take new fields. */
   canAddFields: boolean;
+  /** The page that looks after this table, such as Budget. The map only shows it. */
+  managedBy?: string | null;
   fields: SchemaMapField[];
 }
 
@@ -963,3 +1211,89 @@ export interface HomeInventoryCSVImportResult {
   identifiers: string[];
   status: string;
 }
+
+/** An app connected to the agent, and whether Gem Life lets the agent use it: look by itself, and change with a yes. */
+export interface ChatApp {
+  name: string;
+  canLook: boolean;
+}
+
+/** An assistant the Chat page can talk to. It is signed in on the Mac, never in Gem Life. */
+export interface ChatAgent {
+  id: string;
+  name: string;
+  state: "ready" | "missing" | "signedOut";
+  /** Left out until it has answered once since Gem Life started. */
+  apps?: ChatApp[];
+}
+
+export interface ChatConversation {
+  conversationID: string;
+  title: string;
+  agent: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One of the owner's skills on the Mac (#864). */
+export interface ChatSkill {
+  name: string;
+  description: string;
+}
+
+/** Something the agent wants to do in an app. Nothing happens until the owner allows it (#864). */
+export interface ChatChange {
+  id: string;
+  app: string;
+  /** What it does, such as "Create event". */
+  action: string;
+  summary: string;
+  /** Everything that goes to the app. */
+  details: { label: string; value: string }[];
+  /** True when it asks to read records, and nothing would change. */
+  isLookup?: boolean;
+}
+
+/** Something an answer was based on, or a change it made. */
+export interface ChatSource {
+  app: string;
+  title?: string;
+  url?: string;
+  /** True when the agent read the item itself, false when it only appeared in a search or a list. */
+  opened: boolean;
+  /** Set when this is a change the agent asked to make. "unknown" was allowed, but ended before the app replied. */
+  change?: "done" | "refused" | "failed" | "unknown";
+}
+
+export interface ChatMessage {
+  messageID: number;
+  author: "owner" | "agent";
+  /** Markdown in an answer. */
+  body: string;
+  sources: ChatSource[];
+  outcome: "complete" | "stopped" | "failed";
+  /** Why an answer failed. */
+  problem?: string;
+  createdAt: string;
+}
+
+export interface ChatConversationDetail {
+  conversation: ChatConversation;
+  messages: ChatMessage[];
+  isAnswering: boolean;
+  /** A change that waits for the owner's answer. */
+  waiting?: ChatChange;
+}
+
+/** One line of an answer's stream. */
+export type ChatStreamEvent =
+  | { type: "started"; conversation: ChatConversation }
+  | { type: "apps"; apps: ChatApp[] }
+  | { type: "looking"; app: string }
+  | { type: "source"; source: ChatSource }
+  | { type: "words"; text: string }
+  /** Forget the words so far: they were said on the way to a lookup. */
+  | { type: "startedOver" }
+  | { type: "asking"; change: ChatChange }
+  | { type: "answered"; change: ChatChange }
+  | { type: "saved"; message?: ChatMessage };

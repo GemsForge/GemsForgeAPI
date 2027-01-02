@@ -7,21 +7,25 @@ import {
   Hammer,
   House,
   Layers,
+  MessagesSquare,
   Network,
   Settings2,
   ShieldCheck,
   Sofa,
   Trash2,
   Upload,
+  Wallet,
   Waypoints,
 } from "lucide-react";
 
 /** Screens that aren't a table view or a page. The sidebar's More section and ⌘K list them. */
 export const workspaceScreens = [
   { label: "Home", path: "/", icon: House },
+  { label: "Chat", path: "/chat", icon: MessagesSquare },
   { label: "My Space", path: "/my-space", icon: Sofa },
   { label: "Create My Gem", path: "/my-gem", icon: Gem },
   { label: "Health and Wellness", path: "/health-wellness", icon: Dumbbell },
+  { label: "Budget", path: "/budget", icon: Wallet },
   { label: "Workspace", path: "/workspace", icon: Boxes },
   { label: "Domains", path: "/domains", icon: Network },
   { label: "Life areas", path: "/life-areas", icon: Layers },

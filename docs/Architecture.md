@@ -143,6 +143,8 @@ GemsForgeAPI/
 │       ├── ForgeKeeperService.swift
 │       └── GemHueService.swift
 ├── Tools/
+│   ├── action-mcp/
+│   ├── workspace-mcp/
 │   └── notebook-mcp/
 │       ├── server.mjs
 │       ├── lib/
@@ -356,6 +358,12 @@ Scripts and agents use named client tokens (`gfc_…`) whose scopes reach only
 - `Tools/notebook-mcp/` is the local stdio MCP server (`gemsforge-notebooks`) that
   gives Claude Code, Codex and notebook pages in the Claude desktop app the notebook
   routes as tools, with a client token from Keychain (#660).
+- `Tools/action-mcp/` is the local stdio MCP server (`gemsforge-actions`) that runs approved
+  actions on the owner's Mac, such as starting this API, after a dialog on the Mac (#834). See
+  [`Tools/action-mcp/README.md`](../Tools/action-mcp/README.md).
+- `Tools/workspace-mcp/` is the local stdio MCP server (`gemlife`) that lets Claude and Codex
+  find, read and add pages with a key that can't change or delete any (#868). It shares
+  `Tools/notebook-mcp/lib/`. See [`Tools/workspace-mcp/README.md`](../Tools/workspace-mcp/README.md).
 
 See [`Notebooks.md`](Notebooks.md) for endpoints, sign-in and the import, and
 [`Tools/notebook-mcp/README.md`](../Tools/notebook-mcp/README.md) for the bridge's setup.
@@ -376,7 +384,7 @@ sessions and to client tokens with the `workspace:read` scope.
 - `Sources/Routes/WorkspaceRoutes.swift`, `PageRoutes.swift`, `BlockRoutes.swift`
   and `ViewRoutes.swift` expose the HTTP contract.
 - `Sources/Migrations/AddBasicEditorBlockKinds.swift` adds the page editor's block
-  kinds (#701). The editor is `Console/packages/editor`.
+  kinds (#701). The editor is the shared package `@gemsforge/editor`.
 - `Sources/Migrations/AddCanvasPages.swift` adds the `Canvas` layout and the `Note` and
   `Arrow` kinds (#704).
 - `Sources/Migrations/AddSimpleTables.swift` adds the `SimpleTable` kind (#706).
@@ -467,6 +475,11 @@ FileMetadata feature files are organized with the other table-backed features:
   `Services/InventoryLocationService.swift`, `Services/FilePlaceService.swift`,
   `Routes/PlaceRoutes.swift` and `Migrations/CreatePlaces.swift` hold places, what is in them and
   where a file's paper original is kept (#709). See [`Places.md`](Places.md).
+- `BudgetTargets`: a budget category's kind and monthly amount (#846). See [`Budget.md`](Budget.md).
+- `FinancialAccounts` and `AccountBalances`: where money is kept or owed, and each balance with its date (#859). See [`Financial-Accounts.md`](Financial-Accounts.md).
+- `BankImports` and `BankImportEntries`: each bank file brought into an account, and each of its lines with the transaction it became or matched (#850). See [`Bank-Imports.md`](Bank-Imports.md).
+- `BankLinks`, `BankLinkAccounts` and `BankLines`: each bank login linked through Plaid, its accounts, and what the bank listed (#851). `BankUpdateSchedule` updates them daily; their keys are in the macOS Keychain. See [`Linked-Banks.md`](Linked-Banks.md).
+- `ChatConversations` and `ChatMessages`: chats with Claude, and what each answer looked at (#862) or changed (#864). See [`Chat.md`](Chat.md).
 - `Tests/GemsForgeAPITests/FileMetadataRouteTests.swift` verifies the route
   contract and path/ownership validation.
 

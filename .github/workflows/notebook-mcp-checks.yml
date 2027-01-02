@@ -1,11 +1,11 @@
-# Notebook MCP bridge (#660): its tests use Node built-ins only, so there is nothing to install.
-name: Notebook MCP bridge checks
+# Notebook and workspace MCP bridges (#660, #868): they share Tools/notebook-mcp/lib, and their tests use Node built-ins only, so there is nothing to install.
+name: MCP bridge checks
 on:
   pull_request:
-    paths: ['Tools/notebook-mcp/**', '.github/workflows/notebook-mcp-checks.yml']
+    paths: ['Tools/notebook-mcp/**', 'Tools/workspace-mcp/**', '.github/workflows/notebook-mcp-checks.yml']
   push:
     branches: [staging, master]
-    paths: ['Tools/notebook-mcp/**', '.github/workflows/notebook-mcp-checks.yml']
+    paths: ['Tools/notebook-mcp/**', 'Tools/workspace-mcp/**', '.github/workflows/notebook-mcp-checks.yml']
 permissions:
   contents: read
 jobs:
@@ -17,3 +17,4 @@ jobs:
         with:
           node-version: '24'
       - run: node --test Tools/notebook-mcp/test/*.test.mjs
+      - run: node --test Tools/workspace-mcp/test/*.test.mjs

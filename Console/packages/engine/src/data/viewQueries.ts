@@ -90,6 +90,18 @@ export function useCardRowsQuery(viewID: string | null) {
   return useQuery({ ...cardRowsOptions(viewID ?? ""), enabled: viewID !== null, refetchOnMount: "always" });
 }
 
+/** The first record of a view, and how many there are. With a day, only that day's records count. */
+export function useFirstViewRowQuery(viewID: string | null, day?: string) {
+  return useQuery({ ...firstViewRowOptions(viewID ?? "", day), enabled: viewID !== null });
+}
+
+export const firstViewRowOptions = (viewID: string, day?: string) =>
+  queryOptions({
+    queryKey: [...viewQueryKeys.rows(viewID), "first", day ?? null],
+    queryFn: ({ signal }) => api.listViewRows(viewID, { limit: 1, ...(day ? { from: day, to: day } : {}) }, signal),
+    refetchOnMount: "always",
+  });
+
 /** The fields a view offers, without its records. */
 export function useViewFieldsQuery(viewID: string | null) {
   return useQuery({

@@ -1,7 +1,25 @@
 import { nativePathOf } from "./bridge/filePicker";
 import type {
+  AccountBalance,
+  BankFile,
+  BankFilePreview,
+  BankImport,
+  BankImportCreate,
+  BankLineDecision,
+  BankLinks,
   Address,
   AddressCreate,
+  Budget,
+  FinanceOverview,
+  FinancialAccount,
+  FinancialAccountWrite,
+  BudgetCategory,
+  BudgetTransactionCreate,
+  ChatAgent,
+  ChatConversation,
+  ChatConversationDetail,
+  ChatSkill,
+  ChatStreamEvent,
   Domain,
   DomainCreate,
   Education,
@@ -705,6 +723,106 @@ export const api = {
   /** `areaID: ""` clears the category's area; leaving it out keeps it. */
   updateExpenseCategory: (category: Pick<ExpenseCategory, "id" | "name"> & { areaID?: string }) =>
     request<ExpenseCategory>(`/expense-categories/${category.id}`, { method: "PUT", body: JSON.stringify(category) }),
+  createExpenseCategory: (name: string) =>
+    request<ExpenseCategory>("/expense-categories", { method: "POST", body: JSON.stringify({ name }) }),
+  /** `month` is `YYYY-MM`. */
+  getBudget: (month: string, signal?: AbortSignal) => request<Budget>(`/budget?month=${month}`, { signal }),
+  /** A field that is left out keeps its saved value. */
+  setBudgetTarget: (categoryID: number, target: Partial<Pick<BudgetCategory, "kind" | "monthlyAmount">>) =>
+    request<void>(`/budget/targets/${categoryID}`, { method: "PUT", body: JSON.stringify(target) }),
+  /** Chooses a transaction's service, or clears it with null (#848). */
+  setBudgetService: (transactionID: string, serviceID: number | null) =>
+    request<void>(`/budget/transactions/${encodeURIComponent(transactionID)}/service`, {
+      method: "PUT",
+      body: JSON.stringify({ serviceID }),
+    }),
+  /** Chooses the account a transaction was paid from, or clears it with null (#859). */
+  setBudgetAccount: (transactionID: string, accountID: number | null) =>
+    request<void>(`/budget/transactions/${encodeURIComponent(transactionID)}/account`, {
+      method: "PUT",
+      body: JSON.stringify({ accountID }),
+    }),
+  getFinanceOverview: (month: string, signal?: AbortSignal) =>
+    request<FinanceOverview>(`/finances/overview?month=${month}`, { signal }),
+  createFinancialAccount: (account: FinancialAccountWrite) =>
+    request<FinancialAccount>("/financial-accounts", { method: "POST", body: JSON.stringify(account) }),
+  updateFinancialAccount: (accountID: number, account: FinancialAccountWrite) =>
+    request<void>(`/financial-accounts/${accountID}`, { method: "PUT", body: JSON.stringify(account) }),
+  listAccountBalances: (accountID: number, signal?: AbortSignal) =>
+    request<AccountBalance[]>(`/financial-accounts/${accountID}/balances`, { signal }),
+  /** A second balance for the same date replaces the first. */
+  setAccountBalance: (accountID: number, balance: Pick<AccountBalance, "date" | "amount">) =>
+    request<void>(`/financial-accounts/${accountID}/balances`, { method: "PUT", body: JSON.stringify(balance) }),
+  removeAccountBalance: (accountID: number, balanceID: number) =>
+    request<void>(`/financial-accounts/${accountID}/balances/${balanceID}`, { method: "DELETE" }),
+  listBankImports: (signal?: AbortSignal) => request<BankImport[]>("/bank-imports", { signal }),
+  /** Reads a bank's file and compares it. Saves nothing (#850). */
+  previewBankFile: (file: BankFile) =>
+    request<BankFilePreview>("/bank-imports/preview", { method: "POST", body: JSON.stringify(file) }),
+  importBankFile: (input: BankImportCreate) =>
+    request<BankImport>("/bank-imports", { method: "POST", body: JSON.stringify(input) }),
+  /** Removes the entries the import added and puts back the balance it replaced. */
+  undoBankImport: (importID: number) => request<void>(`/bank-imports/${importID}`, { method: "DELETE" }),
+  /** Banks linked through Plaid (#851). Keys and bank tokens never come here. */
+  listBankLinks: (signal?: AbortSignal) => request<BankLinks>("/bank-links", { signal }),
+  /** Opens a page at Plaid for a new bank, or to approve one again. */
+  openBankLinkPage: (bankLinkID?: number) =>
+    request<{ url: string }>("/bank-links/page", { method: "POST", body: JSON.stringify({ bankLinkID }) }),
+  finishBankLinkPage: () =>
+    request<{ state: "Waiting" | "Stopped" | "Linked" }>("/bank-links/page/finish", { method: "POST" }),
+  matchBankLinkAccount: (bankLinkAccountID: number, match: { accountID?: number; isNew?: boolean }) =>
+    request<void>(`/bank-links/accounts/${bankLinkAccountID}`, { method: "PUT", body: JSON.stringify(match) }),
+  updateBankLink: (bankLinkID: number) => request<void>(`/bank-links/${bankLinkID}/update`, { method: "POST" }),
+  unlinkBank: (bankLinkID: number) => request<void>(`/bank-links/${bankLinkID}`, { method: "DELETE" }),
+  getWaitingBankLines: (accountID: number, signal?: AbortSignal) =>
+    request<BankFilePreview>(`/bank-links/waiting/${accountID}`, { signal }),
+  saveWaitingBankLines: (accountID: number, input: { key: string; decisions: BankLineDecision[] }) =>
+    request<void>(`/bank-links/waiting/${accountID}`, { method: "POST", body: JSON.stringify(input) }),
+  listChatAgents: (signal?: AbortSignal) => request<ChatAgent[]>("/chat/agents", { signal }),
+  listChatSkills: (signal?: AbortSignal) => request<ChatSkill[]>("/chat/skills", { signal }),
+  /** The owner's yes or no to one change the agent asked about. */
+  answerChatChange: (conversationID: string, changeID: string, isAllowed: boolean) =>
+    request<void>(`/chat/conversations/${encodeURIComponent(conversationID)}/changes/${encodeURIComponent(changeID)}`, {
+      method: "POST",
+      body: JSON.stringify({ isAllowed }),
+    }),
+  listChats: (signal?: AbortSignal) => request<ChatConversation[]>("/chat/conversations", { signal }),
+  getChat: (conversationID: string, signal?: AbortSignal) =>
+    request<ChatConversationDetail>(`/chat/conversations/${encodeURIComponent(conversationID)}`, { signal }),
+  deleteChat: (conversationID: string) =>
+    request<void>(`/chat/conversations/${encodeURIComponent(conversationID)}`, { method: "DELETE" }),
+  stopChat: (conversationID: string) =>
+    request<void>(`/chat/conversations/${encodeURIComponent(conversationID)}/stop`, { method: "POST" }),
+  /**
+   * Asks a question and calls `onEvent` for each line while the answer is written. Aborting only stops
+   * listening: the answer still finishes and is saved.
+   */
+  askChat: async (
+    question: { conversationID?: string; text: string; skill?: string },
+    onEvent: (event: ChatStreamEvent) => void,
+    signal?: AbortSignal,
+  ) => {
+    const response = await checkedFetch("/chat/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(question),
+      signal,
+    });
+    const reader = response.body?.getReader();
+    if (!reader) return;
+    const decoder = new TextDecoder();
+    let waiting = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      waiting += decoder.decode(value, { stream: !done });
+      const lines = waiting.split("\n");
+      waiting = lines.pop() ?? "";
+      for (const line of lines) if (line) onEvent(JSON.parse(line) as ChatStreamEvent);
+      if (done) return;
+    }
+  },
+  logBudgetTransaction: (transaction: BudgetTransactionCreate) =>
+    request<ExpenseTransaction>("/budget/transactions", { method: "POST", body: JSON.stringify(transaction) }),
   listLifeAreas: (includeArchived: boolean, signal?: AbortSignal) =>
     request<LifeArea[]>(`/life-areas${includeArchived ? "?includeArchived=true" : ""}`, { signal }),
   createLifeArea: (payload: LifeAreaWrite) =>

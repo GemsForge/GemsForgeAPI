@@ -91,7 +91,8 @@ private func validate(_ input: ExpenseTransactionRequest, requiresID: Bool = fal
         throw Abort(.badRequest, reason: "Quantity must be greater than zero.")
     }
 
-    let prices = [input.regularPrice, input.paidPrice, input.total, input.discount]
+    // A total can be below zero: that is a refund (#846).
+    let prices = [input.regularPrice, input.paidPrice, input.discount]
     guard prices.compactMap({ $0 }).allSatisfy({ $0 >= 0 }) else {
         throw Abort(.badRequest, reason: "Transaction prices and discounts cannot be negative.")
     }
@@ -217,7 +218,6 @@ func registerExpenseTransactionRoutes(_ app: Application) {
         let quantity = input.quantity ?? transaction.quantity
         guard quantity > 0 else { throw Abort(.unprocessableEntity, reason: "Quantity must be greater than zero.") }
         let total = input.total ?? transaction.total
-        if let total, total < 0 { throw Abort(.unprocessableEntity, reason: "Transaction total cannot be negative.") }
         let image = input.image ?? transaction.image
         try await AttachmentReferenceService(database: request.db, hubID: request.authenticatedHubID).replace(oldMetadataID: transaction.image, newMetadataID: image, ownerType: "ExpenseTransaction", ownerID: id)
         transaction.item = item

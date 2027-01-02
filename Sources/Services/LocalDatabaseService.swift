@@ -75,7 +75,12 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "AddCanvasPages",
             "AddSimpleTables",
             "CreateFileSources",
-            "CreatePlaces"
+            "CreatePlaces",
+            "CreateBudgetTargets",
+            "CreateFinancialAccounts",
+            "CreateChat",
+            "CreateBankImports",
+            "CreateBankLinks"
         ]
     }
 
@@ -158,6 +163,16 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(CreateFileSources())
             // Places and where a paper original is kept (#709): additive, two new tables.
             app.migrations.add(CreatePlaces())
+            // Monthly budget targets (#846): additive, one new table.
+            app.migrations.add(CreateBudgetTargets())
+            // Accounts and their balances (#859): additive, two new tables.
+            app.migrations.add(CreateFinancialAccounts())
+            // Saved chats (#862): additive, two new tables.
+            app.migrations.add(CreateChat())
+            // Bank files brought into an account (#850): additive, two new tables.
+            app.migrations.add(CreateBankImports())
+            // Banks linked through Plaid (#851): additive, three new tables.
+            app.migrations.add(CreateBankLinks())
         }
     }
 }

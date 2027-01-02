@@ -23,6 +23,7 @@ const sharedKeys = new Set<unknown>([
   "employment",
   "addresses",
   "transactions",
+  "budget",
   "service-accounts",
   "gem-hues",
   "schema-page-tables",

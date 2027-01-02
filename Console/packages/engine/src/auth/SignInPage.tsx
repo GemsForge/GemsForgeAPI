@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { Form } from "tamagui";
 import { useAuth } from "./AuthProvider";
 import { AuthBrand, AuthError, PasswordField } from "./AuthParts";
@@ -8,7 +8,6 @@ import { AuthBrand, AuthError, PasswordField } from "./AuthParts";
 export function SignInPage() {
   const auth = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const destination = (location.state as { from?: { pathname?: string; search?: string; hash?: string } } | null)?.from;
@@ -17,13 +16,15 @@ export function SignInPage() {
     document.title = "Sign in · Gem Life";
   }, []);
 
-  if (auth.session) return <Navigate to="/" replace />;
+  // The only redirect: it runs as soon as a session exists, so it has to know the page that was asked for.
+  if (auth.session) {
+    const path = destination?.pathname ?? "/";
+    return <Navigate to={`${path}${destination?.search ?? ""}${destination?.hash ?? ""}`} replace />;
+  }
 
   async function signIn() {
     if (await auth.signIn(username, password)) {
       setPassword("");
-      const path = destination?.pathname ?? "/";
-      navigate(`${path}${destination?.search ?? ""}${destination?.hash ?? ""}`, { replace: true });
     }
   }
 

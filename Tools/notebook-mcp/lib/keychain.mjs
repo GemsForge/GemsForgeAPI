@@ -18,30 +18,31 @@ export function keychainAccount(env = process.env) {
   return account;
 }
 
-export function setupHint(account) {
-  return `Store a notebook client token with: security add-generic-password -U -s ${KEYCHAIN_SERVICE} -a "${account}" -w`
-    + " (see Tools/notebook-mcp/README.md).";
+export function setupHint(account, { service = KEYCHAIN_SERVICE, kind = "notebook", readme = "Tools/notebook-mcp/README.md" } = {}) {
+  return `Store a ${kind} client token with: security add-generic-password -U -s ${service} -a "${account}" -w`
+    + ` (see ${readme}).`;
 }
 
 /**
  * Reads the client token from the login keychain. The token arrives on the child's stdout,
  * never in its arguments, and is checked to be a `gfc_` client token, so an owner session
- * token stored here by mistake is refused.
+ * token stored here by mistake is refused. `entry` names another bridge's Keychain service, kind of token and README.
  */
-export function readKeychainToken({ account, execFile = nodeExecFile } = {}) {
+export function readKeychainToken({ account, execFile = nodeExecFile, entry = {} } = {}) {
+  const { service = KEYCHAIN_SERVICE } = entry;
   return new Promise((resolve, reject) => {
-    const args = ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", account, "-w"];
+    const args = ["find-generic-password", "-s", service, "-a", account, "-w"];
     execFile(SECURITY_TOOL, args, { timeout: 10_000, encoding: "utf8" }, (error, stdout) => {
       if (error) {
         const reason = error.code === ITEM_NOT_FOUND
-          ? `No token in Keychain for service ${KEYCHAIN_SERVICE}, account "${account}". ${setupHint(account)}`
-          : `Couldn't read the token from Keychain (service ${KEYCHAIN_SERVICE}, account "${account}"). ${setupHint(account)}`;
+          ? `No token in Keychain for service ${service}, account "${account}". ${setupHint(account, entry)}`
+          : `Couldn't read the token from Keychain (service ${service}, account "${account}"). ${setupHint(account, entry)}`;
         reject(new BridgeError(reason));
         return;
       }
       const token = String(stdout).trim();
       if (!TOKEN_FORMAT.test(token)) {
-        reject(new BridgeError(`The Keychain item for account "${account}" isn't a gfc_ client token. ${setupHint(account)}`));
+        reject(new BridgeError(`The Keychain item for account "${account}" isn't a gfc_ client token. ${setupHint(account, entry)}`));
         return;
       }
       resolve(token);

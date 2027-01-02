@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useId } from "react";
+import { FilePenLine, ReceiptText, Sun } from "lucide-react";
 import dayjs from "dayjs";
 import { useTransactionsQuery } from "@gemsforge/engine/data/lifeQueries";
 import { usePagesQuery } from "@gemsforge/engine/data/workflowQueries";
@@ -27,10 +28,16 @@ export function TodayPanel() {
   const edited = pages.data?.filter((page) => page.updatedAt && dayjs(page.updatedAt).isSame(now, "day"));
 
   return (
-    <section className="gem-room-panel" aria-labelledby={`${id}-today`}>
-      <h2 id={`${id}-today`}>Today</h2>
+    <section className="gem-room-panel is-open" aria-labelledby={`${id}-today`}>
+      <h2 id={`${id}-today`}>
+        <Sun size={18} aria-hidden="true" />
+        Today
+      </h2>
       <section aria-labelledby={`${id}-spending`}>
-        <h3 id={`${id}-spending`}>Spending</h3>
+        <h3 id={`${id}-spending`}>
+          <ReceiptText size={18} aria-hidden="true" />
+          Spending
+        </h3>
         <QueryFeedback query={transactions} />
         {spending && spending.length === 0 ? <p>Nothing logged today.</p> : null}
         {spending && spending.length > 0 ? (
@@ -52,7 +59,10 @@ export function TodayPanel() {
         </MoreLink>
       </section>
       <section aria-labelledby={`${id}-pages`}>
-        <h3 id={`${id}-pages`}>Top-level pages you edited</h3>
+        <h3 id={`${id}-pages`}>
+          <FilePenLine size={18} aria-hidden="true" />
+          Top-level pages you edited
+        </h3>
         <QueryFeedback query={pages} />
         {edited && edited.length === 0 ? <p>No edits today.</p> : null}
         {edited && edited.length > 0 ? (

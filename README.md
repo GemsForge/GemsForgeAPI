@@ -106,7 +106,9 @@ GemsForgeAPI/
 ├── Tests/
 │   └── GemsForgeAPITests/
 ├── Tools/
-│   └── notebook-mcp/
+│   ├── action-mcp/
+│   ├── notebook-mcp/
+│   └── workspace-mcp/
 └── docs/
     ├── Architecture.md
     ├── Database-Migrations.md
@@ -153,6 +155,10 @@ current Notes-import boundary.
   sets the rule for database-enforced relationships and documents exceptions.
 - [`docs/Database-Relationship-Inventory.md`](docs/Database-Relationship-Inventory.md)
   records the read-only DEV relationship audit and known test-schema gaps.
+- [`docs/Budget.md`](docs/Budget.md) explains the monthly budget, its math and its routes.
+- [`docs/Financial-Accounts.md`](docs/Financial-Accounts.md) explains accounts, balances and net worth.
+- [`docs/Chat.md`](docs/Chat.md) explains the Chat page, skills, and how Claude asks before it
+  changes anything.
 - [`docs/Places.md`](docs/Places.md) explains places, what is in them and avatar rooms.
 - [`docs/Local-Development.md`](docs/Local-Development.md) explains building,
   testing, running, branching, and private-hosting assumptions.
@@ -277,11 +283,11 @@ npm run build
 Use `npm run format:check` when reviewing formatting-only changes. These checks
 validate the Console bundle and do not replace the Swift API test suite.
 
-To run the API against a selected database:
+To run the API against a development database:
 
 ```bash
 DATABASE_PATH="/absolute/path/to/GemLife_DB_rebuild.sqlite" \
-swift run GemsForgeAPI serve --hostname 127.0.0.1 --port 8180
+swift run GemsForgeAPI serve --hostname 127.0.0.1 --port 8181
 ```
 
 ## Run the integrated Gem Life app in development
@@ -293,7 +299,7 @@ Run the app launcher from the `GemsForgeAPI` repository root (not from
 swift run GemLife
 ```
 
-The launcher starts the API on port `8180` and waits for the Console at `http://127.0.0.1:4173/`,
+The launcher starts the API on port `8181` with the dev database, whatever `.env` says, and waits for the Console at `http://127.0.0.1:4173/`,
 then opens the native `GemLifeHost` window. Its Vite proxy follows the API port
 selected by the launcher. It reuses this project's Console if it is already
 running, and stops only processes it started when you press `Ctrl-C`.

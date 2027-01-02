@@ -342,6 +342,65 @@ PRAGMA foreign_key_check; -- no rows
 **Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
 **Rollback:** an older build ignores both tables. To remove them, restore the pre-migration backup.
 
+## Budget targets (#846)
+
+**What changes:** `CreateBudgetTargets` creates one empty table, `BudgetTargets`. No existing row or table changes.
+The migration stops, changing nothing, only if you made a table named `BudgetTargets` yourself.
+
+**Order:** start a build that includes #846 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, **Budget** says that the database needs its update.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "BudgetTargets"; -- 0 right after the migration
+SELECT COUNT(*) FROM "Transactions"; -- same count as before
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** an older build ignores the table. To remove it, restore the pre-migration backup.
+
+## Accounts and balances (#859)
+
+**What changes:** `CreateFinancialAccounts` creates two empty tables, `FinancialAccounts` and `AccountBalances`.
+No existing row or table changes. The migration stops, changing nothing, only if you made a table with one of
+those names yourself. Your `Accounts` table, which holds sign-ins, is a different one and stays as it is.
+
+**Order:** start a build that includes #859 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, **Accounts** says that the database needs its
+update, and **Budget** works without an account choice.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "FinancialAccounts"; -- 0 right after the migration
+SELECT COUNT(*) FROM "Transactions"; -- same count as before
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** an older build ignores both tables. To remove them, restore the pre-migration backup.
+
+## Chats (#862)
+
+**What changes:** `CreateChat` creates two empty tables, `ChatConversations` and `ChatMessages`. No existing row
+or table changes. The migration stops, changing nothing, only if you made a table with one of those names yourself.
+
+**Order:** start a build that includes #862 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, **Chat** says that the database needs its update.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "ChatConversations"; -- 0 right after the migration
+SELECT COUNT(*) FROM "ChatMessages"; -- 0 right after the migration
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** an older build ignores both tables. To remove them, restore the pre-migration backup.
+
 ## Flexible record links (#700)
 
 **What changes:** `CreateRecordLinks` creates `RecordLinks`, adds `ShowsOnTarget` and
@@ -392,3 +451,44 @@ The procedure is considered rehearsed when a non-PROD run demonstrates that:
 - A migration preview can be reviewed before execution.
 - Schema and API verification can detect a failed change.
 - A separate copy can be restored without modifying PROD.
+
+## Bank imports (#850)
+
+**What changes:** `CreateBankImports` creates two empty tables, `BankImports` and `BankImportEntries`. No existing
+row or table changes. The migration stops, changing nothing, only if you made a table with one of those names yourself.
+
+**Order:** start a build that includes #850 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, **Import a file** says that the database needs its
+update. Accounts and Budget work as before.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "BankImports"; -- 0 right after the migration
+SELECT COUNT(*) FROM "Transactions"; -- same count as before
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** an older build ignores both tables. To remove them, restore the pre-migration backup.
+
+## Linked banks (#851)
+
+**What changes:** `CreateBankLinks` creates three empty tables, `BankLinks`, `BankLinkAccounts` and `BankLines`. No existing
+row or table changes. The migration stops, changing nothing, only if you made a table with one of those names yourself.
+
+**Order:** migrate `CreateBankImports` (#850) first or in the same run. Start a build that includes #851 on the
+environment's database, then open **Repository migrations** and run **Confirm backup and migrate**. Until that
+finishes, **Linked banks** says that the database needs its update.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "BankLinks"; -- 0 right after the migration
+SELECT COUNT(*) FROM "Transactions"; -- same count as before
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval. Linking a real bank needs its own.
+**Rollback:** unlink each bank first, so Plaid stops too. An older build ignores the tables. To remove them, restore
+the pre-migration backup.

@@ -33,6 +33,9 @@ This is a local release workflow, not signing/notarization
 or an App Store distribution pipeline. The API and its configured database
 remain required; no API account authentication is implied.
 
+**Development:** without `GEM_LIFE_PRODUCTION=1`, the launcher always opens the dev
+database, on port 8181 (#855).
+
 **Production database:** `GEM_LIFE_PRODUCTION=1` only picks the packaged build.
 The database comes from `GEMLIFE_ENVIRONMENT`, and a local `.env` that sets
 `dev` opens the dev database even with `GEM_LIFE_PRODUCTION=1`. To run on the
@@ -54,7 +57,7 @@ answers 401 on another.
 **Stopping it:** press Ctrl-C in the terminal, `kill` the `GemLife` process, or
 close the terminal tab. The launcher passes the signal on to
 `Scripts/run-gem-life.sh`, which stops the host, the Console (dev only) and the
-API, frees port 8180 and exits with 130 after Ctrl-C. Closing the last host
+API, frees its port (8180, or 8181 in development) and exits with 130 after Ctrl-C. Closing the last host
 window stops the API and Console too. A process that hasn't stopped after 10 seconds
 is forced to (#737). `node --test Scripts/run-gem-life.test.mjs` checks this
 with stub processes (#724).

@@ -57,41 +57,43 @@ export function SceneStage({ scene, hotspots, avatar }: SceneStageProps) {
 
   return (
     <div className="gem-room-stage">
-      <div className={`gem-room-picture is-${camera}`}>
-        <img className="gem-room-background" src={gemLifeAssetUrl(scene.backgrounds[camera].relative_path)} alt="" />
-        {avatar ? (
-          <img
-            className={avatar.roomPictures ? "gem-room-background gem-room-avatar-layer" : "gem-room-avatar"}
-            src={avatar.roomPictures?.[camera] ?? avatar.src}
-            alt={avatar.alt}
-          />
-        ) : null}
-        {scene.objects.map((object) => {
-          const place = placed.get(object.id);
-          if (!place) return null;
-          const [left, top, width, height] = place.area.bbox;
-          return (
-            <Link
-              key={object.id}
-              to={actionPath(object.action)}
-              className={`gem-room-object${nameClass(left, width)}`}
-              title={object.hint}
-              aria-hidden={camera === "phone" || undefined}
-              tabIndex={camera === "phone" ? -1 : undefined}
-              style={
-                {
-                  left: percent(left),
-                  top: percent(top),
-                  width: percent(width),
-                  height: percent(height),
-                  "--room-layer": place.layer,
-                } as CSSProperties
-              }
-            >
-              <ObjectName object={object} />
-            </Link>
-          );
-        })}
+      <div className={`gem-room-window is-${camera}`}>
+        <div className={`gem-room-picture is-${camera}`}>
+          <img className="gem-room-background" src={gemLifeAssetUrl(scene.backgrounds[camera].relative_path)} alt="" />
+          {avatar ? (
+            <img
+              className={avatar.roomPictures ? "gem-room-background gem-room-avatar-layer" : "gem-room-avatar"}
+              src={avatar.roomPictures?.[camera] ?? avatar.src}
+              alt={avatar.alt}
+            />
+          ) : null}
+          {scene.objects.map((object) => {
+            const place = placed.get(object.id);
+            if (!place) return null;
+            const [left, top, width, height] = place.area.bbox;
+            return (
+              <Link
+                key={object.id}
+                to={actionPath(object.action)}
+                className={`gem-room-object${nameClass(left, width)}`}
+                title={object.hint}
+                aria-hidden={camera === "phone" || undefined}
+                tabIndex={camera === "phone" ? -1 : undefined}
+                style={
+                  {
+                    left: percent(left),
+                    top: percent(top),
+                    width: percent(width),
+                    height: percent(height),
+                    "--room-layer": place.layer,
+                  } as CSSProperties
+                }
+              >
+                <ObjectName object={object} />
+              </Link>
+            );
+          })}
+        </div>
       </div>
       {chips.length > 0 ? (
         <ul className="gem-room-chips" aria-label={`${scene.title} objects`}>

@@ -229,6 +229,37 @@ describe("DatabasesMapView", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows a table its own page looks after, without ways to change it", async () => {
+    mocked.getSchemaMap.mockResolvedValue({
+      tables: [
+        ...schema.tables,
+        mapTable("BudgetTargets", "Budget Targets", { canAddFields: false, isBuiltIn: true, managedBy: "Budget" }),
+      ],
+      links: [
+        ...schema.links,
+        {
+          id: "D2",
+          kind: "Database",
+          name: "Category",
+          sourceTableID: "BudgetTargets",
+          targetTableID: "T-books",
+          columnName: "ID",
+        },
+      ],
+    });
+    await show();
+    expect(screen.queryByText("Budget Targets → Books")).toBeNull();
+    fireEvent.click(box(/^Budget Targets/));
+    expect(screen.getByText(/View only here/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open the Budget page" }).getAttribute("href")).toBe("/budget");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Table list" }));
+    expect(screen.getByRole("button", { name: "Show on map: Budget Targets" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "+ Relation for Books" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "+ Relation for Budget Targets" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "+ Field for Budget Targets" })).toBeNull();
+  });
+
   it("narrows the map to one Space", async () => {
     await show();
     await choose(/Space/, "Home");

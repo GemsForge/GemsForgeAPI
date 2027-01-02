@@ -224,6 +224,21 @@ struct RecordLinkService: Sendable {
         }
     }
 
+    /// Links records that were just made, or have no link yet, each to one other. The caller has checked that
+    /// both are in the hub: this skips `addLinks`' look at every record, which a long list can't wait for.
+    func addFirstLinks(_ relationID: String, _ pairs: [(source: String, target: String)]) async throws {
+        let (own, other) = try await tables(of: relationID, side: .source)
+        let links = pairs.map {
+            RecordLink(
+                hubID: hubID, definitionID: relationID, sourceTableID: own.id, sourceRecordID: $0.source,
+                targetTableID: other.id, targetRecordID: $0.target, sortOrder: 0
+            )
+        }
+        for start in stride(from: 0, to: links.count, by: 200) {
+            try await links[start..<min(start + 200, links.count)].map { $0 }.create(on: database)
+        }
+    }
+
     func removeLink(_ relationID: String, linkID: String) async throws {
         _ = try await relation(relationID)
         guard let link = try await RecordLink.query(on: database)
@@ -579,8 +594,7 @@ struct RecordLinkService: Sendable {
         guard let target = tables.first(where: { $0.name == targetName }) else {
             throw Abort(.serviceUnavailable, reason: "\(targetName) isn't in this database.")
         }
-        let existing = try await storedRelations().filter { $0.tableName == source.name && $0.targetTableName == target.name }
-        let found = existing.first { $0.name.caseInsensitiveCompare(name) == .orderedSame } ?? existing.first
+        let found = try await storedRelation(fromTable: source.name, toTable: target.name, name: name)
         let relationID: String
         if let found, found.showsOnTarget || !showsOnTarget {
             relationID = try found.requireID()
@@ -603,6 +617,42 @@ struct RecordLinkService: Sendable {
             try await self.relation(relationID), side: .target, source: source, target: target,
             linkCount: try await linkCounts()[relationID] ?? 0
         )
+    }
+
+    /// The same, from a table by its stored name, shown on both sides.
+    func relation(fromTableNamed sourceName: String, toTable targetName: String, name: String) async throws -> RelationResponse {
+        try await WorkspaceTableRegistry(hubID: hubID).sync(on: database)
+        guard let source = try await WorkspaceTable.query(on: database)
+            .filter(\.$hubID == hubID).filter(\.$physicalName == sourceName).first()
+        else { throw Abort(.serviceUnavailable, reason: "\(sourceName) isn't in this database.") }
+        return try await relation(fromTable: try source.requireID(), toTable: targetName, name: name, showsOnTarget: true)
+    }
+
+    /// The saved relation `relation(fromTable:toTable:name:showsOnTarget:)` answers with, or nil before it is
+    /// made. Saves nothing.
+    func relationID(fromTable sourceName: String, toTable targetName: String, name: String) async throws -> String? {
+        guard try await Self.isReady(on: database) else { return nil }
+        return try await storedRelation(fromTable: sourceName, toTable: targetName, name: name)?.requireID()
+    }
+
+    private func storedRelation(fromTable sourceName: String, toTable targetName: String, name: String) async throws -> FlexibleRelation? {
+        let existing = try await storedRelations().filter { $0.tableName == sourceName && $0.targetTableName == targetName }
+        return existing.first { $0.name.caseInsensitiveCompare(name) == .orderedSame } ?? existing.first
+    }
+
+    /// Links a record on the source side to `linkedRecordID` alone, or to nothing when it is nil.
+    func setOnlyLink(_ relationID: String, recordID: String, linkedRecordID: String?) async throws {
+        try await inTransaction { service in
+            if let linkedRecordID {
+                _ = try await service.addLinks(
+                    relationID, RecordLinkAddRequest(side: .source, recordID: recordID, linkedRecordIDs: [linkedRecordID])
+                )
+            }
+            let others = RecordLink.query(on: service.database)
+                .filter(\.$hubID == hubID).filter(\.$definitionID == relationID).filter(\.$sourceRecordID == recordID)
+            if let linkedRecordID { others.filter(\.$targetRecordID != linkedRecordID) }
+            try await others.delete()
+        }
     }
 
     private static func unusedName(_ base: String, in taken: Set<String>) -> String {

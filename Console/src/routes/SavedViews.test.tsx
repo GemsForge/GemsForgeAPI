@@ -17,8 +17,8 @@ import {
 import { AuthProvider } from "@gemsforge/engine/auth/AuthProvider";
 import { clearSession, saveSession } from "@gemsforge/engine/auth/session";
 import { AppRoutes } from "./AppRoutes";
+import { lazyScreen } from "../test/lazyScreen";
 
-const lazyScreen = { timeout: 5000 };
 /** Loading the shell and then the settings takes longer than one screen. */
 const twoScreens = 20_000;
 const view = (viewID: string, name: string, viewType: WorkspaceViewType, shared = true): WorkspaceViewSummary => ({

@@ -11,7 +11,8 @@ const apiPortFile = resolve(consoleDirectory, "../.build/gemlife-api-port");
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const configuredApiTarget = env.VITE_API_TARGET || "http://127.0.0.1:8180";
+  // 8181 is the development API. The everyday app's API, on production data, is on 8180.
+  const configuredApiTarget = env.VITE_API_TARGET || "http://127.0.0.1:8181";
   const apiTargetForRequest = () => {
     try {
       const port = readFileSync(apiPortFile, "utf8").trim();
@@ -19,7 +20,7 @@ export default defineConfig(({ mode }) => {
         return `http://127.0.0.1:${port}`;
       }
     } catch {
-      // Manual Console workflows can keep using VITE_API_TARGET or port 8081.
+      // Manual Console workflows can keep using VITE_API_TARGET or port 8181.
     }
     return configuredApiTarget;
   };
@@ -104,6 +105,16 @@ export default defineConfig(({ mode }) => {
           "/relations",
           // Places and what is in them (#709).
           "/places",
+          // The monthly budget and its targets (#846).
+          "/budget",
+          // Accounts, balances and net worth (#859).
+          "/financial-accounts",
+          "/finances",
+          // Importing a bank's file (#850).
+          "/bank-imports",
+          "/bank-links",
+          // Chats with Claude (#862).
+          "/chat",
           "/tables",
           // Spaces, pages, views and sidebar pins behind the compact shell (#668).
           "/spaces",
