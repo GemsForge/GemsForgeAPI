@@ -1,6 +1,6 @@
 import Foundation
 
-/// Something an agent wants to do in one of the owner's apps (#864). It waits for the owner's answer.
+/// Something an agent wants to do in one of the owner's apps (#864), or records it wants to read (#873). It waits for the owner's answer.
 struct ChatChange: Codable, Sendable, Equatable {
     /// One value the app would get, in words for the owner.
     struct Detail: Codable, Sendable, Equatable {
@@ -16,6 +16,8 @@ struct ChatChange: Codable, Sendable, Equatable {
     let summary: String
     /// Everything that goes to the app. Nothing is left out or cut.
     let details: [Detail]
+    /// True when it only reads, and nothing would change.
+    var isLookup = false
 }
 
 /// What became of a change.

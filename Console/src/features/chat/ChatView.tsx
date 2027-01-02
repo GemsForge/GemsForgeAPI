@@ -25,7 +25,7 @@ import type {
 } from "@gemsforge/engine/types";
 import { messageFor, NeedsUpdate, needsUpdate } from "../budget/MonthPage";
 import { useAppShell } from "../workspace/AppShell";
-import { appSources, chatDay, chatFileName, chatMarkdown, usedSkill } from "./chatText";
+import { appSources, chatDay, chatFileName, chatMarkdown, ownApp, usedSkill } from "./chatText";
 import { AppIcon, Composer, composerID, Conversation, SourceList } from "./Conversation";
 
 const focusComposer = () => document.getElementById(composerID)?.focus();
@@ -117,7 +117,13 @@ function SourcesColumn({ agent, sources }: { agent?: ChatAgent; sources?: readon
                   <AppIcon app={name} />
                   <span>
                     <strong>{name}</strong>
-                    <small>{canLook ? "Looks, and asks before a change" : "Not used here yet"}</small>
+                    <small>
+                      {name === ownApp
+                        ? "Sees your tables, and asks before it reads records"
+                        : canLook
+                          ? "Looks, and asks before a change"
+                          : "Not used here yet"}
+                    </small>
                   </span>
                 </li>
               ))}
@@ -337,8 +343,8 @@ export function ChatView() {
             <div className="chat-welcome">
               <h2>What would you like to do?</h2>
               <p>
-                {name} can look in the apps you connected to it, and add, change or send things there. It shows you each
-                change first, and makes it only if you allow it.
+                {name} can look at your tables, and in the apps you connected to it. It asks you before it reads a
+                table's records, and before it adds, changes or sends anything in those apps.
               </p>
             </div>
           ) : (

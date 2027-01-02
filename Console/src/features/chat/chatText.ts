@@ -23,6 +23,12 @@ export const usedSkill = (sources: readonly ChatSource[]) => sources.find(({ app
 /** The changes an answer asked to make, in order. */
 export const askedChanges = (sources: readonly ChatSource[]) => sources.filter(({ change }) => change);
 
+/** How the API names Gem Life itself among an answer's sources. The agent can only read there. */
+export const ownApp = "Gem Life";
+
+/** The company that gets what an agent reads. */
+export const agentMaker = (agent: string) => (agent === "Claude" ? "Anthropic" : `${agent}'s maker`);
+
 const isLookup = ({ app, change }: ChatSource) => app !== skillApp && !change;
 
 /** What became of a change, for the owner. */
@@ -31,7 +37,7 @@ export function changeResult({ app, change }: ChatSource) {
     case "done":
       return `Done in ${app}`;
     case "refused":
-      return `Not allowed, so nothing changed in ${app}`;
+      return app === ownApp ? "Not allowed, so nothing was read" : `Not allowed, so nothing changed in ${app}`;
     case "failed":
       return `${app} couldn't do it`;
     default:

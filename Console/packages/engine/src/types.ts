@@ -1123,6 +1123,8 @@ export interface ChatChange {
   summary: string;
   /** Everything that goes to the app. */
   details: { label: string; value: string }[];
+  /** True when it asks to read records, and nothing would change. */
+  isLookup?: boolean;
 }
 
 /** Something an answer was based on, or a change it made. */

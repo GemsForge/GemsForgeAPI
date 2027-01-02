@@ -26,6 +26,10 @@ enum ClaudeLookups {
     /// What the names of the apps connected in the owner's Claude account start with.
     static let prefix = "mcp__claude_ai_"
 
+    /// Gem Life's own tools (#873). Claude Code passes each call on to the API that started it.
+    static let workspaceServer = "gem_life_app"
+    static let workspacePrefix = "mcp__\(workspaceServer)__"
+
     static func server(of app: String) -> String { prefix + app.replacingOccurrences(of: " ", with: "_") }
 
     /// The names Claude Code gives them, such as `mcp__claude_ai_Google_Calendar__list_events`.
@@ -39,6 +43,7 @@ enum ClaudeLookups {
         let rest = toolName.dropFirst(5)
         guard let split = rest.range(of: "__") else { return nil }
         var app = String(rest[..<split.lowerBound])
+        if app == workspaceServer { return (ChatWorkspace.app, String(rest[split.upperBound...])) }
         if app.hasPrefix("claude_ai_") { app.removeFirst("claude_ai_".count) }
         return (app.replacingOccurrences(of: "_", with: " "), String(rest[split.upperBound...]))
     }

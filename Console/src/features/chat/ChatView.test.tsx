@@ -278,6 +278,27 @@ describe("ChatView", () => {
     expect(screen.queryByText("Notion, 1 found")).toBeNull();
   });
 
+  it("asks before it reads records, and doesn't call that a change", async () => {
+    const reading: ChatChange = {
+      id: "r1",
+      app: "Gem Life",
+      action: "Read records",
+      summary: "Read records: Seed box",
+      details: [{ label: "Table", value: "Seed box" }],
+      isLookup: true,
+    };
+    const agent = { ...ready, apps: [{ name: "Gem Life", canLook: true }] };
+    setup("/chat/garden", agent, [message(1, "owner", "Audit my tables")], reading);
+    const card = await screen.findByRole("region", { name: "Read records in Gem Life?" }, { timeout: 4000 });
+    expect(within(card).getByText(/records go to Anthropic/)).toBeVisible();
+    expect(within(card).getByRole("group", { name: "What would be read" })).toBeVisible();
+    expect(screen.getByText("Sees your tables, and asks before it reads records")).toBeVisible();
+    cleanup();
+    const source = { app: "Gem Life", title: reading.summary, opened: false, change: "refused" as const };
+    setup("/chat/garden", agent, [message(1, "owner", "Audit"), message(2, "agent", "Done.", { sources: [source] })]);
+    expect(await screen.findByText("Not allowed, so nothing was read", undefined, { timeout: 4000 })).toBeVisible();
+  });
+
   it("shows a waiting change again when the chat is reopened, and says when it is too late", async () => {
     const decide = vi
       .spyOn(api, "answerChatChange")

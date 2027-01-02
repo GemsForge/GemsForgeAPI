@@ -147,7 +147,7 @@ actor ChatRunner {
             await self.ownerAllows(change, in: conversationID, page: continuation)
         }
         do {
-            for try await event in agent.answer(prompt, mayChange: mayChange) {
+            for try await event in agent.answer(prompt, workspace: ChatWorkspace(database: store.database, hubID: store.hubID), mayChange: mayChange) {
                 switch event {
                 case .apps(let apps):
                     self.apps = apps
@@ -182,7 +182,8 @@ actor ChatRunner {
         }
         // Ended, such as by a stop, before the agent said what became of a change. One still waiting wasn't made.
         if let change = change(waitingIn: conversationID) { answer(change.id, in: conversationID, isAllowed: false) }
-        for (change, isAllowed) in answered.removeValue(forKey: conversationID) ?? [] {
+        // Records that were read are among the sources already, and changed nothing.
+        for (change, isAllowed) in answered.removeValue(forKey: conversationID) ?? [] where !(change.isLookup && isAllowed) {
             sources.append(ChatSource(app: change.app, title: change.summary, url: nil, opened: false, change: isAllowed ? .unknown : .refused))
         }
         var saved: ChatMessageResponse?

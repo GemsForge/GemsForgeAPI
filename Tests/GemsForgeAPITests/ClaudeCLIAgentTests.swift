@@ -106,7 +106,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
 
     // MARK: Running the program
 
-    private func withProgram(_ script: String, _ body: (String, URL) async throws -> Void) async throws {
+    private static func withProgram(_ script: String, _ body: (String, URL) async throws -> Void) async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("GemsForgeAPI-Chat-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -129,7 +129,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
             echo '\(line)'
             echo '{"type":"result","subtype":"success","is_error":false,"result":"In May."}'
             """
-        try await withProgram(script) { program, folder in
+        try await Self.withProgram(script) { program, folder in
             let events = try await events(ClaudeCLIAgent(program: { program }), "When do I plant \"beans\"?")
             XCTAssertEqual(events.last, .finished("In May."))
             func read(_ name: String) throws -> String { try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8) }
@@ -203,7 +203,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
             echo '{"type":"result","subtype":"success","is_error":false,"result":"Ready."}'
             """
         for isAllowed in [true, false] {
-            try await withProgram(script) { program, folder in
+            try await Self.withProgram(script) { program, folder in
                 var agent = ClaudeCLIAgent(program: { program })
                 agent.timeLimit = .seconds(2)
                 agent.appQuestions = [.milliseconds(300)]
@@ -227,6 +227,59 @@ final class ClaudeCLIAgentTests: XCTestCase {
         }
     }
 
+    /// Claude Code passes calls of Gem Life's own tools back to Gem Life, which asks the owner before it gives records (#873).
+    func testAnswersForItsOwnTablesAndAsksBeforeRecords() async throws {
+        func line(_ value: [String: Any]) throws -> String { String(decoding: try Self.json(value), as: UTF8.self) }
+        func message(_ id: Int, _ method: String, _ parameters: [String: Any] = [:]) throws -> String {
+            try line(["type": "control_request", "request_id": "m\(id)", "request": [
+                "subtype": "mcp_message", "server_name": "gem_life_app", "message": ["jsonrpc": "2.0", "id": id, "method": method, "params": parameters],
+            ]])
+        }
+        let tool = "mcp__gem_life_app__read_records"
+        let input = ["table": "SeedBox"]
+        // Reads on until the answer to the question with this name.
+        let script = """
+            read -r QUESTION; printf '%s\\n' "$@" > "$HERE/arguments"
+            wait_for() { while read -r A; do case "$A" in *'"'"$1"'"'*) echo "$A" >> "$HERE/answers"; break;; esac; done; }
+            echo '\(try message(1, "initialize", ["protocolVersion": "2025-11-25"]))'; wait_for m1
+            echo '\(try message(2, "tools/list"))'; wait_for m2
+            echo '\(String(decoding: try Self.started(tools: ["ToolSearch", tool]), as: UTF8.self))'
+            echo '\(String(decoding: try Self.call(tool), as: UTF8.self))'
+            echo '\(String(decoding: try Self.question(tool, input), as: UTF8.self))'; wait_for 'r-\(tool)'
+            echo '\(try message(3, "tools/call", ["name": "read_records", "arguments": input]))'; wait_for m3
+            case "$A" in *'"isError":false'*) echo '\(String(decoding: try Self.answer(#"{"title":"Seed Box","records":[{"title":"Bean"}]}"#), as: UTF8.self))';;
+            *) echo '\(String(decoding: try Self.answer("no", isError: true), as: UTF8.self))';; esac
+            echo '{"type":"result","subtype":"success","is_error":false,"result":"Ready."}'
+            """
+        try await ChatWorkspaceTests.withTables { app, _ in
+            for isAllowed in [true, false] {
+                try await Self.withProgram(script) { program, folder in
+                    let agent = ClaudeCLIAgent(program: { program })
+                    let found = try await events(agent, "Audit my tables", workspace: ChatWorkspace(database: app.db, hubID: "hub-a")) { change in
+                        XCTAssertEqual(change.summary, "Read records: Seed Box")
+                        return isAllowed
+                    }
+                    XCTAssertEqual(found.first, .apps([
+                        ChatApp(name: "Gem Life", canLook: true), ChatApp(name: "Gmail", canLook: true), ChatApp(name: "Google Drive", canLook: true),
+                    ]))
+                    XCTAssertEqual(Array(found.dropFirst()), [
+                        .looking("Gem Life"),
+                        .source(isAllowed
+                            ? ChatSource(app: "Gem Life", title: "Seed Box: records", url: nil, opened: true)
+                            : ChatSource(app: "Gem Life", title: "Read records: Seed Box", url: nil, opened: false, change: .refused)),
+                        .finished("Ready."),
+                    ])
+                    let answers = try String(contentsOf: folder.appendingPathComponent("answers"), encoding: .utf8)
+                    for tool in ChatWorkspace.tools { XCTAssertTrue(answers.contains(#""name":"\#(tool.name)""#), tool.name) }
+                    // Without a yes it gives nothing, also when Claude Code calls the tool anyway.
+                    XCTAssertEqual(answers.contains("Pea"), isAllowed)
+                    let arguments = try String(contentsOf: folder.appendingPathComponent("arguments"), encoding: .utf8)
+                    XCTAssertTrue(arguments.contains(#"{"gem_life_app":{"type":"sdk""#))
+                }
+            }
+        }
+    }
+
     func testAsksWhichAppsAreConnected() async throws {
         let status = String(decoding: try Self.status([["name": "claude.ai Notion", "status": "connected"]]), as: UTF8.self)
         let script = """
@@ -234,7 +287,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
             case "$ASKED" in *mcp_status*) echo '\(status)';; esac
             echo '{"type":"result","subtype":"success","is_error":false,"result":"Hello."}'
             """
-        try await withProgram(script) { program, _ in
+        try await Self.withProgram(script) { program, _ in
             var agent = ClaudeCLIAgent(program: { program })
             agent.appQuestions = [.milliseconds(20)]
             let events = try await events(agent, "Hello")
@@ -245,18 +298,18 @@ final class ClaudeCLIAgentTests: XCTestCase {
     func testSaysWhetherItIsReady() async throws {
         let missing = await ClaudeCLIAgent(program: { nil }).state()
         XCTAssertEqual(missing, .missing)
-        try await withProgram(#"echo '{"loggedIn": false}'; exit 1"#) { program, _ in
+        try await Self.withProgram(#"echo '{"loggedIn": false}'; exit 1"#) { program, _ in
             let state = await ClaudeCLIAgent(program: { program }).state()
             XCTAssertEqual(state, .signedOut)
         }
-        try await withProgram("echo '{'; echo '\"loggedIn\": true }'") { program, _ in
+        try await Self.withProgram("echo '{'; echo '\"loggedIn\": true }'") { program, _ in
             let state = await ClaudeCLIAgent(program: { program }).state()
             XCTAssertEqual(state, .ready)
         }
     }
 
     func testEndsAProgramThatTakesTooLongOrQuits() async throws {
-        try await withProgram("exec sleep 30") { program, _ in
+        try await Self.withProgram("exec sleep 30") { program, _ in
             var agent = ClaudeCLIAgent(program: { program })
             agent.timeLimit = .milliseconds(200)
             do {
@@ -264,7 +317,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
                 XCTFail("It should have been stopped.")
             } catch { XCTAssertEqual(error as? ChatAgentFailure, .tookTooLong) }
         }
-        try await withProgram("exit 3") { program, _ in
+        try await Self.withProgram("exit 3") { program, _ in
             do {
                 _ = try await events(ClaudeCLIAgent(program: { program }), String(repeating: "long ", count: 40_000))
                 XCTFail("It should have failed.")
@@ -273,7 +326,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
     }
 
     func testStopsTheProgramWhenTheAnswerIsNoLongerRead() async throws {
-        try await withProgram(#"echo $$ > "$HERE/pid"; exec sleep 30"#) { program, folder in
+        try await Self.withProgram(#"echo $$ > "$HERE/pid"; exec sleep 30"#) { program, folder in
             let reading = Task { try await events(ClaudeCLIAgent(program: { program }), "Hello") }
             let pidFile = folder.appendingPathComponent("pid")
             var pid: pid_t?
@@ -296,9 +349,9 @@ final class ClaudeCLIAgentTests: XCTestCase {
 }
 
 private func events(
-    _ agent: ClaudeCLIAgent, _ prompt: String, mayChange: @escaping @Sendable (ChatChange) async -> Bool = { _ in false }
+    _ agent: ClaudeCLIAgent, _ prompt: String, workspace: ChatWorkspace? = nil, mayChange: @escaping @Sendable (ChatChange) async -> Bool = { _ in false }
 ) async throws -> [ChatAgentEvent] {
     var events: [ChatAgentEvent] = []
-    for try await event in agent.answer(prompt, mayChange: mayChange) { events.append(event) }
+    for try await event in agent.answer(prompt, workspace: workspace, mayChange: mayChange) { events.append(event) }
     return events
 }

@@ -16,16 +16,18 @@ private struct ScriptedAgent: ChatAgent {
     /// Asked about before the script runs (#864).
     var change: ChatChange? = nil
     let script: @Sendable (String, AsyncThrowingStream<ChatAgentEvent, any Error>.Continuation) -> Void
+    /// The source after the owner's answer, when it isn't about a change (#873).
+    var outcome: (@Sendable (Bool) -> ChatSource)? = nil
 
     func state() async -> ChatAgentState { .ready }
 
-    func answer(_ prompt: String, mayChange: @escaping @Sendable (ChatChange) async -> Bool) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
+    func answer(_ prompt: String, workspace: ChatWorkspace?, mayChange: @escaping @Sendable (ChatChange) async -> Bool) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
         prompts.withLockedValue { $0.append(prompt) }
         return AsyncThrowingStream { stream in
             guard let change else { return script(prompt, stream) }
             let work = Task {
                 let isAllowed = await mayChange(change)
-                stream.yield(.source(ChatSource(
+                stream.yield(.source(outcome?(isAllowed) ?? ChatSource(
                     app: change.app, title: change.summary, url: nil, opened: false, change: isAllowed ? .done : .refused
                 )))
                 script(prompt, stream)
@@ -135,6 +137,25 @@ final class ChatRouteTests: XCTestCase {
             XCTAssertFalse(saved.isAnswering)
             let agents = try JSONDecoder().decode([ChatAgentResponse].self, from: await c.send(.GET, "chat/agents", expect: .ok))
             XCTAssertEqual(agents.first?.apps, [ChatApp(name: "Notion", canLook: true)])
+        }
+    }
+
+    func testRecordsThatWereReadAreNotListedAsAChange() async throws {
+        let reading = ChatChange(id: "c1", app: "Gem Life", action: "Read records", summary: "Read records: Seed Box", details: [], isLookup: true)
+        let records = ChatSource(app: "Gem Life", title: "Seed Box: records", url: nil, opened: true)
+        for isAllowed in [true, false] {
+            try await withChat(ScriptedAgent(change: reading, script: { _, stream in
+                stream.yield(.finished("Ready."))
+                stream.finish()
+            }, outcome: { $0 ? records : ChatSource(app: "Gem Life", title: reading.summary, url: nil, opened: false, change: .refused) })) { c in
+                async let asked = c.ask("Audit my tables")
+                let detail = try await c.waiting()
+                let waiting = try XCTUnwrap(detail)
+                XCTAssertEqual(waiting.waiting?.isLookup, true)
+                try await c.decide(isAllowed, "chat/conversations/\(waiting.conversation.conversationID)/changes/c1", expect: .noContent)
+                let events = try await asked
+                XCTAssertEqual(events.last?.message?.sources.map(\.change), [isAllowed ? nil : .refused])
+            }
         }
     }
 
@@ -280,7 +301,7 @@ final class ChatRouteTests: XCTestCase {
             let id = "claude"
             let name = "Claude"
             func state() async -> ChatAgentState { .ready }
-            func answer(_: String, mayChange: @escaping @Sendable (ChatChange) async -> Bool) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
+            func answer(_: String, workspace: ChatWorkspace?, mayChange: @escaping @Sendable (ChatChange) async -> Bool) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
                 AsyncThrowingStream { _ in Task { _ = await mayChange(ScriptedAgent.diary) } }
             }
         }
