@@ -1,7 +1,7 @@
 import Foundation
 
 /// The only connected-app tools Claude may use from Gem Life (#862). Each one reads and none can send,
-/// change or delete. Claude Code refuses every tool that isn't listed here.
+/// change or delete. Gem Life refuses every tool that isn't listed here.
 ///
 /// To let Claude look in another app, add its reading tools here and nothing else.
 enum ClaudeLookups {
@@ -22,11 +22,14 @@ enum ClaudeLookups {
         App(name: "Google Sheets", find: [], open: ["get_spreadsheet", "get_values"]),
     ]
 
-    private static let prefix = "mcp__claude_ai_"
+    /// What the names of the apps connected in the owner's Claude account start with.
+    static let prefix = "mcp__claude_ai_"
+
+    static func server(of app: String) -> String { prefix + app.replacingOccurrences(of: " ", with: "_") }
 
     /// The names Claude Code gives them, such as `mcp__claude_ai_Google_Calendar__list_events`.
     static let allowedTools: [String] = apps.flatMap { app in
-        (app.find + app.open).map { "\(prefix)\(app.name.replacingOccurrences(of: " ", with: "_"))__\($0)" }
+        (app.find + app.open).map { "\(server(of: app.name))__\($0)" }
     }
 
     /// The app and tool in a connected app's tool name, or nil for one of Claude Code's own tools.

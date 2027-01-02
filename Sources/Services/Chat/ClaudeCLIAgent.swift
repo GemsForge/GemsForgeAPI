@@ -39,14 +39,23 @@ struct ClaudeCLIAgent: ChatAgent {
         Say when you couldn't find something instead of guessing.
         """
 
+    /// No hooks, and a question before every connected app's tool, also where the owner once chose "always allow":
+    /// asking goes before allowing. The apps are named too, for versions that don't know the `*`.
+    static let settings: String = {
+        let rules = (["mcp__*"] + ClaudeLookups.apps.map { ClaudeLookups.server(of: $0.name) }).map { "\"\($0)\"" }
+        return #"{"disableAllHooks":true,"permissions":{"ask":["# + rules.joined(separator: ",") + "]}}"
+    }()
+
     static let arguments = [
-        "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+        "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
         // No transcript on disk: Gem Life's own record is the only saved copy.
         "--no-session-persistence",
-        // Read only: none of its own tools but the search for connected ones, and a refusal for every tool not listed.
-        "--tools", "ToolSearch", "--permission-mode", "dontAsk", "--allowedTools", ClaudeLookups.allowedTools.joined(separator: ","),
-        // Saved permissions, hooks and skills could allow more, so none are loaded.
-        "--setting-sources", "", "--disable-slash-commands", "--no-chrome",
+        // None of its own tools but the search for connected ones. Before any other tool it asks, as the Agent SDK
+        // does it: a `can_use_tool` line comes out, and the program waits for Gem Life's answer to go in.
+        "--tools", "ToolSearch", "--permission-mode", "default", "--permission-prompt-tool", "stdio",
+        // The owner's own settings bring the apps connected to their account; without them there are none.
+        // `settings` keeps the rest of that file from allowing or running anything here.
+        "--setting-sources", "user", "--settings", settings, "--disable-slash-commands", "--no-chrome",
         "--system-prompt", instructions,
     ]
 
@@ -100,6 +109,23 @@ struct ClaudeCLIAgent: ChatAgent {
 
     // MARK: Answering
 
+    private static func line(_ value: [String: Any]) throws -> String {
+        String(decoding: try JSONSerialization.data(withJSONObject: value), as: UTF8.self) + "\n"
+    }
+
+    private static func question(_ prompt: String) throws -> String {
+        try line(["type": "user", "message": ["role": "user", "content": prompt], "parent_tool_use_id": NSNull(), "session_id": ""])
+    }
+
+    private static func reply(to permission: ClaudeStreamReader.Permission) throws -> String {
+        let answer: [String: Any] = permission.isAllowed
+            ? ["behavior": "allow", "updatedInput": permission.input]
+            : ["behavior": "deny", "message": "Gem Life only lets you look things up. Say what the owner can do instead."]
+        return try line([
+            "type": "control_response", "response": ["subtype": "success", "request_id": permission.requestID, "response": answer],
+        ])
+    }
+
     func answer(_ prompt: String) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
         AsyncThrowingStream { continuation in
             let work = Task {
@@ -117,7 +143,11 @@ struct ClaudeCLIAgent: ChatAgent {
                         running.stop()
                     }
                     var reader = ClaudeStreamReader()
-                    for try await line in running.lines(input: prompt) {
+                    for try await line in running.lines(input: try Self.question(prompt), staysOpen: true) {
+                        if let permission = reader.permission(line) {
+                            running.send(try Self.reply(to: permission))
+                            continue
+                        }
                         for event in try reader.read(line) {
                             continuation.yield(event)
                             if case .finished = event { return continuation.finish() }
@@ -145,6 +175,8 @@ final class RunningProgram: @unchecked Sendable {
     private let output = Pipe()
     private let input = Pipe()
     private let lock = NIOLock()
+    /// One line after the other: writing can wait for the program.
+    private let writing = DispatchQueue(label: "gem-life-chat-writing")
     private var started = false
     private var stopped = false
 
@@ -155,7 +187,8 @@ final class RunningProgram: @unchecked Sendable {
     }
 
     /// Starts it. It is stopped when the lines are no longer read.
-    func lines(input text: String) -> AsyncThrowingStream<Data, any Error> {
+    /// - Parameter staysOpen: true when more will follow with `send`.
+    func lines(input text: String, staysOpen: Bool = false) -> AsyncThrowingStream<Data, any Error> {
         AsyncThrowingStream { continuation in
             continuation.onTermination = { [self] _ in stop() }
             do {
@@ -168,10 +201,8 @@ final class RunningProgram: @unchecked Sendable {
                 return continuation.finish(throwing: error)
             }
             // Both calls can wait for the program, so neither may hold one of Swift's own threads.
-            DispatchQueue.global().async { [self] in
-                try? input.fileHandleForWriting.write(contentsOf: Data(text.utf8))
-                try? input.fileHandleForWriting.close()
-            }
+            send(text)
+            if !staysOpen { writing.async { [self] in try? input.fileHandleForWriting.close() } }
             DispatchQueue.global().async { [self] in
                 var waiting = Data()
                 while case let part = output.fileHandleForReading.availableData, !part.isEmpty {
@@ -182,10 +213,14 @@ final class RunningProgram: @unchecked Sendable {
                     }
                 }
                 if !waiting.isEmpty { continuation.yield(waiting) }
-                process.waitUntilExit()
+                // Not `waitUntilExit`: on macOS it can wait forever for a program that has already ended.
                 continuation.finish()
             }
         }
+    }
+
+    func send(_ text: String) {
+        writing.async { [self] in try? input.fileHandleForWriting.write(contentsOf: Data(text.utf8)) }
     }
 
     /// Asks it to quit, and ends it if it hasn't after a few seconds.

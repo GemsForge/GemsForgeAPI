@@ -29,16 +29,20 @@ struct ClaudeStreamReader {
         }
     }
 
-    /// Checks that it really started read only, before it can use anything.
+    /// Checks that it really started with no tools of its own and with asking on, before it can use anything.
     private func started(_ event: [String: Any]) throws -> [ChatAgentEvent] {
         let tools = event["tools"] as? [String] ?? []
-        guard event["permissionMode"] as? String == "dontAsk", Self.actingTools.isDisjoint(with: tools) else {
+        guard ["default", "manual"].contains(event["permissionMode"] as? String), Self.actingTools.isDisjoint(with: tools) else {
             throw ChatAgentFailure.notReadOnly
         }
-        var names = tools.compactMap { ClaudeLookups.parts(of: $0)?.app }
-        for server in event["mcp_servers"] as? [[String: Any]] ?? [] where server["status"] as? String == "connected" {
-            guard let name = server["name"] as? String else { continue }
-            names.append(name.hasPrefix("claude.ai ") ? String(name.dropFirst("claude.ai ".count)) : name)
+        // The apps of the owner's Claude account. Servers that plugins bring can't be used here, so they aren't listed.
+        var names = tools.filter { $0.hasPrefix(ClaudeLookups.prefix) }.compactMap { ClaudeLookups.parts(of: $0)?.app }
+        for server in event["mcp_servers"] as? [[String: Any]] ?? [] {
+            // A pending one is still connecting, and is there by the time it is needed.
+            guard let name = server["name"] as? String, name.hasPrefix("claude.ai "),
+                  ["connected", "pending"].contains(server["status"] as? String)
+            else { continue }
+            names.append(String(name.dropFirst("claude.ai ".count)))
         }
         return [.apps(Set(names).sorted().map { ChatApp(name: $0, canLook: ClaudeLookups.canLook(in: $0)) })]
     }
@@ -91,6 +95,26 @@ struct ClaudeStreamReader {
             }
         }
         return events
+    }
+
+    // MARK: Asking
+
+    /// A question from Claude Code: may it use this tool?
+    struct Permission {
+        let requestID: String
+        let input: Any
+        let isAllowed: Bool
+    }
+
+    /// The question on this line, or nil when it is something else. Only a listed lookup gets a yes.
+    func permission(_ line: Data) -> Permission? {
+        guard let event = try? JSONSerialization.jsonObject(with: line) as? [String: Any], event["type"] as? String == "control_request",
+              let requestID = event["request_id"] as? String
+        else { return nil }
+        let request = event["request"] as? [String: Any] ?? [:]
+        let isLookup = request["subtype"] as? String == "can_use_tool"
+            && ClaudeLookups.allowedTools.contains(request["tool_name"] as? String ?? "")
+        return Permission(requestID: requestID, input: request["input"] as? [String: Any] ?? [:], isAllowed: isLookup)
     }
 
     private func finished(_ event: [String: Any]) throws -> String {

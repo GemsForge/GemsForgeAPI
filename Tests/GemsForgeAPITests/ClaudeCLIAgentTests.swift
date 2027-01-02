@@ -6,10 +6,13 @@ import XCTest
 final class ClaudeCLIAgentTests: XCTestCase {
     private static func json(_ value: [String: Any]) throws -> Data { try JSONSerialization.data(withJSONObject: value) }
 
-    private static func started(tools: [String] = ["ToolSearch", "mcp__claude_ai_Notion__notion-search"], mode: String = "dontAsk") throws -> Data {
+    private static func started(tools: [String] = ["ToolSearch", "mcp__claude_ai_Notion__notion-search"], mode: String = "default") throws -> Data {
         try json([
             "type": "system", "subtype": "init", "tools": tools, "permissionMode": mode,
-            "mcp_servers": [["name": "claude.ai Gmail", "status": "connected"], ["name": "claude.ai Canva", "status": "needs-auth"]],
+            "mcp_servers": [
+                ["name": "claude.ai Gmail", "status": "connected"], ["name": "claude.ai Google Drive", "status": "pending"],
+                ["name": "claude.ai Canva", "status": "needs-auth"], ["name": "plugin:shop:shopify", "status": "connected"],
+            ],
         ])
     }
 
@@ -31,7 +34,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
 
     func testReadsAppsLookupsSourcesAndWords() throws {
         var reader = ClaudeStreamReader()
-        XCTAssertEqual(try reader.read(Self.started()), [.apps([ChatApp(name: "Gmail", canLook: true), ChatApp(name: "Notion", canLook: true)])])
+        XCTAssertEqual(try reader.read(Self.started()), [.apps([ChatApp(name: "Gmail", canLook: true), ChatApp(name: "Google Drive", canLook: true), ChatApp(name: "Notion", canLook: true)])])
         XCTAssertEqual(try reader.read(Self.delta("Looking.")), [.words("Looking.")])
         XCTAssertEqual(try reader.read(Self.call("mcp__claude_ai_Notion__notion-search")), [.looking("Notion")])
         let found = #"{"results":[{"id":"1","title":"Garden plan","url":"https://example.com/1"},{"title":"Unsafe","url":"javascript:alert(1)"}]}"#
@@ -54,7 +57,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
     func testEndsWhenItDidNotStartReadOnly() throws {
         var reader = ClaudeStreamReader()
         XCTAssertThrowsError(try reader.read(Self.started(tools: ["ToolSearch", "Bash"])))
-        XCTAssertThrowsError(try reader.read(Self.started(mode: "default")))
+        XCTAssertThrowsError(try reader.read(Self.started(mode: "bypassPermissions")))
     }
 
     func testTheListHoldsOnlyToolsThatRead() {
@@ -94,7 +97,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
         }
         let line = String(decoding: try Self.started(), as: UTF8.self)
         let script = """
-            cat > "$HERE/question"; printf '%s\\n' "$@" > "$HERE/arguments"; env > "$HERE/environment"
+            head -n 1 > "$HERE/question"; printf '%s\\n' "$@" > "$HERE/arguments"; env > "$HERE/environment"
             echo '\(line)'
             echo '{"type":"result","subtype":"success","is_error":false,"result":"In May."}'
             """
@@ -102,15 +105,43 @@ final class ClaudeCLIAgentTests: XCTestCase {
             let events = try await events(ClaudeCLIAgent(program: { program }), "When do I plant \"beans\"?")
             XCTAssertEqual(events.last, .finished("In May."))
             func read(_ name: String) throws -> String { try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8) }
-            XCTAssertEqual(try read("question"), "When do I plant \"beans\"?")
+            XCTAssertTrue(try read("question").contains(#""content":"When do I plant \"beans\"?""#))
             let arguments = try read("arguments")
-            for needed in ["--no-session-persistence", "--permission-mode\ndontAsk", "--tools\nToolSearch", "--setting-sources\n\n"] {
+            for needed in ["--no-session-persistence", "--permission-mode\ndefault", "--permission-prompt-tool\nstdio", "--tools\nToolSearch", #""disableAllHooks":true"#, #""ask":["mcp__*""#] {
                 XCTAssertTrue(arguments.contains(needed), needed)
             }
             XCTAssertFalse(arguments.contains("beans"))
             let environment = try read("environment")
             XCTAssertFalse(environment.contains("made-up"))
             XCTAssertTrue(environment.contains("HOME="))
+        }
+    }
+
+    func testSaysYesOnlyToListedLookups() async throws {
+        func question(_ tool: String) throws -> String {
+            String(decoding: try Self.json([
+                "type": "control_request", "request_id": tool,
+                "request": ["subtype": "can_use_tool", "tool_name": tool, "tool_use_id": "t", "input": ["query": "beans"]],
+            ]), as: UTF8.self)
+        }
+        let script = """
+            read -r QUESTION
+            echo '\(try question("mcp__claude_ai_Notion__notion-search"))'; read -r A; echo "$A" > "$HERE/lookup"
+            echo '\(try question("mcp__claude_ai_Notion__notion-create-pages"))'; read -r A; echo "$A" > "$HERE/change"
+            echo '\(try question("Bash"))'; read -r A; echo "$A" > "$HERE/command"
+            echo '{"type":"result","subtype":"success","is_error":false,"result":"Done."}'
+            """
+        try await withProgram(script) { program, folder in
+            _ = try await events(ClaudeCLIAgent(program: { program }), "Hello")
+            func answer(_ name: String) throws -> [String: Any] {
+                let data = try Data(contentsOf: folder.appendingPathComponent(name))
+                let reply = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+                return try XCTUnwrap((reply["response"] as? [String: Any])?["response"] as? [String: Any])
+            }
+            XCTAssertEqual(try answer("lookup")["behavior"] as? String, "allow")
+            XCTAssertEqual(try answer("lookup")["updatedInput"] as? [String: String], ["query": "beans"])
+            XCTAssertEqual(try answer("change")["behavior"] as? String, "deny")
+            XCTAssertEqual(try answer("command")["behavior"] as? String, "deny")
         }
     }
 

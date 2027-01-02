@@ -21,13 +21,15 @@
 - **Then sign in:** run `claude auth login` in Terminal and choose your Claude account.
 - **Connect apps** in Claude's own settings. They come along by themselves.
 
+**Your Claude settings:** they are loaded, because without them Claude Code leaves out your connected apps. Hooks are turned off, and your saved permissions don't count here.
+
 **Another place:** Gem Life looks in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Set `GEM_LIFE_CLAUDE_PATH` to the program's full path if yours is somewhere else.
 
 **Use of your plan:** questions count toward your Claude plan's limits. Gem Life has no Claude key or password of its own.
 
 ## What it can and can't do
 
-- **It only reads.** The tools it may use are listed in [`ClaudeLookups.swift`](../Sources/Services/Chat/ClaudeLookups.swift): searching and opening in Notion, Gmail, Google Calendar, Drive, Docs and Sheets. Every other tool is refused, including sending, changing, running commands and reading files on the Mac.
+- **It only reads.** The tools it may use are listed in [`ClaudeLookups.swift`](../Sources/Services/Chat/ClaudeLookups.swift): searching and opening in Notion, Gmail, Google Calendar, Drive, Docs and Sheets. Claude Code asks Gem Life before each tool, also where you once chose "always allow" in Claude, and Gem Life says yes only to that list. Everything else is refused, including sending, changing, running commands and reading files on the Mac.
 - **An unlisted app** shows *Not used here yet*. To add one, list its reading tools there.
 - **It can't see your records.** Nothing in Gem Life's tables reaches it: it knows only what you type in the chat and what it finds in your apps.
 - **What leaves the Mac:** your messages in that chat and what Claude reads go to Anthropic, as in any Claude app.
