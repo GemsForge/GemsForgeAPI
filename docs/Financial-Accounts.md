@@ -47,7 +47,7 @@
 | `PUT /financial-accounts/:id/balances` | Saves `{ "date": "2031-03-31", "amount": 1900 }`; answers 204 |
 | `DELETE /financial-accounts/:id/balances/:balanceID` | Removes one balance; answers 204 |
 
-**Without the tables,** every route answers 503 and the page links to **Local Databases**. See [Accounts in the promotion workflow](Database-Promotion-Workflow.md#accounts-and-balances-859).
+**Without the tables,** every route answers 503 and the page links to **Live Database**. See [Accounts in the promotion workflow](Database-Promotion-Workflow.md#accounts-and-balances-859).
 
 ## What comes later
 
