@@ -451,3 +451,23 @@ The procedure is considered rehearsed when a non-PROD run demonstrates that:
 - A migration preview can be reviewed before execution.
 - Schema and API verification can detect a failed change.
 - A separate copy can be restored without modifying PROD.
+
+## Bank imports (#850)
+
+**What changes:** `CreateBankImports` creates two empty tables, `BankImports` and `BankImportEntries`. No existing
+row or table changes. The migration stops, changing nothing, only if you made a table with one of those names yourself.
+
+**Order:** start a build that includes #850 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, **Import a file** says that the database needs its
+update. Accounts and Budget work as before.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "BankImports"; -- 0 right after the migration
+SELECT COUNT(*) FROM "Transactions"; -- same count as before
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** an older build ignores both tables. To remove them, restore the pre-migration backup.

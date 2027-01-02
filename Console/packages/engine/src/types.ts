@@ -329,6 +329,98 @@ export interface FinanceOverview {
   history: NetWorth[];
 }
 
+/** Which column of a bank's CSV file holds what, by position from zero (#850). */
+export interface BankFileLayout {
+  date?: number | null;
+  description?: number | null;
+  amount?: number | null;
+  moneyOut?: number | null;
+  moneyIn?: number | null;
+  /** A column that says debit or credit beside an amount without a sign. */
+  direction?: number | null;
+  balance?: number | null;
+  /** Money out is written above zero, as some card companies do. */
+  flipsSigns: boolean;
+}
+
+/** A bank's file to read into an account (#850). */
+export interface BankFile {
+  accountID: number;
+  fileName: string;
+  text: string;
+  layout?: BankFileLayout;
+  /** Which account in the file, when it holds more than one. */
+  statement?: number;
+}
+
+/** One line of a bank's file, compared with what is already here. */
+export interface BankLine {
+  line: number;
+  date: string;
+  description: string;
+  /** Below zero is money out of the account. */
+  amount: number;
+  status: "New" | "Imported" | "Possible";
+  match?: {
+    transactionID: string;
+    item: string;
+    date: string;
+    amount: number;
+    category?: string | null;
+    /** The account it is in, when that is another one: the other side of a transfer. */
+    otherAccount?: string | null;
+  } | null;
+  /** The same for lines that read alike. */
+  group: string;
+  categoryID?: number | null;
+  serviceID?: number | null;
+  looksLikeTransfer: boolean;
+}
+
+/** What a file would bring in. Nothing is saved yet. */
+export interface BankFilePreview {
+  format: string;
+  columns: { index: number; name: string; sample: string }[];
+  layout?: BankFileLayout | null;
+  statements: { index: number; name: string; lines: number }[];
+  /** What to choose before the lines can be read. */
+  problem?: string | null;
+  lines: BankLine[];
+  /** Lines that were left out, and why. */
+  unread: string[];
+  balance?: { date: string; amount: number } | null;
+  key: string;
+}
+
+export interface BankLineDecision {
+  line: number;
+  action: "Add" | "Same" | "Skip";
+  categoryID?: number;
+}
+
+export interface BankImportCreate {
+  file: BankFile;
+  /** The preview's key. The import is refused when the entries changed since. */
+  key: string;
+  decisions: BankLineDecision[];
+  /** The balance to save on the file's date. */
+  balance?: number;
+}
+
+/** A file that was imported, which can be undone. */
+export interface BankImport {
+  importID: number;
+  accountID: number;
+  account: string;
+  fileName: string;
+  importedOn: string;
+  added: number;
+  matched: number;
+  from: string;
+  to: string;
+  balanceDate?: string | null;
+}
+
 /** One part of the owner's life inside a Domain (#699): Domain → Area → Record. */
 export interface LifeArea {
   areaID: string;

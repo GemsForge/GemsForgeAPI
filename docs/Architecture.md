@@ -477,6 +477,7 @@ FileMetadata feature files are organized with the other table-backed features:
   where a file's paper original is kept (#709). See [`Places.md`](Places.md).
 - `BudgetTargets`: a budget category's kind and monthly amount (#846). See [`Budget.md`](Budget.md).
 - `FinancialAccounts` and `AccountBalances`: where money is kept or owed, and each balance with its date (#859). See [`Financial-Accounts.md`](Financial-Accounts.md).
+- `BankImports` and `BankImportEntries`: each bank file brought into an account, and each of its lines with the transaction it became or matched (#850). See [`Bank-Imports.md`](Bank-Imports.md).
 - `ChatConversations` and `ChatMessages`: chats with Claude, and what each answer looked at (#862) or changed (#864). See [`Chat.md`](Chat.md).
 - `Tests/GemsForgeAPITests/FileMetadataRouteTests.swift` verifies the route
   contract and path/ownership validation.

@@ -9,6 +9,7 @@
 | **See net worth** | **Accounts** in the sidebar, then the arrows beside the month |
 | **Add an account** | **Add account**, beside the month: a name, the bank and a group |
 | **Update a balance** | The account's name, then **Update the balance**. A second balance for the same day replaces the first |
+| **Import a bank's file** | **Import a file**, beside the month. See [Importing a bank's file](Bank-Imports.md) |
 | **Fix a wrong balance** | The bin beside it in **Balance history**, then save the right one |
 | **Link an address** | The account's name, then **Link records** under **Relations** |
 | **See what an account paid for** | The account's **Relations**, which list its transactions once you choose the account on [a budget entry](Budget.md) |
@@ -50,4 +51,4 @@
 
 ## What comes later
 
-**To do:** importing a bank's file ([#850](https://github.com/GemsForge/GemsForgeAPI/issues/850)), daily updates through Plaid ([#851](https://github.com/GemsForge/GemsForgeAPI/issues/851)), and loan terms and holdings ([#847](https://github.com/GemsForge/GemsForgeAPI/issues/847)).
+**To do:** daily updates through Plaid ([#851](https://github.com/GemsForge/GemsForgeAPI/issues/851)), and loan terms and holdings ([#847](https://github.com/GemsForge/GemsForgeAPI/issues/847)).

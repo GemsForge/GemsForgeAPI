@@ -110,6 +110,8 @@ export default defineConfig(({ mode }) => {
           // Accounts, balances and net worth (#859).
           "/financial-accounts",
           "/finances",
+          // Importing a bank's file (#850).
+          "/bank-imports",
           // Chats with Claude (#862).
           "/chat",
           "/tables",

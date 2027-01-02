@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { api } from "../api";
 import type { AccountBalance, FinancialAccountWrite } from "../types";
 import { budgetQueryKeys } from "./budgetQueries";
+import { lifeQueryKeys } from "./lifeQueries";
 import { relationQueryKeys } from "./relationQueries";
 
 /** Accounts, balances and net worth (#859). One prefix, so any change refreshes every month. */
@@ -61,3 +62,36 @@ export function useRemoveBalanceMutation() {
     onSuccess: () => client.invalidateQueries({ queryKey: accountQueryKeys.all }),
   });
 }
+
+/** Importing a bank's file (#850). */
+export const bankImportQueryKeys = { all: ["bank-imports"] as const };
+
+export function useBankImportsQuery() {
+  return useQuery({ queryKey: bankImportQueryKeys.all, queryFn: ({ signal }) => api.listBankImports(signal) });
+}
+
+/** Reads a file and compares it. Nothing is saved, so nothing is read again. */
+export function usePreviewBankFileMutation() {
+  return useMutation({ mutationFn: api.previewBankFile });
+}
+
+/** An import adds entries, links and a balance, so every page that shows one is read again. */
+function useImportChange<Input, Output>(mutationFn: (input: Input) => Promise<Output>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: () =>
+      Promise.all(
+        [
+          bankImportQueryKeys.all,
+          accountQueryKeys.all,
+          budgetQueryKeys.all,
+          relationQueryKeys.all,
+          lifeQueryKeys.transactions,
+        ].map((queryKey) => client.invalidateQueries({ queryKey })),
+      ),
+  });
+}
+
+export const useImportBankFileMutation = () => useImportChange(api.importBankFile);
+export const useUndoBankImportMutation = () => useImportChange(api.undoBankImport);
