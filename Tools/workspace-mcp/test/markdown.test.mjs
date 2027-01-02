@@ -68,6 +68,13 @@ describe("Markdown to blocks", () => {
     });
   });
 
+  test("keeps bold inside italic", () => {
+    assert.deepEqual(words("*a **b***").rich, [
+      { type: "text", text: "a ", marks: [{ type: "italic" }] },
+      { type: "text", text: "b", marks: [{ type: "italic" }, { type: "bold" }] },
+    ]);
+  });
+
   test("leaves what isn't formatting alone", () => {
     for (const text of ["snake_case_word", "2 * 3 * 4", "a ** b", "<b>html</b>", "[not a link] (here)", "Costs $5 - $6", "#hashtag"]) {
       assert.deepEqual(words(text), { text }, text);
@@ -90,6 +97,7 @@ describe("Markdown to blocks", () => {
     const start = performance.now();
     markdownToBlocks("**a _b [c](d `e ".repeat(20_000).slice(0, 300_000));
     markdownToBlocks("- x\n".repeat(20_000));
+    for (const part of ["**b**", "****", "`", "``a", "*a **b", "_a", "[a](", "[a", "~~a", "\\", "| a "]) markdownToBlocks(`*a${part.repeat(5_000)}`);
     assert.ok(performance.now() - start < 3000);
   });
 });
@@ -100,6 +108,12 @@ describe("Blocks to Markdown", () => {
     const blocks = markdownToBlocks(markdown);
     const again = markdownToBlocks(blocksToMarkdown(stored(blocks)));
     assert.deepEqual(again, blocks);
+  });
+
+  test("keeps a backslash before a pipe inside its table cell", () => {
+    const row = (...cells) => cells.map((text) => ({ text }));
+    const table = { kind: "SimpleTable", blockID: "1", content: { text: "", rows: [row("Path", "Use"), row("a\\|b", "C:\\")] }, props: {} };
+    assert.deepEqual(one(blocksToMarkdown([table])).content.rows, table.content.rows);
   });
 
   test("names what Markdown can't hold", () => {

@@ -11,10 +11,13 @@ const isSafeLink = (href) => /^(https?:\/\/|mailto:)[^\s]+$/i.test(href);
 const MARKS = [
   { type: "bold", pattern: /^(\*\*|__)(?=\S)([\s\S]*?\S)\1(?!\*)/ },
   { type: "strike", pattern: /^(~~)(?=\S)([\s\S]*?\S)\1/ },
-  { type: "italic", pattern: /^(\*)(?=[^\s*])((?:\*\*[\s\S]*?\*\*|[^*])*?[^\s])\1(?!\*)/ },
+  { type: "italic", pattern: /^(\*)(?=[^\s*])((?:[^*]|\*\*[^*]+\*\*)+)(?<!\s)\1(?!\*)/ },
   { type: "italic", pattern: /^(_)(?=[^\s_])([^_]*?[^\s_])\1(?![A-Za-z0-9])/ },
 ];
 const LINK = /^!?\[((?:\\.|[^\]\\])*)\]\(\s*<?((?:[^\s()<>]|\([^\s()]*\))+)>?(?:\s+"[^"]*")?\s*\)/;
+
+// Looking no further for where formatting ends keeps a very long text quick.
+const LONGEST_MARK = 5_000;
 
 function inline(text, marks = []) {
   const nodes = [];
@@ -27,7 +30,7 @@ function inline(text, marks = []) {
   const inside = (type) => marks.some((mark) => mark.type === type);
   let at = 0;
   while (at < text.length) {
-    const rest = text.slice(at);
+    const rest = text.slice(at, at + LONGEST_MARK);
     const before = text[at - 1] ?? " ";
     let match;
     if (rest[0] === "\n") {
@@ -37,7 +40,7 @@ function inline(text, marks = []) {
     } else if ((match = /^\\([\\`*_~[\](){}#+\-.!|>])/.exec(rest))) {
       words += match[1];
       at += 2;
-    } else if ((match = /^(`+)([\s\S]*?[^`])\1(?!`)/.exec(rest))) {
+    } else if ((match = /^(`+)(?!`)([\s\S]*?[^`])\1(?!`)/.exec(rest))) {
       flush();
       nodes.push(node(match[2].replace(/\n/g, " ").replace(/^ (.*[^ ].*) $/, "$1"), [...marks, { type: "code" }]));
       at += match[0].length;
@@ -264,7 +267,7 @@ export function blocksToMarkdown(blocks) {
         return `${fence}${props.language ?? ""}\n${own.text ?? ""}\n${fence}${after}`;
       }
       case "SimpleTable": {
-        const rows = (Array.isArray(own.rows) ? own.rows : []).map((row) => row.map((cell) => words(cell).replace(/\n/g, " ").replace(/\|/g, "\\|")));
+        const rows = (Array.isArray(own.rows) ? own.rows : []).map((row) => row.map((cell) => words(cell).replace(/\n/g, " ").replace(/(\\*)\|/g, "$1$1\\|")));
         if (!rows.length) return text + after;
         const line = (row) => `| ${row.join(" | ")} |`;
         return [line(rows[0]), line(rows[0].map(() => "---")), ...rows.slice(1).map(line)].join("\n") + after;
