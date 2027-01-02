@@ -56,6 +56,8 @@ export function useDeleteChatMutation() {
 /** An answer while it is being written. */
 export interface LiveAnswer {
   question: string;
+  /** The files sent with it. */
+  files: readonly File[];
   words: string;
   /** The app it is looking in now. */
   looking?: string;
@@ -104,10 +106,10 @@ export function useLiveAnswers() {
   /** Settles when the answer is saved. `onStarted` gets the conversation's ID. */
   const ask = useCallback(
     async (
-      question: { conversationID?: string; text: string; skill?: string },
+      question: { conversationID?: string; text: string; skill?: string; files?: readonly File[] },
       onStarted: (conversationID: string) => void,
     ) => {
-      const { conversationID, text } = question;
+      const { conversationID, text, files = [] } = question;
       const signal = listening.current?.signal;
       let key = conversationID ?? newChat;
       // React runs these later, so each keeps the key it was made with.
@@ -115,7 +117,7 @@ export function useLiveAnswers() {
         setAnswers((all) => (all[of] ? { ...all, [of]: next(all[of]) } : all));
       const finish = (of = key) =>
         setAnswers((all) => Object.fromEntries(Object.entries(all).filter(([other]) => other !== of)));
-      setAnswers((all) => ({ ...all, [conversationID ?? newChat]: { question: text, words: "", sources: [] } }));
+      setAnswers((all) => ({ ...all, [conversationID ?? newChat]: { question: text, files, words: "", sources: [] } }));
       try {
         await api.askChat(
           question,

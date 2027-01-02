@@ -1266,11 +1266,21 @@ export interface ChatSource {
   change?: "done" | "refused" | "failed" | "unknown";
 }
 
+/** A picture or PDF attached to a question (#894). */
+export interface ChatFile {
+  fileID: string;
+  name: string;
+  /** Such as `image/png` or `application/pdf`. */
+  type: string;
+  size: number;
+}
+
 export interface ChatMessage {
   messageID: number;
   author: "owner" | "agent";
   /** Markdown in an answer. */
   body: string;
+  files: ChatFile[];
   sources: ChatSource[];
   outcome: "complete" | "stopped" | "failed";
   /** Why an answer failed. */

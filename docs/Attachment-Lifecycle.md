@@ -40,6 +40,9 @@ Owner records keep references rather than binary data:
 | Education | `DocumentFileMetadataID` | `Education` |
 | Gem Hue image | `GemHueImages.FileMetadataID` | `GemHueImage` |
 | Page (Image and File blocks) | the block's `Props.fileId` | `Page` |
+| Question in Chat | none: the file names its message in `OwnerID` | `ChatMessage` |
+
+**Chat is the exception to cleanup:** deleting a chat deletes its files, unless a page or a record's text also shows one. See [Pictures and PDFs](Chat.md#pictures-and-pdfs).
 
 The console uses the small owner-specific PATCH endpoints when replacing or
 removing an attachment:

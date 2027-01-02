@@ -26,6 +26,7 @@ import type {
 import { messageFor, NeedsUpdate, needsUpdate } from "../budget/MonthPage";
 import { useAppShell } from "../workspace/AppShell";
 import { appSources, chatDay, chatFileName, chatMarkdown, ownApp, usedSkill } from "./chatText";
+import { fitFiles, prepareFiles } from "./chatFiles";
 import { AppIcon, Composer, composerID, Conversation, SourceList } from "./Conversation";
 
 const focusComposer = () => document.getElementById(composerID)?.focus();
@@ -207,12 +208,20 @@ export function ChatView() {
   const remove = useDeleteChatMutation();
   const { answers, ask } = useLiveAnswers();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [attached, setAttached] = useState<Record<string, readonly File[]>>({});
+  const [preparing, setPreparing] = useState(0);
   const [chosenSkills, setChosenSkills] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<{ key: string; message: string } | null>(null);
   const [isListOpen, setIsListOpen] = useState(false);
   const [shown, setShown] = useState<number | null>(null);
   // Which chat is on screen, for an answer that starts after the owner moved on.
   const openKey = useRef("");
+
+  // What is attached when a picture is ready, which can be later than when it was chosen.
+  const attachedNow = useRef(attached);
+  useEffect(() => {
+    attachedNow.current = attached;
+  }, [attached]);
 
   const key = conversationID ?? newChat;
   useEffect(() => {
@@ -233,6 +242,19 @@ export function ChatView() {
   const draft = drafts[key] ?? "";
   const setDraft = (text: string, of = key) => setDrafts((all) => ({ ...all, [of]: text }));
 
+  const files = attached[key] ?? [];
+  const attach = async (added: readonly File[]) => {
+    if (added.length === 0) return;
+    const to = key;
+    setProblem(null);
+    setPreparing((count) => count + 1);
+    const { ready, problems } = await prepareFiles(added);
+    setPreparing((count) => count - 1);
+    setAttached((all) => ({ ...all, [to]: fitFiles(all[to] ?? [], ready).files }));
+    const message = [...problems, ...fitFiles(attachedNow.current[to] ?? [], ready).problems].join(" ");
+    if (message) setProblem({ key: to, message });
+  };
+
   const answered = messages.filter(({ author }) => author === "agent");
   // Without a choice, the next question uses the last answer's skill.
   const lastSources = live?.sources ?? answered.at(-1)?.sources ?? [];
@@ -244,8 +266,12 @@ export function ChatView() {
     let startedAs: string | undefined;
     setProblem(null);
     setShown(null);
-    if (isDraft) setDraft("");
-    ask({ conversationID, text, skill: skill || undefined }, (id) => {
+    const sent = isDraft ? files : [];
+    if (isDraft) {
+      setDraft("");
+      setAttached((all) => ({ ...all, [from]: [] }));
+    }
+    ask({ conversationID, text, skill: skill || undefined, files: sent.length > 0 ? sent : undefined }, (id) => {
       startedAs = id;
       // Only from the page it was asked on.
       if (from === newChat && openKey.current === newChat) void navigate(`/chat/${id}`, { replace: true });
@@ -257,7 +283,10 @@ export function ChatView() {
       }
       setProblem({ key: from, message: messageFor(error) });
       // The question never reached a conversation, so it goes back in the box.
-      if (isDraft) setDrafts((all) => ({ ...all, [from]: all[from] || text }));
+      if (isDraft) {
+        setDrafts((all) => ({ ...all, [from]: all[from] || text }));
+        setAttached((all) => ({ ...all, [from]: fitFiles(sent, all[from] ?? []).files }));
+      }
       if (error instanceof APIError && error.status === 503) void agents.refetch();
     });
   };
@@ -384,6 +413,12 @@ export function ChatView() {
               onStop={conversationID ? stop : undefined}
               isAnswering={isAnswering}
               canAsk={canAsk}
+              files={files}
+              onAttach={(added) => void attach(added)}
+              onRemoveFile={(file) =>
+                setAttached((all) => ({ ...all, [key]: files.filter((other) => other !== file) }))
+              }
+              isPreparing={preparing > 0}
               skills={skills.data ?? []}
               skill={skill}
               onSkill={(name) => setChosenSkills((all) => ({ ...all, [key]: name }))}

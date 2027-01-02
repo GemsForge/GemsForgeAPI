@@ -6,6 +6,8 @@ struct ChatAskRequest: Content, Sendable {
     let text: String
     /// The name of one of the owner's skills to use for this question.
     var skill: String? = nil
+    /// Pictures and PDFs, when it is sent as a form (#894).
+    var files: [File]? = nil
 }
 
 struct ChatChangeAnswer: Content, Sendable {
@@ -22,7 +24,15 @@ struct ChatAgentResponse: Content, Sendable, Equatable {
 
 /// The Chat page (#862). Every route is for the operator's own session: see `SessionAuthenticationMiddleware`.
 /// See `docs/Chat.md`.
-func registerChatRoutes(_ app: Application, agent: any ChatAgent = ClaudeCLIAgent(), skills: ChatSkills = .installed()) {
+func registerChatRoutes(
+    _ app: Application, agent: any ChatAgent = ClaudeCLIAgent(), skills: ChatSkills = .installed(),
+    assets: LocalImageUploadConfiguration = .fromEnvironment()
+) {
+    /// The operator's own chats.
+    @Sendable func store(_ request: Request) throws -> ChatStore {
+        try request.requireOperator()
+        return ChatStore(database: request.db, hubID: try request.requireAuthenticatedHubID(), assets: assets)
+    }
     let runner = ChatRunner(agent: agent)
     let chat = app.grouped("chat")
 
@@ -41,14 +51,14 @@ func registerChatRoutes(_ app: Application, agent: any ChatAgent = ClaudeCLIAgen
     }
 
     /// Answers with one JSON object on each line, as the answer is written.
-    chat.on(.POST, "ask", body: .collect(maxSize: "200kb")) { request async throws -> Response in
+    chat.on(.POST, "ask", body: .collect(maxSize: ByteCount(value: ChatFiles.maximumTotal + 1024 * 1024))) { request async throws -> Response in
         let store = try store(request)
         let input = try request.content.decode(ChatAskRequest.self)
         let skill = try input.skill.map { (name: $0, instructions: try skills.instructions($0)) }
         // The answer can outlive this request, so it is saved through the app's own connection.
-        let lasting = ChatStore(database: request.application.db, hubID: store.hubID)
+        let lasting = ChatStore(database: request.application.db, hubID: store.hubID, assets: assets)
         let events = try await runner.ask(
-            input.text, in: input.conversationID, skill: skill, store: store, saveIn: lasting, logger: request.application.logger
+            input.text, attached: (input.files ?? [], request.fileio), in: input.conversationID, skill: skill, store: store, saveIn: lasting, logger: request.application.logger
         )
         let response = Response(status: .ok, headers: ["Content-Type": "application/x-ndjson", "Cache-Control": "no-store"])
         // "Managed" also ends the stream when the page closes midway; an unfinished one stops the whole app.
@@ -97,11 +107,6 @@ func registerChatRoutes(_ app: Application, agent: any ChatAgent = ClaudeCLIAgen
         try await store.delete(found.conversationID)
         return .noContent
     }
-}
-
-private func store(_ request: Request) throws -> ChatStore {
-    try request.requireOperator()
-    return ChatStore(database: request.db, hubID: try request.requireAuthenticatedHubID())
 }
 
 private func id(_ request: Request) throws -> String {

@@ -146,6 +146,29 @@ final class ClaudeCLIAgentTests: XCTestCase {
         }
     }
 
+    func testFilesGoInsideTheQuestion() async throws {
+        let script = """
+            head -n 1 > "$HERE/question"
+            echo '\(String(decoding: try Self.started(), as: UTF8.self))'
+            echo '{"type":"result","subtype":"success","is_error":false,"result":"A bean."}'
+            """
+        let prompt = ChatPrompt("What is this?", files: [
+            .init(name: "bean.png", type: "image/png", data: Data("png".utf8), isNew: true),
+            .init(name: "plan.pdf", type: "application/pdf", data: Data("pdf".utf8), isNew: false),
+        ])
+        try await Self.withProgram(script) { program, folder in
+            _ = try await events(ClaudeCLIAgent(program: { program }), prompt)
+            let line = try JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("question"))) as? [String: Any]
+            let content = try XCTUnwrap((line?["message"] as? [String: Any])?["content"] as? [[String: Any]])
+            XCTAssertEqual(content.map { $0["type"] as? String }, ["text", "image", "text", "document", "text"])
+            XCTAssertEqual(content.compactMap { $0["text"] as? String }, [
+                "Attached to this question: bean.png", "Attached earlier in this conversation: plan.pdf", "What is this?",
+            ])
+            XCTAssertEqual(content[1]["source"] as? [String: String], ["type": "base64", "media_type": "image/png", "data": "cG5n"])
+            XCTAssertEqual(content[3]["source"] as? [String: String], ["type": "base64", "media_type": "application/pdf", "data": "cGRm"])
+        }
+    }
+
     private static func question(_ tool: String, _ input: [String: Any], call: String = "t1") throws -> Data {
         try json([
             "type": "control_request", "request_id": "r-\(tool)",
@@ -375,7 +398,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
         }
         try await Self.withProgram("exit 3") { program, _ in
             do {
-                _ = try await events(ClaudeCLIAgent(program: { program }), String(repeating: "long ", count: 40_000))
+                _ = try await events(ClaudeCLIAgent(program: { program }), ChatPrompt(String(repeating: "long ", count: 40_000)))
                 XCTFail("It should have failed.")
             } catch { XCTAssertEqual(error as? ChatAgentFailure, .stoppedWorking) }
         }
@@ -405,7 +428,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
 }
 
 private func events(
-    _ agent: ClaudeCLIAgent, _ prompt: String, workspace: ChatWorkspace? = nil, mayChange: @escaping @Sendable (ChatChange) async -> Bool = { _ in false }
+    _ agent: ClaudeCLIAgent, _ prompt: ChatPrompt, workspace: ChatWorkspace? = nil, mayChange: @escaping @Sendable (ChatChange) async -> Bool = { _ in false }
 ) async throws -> [ChatAgentEvent] {
     var events: [ChatAgentEvent] = []
     for try await event in agent.answer(prompt, workspace: workspace, mayChange: mayChange) { events.append(event) }

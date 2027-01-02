@@ -30,6 +30,7 @@ const message = (messageID: number, author: ChatMessage["author"], body: string,
   messageID,
   author,
   body,
+  files: [],
   sources: [],
   outcome: "complete",
   createdAt: time,
@@ -218,6 +219,54 @@ describe("ChatView", () => {
     act(() => listeners[0].fail(new APIError("Three answers are being written already.", 429)));
     expect(await screen.findByText("Three answers are being written already.")).toBeVisible();
     expect(field).toHaveValue("Hello");
+  });
+
+  const picture = new File(["bean"], "bean.png", { type: "image/png" });
+  const attach = async (...files: File[]) => {
+    await box();
+    fireEvent.change(screen.getByLabelText("Pictures and PDFs to attach"), { target: { files } });
+  };
+  const sendButton = () => screen.getByRole("button", { name: "Send" });
+
+  it("sends attached files, also without words, and puts them back when that fails", async () => {
+    const { ask, listeners } = stream();
+    setup();
+    await attach(picture, new File(["a"], "a.docx"));
+    expect(await screen.findByRole("button", { name: "Remove bean.png" })).toBeVisible();
+    expect(screen.getByText(/a.docx can't be attached/)).toBeVisible();
+    fireEvent.paste(await box(), {
+      clipboardData: { files: [new File(["%PDF"], "plan.pdf", { type: "application/pdf" })] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Remove plan.pdf" }));
+    expect(screen.queryByText("plan.pdf")).toBeNull();
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+    fireEvent.click(sendButton());
+    expect(ask.mock.calls[0][0]).toEqual({ conversationID: undefined, skill: undefined, text: "", files: [picture] });
+    expect(screen.queryByRole("button", { name: "Remove bean.png" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Download.*bean\.png/ })).toBeVisible();
+    act(() => listeners[0].fail(new APIError("This file can't be read here.", 415)));
+    expect(await screen.findByRole("button", { name: "Remove bean.png" })).toBeVisible();
+  });
+
+  it("keeps a message's files within the limits", async () => {
+    setup();
+    await attach(...Array.from({ length: 6 }, (_, index) => new File(["a"], `${index}.png`, { type: "image/png" })));
+    expect(await screen.findByText(/A message can have 5 files/)).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /^Remove/ })).toHaveLength(5);
+  });
+
+  it("shows a saved question's files", async () => {
+    const content = vi.spyOn(api, "getFileContent").mockResolvedValue(new Blob(["bean"], { type: "image/png" }));
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:bean", revokeObjectURL: () => undefined }));
+    const files = [
+      { fileID: "F1", name: "bean.png", type: "image/png", size: 2048 },
+      { fileID: "F2", name: "plan.pdf", type: "application/pdf", size: 3_000_000 },
+    ];
+    setup("/chat/garden", ready, [message(1, "owner", "What is this?", { files }), answer]);
+    const list = await screen.findByRole("list", { name: "Files you attached" }, { timeout: 4000 });
+    await waitFor(() => expect(list.querySelector("img")).toHaveAttribute("src", "blob:bean"));
+    expect(within(list).getByRole("button", { name: /^Download.*plan\.pdf/ })).toHaveTextContent("2.9 MB");
+    expect(content).toHaveBeenCalledTimes(1);
   });
 
   it("asks a failed question again", async () => {
