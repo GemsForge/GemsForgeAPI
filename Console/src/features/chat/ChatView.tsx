@@ -250,9 +250,8 @@ export function ChatView() {
     setPreparing((count) => count + 1);
     const { ready, problems } = await prepareFiles(added);
     setPreparing((count) => count - 1);
-    const fitted = fitFiles(attachedNow.current[to] ?? [], ready);
-    setAttached((all) => ({ ...all, [to]: fitted.files }));
-    const message = [...problems, ...fitted.problems].join(" ");
+    setAttached((all) => ({ ...all, [to]: fitFiles(all[to] ?? [], ready).files }));
+    const message = [...problems, ...fitFiles(attachedNow.current[to] ?? [], ready).problems].join(" ");
     if (message) setProblem({ key: to, message });
   };
 

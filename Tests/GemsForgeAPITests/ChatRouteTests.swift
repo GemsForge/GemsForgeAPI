@@ -481,6 +481,10 @@ final class ChatRouteTests: XCTestCase {
             XCTAssertEqual(saved.messages.map(\.files.count), [1, 0])
             XCTAssertEqual(c.agent.files.withLockedValue { $0.map { $0.map(\.isNew) } }, [[true], [true]])
             XCTAssertEqual(count(), 1)
+            _ = try await c.ask("What is it?", in: id, files: [Self.plan])
+            let replaced = try await c.open(id)
+            XCTAssertEqual(replaced.messages.first?.files.map(\.name), ["plan.txt.pdf"])
+            XCTAssertEqual(count(), 1)
         }
     }
 

@@ -159,7 +159,7 @@ struct ChatStore: Sendable {
                 earlier.removeLast(2)
             }
         } else { id = UUID().uuidString }
-        // A question can be files alone. Asking again keeps the files it had.
+        // A question can be files alone. Asking again without files keeps those it had.
         let isOnlyFiles = text.isEmpty && !(new.isEmpty && replaced.allSatisfy(\.files.isEmpty))
         guard !text.isEmpty || isOnlyFiles else { throw Abort(.unprocessableEntity, reason: "Type a message first.") }
         if conversationID == nil {
@@ -177,7 +177,8 @@ struct ChatStore: Sendable {
             if conversationID == nil { try? await delete(id) }
             throw error
         }
-        for message in replaced { try await files.move(from: message.messageID, to: question.messageID) }
+        // New files take the place of the old ones, which go with their message.
+        if new.isEmpty { for message in replaced { try await files.move(from: message.messageID, to: question.messageID) } }
         try await remove(replaced.map(\.messageID))
         let (sent, leftOut) = try await files.forAgent(new: question.messageID, earlier: earlier.map(\.messageID))
         return (try await conversation(id), ChatPrompt(Self.prompt(text, after: earlier, leftOut: leftOut), files: sent))
