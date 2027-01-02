@@ -162,6 +162,21 @@ describe("ChatView", () => {
     expect(screen.getByRole("link", { name: "pic" })).toHaveAttribute("rel", "noreferrer");
   });
 
+  it("colors code that names its language, and keeps other code plain", async () => {
+    const code = 'const bed = "<b>north</b>";';
+    setup("/chat/garden", ready, [
+      message(1, "owner", garden.title),
+      message(2, "agent", `\`\`\`ts\n${code}\n\`\`\`\n\n\`\`\`\nplain const\n\`\`\``),
+    ]);
+    expect(await screen.findByText("const", { selector: ".chat-code-keyword" }, { timeout: 4000 })).toBeVisible();
+    const [colored, plain] = document.querySelectorAll(".chat-answer pre");
+    expect(colored.textContent).toBe(code);
+    expect(colored).toHaveAttribute("tabindex", "0");
+    expect(colored.querySelector("b")).toBeNull();
+    expect(plain.textContent).toBe("plain const");
+    expect(plain.querySelector("span")).toBeNull();
+  });
+
   it("opens the sources under the answer where there is no column", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query.includes("max-width"),
