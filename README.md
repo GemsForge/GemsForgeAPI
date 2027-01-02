@@ -107,7 +107,8 @@ GemsForgeAPI/
 │   └── GemsForgeAPITests/
 ├── Tools/
 │   ├── action-mcp/
-│   └── notebook-mcp/
+│   ├── notebook-mcp/
+│   └── workspace-mcp/
 └── docs/
     ├── Architecture.md
     ├── Database-Migrations.md

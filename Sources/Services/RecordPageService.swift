@@ -3,7 +3,7 @@ import Foundation
 import SQLKit
 import Vapor
 
-/// One block of a record's text, as sent when its page is made. `id` only names the block inside
+/// One block of a new page, or of text added to one, as sent. `id` only names the block inside
 /// the request, so a nested block can point at its parent; the stored block gets its own ID.
 struct RecordPageBlockRequest: Content, Sendable {
     let id: String
@@ -34,9 +34,6 @@ struct RecordPageResponse: Content, Sendable, Equatable {
 /// A record's body is saved under the table name the Console uses, which can be an alias; its page
 /// points at the table's registry row.
 struct RecordPageService: Sendable {
-    /// A 1 MB body is far below this; it stops one request from holding the database for long.
-    static let maximumBlocks = 5_000
-
     let hubID: String
 
     /// The record's page, or nil while its text is still the Markdown body.
@@ -62,9 +59,6 @@ struct RecordPageService: Sendable {
     /// Makes the record's page with its blocks and links, all or nothing. Call it in a transaction,
     /// after checking that the record is the hub's.
     func create(_ input: RecordPageRequest, tableName: String, recordID: String, on database: any Database) async throws -> RecordPageResponse {
-        guard input.blocks.count <= Self.maximumBlocks else {
-            throw Abort(.payloadTooLarge, reason: "A page can start with at most \(Self.maximumBlocks) blocks.")
-        }
         let title = try WorkspaceRules.requireText(input.title, label: "Title")
         if try await self.page(tableName: tableName, recordID: recordID, on: database) != nil {
             throw Abort(.conflict, reason: "That record already has a page.")
@@ -91,37 +85,7 @@ struct RecordPageService: Sendable {
         page.recordTableID = tableID
         page.recordID = recordID
         try await page.create(on: database)
-        return RecordPageResponse(page: try PageResponse(page), blocks: try await createBlocks(input.blocks, on: page, database: database))
-    }
-
-    private func createBlocks(_ inputs: [RecordPageBlockRequest], on page: Page, database: any Database) async throws -> [BlockResponse] {
-        let pageID = try page.requireID()
-        var siblingCounts: [String?: Int] = [:]
-        for input in inputs { siblingCounts[input.parentID, default: 0] += 1 }
-        var sortKeys = siblingCounts.mapValues { SortKey.sequence($0).makeIterator() }
-        var storedIDs: [String: String] = [:]
-        var blocks: [BlockResponse] = []
-        for input in inputs {
-            guard storedIDs[input.id] == nil else {
-                throw Abort(.unprocessableEntity, reason: "Two blocks are called \(input.id).")
-            }
-            var parentBlockID: String?
-            if let parentID = input.parentID {
-                guard let stored = storedIDs[parentID] else {
-                    throw Abort(.unprocessableEntity, reason: "A block must come after the block it's in.")
-                }
-                parentBlockID = stored
-            }
-            guard let sortKey = sortKeys[input.parentID]?.next() else { throw Abort(.internalServerError) }
-            let block = Block(pageID: pageID, parentBlockID: parentBlockID, kind: input.kind, sortKey: sortKey)
-            let fields = BlockWriteRequest(content: input.content, props: input.props, viewID: input.viewID, notebookID: input.notebookID)
-            try await applyBlockFields(fields, to: block, hubID: hubID, on: database)
-            try await block.create(on: database)
-            try await createLinks(of: block, hubID: hubID, on: database)
-            storedIDs[input.id] = try block.requireID()
-            blocks.append(try BlockResponse(block))
-        }
-        return blocks
+        return RecordPageResponse(page: try PageResponse(page), blocks: try await PageBlocks.create(input.blocks, on: page, hubID: hubID, database: database))
     }
 
     /// Deletes a record with its page, for routes that remove a record without Trash.

@@ -49,16 +49,17 @@ struct ClientTokenService: Sendable {
         return record
     }
 
-    /// Workspace routes a `workspace:read` token may read (#665). Writes stay owner-only.
+    /// Workspace routes a `workspace:read` token may read (#665). Its only write is `pages:add`.
     static let workspaceReadPrefixes: Set<String> = ["spaces", "tables", "pages", "blocks", "views", "sidebar-pins"]
 
     /// The scope a client token needs for this request, or nil when no client token may
     /// make it. Client tokens reach only `/notebooks` routes (never the import), workspace
-    /// reads and `/api/dashboard`.
+    /// reads, adding pages (#868) and `/api/dashboard`.
     static func requiredScope(method: HTTPMethod, path: String) -> ClientTokenScope? {
         let normalized = path.hasSuffix("/") && path != "/" ? String(path.dropLast()) : path
         if let first = normalized.split(separator: "/").first, workspaceReadPrefixes.contains(String(first)) {
-            return method == .GET || method == .HEAD ? .workspaceRead : nil
+            if method == .GET || method == .HEAD { return .workspaceRead }
+            return method == .POST && addsToPages(normalized) ? .pagesAdd : nil
         }
         if normalized.hasPrefix("/api/dashboard/") { return dashboardScope(method: method, path: normalized) }
         guard normalized == "/notebooks" || normalized.hasPrefix("/notebooks/") else { return nil }
@@ -69,6 +70,25 @@ struct ClientTokenService: Sendable {
         case .PUT, .DELETE: return .notebooksWrite
         default: return nil
         }
+    }
+
+    /// Whether the scopes allow this request. `pages:read` allows the part of `workspace:read` that holds no
+    /// table records (#868).
+    static func allows(_ scopes: Set<ClientTokenScope>, _ required: ClientTokenScope, path: String) -> Bool {
+        scopes.contains(required) || required == .workspaceRead && scopes.contains(.pagesRead) && readsPages(path)
+    }
+
+    /// Making a page, and adding blocks at the end of one.
+    private static func addsToPages(_ path: String) -> Bool {
+        let segments = path.split(separator: "/")
+        return segments == ["pages"] || segments.count == 4 && segments[0] == "pages" && segments[2...] == ["blocks", "append"]
+    }
+
+    /// The lists of spaces and pages, one of either, and a page's blocks.
+    private static func readsPages(_ path: String) -> Bool {
+        let segments = path.split(separator: "/")
+        guard let first = segments.first, first == "spaces" || first == "pages" else { return false }
+        return segments.count <= 2 || first == "pages" && segments.count == 3 && segments[2] == "blocks"
     }
 
     /// Reads of the three lists, and creating or editing a goal (#797).

@@ -47,6 +47,10 @@ enum ClientTokenScope: String, Codable, CaseIterable, Sendable {
     case notebooksWrite = "notebooks:write"
     /// Read Spaces, Tables, Pages, Blocks, Views and sidebar pins, for the avatar app (#665).
     case workspaceRead = "workspace:read"
+    /// Read Spaces, Pages and Blocks, and nothing from a table, for AI tools (#868).
+    case pagesRead = "pages:read"
+    /// Add a page, or blocks at the end of one. It can't change or delete anything (#868).
+    case pagesAdd = "pages:add"
     /// Read the Owner Dashboard's projects, goals and services (#797).
     case dashboardRead = "dashboard:read"
     /// Create and edit goals from the Owner Dashboard (#797).

@@ -1,6 +1,5 @@
 import { BridgeError } from "./errors.mjs";
-import { redact } from "./redact.mjs";
-import { validateArguments } from "./schema.mjs";
+import { createToolRunner } from "./runner.mjs";
 
 // Same rule as the API's NotebookRules.isValidKey: 1 to 80 lowercase letters, digits or
 // hyphens, starting with a letter or digit. Checked before any path is built.
@@ -183,101 +182,15 @@ const TOOLS = [
   },
 ];
 
-class ApiFailure extends Error {
-  constructor(response) {
-    super(`HTTP ${response.status}`);
-    this.response = response;
-  }
-}
-
 function pick(source, names) {
   return Object.fromEntries(names.filter((name) => source[name] !== undefined).map((name) => [name, source[name]]));
 }
 
-const STATUS_TEXT = {
-  400: "Bad request",
-  401: "Not signed in",
-  403: "Not allowed",
-  404: "Not found",
-  409: "Conflict",
-  422: "Not accepted",
-};
-
-function textResult(value, isError = false) {
-  const json = redact(JSON.stringify(value));
-  const structured = JSON.parse(json);
-  return { content: [{ type: "text", text: json }], structuredContent: structured, isError };
-}
-
-function errorResult(message, extra = {}) {
-  const safe = redact(message);
-  return {
-    content: [{ type: "text", text: safe }],
-    structuredContent: JSON.parse(redact(JSON.stringify({ error: { message: safe, ...extra } }))),
-    isError: true,
-  };
-}
-
-function apiErrorResult(response) {
-  const { status, data, text } = response;
-  const label = `HTTP ${status}${STATUS_TEXT[status] ? ` ${STATUS_TEXT[status]}` : ""}`;
-  const reason = typeof data?.reason === "string" ? data.reason : text.slice(0, 500) || "No reason given.";
-  if (status === 409 && data && typeof data.version === "number") {
-    return errorResult(
-      `${label}: the row changed since you read it; it is now version ${data.version}. Re-read it, then try again with ifMatch ${data.version}. Current row: ${JSON.stringify(data)}`,
-      { status, current: data },
-    );
-  }
-  if (status === 401) {
-    return errorResult(`${label}: the API refused the bridge's token (unknown, expired or revoked). Store a new notebook client token in Keychain (Tools/notebook-mcp/README.md). ${reason}`, { status });
-  }
-  return errorResult(`${label}: ${reason}`, { status });
-}
-
-/** The bridge's tools over an API client. `call` always resolves with an MCP tool result. */
-export function createTools({ api, log = () => {} }) {
-  // Tools see only 2xx answers; anything else becomes an ApiFailure, reported below.
-  const client = {
-    async request(method, path, options) {
-      const response = await api.request(method, path, options);
-      if (response.status < 200 || response.status >= 300) throw new ApiFailure(response);
-      return response;
-    },
-  };
-  const byName = new Map(TOOLS.map((tool) => [tool.name, tool]));
-
-  return {
-    definitions: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({
-      name,
-      title,
-      description,
-      inputSchema,
-      annotations,
-    })),
-    has: (name) => byName.has(name),
-    async call(name, args = {}) {
-      const tool = byName.get(name);
-      const problem = validateArguments(tool.inputSchema, args);
-      if (problem) {
-        log(`${name} refused: ${problem}`);
-        return errorResult(problem);
-      }
-      try {
-        const outcome = await tool.run(client, args);
-        log(`${name} -> ok`);
-        return textResult(outcome);
-      } catch (error) {
-        if (error instanceof ApiFailure) {
-          log(`${name} -> HTTP ${error.response.status}`);
-          return apiErrorResult(error.response);
-        }
-        if (error instanceof BridgeError) {
-          log(`${name} failed: ${error.message}`);
-          return errorResult(error.message);
-        }
-        log(`${name} failed unexpectedly: ${error?.message ?? error}`);
-        return errorResult("The notebook bridge hit an unexpected error; see its log.");
-      }
-    },
-  };
-}
+/** The bridge's tools over an API client. */
+export const createTools = ({ api, log }) => createToolRunner({
+  tools: TOOLS,
+  api,
+  log,
+  bridge: "notebook bridge",
+  newToken: "Store a new notebook client token in Keychain (Tools/notebook-mcp/README.md).",
+});

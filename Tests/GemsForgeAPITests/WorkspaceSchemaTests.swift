@@ -642,7 +642,8 @@ final class WorkspaceSchemaTests: XCTestCase {
         XCTAssertEqual(ClientTokenService.requiredScope(method: .GET, path: "/pages/p1/blocks"), .workspaceRead)
         XCTAssertEqual(ClientTokenService.requiredScope(method: .GET, path: "/views/v1"), .workspaceRead)
         XCTAssertNil(ClientTokenService.requiredScope(method: .PATCH, path: "/blocks/b1"))
-        XCTAssertNil(ClientTokenService.requiredScope(method: .POST, path: "/pages"))
+        XCTAssertEqual(ClientTokenService.requiredScope(method: .POST, path: "/pages"), .pagesAdd)
+        XCTAssertNil(ClientTokenService.requiredScope(method: .POST, path: "/pages/p1/blocks"))
         XCTAssertNil(ClientTokenService.requiredScope(method: .GET, path: "/table-views/Addresses/Table"))
         XCTAssertEqual(ClientTokenService.requiredScope(method: .GET, path: "/notebooks"), .notebooksRead)
     }

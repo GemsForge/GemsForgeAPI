@@ -1,0 +1,17 @@
+{
+  "name": "gemsforge-workspace-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local MCP bridge that lets Claude and Codex find, read and add Gem Life pages through the API on 127.0.0.1:8180 (#868).",
+  "type": "module",
+  "bin": {
+    "gemsforge-workspace-mcp": "./server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}
