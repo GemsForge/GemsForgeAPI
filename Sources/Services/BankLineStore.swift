@@ -100,7 +100,7 @@ struct BankLineStore: Sendable {
             JOIN "Transactions" t ON t."TransactionID" = e."TransactionID" AND t."HubID" = e."HubID"
             LEFT JOIN "BudgetTargets" b ON b."CategoryID" = t."CategoryID" AND b."HubID" = t."HubID"
             WHERE e."HubID" = \(bind: hubID) AND e."BankKey" = \(bind: key)
-              AND NOT EXISTS (SELECT 1 FROM "TrashEntries" x WHERE x."HubID" = t."HubID" AND x."TableName" = 'Transactions'
+              AND NOT EXISTS (SELECT 1 FROM "TrashEntries" x WHERE x."HubID" = t."HubID" AND x."TableName" IN (\(BankImportService.transactionNames))
                               AND x."RecordID" = t."TransactionID")
             """).first(decoding: Entry.self)
         guard let entry, entry.added == 1 else { return nil }
@@ -130,8 +130,9 @@ struct BankLineStore: Sendable {
         let key = Self.key(lineID, bankLinkID: bankLinkID)
         if let (entry, _) = try await untouchedEntry(key) {
             let snapshot: [String: Any] = ["id": entry.transactionID, "item": entry.item, "transactionDate": entry.date, "total": entry.total]
+            // Trash takes the name that the Console saves transactions under.
             _ = try await TrashService(database: database, hubID: hubID).archive(.init(
-                tableName: ExpenseTransaction.schema, recordID: entry.transactionID, title: String(entry.item.prefix(240)),
+                tableName: HubOwnedCustomTablePolicy.savedTableNames(for: ExpenseTransaction.schema).last ?? ExpenseTransaction.schema, recordID: entry.transactionID, title: String(entry.item.prefix(240)),
                 snapshot: String(decoding: try JSONSerialization.data(withJSONObject: snapshot), as: UTF8.self)
             ))
         }
