@@ -39,7 +39,7 @@ trap 'rm -rf "$work"' EXIT
 cd "$here"
 run="$(gh run list --workflow server-bundle.yml --commit "$commit" --branch "$branch" --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
 [[ -n "$run" ]] || fail "CI has no finished bundle for ${commit:0:12} on $branch. Check the 'Server bundle' workflow."
-gh run download "$run" --name gemlife-server-linux-arm64 --dir "$work"
+gh run download "$run" --name gemlife-server-linux-x86_64 --dir "$work"
 [[ "$(tar -xzOf "$work/gemlife-server.tar.gz" ./COMMIT)" == "$commit" ]] || fail "The bundle is for another commit."
 
 checksum="$(shasum -a 256 "$work/gemlife-server.tar.gz" | cut -d' ' -f1)"

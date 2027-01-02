@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepares an Ubuntu 24.04 arm64 server for the Gem Life API (#802). Safe to run again.
+# Prepares an Ubuntu 24.04 x86_64 server for the Gem Life API (#802). Safe to run again.
 #
 #   sudo ./bootstrap-host.sh fit|prod
 #
@@ -11,7 +11,7 @@ set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Run with sudo." >&2; exit 1; }
 env_name="${1:-}"
 [[ "$env_name" == fit || "$env_name" == prod ]] || { echo "Usage: sudo $0 fit|prod" >&2; exit 2; }
-[[ "$(uname -m)" == aarch64 ]] || { echo "This server is $(uname -m). Releases are built for aarch64 (arm64)." >&2; exit 1; }
+[[ "$(uname -m)" == x86_64 ]] || { echo "This server is $(uname -m). Releases are built for x86_64." >&2; exit 1; }
 # shellcheck source=/dev/null
 [[ "$(. /etc/os-release && echo "$VERSION_ID")" == 24.04 ]] || { echo "Releases are built for Ubuntu 24.04." >&2; exit 1; }
 if [[ -f /etc/gemlife/host-env && "$(cat /etc/gemlife/host-env)" != "$env_name" ]]; then
@@ -20,6 +20,18 @@ if [[ -f /etc/gemlife/host-env && "$(cat /etc/gemlife/host-env)" != "$env_name" 
 fi
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export DEBIAN_FRONTEND=noninteractive
+
+# A free Micro server has 1 GB of memory. Updates and backups need more room than that now and then.
+if (( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) < 2097152 )) && [[ -z "$(swapon --show=NAME --noheadings)" ]]; then
+  if [[ ! -f /swapfile ]]; then
+    fallocate -l 2G /swapfile.new
+    chmod 0600 /swapfile.new
+    mkswap /swapfile.new >/dev/null
+    mv /swapfile.new /swapfile
+  fi
+  swapon /swapfile
+  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
 
 apt-get update -qq
 [[ "${GEMLIFE_SKIP_UPGRADE:-}" == true ]] || apt-get -y -qq upgrade
