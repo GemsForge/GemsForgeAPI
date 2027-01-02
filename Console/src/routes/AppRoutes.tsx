@@ -107,6 +107,9 @@ const AccountsView = lazy(() =>
 const ImportView = lazy(() =>
   import("../features/accounts/ImportView").then((module) => ({ default: module.ImportView })),
 );
+const BanksView = lazy(() =>
+  import("../features/accounts/BanksView").then((module) => ({ default: module.BanksView })),
+);
 const ChatView = lazy(() => import("../features/chat/ChatView").then((module) => ({ default: module.ChatView })));
 const BudgetView = lazy(() =>
   import("../features/budget/BudgetView").then((module) => ({ default: module.BudgetView })),
@@ -467,6 +470,7 @@ export function AppRoutes() {
           <Route path="chat/:conversationID?" element={<ChatView />} />
           <Route path="accounts" element={<AccountsView />} />
           <Route path="accounts/import" element={<ImportView />} />
+          <Route path="accounts/banks" element={<BanksView />} />
           <Route path="life-areas" element={<LifeAreasView />} />
           <Route path="places" element={<PlacesView />} />
           <Route path="places/match-locations" element={<InventoryLocationsView />} />

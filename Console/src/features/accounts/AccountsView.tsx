@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Plus, Upload } from "lucide-react";
+import { ChevronLeft, Landmark, Plus, Upload } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GemButton } from "@gemsforge/ui-tamagui";
 import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
 import {
+  useBankLinksQuery,
   useFinanceOverviewQuery,
   useRemoveBalanceMutation,
   useSaveAccountMutation,
@@ -11,7 +12,7 @@ import {
 } from "@gemsforge/engine/data/accountQueries";
 import { useRegistryTable } from "@gemsforge/engine/data/tableRegistryQueries";
 import { today } from "@gemsforge/engine/table-kit";
-import type { FinancialAccount, FinancialAccountWrite } from "@gemsforge/engine/types";
+import type { BankLink, FinancialAccount, FinancialAccountWrite } from "@gemsforge/engine/types";
 import { Card } from "../budget/BudgetCards";
 import { money } from "../budget/budgetMath";
 import { MonthNav, NeedsUpdate, needsUpdate, StatusLines, useMonthParam, useStatus } from "../budget/MonthPage";
@@ -28,6 +29,8 @@ import {
 } from "./AccountCards";
 import { AccountForm, BalanceForm } from "./AccountForms";
 import { accountKinds, fullDay, isOwed, monthEnd } from "./accountText";
+import { linkFor, updatedText } from "./bankText";
+import { plural } from "./importText";
 
 /**
  * Where money is kept and owed (#859), in the Budget page's columns. `?month=YYYY-MM` shows a month's end;
@@ -40,6 +43,8 @@ export function AccountsView() {
   const save = useSaveAccountMutation();
   const setBalance = useSetBalanceMutation();
   const removeBalance = useRemoveBalanceMutation();
+  // Accounts work without linked banks, so a problem here only hides what they add.
+  const links = useBankLinksQuery().data;
   const table = useRegistryTable("FinancialAccounts");
   const { status, run, clear } = useStatus();
   const [editing, setEditing] = useState(false);
@@ -102,6 +107,14 @@ export function AccountsView() {
             <Upload size={18} aria-hidden /> Import a file
           </Link>
         ) : null}
+        {overview.data && !overview.error && links ? (
+          <Link
+            className={`wireframe-system-action import-link${accounts.length === 0 ? " budget-jump" : ""}`}
+            to="/accounts/banks"
+          >
+            <Landmark size={18} aria-hidden /> Linked banks
+          </Link>
+        ) : null}
         {overview.data && !overview.error && accounts.length > 0 ? (
           <GemButton id={editButtonID} aria-expanded={editing} onClick={() => setEditing(!editing)}>
             {open ? (
@@ -153,11 +166,13 @@ export function AccountsView() {
                           .join(" · ")}
                       </p>
                       {open.closedOn ? <p className="budget-message">Closed {fullDay(open.closedOn)}</p> : null}
+                      <BankLine link={linkFor(links, open.accountID)} />
                     </Card>
                   </>
                 ) : (
                   <>
                     <NetWorthCard total={overview.data.total} />
+                    <BanksNotice banks={links?.banks ?? []} />
                     <NetWorthOverTime history={overview.data.history} />
                   </>
                 )}
@@ -211,8 +226,8 @@ export function AccountsView() {
             </div>
           ) : null}
           <p className="life-areas-hint budget-foot">
-            Each month shows the last balance dated on or before its end. Balances come from you, or from a file you
-            import: nothing here signs in to a bank.
+            Each month shows the last balance dated on or before its end. Balances come from you, from a file you
+            import, or from a bank you linked.
           </p>
         </div>
       ) : null}
@@ -221,3 +236,48 @@ export function AccountsView() {
 }
 
 const editButtonID = "account-edit";
+
+/** Where a linked account's entries come from, and what is wrong or waits (#851). */
+function BankLine({ link }: { link: ReturnType<typeof linkFor> }) {
+  if (!link) return null;
+  const { bank, account } = link;
+  return (
+    <>
+      <p className="budget-message">
+        {updatedText(bank.updatedAt)} from {bank.institution}
+      </p>
+      {bank.problem ? (
+        <p className="budget-message bank-problem">
+          <strong>Needs attention.</strong> {bank.problem} <Link to="/accounts/banks">Open Linked banks</Link>
+        </p>
+      ) : null}
+      {account.waiting > 0 ? (
+        <p className="budget-message">
+          <Link to={`/accounts/banks?review=${account.accountID}`}>
+            {plural(account.waiting, "entry waits", "entries wait")} for you
+          </Link>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** Says on the first page that a bank needs the owner. Quiet when none does. */
+function BanksNotice({ banks }: { banks: readonly BankLink[] }) {
+  const broken = banks.filter(({ problem }) => problem);
+  const waiting = banks
+    .flatMap(({ accounts }) => accounts)
+    .reduce((sum, { accountID, waiting }) => sum + (accountID == null ? 0 : waiting), 0);
+  if (broken.length === 0 && waiting === 0) return null;
+  return (
+    <Card id="banks" title="From your banks">
+      {broken.length > 0 ? (
+        <p className="budget-message bank-problem">
+          <strong>Needs attention:</strong> {broken.map(({ institution }) => institution).join(", ")}
+        </p>
+      ) : null}
+      {waiting > 0 ? <p className="budget-message">{plural(waiting, "entry waits", "entries wait")} for you.</p> : null}
+      <Link to="/accounts/banks">Open Linked banks</Link>
+    </Card>
+  );
+}

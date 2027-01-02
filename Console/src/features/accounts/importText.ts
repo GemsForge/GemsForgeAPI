@@ -17,6 +17,11 @@ export interface Choices {
   categories: ReadonlyMap<string, number>;
 }
 
+export const noChoices: Choices = { matches: new Map(), skipped: new Set(), categories: new Map() };
+
+/** A button that goes away when its question opens hands its focus to the question. */
+export const focusOnMount = (element: HTMLElement | null) => element?.focus();
+
 /** Lines that read alike, which share one category. */
 export interface LineGroup {
   key: string;

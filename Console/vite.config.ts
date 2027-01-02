@@ -112,6 +112,7 @@ export default defineConfig(({ mode }) => {
           "/finances",
           // Importing a bank's file (#850).
           "/bank-imports",
+          "/bank-links",
           // Chats with Claude (#862).
           "/chat",
           "/tables",

@@ -421,6 +421,41 @@ export interface BankImport {
   balanceDate?: string | null;
 }
 
+/** One account at a bank linked through Plaid (#851). */
+export interface BankLinkAccount {
+  bankLinkAccountID: number;
+  name: string;
+  kind: FinancialAccount["kind"];
+  /** The Gem Life account it fills, once it is matched. */
+  accountID?: number | null;
+  /** Entries that wait for the owner, and ones the bank hasn't settled. */
+  waiting: number;
+  pending: number;
+}
+
+export interface BankLink {
+  bankLinkID: number;
+  institution: string;
+  environment: "Sandbox" | "Production";
+  updatedAt?: string | null;
+  problem?: string | null;
+  needsApproval: boolean;
+  approvalEndsOn?: string | null;
+  accounts: BankLinkAccount[];
+}
+
+export interface BankLinks {
+  /** Plaid's made-up banks, or real ones. */
+  environment: "Sandbox" | "Production";
+  /** What to do before a bank can be linked. */
+  missing?: string | null;
+  loginsUsed: number;
+  loginLimit: number;
+  /** A page at Plaid was opened and its result hasn't been collected. */
+  hasOpenPage: boolean;
+  banks: BankLink[];
+}
+
 /** One part of the owner's life inside a Domain (#699): Domain → Area → Record. */
 export interface LifeArea {
   areaID: string;

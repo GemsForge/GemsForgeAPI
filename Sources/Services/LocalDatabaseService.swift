@@ -79,7 +79,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "CreateBudgetTargets",
             "CreateFinancialAccounts",
             "CreateChat",
-            "CreateBankImports"
+            "CreateBankImports",
+            "CreateBankLinks"
         ]
     }
 
@@ -170,6 +171,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(CreateChat())
             // Bank files brought into an account (#850): additive, two new tables.
             app.migrations.add(CreateBankImports())
+            // Banks linked through Plaid (#851): additive, three new tables.
+            app.migrations.add(CreateBankLinks())
         }
     }
 }

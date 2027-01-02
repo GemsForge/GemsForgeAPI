@@ -5,6 +5,8 @@ import type {
   BankFilePreview,
   BankImport,
   BankImportCreate,
+  BankLineDecision,
+  BankLinks,
   Address,
   AddressCreate,
   Budget,
@@ -761,6 +763,21 @@ export const api = {
     request<BankImport>("/bank-imports", { method: "POST", body: JSON.stringify(input) }),
   /** Removes the entries the import added and puts back the balance it replaced. */
   undoBankImport: (importID: number) => request<void>(`/bank-imports/${importID}`, { method: "DELETE" }),
+  /** Banks linked through Plaid (#851). Keys and bank tokens never come here. */
+  listBankLinks: (signal?: AbortSignal) => request<BankLinks>("/bank-links", { signal }),
+  /** Opens a page at Plaid for a new bank, or to approve one again. */
+  openBankLinkPage: (bankLinkID?: number) =>
+    request<{ url: string }>("/bank-links/page", { method: "POST", body: JSON.stringify({ bankLinkID }) }),
+  finishBankLinkPage: () =>
+    request<{ state: "Waiting" | "Stopped" | "Linked" }>("/bank-links/page/finish", { method: "POST" }),
+  matchBankLinkAccount: (bankLinkAccountID: number, match: { accountID?: number; isNew?: boolean }) =>
+    request<void>(`/bank-links/accounts/${bankLinkAccountID}`, { method: "PUT", body: JSON.stringify(match) }),
+  updateBankLink: (bankLinkID: number) => request<void>(`/bank-links/${bankLinkID}/update`, { method: "POST" }),
+  unlinkBank: (bankLinkID: number) => request<void>(`/bank-links/${bankLinkID}`, { method: "DELETE" }),
+  getWaitingBankLines: (accountID: number, signal?: AbortSignal) =>
+    request<BankFilePreview>(`/bank-links/waiting/${accountID}`, { signal }),
+  saveWaitingBankLines: (accountID: number, input: { key: string; decisions: BankLineDecision[] }) =>
+    request<void>(`/bank-links/waiting/${accountID}`, { method: "POST", body: JSON.stringify(input) }),
   listChatAgents: (signal?: AbortSignal) => request<ChatAgent[]>("/chat/agents", { signal }),
   listChatSkills: (signal?: AbortSignal) => request<ChatSkill[]>("/chat/skills", { signal }),
   /** The owner's yes or no to one change the agent asked about. */
