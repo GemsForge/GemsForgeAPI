@@ -51,7 +51,7 @@
 | **Records** in a table | Yes, on a card with the table, the number of records and its fields |
 
 - **How long a yes lasts:** for that one table, until the answer is finished. Your next question asks again.
-- **What is hidden:** passwords and keys are left out, and an account number shows its last four digits, also after your yes.
+- **What is hidden:** passwords and keys are left out, and an account number shows its last four digits, also after your yes. The card marks those fields.
 - **What it never sees:** sign-ins, tokens, saved chats and the app's other own tables. Budget targets and account balances show their counts only.
 - **What it can't do:** add, change or delete a record. Each part it reads is up to 200 records and 40,000 characters.
 

@@ -88,10 +88,21 @@ actor ChatWorkspace {
             details: [
                 .init(label: "Table", value: table.title),
                 .init(label: "Records", value: "\(count)"),
-                .init(label: "Fields", value: table.fields.filter { $0.columnName != nil }.map(\.name).joined(separator: ", ")),
+                .init(label: "Fields", value: table.fields.compactMap { field in
+                    field.columnName.map { Self.shownName(field.name, Self.rule(for: $0, in: table.physicalName)) }
+                }.joined(separator: ", ")),
             ],
             isLookup: true
         )
+    }
+
+    /// The card says which values stay hidden after a yes.
+    private static func shownName(_ name: String, _ rule: BackupCSVRedaction.Rule) -> String {
+        switch rule {
+        case .keep: name
+        case .mask: "\(name) (last digits only)"
+        case .withhold: "\(name) (stays hidden)"
+        }
     }
 
     /// The owner said yes to this call.

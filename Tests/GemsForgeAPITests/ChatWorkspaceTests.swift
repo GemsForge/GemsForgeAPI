@@ -68,6 +68,10 @@ final class ChatWorkspaceTests: XCTestCase {
             XCTAssertEqual(asked?.summary, "Read records: Seed Box")
             XCTAssertEqual(asked?.isLookup, true)
             XCTAssertEqual(asked?.details.first { $0.label == "Records" }?.value, "3")
+            XCTAssertEqual(
+                asked?.details.first { $0.label == "Fields" }?.value,
+                "Seed ID, Name, Shelf, Wifi Password (stays hidden), Account Number (last digits only), Extra"
+            )
             let early = await Self.refusal(workspace, ChatWorkspace.readRecords, Self.seeds)
             XCTAssertEqual(early, "The owner hasn't said yes to reading this table.")
 
