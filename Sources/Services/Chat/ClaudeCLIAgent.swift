@@ -12,6 +12,8 @@ struct ClaudeCLIAgent: ChatAgent {
     /// The program, or nil when it isn't installed.
     let program: @Sendable () -> String?
     var timeLimit: Duration = .seconds(300)
+    /// When to ask which apps are connected, counted from the question. They arrive one to five seconds after the start.
+    var appQuestions: [Duration] = [.seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(16)]
 
     init(program: @escaping @Sendable () -> String? = { ClaudeCLIAgent.installed() }) {
         self.program = program
@@ -121,6 +123,10 @@ struct ClaudeCLIAgent: ChatAgent {
         try line(["type": "user", "message": ["role": "user", "content": prompt], "parent_tool_use_id": NSNull(), "session_id": ""])
     }
 
+    private static func appQuestion(_ number: Int) throws -> String {
+        try line(["type": "control_request", "request_id": "apps-\(number)", "request": ["subtype": "mcp_status"]])
+    }
+
     /// A yes carries the same values the owner saw, and is for this one call.
     private static func reply(to permission: ClaudeStreamReader.Permission, isAllowed: Bool) throws -> String {
         let refusal = permission.change == nil ? permission.refusal : "The owner said no to this change, so it wasn't made."
@@ -141,7 +147,15 @@ struct ClaudeCLIAgent: ChatAgent {
                     let running = RunningProgram(try Self.process(program, Self.arguments))
                     let limit = WorkingTime(timeLimit) { running.stop() }
                     limit.start()
+                    let asking = Task {
+                        let start = ContinuousClock.now
+                        for (number, delay) in appQuestions.enumerated() {
+                            try await Task.sleep(until: start + delay, clock: .continuous)
+                            running.send(try Self.appQuestion(number))
+                        }
+                    }
                     defer {
+                        asking.cancel()
                         limit.pause()
                         running.stop()
                     }

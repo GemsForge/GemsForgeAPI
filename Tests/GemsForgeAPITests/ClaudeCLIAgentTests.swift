@@ -47,6 +47,34 @@ final class ClaudeCLIAgentTests: XCTestCase {
         XCTAssertEqual(try reader.read(Data("not json".utf8)), [])
     }
 
+    private static func status(_ servers: [[String: Any]]) throws -> Data {
+        try json(["type": "control_response", "response": ["subtype": "success", "request_id": "apps-0", "response": ["mcpServers": servers]]])
+    }
+
+    /// The real program starts without the account's apps and has them a few seconds later.
+    func testListsAppsThatArriveAfterTheStart() throws {
+        var reader = ClaudeStreamReader()
+        let start = try Self.json([
+            "type": "system", "subtype": "init", "tools": ["ToolSearch"], "permissionMode": "default",
+            "mcp_servers": [["name": "plugin:shop:shopify", "status": "connected"]],
+        ])
+        XCTAssertEqual(try reader.read(start), [])
+        XCTAssertEqual(try reader.read(Self.status([["name": "plugin:shop:shopify", "status": "connected"]])), [])
+        let gmail: [String: Any] = ["name": "claude.ai Gmail", "status": "pending"]
+        XCTAssertEqual(try reader.read(Self.status([gmail])), [.apps([ChatApp(name: "Gmail", canLook: true)])])
+        XCTAssertEqual(try reader.read(Self.status([gmail])), [])
+        XCTAssertEqual(try reader.read(Self.status([gmail, ["name": "claude.ai Canva", "status": "connected"]])), [
+            .apps([ChatApp(name: "Canva", canLook: false), ChatApp(name: "Gmail", canLook: true)]),
+        ])
+    }
+
+    func testSaysThereAreNoAppsOnlyAtTheEnd() throws {
+        var reader = ClaudeStreamReader()
+        XCTAssertEqual(try reader.read(Self.status([])), [])
+        let end = try Self.json(["type": "result", "subtype": "success", "is_error": false, "result": "Hello."])
+        XCTAssertEqual(try reader.read(end), [.apps([]), .finished("Hello.")])
+    }
+
     func testARefusedLookupIsNotASourceAndAnUnlistedOneThatWorkedEndsTheAnswer() throws {
         var reader = ClaudeStreamReader()
         XCTAssertEqual(try reader.read(Self.call("mcp__claude_ai_Gmail__send_message")), [])
@@ -193,6 +221,21 @@ final class ClaudeCLIAgentTests: XCTestCase {
                 XCTAssertEqual(answer["behavior"] as? String, isAllowed ? "allow" : "deny")
                 if isAllowed { XCTAssertEqual(answer["updatedInput"] as? NSDictionary, input as NSDictionary) }
             }
+        }
+    }
+
+    func testAsksWhichAppsAreConnected() async throws {
+        let status = String(decoding: try Self.status([["name": "claude.ai Notion", "status": "connected"]]), as: UTF8.self)
+        let script = """
+            read -r QUESTION; read -r ASKED
+            case "$ASKED" in *mcp_status*) echo '\(status)';; esac
+            echo '{"type":"result","subtype":"success","is_error":false,"result":"Hello."}'
+            """
+        try await withProgram(script) { program, _ in
+            var agent = ClaudeCLIAgent(program: { program })
+            agent.appQuestions = [.milliseconds(20)]
+            let events = try await events(agent, "Hello")
+            XCTAssertEqual(events, [.apps([ChatApp(name: "Notion", canLook: true)]), .finished("Hello.")])
         }
     }
 

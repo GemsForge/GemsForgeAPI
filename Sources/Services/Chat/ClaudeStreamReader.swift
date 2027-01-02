@@ -17,6 +17,8 @@ struct ClaudeStreamReader {
     private var names: [String: String] = [:]
     /// Changes the owner was asked about, by the call that makes them.
     private var changes: [String: (change: ChatChange, isAllowed: Bool)] = [:]
+    private var appNames: Set<String> = []
+    private var wasToldApps = false
 
     mutating func read(_ line: Data) throws -> [ChatAgentEvent] {
         guard let event = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let type = event["type"] as? String
@@ -28,27 +30,48 @@ struct ClaudeStreamReader {
             problem = event["error"] as? String ?? problem
             return called(event)
         case "user": return try answered(event)
-        case "result": return [.finished(try finished(event))]
+        case "control_response": return told(event)
+        case "result":
+            let end = ChatAgentEvent.finished(try finished(event))
+            // Only now is it sure that the account has no apps, and not that they were still on their way.
+            return wasToldApps && appNames.isEmpty ? [.apps([]), end] : [end]
         default: return []
         }
     }
 
     /// Checks that it really started with no tools of its own and with asking on, before it can use anything.
-    private func started(_ event: [String: Any]) throws -> [ChatAgentEvent] {
+    private mutating func started(_ event: [String: Any]) throws -> [ChatAgentEvent] {
         let tools = event["tools"] as? [String] ?? []
         guard ["default", "manual"].contains(event["permissionMode"] as? String), Self.actingTools.isDisjoint(with: tools) else {
             throw ChatAgentFailure.overstepped
         }
-        // The apps of the owner's Claude account. Servers that plugins bring can't be used here, so they aren't listed.
-        var names = tools.filter { $0.hasPrefix(ClaudeLookups.prefix) }.compactMap { ClaudeLookups.parts(of: $0)?.app }
-        for server in event["mcp_servers"] as? [[String: Any]] ?? [] {
+        // The account's own apps often arrive after this line, so `ClaudeCLIAgent` also asks for them.
+        return found(tools.filter { $0.hasPrefix(ClaudeLookups.prefix) }.compactMap { ClaudeLookups.parts(of: $0)?.app }
+            + Self.accountApps(event["mcp_servers"]))
+    }
+
+    /// The answer to `mcp_status`: every server as it is now.
+    private mutating func told(_ event: [String: Any]) -> [ChatAgentEvent] {
+        guard let servers = ((event["response"] as? [String: Any])?["response"] as? [String: Any])?["mcpServers"] else { return [] }
+        wasToldApps = true
+        return found(Self.accountApps(servers))
+    }
+
+    /// The apps of the owner's Claude account. Servers that plugins bring can't be used here, so they aren't listed.
+    private static func accountApps(_ servers: Any?) -> [String] {
+        (servers as? [[String: Any]] ?? []).compactMap { server in
             // A pending one is still connecting, and is there by the time it is needed.
             guard let name = server["name"] as? String, name.hasPrefix("claude.ai "),
                   ["connected", "pending"].contains(server["status"] as? String)
-            else { continue }
-            names.append(String(name.dropFirst("claude.ai ".count)))
+            else { return nil }
+            return String(name.dropFirst("claude.ai ".count))
         }
-        return [.apps(Set(names).sorted().map { ChatApp(name: $0, canLook: ClaudeLookups.canLook(in: $0)) })]
+    }
+
+    private mutating func found(_ names: [String]) -> [ChatAgentEvent] {
+        guard !appNames.isSuperset(of: names) else { return [] }
+        appNames.formUnion(names)
+        return [.apps(appNames.sorted().map { ChatApp(name: $0, canLook: ClaudeLookups.canLook(in: $0)) })]
     }
 
     private mutating func words(_ event: [String: Any]) -> [ChatAgentEvent] {
