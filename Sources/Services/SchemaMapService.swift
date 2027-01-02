@@ -68,6 +68,9 @@ struct SchemaMapService: Sendable {
         FinancialAccountService.balancesSchema: ("Accounts", FinancialAccountService.schema),
         BankImportService.schema: ("Accounts", FinancialAccountService.schema),
         BankImportService.entriesSchema: ("Accounts", FinancialAccountService.schema),
+        "BankLinks": ("Accounts", FinancialAccountService.schema),
+        "BankLinkAccounts": ("Accounts", FinancialAccountService.schema),
+        "BankLines": ("Accounts", FinancialAccountService.schema),
     ]
 
     func map() async throws -> SchemaMapResponse {

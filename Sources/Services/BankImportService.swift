@@ -32,21 +32,56 @@ struct BankImportService: Sendable {
     // MARK: Preview
 
     func preview(_ input: BankFileRequest) async throws -> BankFilePreview {
-        try await read(input).preview
+        try await read(.file(input)).preview
     }
+
+    /// What a linked bank listed for an account that isn't here yet (#851).
+    func previewWaiting(accountID: Int) async throws -> BankFilePreview {
+        try await read(.bank(accountID)).preview
+    }
+
+    /// Where lines come from. Both are compared, decided about and undone in the same way.
+    private enum Source {
+        case file(BankFileRequest)
+        case bank(Int)
+
+        var accountID: Int {
+            switch self {
+            case .file(let input): input.accountID
+            case .bank(let accountID): accountID
+            }
+        }
+
+        var name: String {
+            switch self {
+            case .file(let input): input.fileName
+            case .bank: BankImportService.bankName
+            }
+        }
+    }
+
+    /// What an import of a linked bank's entries is called, where a file has its name.
+    static let bankName = "Bank update"
 
     private struct Reading {
         var preview: BankFilePreview
         let file: BankFile
+        /// Lines whose words an earlier entry with a category had too.
+        var familiar: Set<Int> = []
     }
 
-    private func read(_ input: BankFileRequest) async throws -> Reading {
+    private func read(_ source: Source) async throws -> Reading {
         let sql = try await sql()
         let accounts = try await FinancialAccountService(database: database, hubID: hubID).list()
-        guard let account = accounts.first(where: { $0.accountID == input.accountID }) else {
-            throw Abort(.notFound, reason: "No account \(input.accountID).")
+        guard let account = accounts.first(where: { $0.accountID == source.accountID }) else {
+            throw Abort(.notFound, reason: "No account \(source.accountID).")
         }
-        let file = try await BankFile.read(input, kind: account.kind) { key in try await layout(for: key, accountID: account.accountID, on: sql) }
+        let file = switch source {
+        case .file(let input):
+            try await BankFile.read(input, kind: account.kind) { key in try await layout(for: key, accountID: account.accountID, on: sql) }
+        case .bank:
+            try await BankLineStore(database: database, hubID: hubID).waiting(accountID: account.accountID)
+        }
         var preview = BankFilePreview(
             format: file.format, columns: file.columns, layout: file.layout, statements: file.statements, problem: file.problem,
             unread: file.unread, balance: file.balance
@@ -54,13 +89,14 @@ struct BankImportService: Sendable {
         guard file.problem == nil else { return Reading(preview: preview, file: file) }
 
         let entries = try await entries(on: sql)
+        let suggestions = try await suggestions(entries, on: sql)
         preview.lines = compare(
-            file.lines, account: account, entries: entries, known: try await knownLines(on: sql),
-            suggestions: try await suggestions(entries, on: sql), accounts: accounts
+            file.lines, account: account, entries: entries, known: try await knownLines(on: sql), suggestions: suggestions, accounts: accounts
         )
         let seen = preview.lines.map { "\($0.line) \($0.status.rawValue) \($0.match?.transactionID ?? "") \($0.date) \($0.amount)" }
         preview.key = SHA256.hash(data: Data(seen.joined(separator: "\n").utf8)).map { String(format: "%02x", $0) }.joined()
-        return Reading(preview: preview, file: file)
+        let familiar = preview.lines.filter { suggestions.byWords[Self.words($0.description).joined(separator: " ")]?.categoryID != nil }
+        return Reading(preview: preview, file: file, familiar: Set(familiar.map(\.line)))
     }
 
     /// The columns used last time for a file like this one, in this account if it has had one.
@@ -141,15 +177,15 @@ struct BankImportService: Sendable {
             return true
         }
 
-        // A line the bank gave an ID can only be a line without one, and the other way round: two different IDs are two entries.
-        let taken = Dictionary(grouping: mine, by: \.transactionID).mapValues { Set($0.map { $0.key.hasPrefix("id:") }) }
+        // Two different IDs of one kind are two entries. An ID of another kind, or no ID, can be the same entry.
+        let taken = Dictionary(grouping: mine, by: \.transactionID).mapValues { Set($0.map { Self.keyKind($0.key) }) }
         let byAmount = Dictionary(grouping: entries) { abs(BankFile.hundredths($0.amount)) }
         var pairs: [(line: Int, entry: Entry, distance: Int)] = []
         for (index, line) in lines.enumerated() where !imported[index] {
             let day = Self.dayNumber(line.date)
             for entry in byAmount[abs(BankFile.hundredths(line.amount))] ?? [] {
                 let apart = abs(Self.dayNumber(entry.date) - day)
-                guard apart <= Self.matchDays, taken[entry.id]?.contains(line.key.hasPrefix("id:")) != true else { continue }
+                guard apart <= Self.matchDays, taken[entry.id]?.contains(Self.keyKind(line.key)) != true else { continue }
                 let isOther = entry.accountID != nil && entry.accountID != account.accountID
                 // In another account, only the other side of a transfer can be the same money.
                 guard !isOther || entry.kind == BudgetKind.transfer.rawValue else { continue }
@@ -181,6 +217,9 @@ struct BankImportService: Sendable {
             )
         }
     }
+
+    /// Who gave a line its key: a file's ID, no ID, or one linked login, which numbers its lines its own way.
+    private static func keyKind(_ key: String) -> Substring { key.prefix { $0 != ":" } }
 
     private static func dayNumber(_ date: String) -> Int {
         let parts = date.split(separator: "-").compactMap { Int($0) }
@@ -280,7 +319,42 @@ struct BankImportService: Sendable {
     func confirm(_ input: BankImportRequest) async throws -> BankImportResponse {
         let hubID = hubID
         return try await database.transaction { database in
-            try await BankImportService(database: database, hubID: hubID).save(input)
+            try await BankImportService(database: database, hubID: hubID)
+                .save(.file(input.file), key: input.key, decisions: input.decisions, balance: input.balance)
+        }
+    }
+
+    /// Saves what the owner decided about a linked bank's waiting lines (#851). One left out isn't offered again.
+    func confirmWaiting(accountID: Int, _ input: BankWaitingRequest) async throws {
+        let hubID = hubID
+        try await database.transaction { database in
+            let service = BankImportService(database: database, hubID: hubID)
+            let reading = try await service.read(.bank(accountID))
+            guard reading.preview.key == input.key else { throw Self.changed }
+            let left = input.decisions.filter { $0.action == .skip && reading.file.lines.indices.contains($0.line) }
+            if left.count < input.decisions.count {
+                _ = try await service.save(.bank(accountID), key: input.key, decisions: input.decisions, balance: nil)
+            }
+            try await BankLineStore(database: database, hubID: hubID).leaveOut(keys: left.map { reading.file.lines[$0.line].key })
+        }
+    }
+
+    /// Adds the lines that need no decision: dated since the account was matched, nothing here that might be the
+    /// same, and the category an earlier entry with the same words has. Every other line waits for the owner.
+    func addFamiliar(accountID: Int, keys: Set<String>, since day: String) async throws -> Int {
+        let hubID = hubID
+        return try await database.transaction { database in
+            let service = BankImportService(database: database, hubID: hubID)
+            let reading = try await service.read(.bank(accountID))
+            let kinds = try await service.categoryKinds(on: service.sql())
+            let decisions = reading.preview.lines.filter { $0.status != .imported }.map { line in
+                let isSure = line.status == .new && line.date >= day && keys.contains(reading.file.lines[line.line].key)
+                    && reading.familiar.contains(line.line)
+                    && (!line.looksLikeTransfer || line.categoryID.flatMap { kinds[$0] } == .transfer)
+                return BankLineDecision(line: line.line, action: isSure ? .add : .skip, categoryID: isSure ? line.categoryID : nil)
+            }
+            guard decisions.contains(where: { $0.action == .add }) else { return 0 }
+            return try await service.save(.bank(accountID), key: reading.preview.key, decisions: decisions, balance: nil).added
         }
     }
 
@@ -292,15 +366,15 @@ struct BankImportService: Sendable {
         let linksAccount: Bool
     }
 
-    private func save(_ input: BankImportRequest) async throws -> BankImportResponse {
+    private func save(_ source: Source, key: String, decisions chosen: [BankLineDecision], balance: Double?) async throws -> BankImportResponse {
         let sql = try await sql()
-        let reading = try await read(input.file)
+        let reading = try await read(source)
         let preview = reading.preview
         if let problem = preview.problem { throw Abort(.unprocessableEntity, reason: problem) }
-        guard preview.key == input.key else { throw Self.changed }
+        guard preview.key == key else { throw Self.changed }
         let open = preview.lines.filter { $0.status != .imported }
-        let decisions = Dictionary(input.decisions.map { ($0.line, $0) }, uniquingKeysWith: { first, _ in first })
-        guard decisions.count == input.decisions.count, Set(decisions.keys) == Set(open.map(\.line)) else {
+        let decisions = Dictionary(chosen.map { ($0.line, $0) }, uniquingKeysWith: { first, _ in first })
+        guard decisions.count == chosen.count, Set(decisions.keys) == Set(open.map(\.line)) else {
             throw Abort(.unprocessableEntity, reason: "Decide about every line that isn't already imported.")
         }
 
@@ -309,7 +383,7 @@ struct BankImportService: Sendable {
         var added: [ExpenseTransaction] = []
         var saved: [SavedLine] = []
         var serviceLinks: [(String, String)] = []
-        let accountID = input.file.accountID
+        let accountID = source.accountID
         for line in open {
             guard let decision = decisions[line.line] else { continue }
             let key = reading.file.lines[line.line].key
@@ -326,12 +400,7 @@ struct BankImportService: Sendable {
                     throw Abort(.unprocessableEntity, reason: "Choose one of your budget categories for \(line.description).")
                 }
                 let id = ids.next()
-                // The budget keeps spending, income and transfers as plain amounts, and a refund below zero.
-                let total = switch kind {
-                case .expense: -line.amount
-                case .income: line.amount
-                case .transfer: abs(line.amount)
-                }
+                let total = kind.total(ofBankAmount: line.amount)
                 let transaction = ExpenseTransaction(id: id, item: line.description, categoryID: categoryID, transactionDate: line.date, total: total)
                 transaction.hubID = hubID
                 added.append(transaction)
@@ -339,7 +408,7 @@ struct BankImportService: Sendable {
                 saved.append(.init(line: line, key: key, transactionID: id, isAdded: true, linksAccount: true))
             }
         }
-        let fileBalance = input.balance.flatMap { amount in preview.balance.map { BankFileBalance(date: $0.date, amount: BudgetService.cents(amount)) } }
+        let fileBalance = balance.flatMap { amount in preview.balance.map { BankFileBalance(date: $0.date, amount: BudgetService.cents(amount)) } }
         guard !saved.isEmpty || fileBalance != nil else {
             throw Abort(.unprocessableEntity, reason: "There is nothing to import. Every line is left out or already here.")
         }
@@ -353,7 +422,7 @@ struct BankImportService: Sendable {
 
         var replaced: Double?
         if let fileBalance {
-            replaced = try await balance(accountID: accountID, date: fileBalance.date, on: sql)
+            replaced = try await self.balance(accountID: accountID, date: fileBalance.date, on: sql)
             try await FinancialAccountService(database: database, hubID: hubID)
                 .setBalance(accountID: accountID, .init(date: fileBalance.date, amount: fileBalance.amount))
         }
@@ -361,7 +430,7 @@ struct BankImportService: Sendable {
         guard let importID = try await sql.raw("""
             INSERT INTO "BankImports"
                 ("HubID", "AccountID", "FileName", "ImportedAt", "LayoutKey", "Layout", "BalanceDate", "Balance", "ReplacedBalance")
-            VALUES (\(bind: hubID), \(bind: accountID), \(bind: Self.safeName(input.file.fileName)), \(bind: Date().ISO8601Format()),
+            VALUES (\(bind: hubID), \(bind: accountID), \(bind: Self.safeName(source.name)), \(bind: Date().ISO8601Format()),
                     \(bind: reading.file.layoutKey), \(bind: layout), \(bind: fileBalance?.date), \(bind: fileBalance?.amount), \(bind: replaced))
             RETURNING "ImportID" AS "id"
             """).first()?.decode(column: "id", as: Int.self)
