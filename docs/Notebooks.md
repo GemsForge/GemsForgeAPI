@@ -142,7 +142,7 @@ flowchart TB
 | **API checks** | Notebook routes only | SHA-256 digest matched, not revoked, scope present |
 
 - **Scopes:** `notebooks:read` for GET, `notebooks:write` for PUT and DELETE. A PUT answers with the row it wrote (or, on a 409, the current row), but write alone can't list or read other rows: give both to a tool that reads.
-- **Where a token works:** a token with these scopes reaches only `/notebooks/*`, never the import, `/client-tokens` or any other route. Other scopes open other routes: `workspace:read` for [workspace reads](Workspace.md), `dashboard:read` and `dashboard:write` for the [Owner Dashboard](Owner-Dashboard-API.md). The owner's session works as before.
+- **Where a token works:** a token with these scopes reaches only `/notebooks/*`, never the import, `/client-tokens` or any other route. Other scopes open other routes: `workspace:read` for [workspace reads](Workspace.md), `pages:read` and `pages:add` for [finding, reading and adding pages](Workspace.md#routes), `dashboard:read` and `dashboard:write` for the [Owner Dashboard](Owner-Dashboard-API.md). The owner's session works as before.
 - **Revoke:** `DELETE /client-tokens/{id}`. The token stops working at once.
 - **Never:** put a token in a page, a URL, a repo, a log or AI memory.
 

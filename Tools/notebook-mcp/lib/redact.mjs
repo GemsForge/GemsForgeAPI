@@ -19,8 +19,8 @@ export function redact(text) {
 }
 
 /** A logger that writes one redacted line per message to stderr (stdout is the MCP channel). */
-export function stderrLogger(stream = process.stderr) {
+export function stderrLogger(stream = process.stderr, name = "gemsforge-notebooks") {
   return (message) => {
-    stream.write(`[gemsforge-notebooks] ${redact(message)}\n`);
+    stream.write(`[${name}] ${redact(message)}\n`);
   };
 }

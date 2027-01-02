@@ -18,7 +18,7 @@ function failure(id, code, message) {
   return { jsonrpc: "2.0", id, error: { code, message } };
 }
 
-export function createMcpServer({ name, version, instructions, tools, log = () => {} }) {
+export function createMcpServer({ name, title = "GemsForge notebooks", version, instructions, tools, log = () => {} }) {
   const handlers = {
     initialize(params) {
       const requested = isObject(params) ? params.protocolVersion : undefined;
@@ -28,7 +28,7 @@ export function createMcpServer({ name, version, instructions, tools, log = () =
       return {
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name, title: "GemsForge notebooks", version },
+        serverInfo: { name, title, version },
         instructions,
       };
     },

@@ -206,7 +206,7 @@ node --test Tools/notebook-mcp/test/*.test.mjs
 ```
 
 - **What they cover:** each tool's method, path, query, body and `If-Match`; key and list checks before any request; 401 retry, 403, 404, 409 and 422 replies; API down; Keychain missing or wrong; the token only in the `Authorization` header and never in output or logs; the MCP handshake over stdio; `server.mjs` writing only JSON-RPC to stdout.
-- **CI:** `.github/workflows/notebook-mcp-checks.yml` runs them when this folder changes.
+- **CI:** `.github/workflows/notebook-mcp-checks.yml` runs them when this folder or `Tools/workspace-mcp/` changes. That bridge uses the code in `lib/` too (#868).
 
 ## How it connects
 

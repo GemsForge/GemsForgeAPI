@@ -16,7 +16,7 @@ function checkValue(schema, value, name) {
   if (schema.type === "object" && actual !== "object") return `${name} must be an object.`;
   if (schema.enum && !schema.enum.includes(value)) return `${name} must be one of: ${schema.enum.map((v) => v === "" ? '""' : v).join(", ")}.`;
   if (schema.pattern && !new RegExp(schema.pattern).test(value)) {
-    return `${name} must be 1 to 80 lowercase letters, digits or hyphens, such as work-computer.`;
+    return `${name} must be ${schema.patternHint ?? "1 to 80 lowercase letters, digits or hyphens, such as work-computer"}.`;
   }
   if (schema.maxLength !== undefined && value.length > schema.maxLength) return `${name} is longer than ${schema.maxLength} characters.`;
   if (schema.minimum !== undefined && value < schema.minimum) return `${name} must be ${schema.minimum} or more.`;

@@ -52,6 +52,10 @@ struct BlockWriteRequest: Content, Sendable {
     var beforeID: String?
 }
 
+struct BlockAppendRequest: Content, Sendable {
+    let blocks: [RecordPageBlockRequest]
+}
+
 // MARK: - Routes
 
 /// Blocks: the page editor's tree (#665). A block is reached through its page, so another
@@ -59,8 +63,7 @@ struct BlockWriteRequest: Content, Sendable {
 func registerBlockRoutes(_ app: Application) {
     // Vapor collects 16 KB by default; a block's content may be larger.
     app.get("pages", ":pageID", "blocks") { request async throws -> [BlockResponse] in
-        let hubID = try request.requireAuthenticatedHubID()
-        let page = try await WorkspaceRules.page(try WorkspaceRules.requireParameter(request, "pageID"), hubID: hubID, on: request.db)
+        let page = try await request.visiblePage(try WorkspaceRules.requireParameter(request, "pageID"), on: request.db)
         return try await Block.query(on: request.db)
             .filter(\.$pageID == page.requireID())
             .sort(\.$sortKey)
@@ -82,6 +85,20 @@ func registerBlockRoutes(_ app: Application) {
         }
         let response = Response(status: .created)
         try response.content.encode(try BlockResponse(block))
+        return response
+    }
+
+    /// Adds blocks after what is already on the page, all or nothing (#868).
+    app.on(.POST, "pages", ":pageID", "blocks", "append", body: .collect(maxSize: "2mb")) { request async throws -> Response in
+        let hubID = try request.requireAuthenticatedHubID()
+        let pageID = try WorkspaceRules.requireParameter(request, "pageID")
+        let input = try request.content.decode(BlockAppendRequest.self)
+        guard !input.blocks.isEmpty else { throw Abort(.unprocessableEntity, reason: "Send at least one block.") }
+        let blocks = try await request.db.transaction { database in
+            try await PageBlocks.create(input.blocks, on: request.visiblePage(pageID, on: database), hubID: hubID, database: database)
+        }
+        let response = Response(status: .created)
+        try response.content.encode(blocks)
         return response
     }
 

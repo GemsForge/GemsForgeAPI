@@ -144,6 +144,7 @@ GemsForgeAPI/
 │       └── GemHueService.swift
 ├── Tools/
 │   ├── action-mcp/
+│   ├── workspace-mcp/
 │   └── notebook-mcp/
 │       ├── server.mjs
 │       ├── lib/
@@ -360,6 +361,9 @@ Scripts and agents use named client tokens (`gfc_…`) whose scopes reach only
 - `Tools/action-mcp/` is the local stdio MCP server (`gemsforge-actions`) that runs approved
   actions on the owner's Mac, such as starting this API, after a dialog on the Mac (#834). See
   [`Tools/action-mcp/README.md`](../Tools/action-mcp/README.md).
+- `Tools/workspace-mcp/` is the local stdio MCP server (`gemlife`) that lets Claude and Codex
+  find, read and add pages with a key that can't change or delete any (#868). It shares
+  `Tools/notebook-mcp/lib/`. See [`Tools/workspace-mcp/README.md`](../Tools/workspace-mcp/README.md).
 
 See [`Notebooks.md`](Notebooks.md) for endpoints, sign-in and the import, and
 [`Tools/notebook-mcp/README.md`](../Tools/notebook-mcp/README.md) for the bridge's setup.
