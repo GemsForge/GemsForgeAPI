@@ -336,6 +336,19 @@ final class BankImportTests: XCTestCase {
         }
     }
 
+    /// The Console archives a transaction as `ExpenseTransaction`.
+    func testAnEntryInTrashIsNoMatch() async throws {
+        try await B.withBank { c in
+            try await B.entry(c, "TRX-0005", "Payday", "2031-03-07", 900, category: 902)
+            let file = BankFileRequest(accountID: c.checking, fileName: "activity.csv", text: B.checkingCSV)
+            let before = try await B.preview(c, file).lines.filter { $0.status == .possible }.count
+            _ = try await TrashService(database: c.app.db, hubID: "hub-a")
+                .archive(.init(tableName: "ExpenseTransaction", recordID: "TRX-0005", title: "Payday", snapshot: #"{"id":"TRX-0005"}"#))
+            let after = try await B.preview(c, file).lines.filter { $0.status == .possible }.count
+            XCTAssertEqual([before, after], [1, 0])
+        }
+    }
+
     func testConfirmStopsWhenTheEntriesChanged() async throws {
         try await B.withBank { c in
             let file = BankFileRequest(accountID: c.checking, fileName: "activity.csv", text: B.checkingCSV)
@@ -361,7 +374,7 @@ final class BankImportTests: XCTestCase {
             let id = try await B.budget(c).transactions.first { $0.transactionID != "TRX-0005" }!.transactionID
             try await c.sql.raw("""
                 INSERT INTO "TrashEntries" ("EntryID", "HubID", "TableName", "RecordID", "Title", "Snapshot")
-                VALUES ('t', 'hub-a', 'Transactions', \(bind: id), 'x', '{}')
+                VALUES ('t', 'hub-a', 'ExpenseTransaction', \(bind: id), 'x', '{}')
                 """).run()
 
             try await B.send(c, .DELETE, "bank-imports/\(saved.importID)", expect: .noContent)
