@@ -19,6 +19,11 @@ struct BankImportService: Sendable {
     )
     static let changed = Abort(.conflict, reason: "Your entries changed since this preview, so nothing was imported. Check the new preview.")
 
+    /// The names a transaction's look, text and Trash entry may be saved under: the Console uses another one than the table's.
+    static var transactionNames: SQLQueryString {
+        .init(stringLiteral: HubOwnedCustomTablePolicy.savedTableNames(for: ExpenseTransaction.schema).map { "'\($0)'" }.joined(separator: ", "))
+    }
+
     let database: any Database
     let hubID: String
 
@@ -143,7 +148,7 @@ struct BankImportService: Sendable {
             LEFT JOIN "BudgetTargets" b ON b."CategoryID" = t."CategoryID" AND b."HubID" = t."HubID"
             WHERE t."HubID" = \(bind: hubID) AND COALESCE(t."Total", t."PaidPrice") IS NOT NULL
               AND t."TransactionDate" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]*'
-              AND NOT EXISTS (SELECT 1 FROM "TrashEntries" e WHERE e."HubID" = t."HubID" AND e."TableName" = 'Transactions'
+              AND NOT EXISTS (SELECT 1 FROM "TrashEntries" e WHERE e."HubID" = t."HubID" AND e."TableName" IN (\(Self.transactionNames))
                               AND e."RecordID" = t."TransactionID")
             ORDER BY t."TransactionDate", t."TransactionID"
             """).all(decoding: Entry.self)
@@ -574,7 +579,7 @@ struct BankImportService: Sendable {
             for table in [RecordPresentation.schema, RecordBody.schema, TrashEntry.schema] {
                 try await sql.raw("""
                     DELETE FROM \(ident: table)
-                    WHERE "HubID" = \(bind: hubID) AND "TableName" = \(bind: ExpenseTransaction.schema) AND "RecordID" = \(bind: id)
+                    WHERE "HubID" = \(bind: hubID) AND "TableName" IN (\(Self.transactionNames)) AND "RecordID" = \(bind: id)
                     """).run()
             }
             try await sql.raw(#"DELETE FROM "BankImportEntries" WHERE "HubID" = \#(bind: hubID) AND "TransactionID" = \#(bind: id)"#).run()
