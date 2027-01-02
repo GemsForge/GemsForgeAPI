@@ -5,7 +5,7 @@ metadata:
   layer: engine
   plugin: ai-workspace-kit/verify-ui
 ---
-<!-- Managed by GemsForge/platform v0.28.0 (skills/verify-ui/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.29.0 (skills/verify-ui/SKILL.md). Edit it there, not here. -->
 
 # Verify UI work before reporting it
 
@@ -25,6 +25,7 @@ For every screen the change touches:
 - **Accessibility:** run axe (`scripts/capture.mjs` does this). Fix serious and critical findings.
 - **Keyboard:** reach and operate every control the change touches; focus is visible and in order; dialogs return focus.
 - **Layout:** no horizontal scroll at 390px; nothing overlaps or clips. An app has no page scroll at 1280×800: `scripts/capture.mjs` fails a page on `@gemsforge/tokens` that scrolls, unless it sets `data-size="large"`. For a long page that is meant to scroll, such as a report, pass `--allow-scroll` and say why. Long content scrolls in its own pane, which you can scroll with the keyboard.
+- **Code blocks:** syntax is colored. `scripts/capture.mjs` fails a page with a `<pre><code>` block drawn in one color, and prints how it starts. For a block that is plain on purpose, such as sample output, pass `--allow-plain-code` and say why.
 - **Can you scan it?** Look at the desktop screenshot of an app screen for five seconds, then mark each line pass, fail or doesn't apply (with why):
   - **Next step:** the top says what needs the reader, with one button.
   - **Lists:** records are in a table grouped by status, with a Board button when work moves through stages.
