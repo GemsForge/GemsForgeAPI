@@ -2750,18 +2750,49 @@ button.places-toggle:hover {
   padding: 0.1rem 0.3rem;
   border-radius: 0.3rem;
   background: var(--gem-wireframe-surface-raised);
+  /* The page sets one font on everything in it, and columns of code only line up in this kind. */
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.85em;
 }
 .chat-answer pre {
   padding: 0.75rem;
   overflow-x: auto;
   border-radius: 0.5rem;
-  background: var(--gem-wireframe-surface-raised);
+  background: var(--gem-code-bg);
+  color: var(--gem-code-text);
   overflow-wrap: normal;
 }
 .chat-answer pre code {
   padding: 0;
   background: none;
+}
+/* The page editor's colors for code. */
+.chat-code-comment {
+  color: var(--gem-code-comment);
+}
+.chat-code-keyword {
+  color: var(--gem-code-keyword);
+}
+.chat-code-string {
+  color: var(--gem-code-string);
+}
+.chat-code-number {
+  color: var(--gem-code-number);
+}
+.chat-code-function {
+  color: var(--gem-code-function);
+}
+.chat-code-type {
+  color: var(--gem-code-type);
+}
+.chat-code-punctuation {
+  color: var(--gem-code-punctuation);
+}
+.chat-code-added {
+  color: var(--gem-code-added);
+}
+.chat-code-removed {
+  color: var(--gem-code-removed);
 }
 .chat-answer blockquote {
   padding-left: 0.75rem;

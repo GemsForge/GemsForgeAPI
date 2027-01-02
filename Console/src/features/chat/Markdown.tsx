@@ -3,6 +3,7 @@ import type { Nodes, Parent, Root } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
+import { ChatCode } from "./ChatCode";
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 
@@ -47,12 +48,7 @@ function draw(node: Nodes): ReactNode {
     case "inlineCode":
       return <code>{node.value}</code>;
     case "code":
-      return (
-        // Long lines scroll sideways, so the keyboard has to reach it.
-        <pre tabIndex={0}>
-          <code>{node.value}</code>
-        </pre>
-      );
+      return <ChatCode code={node.value} language={node.lang} />;
     case "break":
       return <br />;
     case "thematicBreak":

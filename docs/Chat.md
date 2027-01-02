@@ -8,6 +8,7 @@
 |---|---|
 | **Ask** | **Chat** at the top of the sidebar. Enter sends, Shift and Enter starts a new line |
 | **See what an answer is based on** | **Where this came from**, beside the conversation. On a phone, an app's name under **Looked in** |
+| **Read code in an answer** | Each block has its language's colors, as on your pages. A block that names no language is plain |
 | **Ask about your tables** | Say "my tables" or "this app". A card asks before Claude reads the records in a table |
 | **Use one of your skills** | The **Skill** list under the message box. It stays chosen in that chat |
 | **Let Claude change something** | Ask for it. A card shows the app, the action and everything Claude would send. Press **Allow** or **Don't allow** |
