@@ -195,7 +195,9 @@ final class ClaudeCLIAgentTests: XCTestCase {
         let script = """
             read -r QUESTION
             echo '\(line(try Self.call(tool)))'
-            echo '\(line(try Self.question(tool, input)))'; read -r A; echo "$A" > "$HERE/answer"
+            echo '\(line(try Self.question(tool, input)))'
+            # As in the real program, other questions may come in before the answer.
+            while read -r A; do case "$A" in *mcp_status*) ;; *) break;; esac; done; echo "$A" > "$HERE/answer"
             case "$A" in *'"allow"'*) echo '\(line(try Self.answer(#"{"pages":[{"title":"Bean diary","url":"https://www.notion.so/b"}]}"#)))';;
             *) echo '\(line(try Self.answer("no", isError: true)))';; esac
             echo '{"type":"result","subtype":"success","is_error":false,"result":"Ready."}'
@@ -204,6 +206,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
             try await withProgram(script) { program, folder in
                 var agent = ClaudeCLIAgent(program: { program })
                 agent.timeLimit = .seconds(2)
+                agent.appQuestions = [.milliseconds(300)]
                 let found = try await events(agent, "Hello") { change in
                     XCTAssertEqual(change.details, [.init(label: "Pages › Properties › Title", value: "Bean diary")])
                     if isAllowed { try? await Task.sleep(for: .seconds(2.5)) }

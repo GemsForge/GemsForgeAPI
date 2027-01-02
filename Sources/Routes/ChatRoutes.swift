@@ -69,10 +69,10 @@ func registerChatRoutes(_ app: Application, agent: any ChatAgent = ClaudeCLIAgen
         let id = try id(request)
         // Read first: an answer that finishes meanwhile is then in the messages.
         let isAnswering = await runner.isAnswering(id)
-        return ChatConversationDetail(
-            conversation: try await store.conversation(id), messages: try await store.messages(of: id), isAnswering: isAnswering,
-            waiting: await runner.change(waitingIn: id)
-        )
+        let (found, messages) = (try await store.conversation(id), try await store.messages(of: id))
+        let waiting = await runner.change(waitingIn: id)
+        // An answer that started meanwhile can already be waiting.
+        return ChatConversationDetail(conversation: found, messages: messages, isAnswering: isAnswering || waiting != nil, waiting: waiting)
     }
     /// The owner's yes or no to one change. Each change is answered once.
     conversation.post("changes", ":changeID") { request async throws -> HTTPStatus in
