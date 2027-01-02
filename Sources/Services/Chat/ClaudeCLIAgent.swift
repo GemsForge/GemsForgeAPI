@@ -34,6 +34,12 @@ struct ClaudeCLIAgent: ChatAgent {
 
     private static let instructions = """
         You are answering the owner of Gem Life, a personal app, on its Chat page. \
+        Gem Life keeps the owner's pages and tables in its own database on this computer. "This app", "my tables" and "my records" mean Gem Life's \
+        unless the owner names another app. Look at those with the \(ClaudeLookups.workspaceServer) tools: \(ChatWorkspace.listTables), \
+        \(ChatWorkspace.describeTable) and \(ChatWorkspace.readRecords), when you have them. \
+        To check or audit tables, describe each one: names, types, links and empty counts usually show what to fix. \
+        Read records only when those aren't enough; Gem Life then asks the owner, so call the tool directly. \
+        You can't open Gem Life's pages yet, or change anything in Gem Life. \
         You can look things up in the owner's connected apps with the tools you have. \
         You can also add, change and send things there when the owner asks for it. Gem Life then shows the owner exactly what you pass to \
         the tool and waits for their yes, so call the tool directly instead of asking in words first, and make one change at a time. \
@@ -48,7 +54,7 @@ struct ClaudeCLIAgent: ChatAgent {
     /// No hooks, and a question before every connected app's tool, also where the owner once chose "always allow":
     /// asking goes before allowing. The apps are named too, for versions that don't know the `*`.
     static let settings: String = {
-        let rules = (["mcp__*"] + ClaudeLookups.apps.map { ClaudeLookups.server(of: $0.name) }).map { "\"\($0)\"" }
+        let rules = (["mcp__*", "mcp__\(ClaudeLookups.workspaceServer)"] + ClaudeLookups.apps.map { ClaudeLookups.server(of: $0.name) }).map { "\"\($0)\"" }
         return #"{"disableAllHooks":true,"permissions":{"ask":["# + rules.joined(separator: ",") + "]}}"
     }()
 
@@ -63,6 +69,12 @@ struct ClaudeCLIAgent: ChatAgent {
         // `settings` keeps the rest of that file from allowing or running anything here.
         "--setting-sources", "user", "--settings", settings, "--disable-slash-commands", "--no-chrome",
         "--system-prompt", instructions,
+    ]
+
+    /// Tells it that the program that started it answers for this tool server, over the same input and output (#873).
+    /// The Agent SDK offers a program's own tools the same way. There is no address and no key.
+    static let workspaceArguments = [
+        "--mcp-config", #"{"mcpServers":{"\#(ClaudeLookups.workspaceServer)":{"type":"sdk","name":"\#(ClaudeLookups.workspaceServer)"}}}"#,
     ]
 
     /// What the program gets from Gem Life's environment. Passwords, database paths and API keys stay behind;
@@ -128,23 +140,69 @@ struct ClaudeCLIAgent: ChatAgent {
     }
 
     /// A yes carries the same values the owner saw, and is for this one call.
-    private static func reply(to permission: ClaudeStreamReader.Permission, isAllowed: Bool) throws -> String {
-        let refusal = permission.change == nil ? permission.refusal : "The owner said no to this change, so it wasn't made."
+    private static func reply(to permission: ClaudeStreamReader.Permission, change: ChatChange?, isAllowed: Bool) throws -> String {
+        let refusal = change == nil ? permission.refusal
+            : change?.isLookup == true ? "The owner said no to reading these records. Don't ask for them again; use what you have."
+            : "The owner said no to this change, so it wasn't made."
         let answer: [String: Any] = isAllowed ? ["behavior": "allow", "updatedInput": permission.input] : ["behavior": "deny", "message": refusal]
         return try line([
             "type": "control_response", "response": ["subtype": "success", "request_id": permission.requestID, "response": answer],
         ])
     }
 
+    // MARK: Gem Life's own tools
+
+    private static func reply(to message: ClaudeStreamReader.WorkspaceMessage, from workspace: ChatWorkspace) async throws -> String {
+        var answer: [String: Any] = ["jsonrpc": "2.0", "id": message.id ?? 0]
+        switch message.method {
+        case "initialize":
+            answer["result"] = [
+                "protocolVersion": message.parameters["protocolVersion"] as? String ?? "2025-06-18", "capabilities": ["tools": [String: Any]()],
+                "serverInfo": ["name": ClaudeLookups.workspaceServer, "version": "1"],
+            ]
+        case "tools/list":
+            answer["result"] = ["tools": try ChatWorkspace.tools.map { tool -> [String: Any] in
+                [
+                    "name": tool.name, "description": tool.description,
+                    "inputSchema": try JSONSerialization.jsonObject(with: JSONEncoder().encode(tool.input)),
+                    "annotations": ["readOnlyHint": true, "openWorldHint": false],
+                    // Without it, Claude has to search for the tools first and can miss them.
+                    "_meta": ["anthropic/alwaysLoad": true],
+                ]
+            }]
+        case "tools/call":
+            var text = "Gem Life couldn't read its tables."
+            var isError = true
+            do {
+                if let call = message.call {
+                    text = try await workspace.call(call.tool, call.input)
+                    isError = false
+                }
+            } catch let refusal as ChatWorkspace.Refusal {
+                text = refusal.message
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {}
+            answer["result"] = ["content": [["type": "text", "text": text]], "isError": isError]
+        default:
+            if message.id == nil || message.method == "ping" { answer["result"] = [String: Any]() }
+            else { answer["error"] = ["code": -32601, "message": "Method not found"] }
+        }
+        return try line([
+            "type": "control_response",
+            "response": ["subtype": "success", "request_id": message.requestID, "response": ["mcp_response": answer]],
+        ])
+    }
+
     func answer(
-        _ prompt: String, mayChange: @escaping @Sendable (ChatChange) async -> Bool
+        _ prompt: String, workspace: ChatWorkspace?, mayChange: @escaping @Sendable (ChatChange) async -> Bool
     ) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
         AsyncThrowingStream { continuation in
             let work = Task {
-                var reader = ClaudeStreamReader()
+                var reader = ClaudeStreamReader(hasWorkspace: workspace != nil)
                 do {
                     guard let program = program() else { throw ChatAgentFailure.missing }
-                    let running = RunningProgram(try Self.process(program, Self.arguments))
+                    let running = RunningProgram(try Self.process(program, Self.arguments + (workspace == nil ? [] : Self.workspaceArguments)))
                     let limit = WorkingTime(timeLimit) { running.stop() }
                     limit.start()
                     let asking = Task {
@@ -160,17 +218,26 @@ struct ClaudeCLIAgent: ChatAgent {
                         running.stop()
                     }
                     for try await line in running.lines(input: try Self.question(prompt), staysOpen: true) {
+                        if let workspace, let message = reader.workspaceMessage(line) {
+                            running.send(try await Self.reply(to: message, from: workspace))
+                            continue
+                        }
                         if let permission = reader.permission(line) {
                             var isAllowed = permission.isAllowed
-                            if let change = permission.change {
+                            var change = permission.change
+                            if let workspace, let call = permission.workspaceCall {
+                                change = await workspace.question(id: permission.requestID, tool: call.tool, input: call.input)
+                            }
+                            if let change {
                                 // The owner may take their time.
                                 limit.pause()
                                 isAllowed = await mayChange(change)
                                 try Task.checkCancellation()
                                 limit.start()
-                                reader.answered(permission, isAllowed: isAllowed)
+                                reader.answered(permission, change, isAllowed: isAllowed)
+                                if isAllowed, let call = permission.workspaceCall { await workspace?.allow(call.input) }
                             }
-                            running.send(try Self.reply(to: permission, isAllowed: isAllowed))
+                            running.send(try Self.reply(to: permission, change: change, isAllowed: isAllowed))
                             continue
                         }
                         for event in try reader.read(line) {

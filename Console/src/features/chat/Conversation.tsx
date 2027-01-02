@@ -12,13 +12,23 @@ import {
   Plug,
   Sparkles,
   Square,
+  Table2,
   WandSparkles,
   X,
 } from "lucide-react";
 import { GemButton } from "@gemsforge/ui-tamagui";
 import type { LiveAnswer } from "@gemsforge/engine/data/chatQueries";
 import type { ChatChange, ChatMessage, ChatSkill, ChatSource } from "@gemsforge/engine/types";
-import { appSources, askedChanges, changeQuestion, changeResult, listedSources, usedSkill } from "./chatText";
+import {
+  agentMaker,
+  appSources,
+  askedChanges,
+  changeQuestion,
+  changeResult,
+  listedSources,
+  ownApp,
+  usedSkill,
+} from "./chatText";
 import { Markdown } from "./Markdown";
 
 export function AppIcon({ app }: { app: string }) {
@@ -31,7 +41,9 @@ export function AppIcon({ app }: { app: string }) {
           ? CalendarDays
           : app.startsWith("Google ")
             ? FileText
-            : Plug;
+            : app === ownApp
+              ? Table2
+              : Plug;
   return <Icon size={16} aria-hidden />;
 }
 
@@ -118,9 +130,18 @@ function ChangeRequest({
       <h3 id={titleID}>
         <AppIcon app={change.app} /> {changeQuestion(change)}
       </h3>
-      <p className="chat-note">{agent} waits for your answer. This is everything it would send:</p>
+      <p className="chat-note">
+        {change.isLookup
+          ? `${agent} waits for your answer. If you allow it, this table's records go to ${agentMaker(agent)} to answer this question.`
+          : `${agent} waits for your answer. This is everything it would send:`}
+      </p>
       {/* It can scroll, so the keyboard has to reach it. */}
-      <div className="chat-change-details" tabIndex={0} role="group" aria-label="What would be sent">
+      <div
+        className="chat-change-details"
+        tabIndex={0}
+        role="group"
+        aria-label={change.isLookup ? "What would be read" : "What would be sent"}
+      >
         {change.details.length === 0 ? <p className="chat-note">No details.</p> : null}
         <dl>
           {change.details.map(({ label, value }, index) => (
@@ -440,8 +461,7 @@ export function Composer({
         <p className="chat-note chat-skill-note">{skills.find(({ name }) => name === skill)?.description}</p>
       ) : null}
       <p id={noteID} className="chat-note">
-        Your messages, and what {agent} reads to answer them, go to{" "}
-        {agent === "Claude" ? "Anthropic" : `${agent}'s maker`}.
+        Your messages, and what {agent} reads to answer them, go to {agentMaker(agent)}.
       </p>
     </form>
   );

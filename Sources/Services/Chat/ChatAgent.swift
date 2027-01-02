@@ -12,9 +12,10 @@ protocol ChatAgent: Sendable {
     /// Answers one prompt. When the stream is no longer read, the agent stops working.
     ///
     /// The agent calls `mayChange` before each change in the owner's apps and waits for it. It makes the change
-    /// only on `true`, and only with the values it showed (#864).
+    /// only on `true`, and only with the values it showed (#864). It asks the same way before it reads the records of
+    /// one of Gem Life's own tables, which it finds in `workspace` (#873).
     func answer(
-        _ prompt: String, mayChange: @escaping @Sendable (ChatChange) async -> Bool
+        _ prompt: String, workspace: ChatWorkspace?, mayChange: @escaping @Sendable (ChatChange) async -> Bool
     ) -> AsyncThrowingStream<ChatAgentEvent, any Error>
 }
 

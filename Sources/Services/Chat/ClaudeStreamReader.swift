@@ -19,6 +19,17 @@ struct ClaudeStreamReader {
     private var changes: [String: (change: ChatChange, isAllowed: Bool)] = [:]
     private var appNames: Set<String> = []
     private var wasToldApps = false
+    /// True when Gem Life offered its own tools (#873).
+    private let hasWorkspace: Bool
+
+    init(hasWorkspace: Bool = false) { self.hasWorkspace = hasWorkspace }
+
+    private var ownApps: [ChatApp] { hasWorkspace ? [ChatApp(name: ChatWorkspace.app, canLook: true)] : [] }
+
+    /// Whether a tool may run without a question about a change.
+    private func isLookup(_ name: String) -> Bool {
+        ClaudeLookups.allowedTools.contains(name) || hasWorkspace && name.hasPrefix(ClaudeLookups.workspacePrefix)
+    }
 
     mutating func read(_ line: Data) throws -> [ChatAgentEvent] {
         guard let event = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let type = event["type"] as? String
@@ -34,7 +45,7 @@ struct ClaudeStreamReader {
         case "result":
             let end = ChatAgentEvent.finished(try finished(event))
             // Only now is it sure that the account has no apps, and not that they were still on their way.
-            return wasToldApps && appNames.isEmpty ? [.apps([]), end] : [end]
+            return wasToldApps && appNames.isEmpty ? [.apps(ownApps), end] : [end]
         default: return []
         }
     }
@@ -71,7 +82,7 @@ struct ClaudeStreamReader {
     private mutating func found(_ names: [String]) -> [ChatAgentEvent] {
         guard !appNames.isSuperset(of: names) else { return [] }
         appNames.formUnion(names)
-        return [.apps(appNames.sorted().map { ChatApp(name: $0, canLook: ClaudeLookups.canLook(in: $0)) })]
+        return [.apps(ownApps + appNames.sorted().map { ChatApp(name: $0, canLook: ClaudeLookups.canLook(in: $0)) })]
     }
 
     private mutating func words(_ event: [String: Any]) -> [ChatAgentEvent] {
@@ -100,7 +111,7 @@ struct ClaudeStreamReader {
                   let (app, tool) = ClaudeLookups.parts(of: name)
             else { continue }
             calls[id] = (app, tool, name)
-            if ClaudeLookups.allowedTools.contains(name) { events.append(.looking(app)) }
+            if isLookup(name) { events.append(.looking(app)) }
         }
         return events
     }
@@ -110,7 +121,8 @@ struct ClaudeStreamReader {
         for block in Self.content(event) where block["type"] as? String == "tool_result" {
             guard let id = block["tool_use_id"] as? String, let call = calls[id] else { continue }
             let isError = block["is_error"] as? Bool == true
-            if let (change, isAllowed) = changes.removeValue(forKey: id) {
+            // Records the owner let it read are a source like any other.
+            if let (change, isAllowed) = changes.removeValue(forKey: id), !(change.isLookup && isAllowed) {
                 guard isAllowed || isError else { throw ChatAgentFailure.overstepped }
                 let item = isError ? nil : ClaudeSources.items(in: block["content"]).first
                 remember(block["content"])
@@ -122,7 +134,16 @@ struct ClaudeStreamReader {
             }
             guard !isError else { continue }
             // Claude Code should have asked first. If it ever doesn't, the answer ends here.
-            guard ClaudeLookups.allowedTools.contains(call.name) else { throw ChatAgentFailure.overstepped }
+            guard isLookup(call.name) else { throw ChatAgentFailure.overstepped }
+            if call.name.hasPrefix(ClaudeLookups.workspacePrefix) {
+                let source = Self.workspaceSource(call.tool, title: ClaudeSources.items(in: block["content"]).first?.title)
+                // No limit here, so every table whose records were read is listed.
+                if !sources.contains(source) {
+                    sources.append(source)
+                    events.append(.source(source))
+                }
+                continue
+            }
             remember(block["content"])
             let opened = ClaudeLookups.opens(app: call.app, tool: call.tool)
             var found = ClaudeSources.items(in: block["content"]).prefix(opened ? 1 : Self.maximumPerLookup).map {
@@ -137,6 +158,15 @@ struct ClaudeStreamReader {
         return events
     }
 
+    /// Says whether the records were read or only the structure.
+    private static func workspaceSource(_ tool: String, title: String?) -> ChatSource {
+        switch tool {
+        case ChatWorkspace.describeTable: ChatSource(app: ChatWorkspace.app, title: "\(title ?? "Table"): fields and counts", url: nil, opened: false)
+        case ChatWorkspace.readRecords: ChatSource(app: ChatWorkspace.app, title: "\(title ?? "Table"): records", url: nil, opened: true)
+        default: ChatSource(app: ChatWorkspace.app, title: "List of tables", url: nil, opened: false)
+        }
+    }
+
     // MARK: Asking first
 
     /// A question from Claude Code: may it use this tool?
@@ -147,7 +177,47 @@ struct ClaudeStreamReader {
         /// What to ask the owner, or nil when `isAllowed` already says it.
         let change: ChatChange?
         let isAllowed: Bool
+        /// A call of one of Gem Life's own tools. `ChatWorkspace` says if the owner must be asked.
+        var workspaceCall: WorkspaceCall? = nil
         var refusal = "Gem Life doesn't allow this tool. Say what the owner can do instead."
+    }
+
+    /// One of Gem Life's own tools, and what it is given.
+    struct WorkspaceCall {
+        let tool: String
+        let input: WorkspaceJSON
+    }
+
+    /// A message for the tool server that Gem Life itself is (#873).
+    struct WorkspaceMessage {
+        let requestID: String
+        let method: String
+        /// Nil when no answer is expected.
+        let id: Any?
+        let parameters: [String: Any]
+
+        /// Set for a `tools/call`.
+        var call: WorkspaceCall? {
+            guard method == "tools/call", let tool = parameters["name"] as? String else { return nil }
+            return WorkspaceCall(tool: tool, input: ClaudeStreamReader.values(parameters["arguments"] as? [String: Any] ?? [:]) ?? .null)
+        }
+    }
+
+    private static func values(_ input: [String: Any]) -> WorkspaceJSON? {
+        guard let data = try? JSONSerialization.data(withJSONObject: input) else { return nil }
+        return try? JSONDecoder().decode(WorkspaceJSON.self, from: data)
+    }
+
+    /// The message on this line, or nil when it is something else.
+    func workspaceMessage(_ line: Data) -> WorkspaceMessage? {
+        guard hasWorkspace, let event = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
+              event["type"] as? String == "control_request", let requestID = event["request_id"] as? String,
+              let request = event["request"] as? [String: Any], request["subtype"] as? String == "mcp_message",
+              request["server_name"] as? String == ClaudeLookups.workspaceServer, let message = request["message"] as? [String: Any]
+        else { return nil }
+        return WorkspaceMessage(
+            requestID: requestID, method: message["method"] as? String ?? "", id: message["id"], parameters: message["params"] as? [String: Any] ?? [:]
+        )
     }
 
     /// The question on this line, or nil when it is something else.
@@ -157,10 +227,17 @@ struct ClaudeStreamReader {
         else { return nil }
         let request = event["request"] as? [String: Any] ?? [:]
         let input = request["input"] as? [String: Any] ?? [:]
+        if hasWorkspace, request["subtype"] as? String == "can_use_tool", let name = request["tool_name"] as? String,
+           name.hasPrefix(ClaudeLookups.workspacePrefix), let callID = request["tool_use_id"] as? String, let values = Self.values(input) {
+            return Permission(
+                requestID: requestID, input: input, callID: callID, change: nil, isAllowed: true,
+                workspaceCall: WorkspaceCall(tool: String(name.dropFirst(ClaudeLookups.workspacePrefix.count)), input: values)
+            )
+        }
         guard request["subtype"] as? String == "can_use_tool", let name = request["tool_name"] as? String,
               let callID = request["tool_use_id"] as? String, name.hasPrefix(ClaudeLookups.prefix),
               let (app, tool) = ClaudeLookups.parts(of: name), ClaudeLookups.canLook(in: app),
-              let data = try? JSONSerialization.data(withJSONObject: input), let values = try? JSONDecoder().decode(WorkspaceJSON.self, from: data)
+              let values = Self.values(input)
         else { return Permission(requestID: requestID, input: input, callID: "", change: nil, isAllowed: false) }
         if ClaudeLookups.allowedTools.contains(name) {
             return Permission(requestID: requestID, input: input, callID: callID, change: nil, isAllowed: true)
@@ -181,8 +258,8 @@ struct ClaudeStreamReader {
     }
 
     /// Keeps the owner's answer until the app has replied.
-    mutating func answered(_ permission: Permission, isAllowed: Bool) {
-        if let change = permission.change { changes[permission.callID] = (change, isAllowed) }
+    mutating func answered(_ permission: Permission, _ change: ChatChange, isAllowed: Bool) {
+        changes[permission.callID] = (change, isAllowed)
     }
 
     private mutating func remember(_ content: Any?) {
