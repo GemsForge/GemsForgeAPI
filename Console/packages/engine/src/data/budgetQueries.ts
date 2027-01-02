@@ -76,3 +76,17 @@ export function useSetBudgetServiceMutation() {
       ]),
   });
 }
+
+/** Chooses or clears the account a transaction was paid from (#859). */
+export function useSetBudgetAccountMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ transactionID, accountID }: { transactionID: string; accountID: number | null }) =>
+      api.setBudgetAccount(transactionID, accountID),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: budgetQueryKeys.all }),
+        client.invalidateQueries({ queryKey: relationQueryKeys.all }),
+      ]),
+  });
+}

@@ -73,7 +73,13 @@ struct BudgetService: Sendable {
             """).first()?.decode(column: "total", as: Int.self) ?? 0
 
         let services = try await services(on: sql)
-        let links = try await serviceLinks(on: sql)
+        let accounts = try await accounts(on: sql)
+        let serviceLinks = try await links(
+            toTable: ServiceAccount.schema, name: Self.serviceRelation, shown: Set(services.map(\.serviceID)), on: sql
+        )
+        let accountLinks = try await links(
+            toTable: FinancialAccountService.schema, name: Self.accountRelation, shown: Set(accounts.map(\.accountID)), on: sql
+        )
         // The same transactions the totals count, so the list never shows one they leave out.
         let transactions = try await sql.raw("""
             SELECT t."TransactionID" AS "transactionID", substr(\(unsafeRaw: Self.day), 1, 10) AS "date",
@@ -104,9 +110,14 @@ struct BudgetService: Sendable {
         }
         return BudgetResponse(
             month: month, spending: total(.expense), income: total(.income), categories: categories,
-            transactions: transactions.map { .init(transactionID: $0.transactionID, date: $0.date, item: $0.item, categoryID: $0.categoryID, amount: Self.cents($0.amount), serviceID: links[$0.transactionID]) },
+            transactions: transactions.map {
+                .init(
+                    transactionID: $0.transactionID, date: $0.date, item: $0.item, categoryID: $0.categoryID, amount: Self.cents($0.amount),
+                    serviceID: serviceLinks[$0.transactionID], accountID: accountLinks[$0.transactionID]
+                )
+            },
             history: try await history(endingIn: month, kinds: Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0.kind) }), on: sql),
-            uncounted: uncounted, services: services
+            uncounted: uncounted, services: services, accounts: accounts
         )
     }
 
@@ -184,7 +195,7 @@ struct BudgetService: Sendable {
             """).run()
     }
 
-    // MARK: Services
+    // MARK: Services and accounts
 
     /// The name of the relation that links a transaction to its service (#848). It is made the first time a
     /// service is chosen, and both records' pages show it.
@@ -199,55 +210,69 @@ struct BudgetService: Sendable {
             """).all(decoding: BudgetServiceResponse.self)
     }
 
-    private struct ServiceLinkRow: Decodable {
-        let transactionID: String
-        let serviceID: Int
+    /// The name of the relation that links a transaction to the account it was paid from (#859).
+    static let accountRelation = "Account"
+
+    private func accounts(on sql: any SQLDatabase) async throws -> [BudgetAccountResponse] {
+        guard try await WorkspaceSchemaSQL.tableExists(FinancialAccountService.schema, on: sql) else { return [] }
+        return try await FinancialAccountService(database: database, hubID: hubID).list().map {
+            .init(accountID: $0.accountID, name: $0.name, institution: $0.institution, isClosed: $0.closedOn != nil)
+        }
     }
 
-    /// Each transaction's service: the first, if the relation's own screens linked more than one.
-    private func serviceLinks(on sql: any SQLDatabase) async throws -> [String: Int] {
-        guard let relationID = try await RecordLinkService(database: database, hubID: hubID)
-            .relationID(fromTable: ExpenseTransaction.schema, toTable: ServiceAccount.schema, name: Self.serviceRelation)
+    private struct LinkRow: Decodable {
+        let transactionID: String
+        let linkedID: String
+    }
+
+    /// Each transaction's linked record, out of those the budget shows: one in Trash isn't. The first counts,
+    /// if the relation's own screens linked more than one.
+    private func links(toTable table: String, name: String, shown: Set<Int>, on sql: any SQLDatabase) async throws -> [String: Int] {
+        guard !shown.isEmpty, let relationID = try await RecordLinkService(database: database, hubID: hubID)
+            .relationID(fromTable: ExpenseTransaction.schema, toTable: table, name: name)
         else { return [:] }
         let rows = try await sql.raw("""
-            SELECT l."SourceRecordID" AS "transactionID", s."ServiceID" AS "serviceID"
-            FROM "RecordLinks" l JOIN "Services" s ON CAST(s."ServiceID" AS TEXT) = l."TargetRecordID"
-            WHERE l."DefinitionID" = \(bind: relationID) AND l."HubID" = \(bind: hubID) AND s."HubID" = \(bind: hubID)
-              AND NOT \(inTrash("Services", #"s."ServiceID""#))
-            ORDER BY l."SortOrder", l."LinkID"
-            """).all(decoding: ServiceLinkRow.self)
-        return Dictionary(rows.map { ($0.transactionID, $0.serviceID) }, uniquingKeysWith: { first, _ in first })
+            SELECT "SourceRecordID" AS "transactionID", "TargetRecordID" AS "linkedID" FROM "RecordLinks"
+            WHERE "DefinitionID" = \(bind: relationID) AND "HubID" = \(bind: hubID)
+            ORDER BY "SortOrder", "LinkID"
+            """).all(decoding: LinkRow.self)
+        return Dictionary(rows.compactMap { row in
+            Int(row.linkedID).flatMap { shown.contains($0) ? (row.transactionID, $0) : nil }
+        }, uniquingKeysWith: { first, _ in first })
     }
 
     /// Chooses a transaction's one service, or clears it. Another hub's transaction answers 404.
     func setService(transactionID: String, _ serviceID: Int?) async throws {
+        try await setLink(transactionID, toTable: ServiceAccount.schema, serviceID, name: Self.serviceRelation)
+    }
+
+    /// Chooses the account a transaction was paid from, or clears it. Another hub's transaction answers 404.
+    func setAccount(transactionID: String, _ accountID: Int?) async throws {
+        try await setLink(transactionID, toTable: FinancialAccountService.schema, accountID, name: Self.accountRelation)
+    }
+
+    private func setLink(_ transactionID: String, toTable table: String, _ linkedID: Int?, name: String) async throws {
         _ = try await sql()
         let hubID = hubID
         try await database.transaction { database in
             guard try await ExpenseTransactionService(database: database, hubID: hubID).find(id: transactionID) != nil else {
                 throw Abort(.notFound, reason: "No transaction \(transactionID).")
             }
-            try await Self.link(transactionID, toService: serviceID, hubID: hubID, on: database)
+            try await Self.link(transactionID, toTable: table, linkedID, name: name, hubID: hubID, on: database)
         }
     }
 
-    /// Checks that the service is in the hub and not in Trash. Call it inside a transaction.
-    private static func link(_ transactionID: String, toService serviceID: Int?, hubID: String, on database: any Database) async throws {
+    /// Checks that the linked record is in the hub and not in Trash. Call it inside a transaction.
+    private static func link(
+        _ transactionID: String, toTable table: String, _ linkedID: Int?, name: String, hubID: String, on database: any Database
+    ) async throws {
         let links = RecordLinkService(database: database, hubID: hubID)
-        var relationID = try await links.relationID(
-            fromTable: ExpenseTransaction.schema, toTable: ServiceAccount.schema, name: serviceRelation
-        )
-        if serviceID != nil {
-            try await WorkspaceTableRegistry(hubID: hubID).sync(on: database)
-            guard let table = try await WorkspaceTable.query(on: database)
-                .filter(\.$hubID == hubID).filter(\.$physicalName == ExpenseTransaction.schema).first()
-            else { throw needsUpdate }
-            relationID = try await links.relation(
-                fromTable: try table.requireID(), toTable: ServiceAccount.schema, name: serviceRelation, showsOnTarget: true
-            ).relationID
+        var relationID = try await links.relationID(fromTable: ExpenseTransaction.schema, toTable: table, name: name)
+        if linkedID != nil {
+            relationID = try await links.relation(fromTableNamed: ExpenseTransaction.schema, toTable: table, name: name).relationID
         }
         guard let relationID else { return }
-        try await links.setOnlyLink(relationID, recordID: transactionID, linkedRecordID: serviceID.map(String.init))
+        try await links.setOnlyLink(relationID, recordID: transactionID, linkedRecordID: linkedID.map(String.init))
     }
 
     /// Saves a transaction under the next free `TRX-` ID.
@@ -274,7 +299,15 @@ struct BudgetService: Sendable {
             )
             try await ExpenseTransactionService(database: database, hubID: hubID).save(transaction)
             if let serviceID = input.serviceID {
-                try await Self.link(try transaction.requireID(), toService: serviceID, hubID: hubID, on: database)
+                try await Self.link(
+                    try transaction.requireID(), toTable: ServiceAccount.schema, serviceID, name: Self.serviceRelation, hubID: hubID, on: database
+                )
+            }
+            if let accountID = input.accountID {
+                try await Self.link(
+                    try transaction.requireID(), toTable: FinancialAccountService.schema, accountID, name: Self.accountRelation,
+                    hubID: hubID, on: database
+                )
             }
             return transaction
         }

@@ -65,6 +65,7 @@ struct SchemaMapService: Sendable {
     /// their structure and nothing else: they stay protected from every generic tool.
     static let managedTables: [String: (managedBy: String, beside: String)] = [
         BudgetService.schema: ("Budget", "BudgetCategories"),
+        FinancialAccountService.balancesSchema: ("Accounts", FinancialAccountService.schema),
     ]
 
     func map() async throws -> SchemaMapResponse {

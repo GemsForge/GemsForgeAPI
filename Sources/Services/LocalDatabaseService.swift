@@ -76,7 +76,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             "AddSimpleTables",
             "CreateFileSources",
             "CreatePlaces",
-            "CreateBudgetTargets"
+            "CreateBudgetTargets",
+            "CreateFinancialAccounts"
         ]
     }
 
@@ -161,6 +162,8 @@ enum LocalDatabaseProfile: String, Codable, CaseIterable, Sendable {
             app.migrations.add(CreatePlaces())
             // Monthly budget targets (#846): additive, one new table.
             app.migrations.add(CreateBudgetTargets())
+            // Accounts and their balances (#859): additive, two new tables.
+            app.migrations.add(CreateFinancialAccounts())
         }
     }
 }

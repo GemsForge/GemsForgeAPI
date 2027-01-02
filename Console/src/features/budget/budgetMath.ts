@@ -1,5 +1,5 @@
 import { formatRecordNumber } from "@gemsforge/engine/table-kit";
-import type { Budget, BudgetCategory, BudgetKind, BudgetService } from "@gemsforge/engine/types";
+import type { Budget, BudgetAccount, BudgetCategory, BudgetKind, BudgetService } from "@gemsforge/engine/types";
 
 export const money = (amount: number) => formatRecordNumber(amount, "currency");
 
@@ -113,8 +113,25 @@ export function serviceOptions(services: readonly BudgetService[]) {
   ];
 }
 
+/** The choices for the account a transaction was paid from (#859). A closed one shows only where it is already chosen. */
+export function accountOptions(accounts: readonly BudgetAccount[], chosen?: number | null) {
+  return [
+    { value: noAccount, label: "No account" },
+    ...accounts
+      .filter(({ accountID, isClosed }) => !isClosed || accountID === chosen)
+      .map(({ accountID, name, institution }) => ({
+        value: String(accountID),
+        label:
+          accounts.filter((other) => other.name === name).length > 1
+            ? `${name} (${institution || `no. ${accountID}`})`
+            : name,
+      })),
+  ];
+}
+
 /** A choice's value can't be empty. */
 export const noService = "none";
+export const noAccount = "none";
 
 /** Where focus goes when a category opens, and when it closes again (#848). */
 export const allCategoriesID = "budget-all-categories";

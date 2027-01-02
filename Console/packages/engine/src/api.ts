@@ -1,8 +1,12 @@
 import { nativePathOf } from "./bridge/filePicker";
 import type {
+  AccountBalance,
   Address,
   AddressCreate,
   Budget,
+  FinanceOverview,
+  FinancialAccount,
+  FinancialAccountWrite,
   BudgetCategory,
   BudgetTransactionCreate,
   Domain,
@@ -721,6 +725,25 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ serviceID }),
     }),
+  /** Chooses the account a transaction was paid from, or clears it with null (#859). */
+  setBudgetAccount: (transactionID: string, accountID: number | null) =>
+    request<void>(`/budget/transactions/${encodeURIComponent(transactionID)}/account`, {
+      method: "PUT",
+      body: JSON.stringify({ accountID }),
+    }),
+  getFinanceOverview: (month: string, signal?: AbortSignal) =>
+    request<FinanceOverview>(`/finances/overview?month=${month}`, { signal }),
+  createFinancialAccount: (account: FinancialAccountWrite) =>
+    request<FinancialAccount>("/financial-accounts", { method: "POST", body: JSON.stringify(account) }),
+  updateFinancialAccount: (accountID: number, account: FinancialAccountWrite) =>
+    request<void>(`/financial-accounts/${accountID}`, { method: "PUT", body: JSON.stringify(account) }),
+  listAccountBalances: (accountID: number, signal?: AbortSignal) =>
+    request<AccountBalance[]>(`/financial-accounts/${accountID}/balances`, { signal }),
+  /** A second balance for the same date replaces the first. */
+  setAccountBalance: (accountID: number, balance: Pick<AccountBalance, "date" | "amount">) =>
+    request<void>(`/financial-accounts/${accountID}/balances`, { method: "PUT", body: JSON.stringify(balance) }),
+  removeAccountBalance: (accountID: number, balanceID: number) =>
+    request<void>(`/financial-accounts/${accountID}/balances/${balanceID}`, { method: "DELETE" }),
   logBudgetTransaction: (transaction: BudgetTransactionCreate) =>
     request<ExpenseTransaction>("/budget/transactions", { method: "POST", body: JSON.stringify(transaction) }),
   listLifeAreas: (includeArchived: boolean, signal?: AbortSignal) =>

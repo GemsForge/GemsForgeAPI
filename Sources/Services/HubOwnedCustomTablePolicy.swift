@@ -5,7 +5,7 @@ enum HubOwnedCustomTablePolicy {
     static let liveRecordTables: Set<String> = [
         "Addresses", "Education", "Employment", "Transactions", "BudgetCategories",
         "BudgetSubcategories", "ForgeKeeper", "GemHues", "GemHueImages", "HomeInventory",
-        "Services", "ServiceLogoAssets", "LifePlaces",
+        "Services", "ServiceLogoAssets", "LifePlaces", "FinancialAccounts",
     ]
 
     /// Live tables already represented by a purpose-built Wireframe collection.
@@ -20,11 +20,17 @@ enum HubOwnedCustomTablePolicy {
         "LifePlaces": [
             "ParentPlaceID", "Kind", "ImageFileMetadataID", "FloorPlanFileMetadataID", "PinX", "PinY", "SceneID", "SceneObjectID",
         ],
+        // An account number must never be saved in one (#859).
+        "FinancialAccounts": ["Name", "Institution", "Kind", "ClosedOn"],
     ]
 
     /// The Console page that sets a table's workflow-owned columns.
     static func workflowPage(for table: String) -> String {
-        table == "LifePlaces" ? "Places" : "Life areas"
+        switch table {
+        case "LifePlaces": "Places"
+        case "FinancialAccounts": "Accounts"
+        default: "Life areas"
+        }
     }
 
     /// Whether the generic record page and CSV import must leave this column alone.
@@ -65,6 +71,8 @@ enum HubOwnedCustomTablePolicy {
         "FilePlaces",
         // Budget targets have their own routes (#846).
         "BudgetTargets",
+        // Balances are kept by the Accounts page (#859).
+        "AccountBalances",
     ]
 
     /// Tables created by repository migrations are never user-owned tables,
@@ -81,6 +89,7 @@ enum HubOwnedCustomTablePolicy {
         "ClientTokens", "Notebooks", "NotebookSlots", "NotebookItems",
         "Spaces", "Tables", "Pages", "Blocks", "BlockLinks", "ViewSources", "SidebarPins",
         "LifeAreas", "RecordLinks", "FileSources", "LifePlaces", "FilePlaces", "BudgetTargets",
+        "FinancialAccounts", "AccountBalances",
     ]
 
     static func isEligible(_ table: LiveSchemaTableResponse) -> Bool {

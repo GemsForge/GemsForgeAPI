@@ -107,6 +107,9 @@ export default defineConfig(({ mode }) => {
           "/places",
           // The monthly budget and its targets (#846).
           "/budget",
+          // Accounts, balances and net worth (#859).
+          "/financial-accounts",
+          "/finances",
           "/tables",
           // Spaces, pages, views and sidebar pins behind the compact shell (#668).
           "/spaces",

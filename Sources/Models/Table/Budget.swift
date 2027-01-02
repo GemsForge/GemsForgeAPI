@@ -33,6 +33,16 @@ struct BudgetEntryResponse: Content, Sendable, Equatable {
     let amount: Double
     /// The service it belongs to (#848), when it has one that isn't in Trash.
     var serviceID: Int? = nil
+    /// The account it was paid from (#859).
+    var accountID: Int? = nil
+}
+
+/// An account a transaction can be paid from (#859).
+struct BudgetAccountResponse: Content, Sendable, Equatable {
+    let accountID: Int
+    let name: String
+    let institution: String?
+    let isClosed: Bool
 }
 
 /// A service a transaction can belong to (#848).
@@ -71,6 +81,8 @@ struct BudgetResponse: Content, Sendable, Equatable {
     let uncounted: Int
     /// The services a transaction can belong to, by name.
     let services: [BudgetServiceResponse]
+    /// The accounts a transaction can be paid from, by name. Empty before the database has accounts.
+    let accounts: [BudgetAccountResponse]
 }
 
 /// Changes a category's target. A field that is left out keeps its saved value.
@@ -87,9 +99,15 @@ struct BudgetTransactionRequest: Content, Sendable {
     let amount: Double
     var notes: String? = nil
     var serviceID: Int? = nil
+    var accountID: Int? = nil
 }
 
 /// The service a transaction belongs to. Leave `serviceID` out, or send null, to clear it.
 struct BudgetServiceRequest: Content, Sendable {
     var serviceID: Int? = nil
+}
+
+/// The account a transaction was paid from. Leave `accountID` out, or send null, to clear it.
+struct BudgetAccountRequest: Content, Sendable {
+    var accountID: Int? = nil
 }

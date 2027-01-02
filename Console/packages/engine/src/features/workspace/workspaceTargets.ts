@@ -72,12 +72,22 @@ export const viewPath = (viewID: string) => `/v/${encodeURIComponent(viewID)}`;
 export const pagePath = (pageID: string) => `/p/${encodeURIComponent(pageID)}`;
 
 /** Places are a tree with a page each, not a table screen (#709). */
-export const placesPath = "/places";
 export const isPlacesTable = (tableName: string) => physicalTableName(tableName) === "LifePlaces";
+
+/** Where an account opens (#859). */
+export const accountPath = (accountID: string | number) => `/accounts?account=${encodeURIComponent(accountID)}`;
+
+/** The page of a table that isn't a table screen, or of one of its records. Undefined for every other table. */
+export function ownPagePath(tableName: string, recordID?: string) {
+  if (isPlacesTable(tableName)) return recordID ? `/places/${encodeURIComponent(recordID)}` : "/places";
+  if (physicalTableName(tableName) === "FinancialAccounts") return recordID ? accountPath(recordID) : "/accounts";
+  return undefined;
+}
 
 /** Where a table opens: its view, or the old address, which finds or creates one. */
 export function collectionPath(entry: CollectionEntry, views: readonly WorkspaceViewSummary[] | undefined) {
-  if (isPlacesTable(entry.tableName)) return placesPath;
+  const ownPage = ownPagePath(entry.tableName);
+  if (ownPage) return ownPage;
   const view = openingView(views, entry.tableName);
   return view ? viewPath(view.viewID) : entry.path;
 }
