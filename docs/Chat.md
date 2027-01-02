@@ -11,7 +11,7 @@
 | **Use one of your skills** | The **Skill** list under the message box. It stays chosen in that chat |
 | **Let Claude change something** | Ask for it. A card shows the app, the action and everything Claude would send. Press **Allow** or **Don't allow** |
 | **See what was changed** | The list under each answer: done, not allowed, failed, or to be checked |
-| **Stop an answer** | The square button. What was written so far is kept |
+| **Stop an answer** | The square button. What was written so far is kept, and a change still waiting is kept as not allowed |
 | **Open an old chat** | **Past chats**. On a phone, **All chats** |
 | **Keep a copy** | **Export**, which downloads the chat and its sources as a Markdown file |
 | **Delete a chat** | **Delete**, then **Delete** again |

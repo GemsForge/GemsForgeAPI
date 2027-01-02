@@ -51,8 +51,8 @@ actor ChatRunner {
     /// Changes that wait for the owner, by their ID.
     private var waiting: [String: Waiting] = [:]
     private let waitingTime: Duration
-    /// Changes the owner allowed in an answer being written, until the agent says what became of them.
-    private var allowed: [String: [ChatChange]] = [:]
+    /// The owner's yes or no to each change in an answer being written, until the agent says what became of it.
+    private var answered: [String: [(change: ChatChange, isAllowed: Bool)]] = [:]
 
     init(agent: any ChatAgent, waitingTime: Duration = .seconds(30 * 60)) {
         self.agent = agent
@@ -73,6 +73,7 @@ actor ChatRunner {
     func answer(_ changeID: String, in conversationID: String, isAllowed: Bool) -> Bool {
         guard let asked = waiting[changeID], asked.conversationID == conversationID else { return false }
         waiting[changeID] = nil
+        answered[conversationID, default: []].append((asked.change, isAllowed))
         asked.limit.cancel()
         asked.answer.resume(returning: isAllowed)
         return true
@@ -92,7 +93,6 @@ actor ChatRunner {
         } onCancel: {
             Task { await self.answer(change.id, in: conversationID, isAllowed: false) }
         }
-        if isAllowed { allowed[conversationID, default: []].append(change) }
         page.yield(ChatStreamEvent(type: .answered, change: change))
         return isAllowed
     }
@@ -154,8 +154,8 @@ actor ChatRunner {
                     continuation.yield(ChatStreamEvent(type: .apps, apps: apps))
                 case .looking(let app): continuation.yield(ChatStreamEvent(type: .looking, app: app))
                 case .source(let source):
-                    if source.change != nil, let index = allowed[conversationID]?.firstIndex(where: { $0.app == source.app && $0.summary == source.title }) {
-                        allowed[conversationID]?.remove(at: index)
+                    if source.change != nil, let index = answered[conversationID]?.firstIndex(where: { $0.change.app == source.app && $0.change.summary == source.title }) {
+                        answered[conversationID]?.remove(at: index)
                     }
                     sources.append(source)
                     continuation.yield(ChatStreamEvent(type: .source, source: source))
@@ -180,9 +180,10 @@ actor ChatRunner {
             outcome = Task.isCancelled ? .stopped : .failed
             problem = Task.isCancelled ? nil : failure.message(agent: agent.name)
         }
-        // Ended between the yes and the app's reply, such as by a stop.
-        for change in allowed.removeValue(forKey: conversationID) ?? [] {
-            sources.append(ChatSource(app: change.app, title: change.summary, url: nil, opened: false, change: .unknown))
+        // Ended, such as by a stop, before the agent said what became of a change. One still waiting wasn't made.
+        if let change = change(waitingIn: conversationID) { answer(change.id, in: conversationID, isAllowed: false) }
+        for (change, isAllowed) in answered.removeValue(forKey: conversationID) ?? [] {
+            sources.append(ChatSource(app: change.app, title: change.summary, url: nil, opened: false, change: isAllowed ? .unknown : .refused))
         }
         var saved: ChatMessageResponse?
         do {

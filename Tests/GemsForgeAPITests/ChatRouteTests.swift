@@ -271,7 +271,7 @@ final class ChatRouteTests: XCTestCase {
             try await c.send(.POST, "chat/conversations/\(id)/stop", expect: .noContent)
             let stopped = try await asked.last?.message
             XCTAssertEqual(stopped?.outcome, .stopped)
-            XCTAssertFalse(stopped?.sources.contains { $0.change == .done } ?? true)
+            XCTAssertEqual(stopped?.sources.map(\.change), [.refused])
         }
     }
 
