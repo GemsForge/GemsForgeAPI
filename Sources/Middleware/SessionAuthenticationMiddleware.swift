@@ -150,6 +150,8 @@ struct SessionAuthenticationMiddleware: AsyncMiddleware {
             "/file-metadata/legacy-images",
             // Links items in bulk after a backup (#709).
             "/places/inventory-locations",
+            // Starts a program signed in as the owner (#862).
+            "/chat",
         ]
         if operatorPrefixes.contains(where: { normalizedPath == $0 || normalizedPath.hasPrefix($0 + "/") }) {
             return true

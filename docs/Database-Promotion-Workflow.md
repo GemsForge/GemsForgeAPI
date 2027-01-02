@@ -382,6 +382,25 @@ PRAGMA foreign_key_check; -- no rows
 **Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
 **Rollback:** an older build ignores both tables. To remove them, restore the pre-migration backup.
 
+## Chats (#862)
+
+**What changes:** `CreateChat` creates two empty tables, `ChatConversations` and `ChatMessages`. No existing row
+or table changes. The migration stops, changing nothing, only if you made a table with one of those names yourself.
+
+**Order:** start a build that includes #862 on the environment's database, then open **Repository migrations**
+and run **Confirm backup and migrate**. Until that finishes, **Chat** says that the database needs its update.
+
+**Verify:**
+
+```sql
+SELECT COUNT(*) FROM "ChatConversations"; -- 0 right after the migration
+SELECT COUNT(*) FROM "ChatMessages"; -- 0 right after the migration
+PRAGMA foreign_key_check; -- no rows
+```
+
+**Decided:** DEV, FIT and PROD each need a verified backup and the owner's approval.
+**Rollback:** an older build ignores both tables. To remove them, restore the pre-migration backup.
+
 ## Flexible record links (#700)
 
 **What changes:** `CreateRecordLinks` creates `RecordLinks`, adds `ShowsOnTarget` and

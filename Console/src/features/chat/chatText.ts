@@ -1,0 +1,69 @@
+import type { ChatConversationDetail, ChatMessage, ChatSource } from "@gemsforge/engine/types";
+
+/** "Today", "Yesterday", or the day such as "Mar 8", with its year when that isn't this one. */
+export function chatDay(time: string, now = new Date()) {
+  const day = new Date(time);
+  const start = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const age = Math.round((start(now) - start(day)) / 86_400_000);
+  if (age === 0) return "Today";
+  if (age === 1) return "Yesterday";
+  return day.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(day.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
+}
+
+export type AppSources = { app: string; label: string };
+
+/** What an answer looked at in each app, such as "Notion, 2 opened" or "Gmail, 3 found". */
+export function appSources(sources: readonly ChatSource[]): AppSources[] {
+  return [...new Set(sources.map(({ app }) => app))].map((app) => {
+    const named = sources.filter((source) => source.app === app && source.title);
+    const opened = named.filter((source) => source.opened).length;
+    return {
+      app,
+      label: opened > 0 ? `${app}, ${opened} opened` : named.length > 0 ? `${app}, ${named.length} found` : app,
+    };
+  });
+}
+
+/** Each item once, what was opened first. */
+export function listedSources(sources: readonly ChatSource[]) {
+  const sorted = [...sources].sort((left, right) => Number(right.opened) - Number(left.opened));
+  const key = ({ app, title, url }: ChatSource) => url ?? `${app} ${title}`;
+  return sorted.filter(
+    (source, index) => source.title && sorted.findIndex((other) => key(other) === key(source)) === index,
+  );
+}
+
+const speaker = (message: ChatMessage, agent: string) => (message.author === "owner" ? "You" : agent);
+
+/** The whole conversation as a Markdown file, with each answer's sources. */
+export function chatMarkdown({ conversation, messages }: ChatConversationDetail, agent: string) {
+  const parts = messages.map((message) => {
+    const sources = listedSources(message.sources).map(({ app, title, url }) =>
+      url ? `- ${app}: [${title?.replace(/([[\]\\])/g, "\\$1")}](${url})` : `- ${app}: ${title}`,
+    );
+    return [
+      `## ${speaker(message, agent)}, ${message.createdAt.slice(0, 16).replace("T", " ")} UTC`,
+      message.body,
+      message.outcome === "stopped" ? "_Stopped before it was finished._" : "",
+      message.problem ? `_${message.problem}_` : "",
+      sources.length > 0 ? `Looked at:\n\n${sources.join("\n")}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+  });
+  return `${[`# ${conversation.title}`, ...parts].join("\n\n")}\n`;
+}
+
+/** A file name from a title, such as `garden-plan.md`. */
+export const chatFileName = (title: string) =>
+  `${
+    title
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "chat"
+  }.md`;

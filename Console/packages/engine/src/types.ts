@@ -1084,3 +1084,64 @@ export interface HomeInventoryCSVImportResult {
   identifiers: string[];
   status: string;
 }
+
+/** An app connected to the agent, and whether Gem Life lets the agent look in it (#862). */
+export interface ChatApp {
+  name: string;
+  canLook: boolean;
+}
+
+/** An assistant the Chat page can talk to. It is signed in on the Mac, never in Gem Life. */
+export interface ChatAgent {
+  id: string;
+  name: string;
+  state: "ready" | "missing" | "signedOut";
+  /** Left out until it has answered once since Gem Life started. */
+  apps?: ChatApp[];
+}
+
+export interface ChatConversation {
+  conversationID: string;
+  title: string;
+  agent: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Something an answer was based on. */
+export interface ChatSource {
+  app: string;
+  title?: string;
+  url?: string;
+  /** True when the agent read the item itself, false when it only appeared in a search or a list. */
+  opened: boolean;
+}
+
+export interface ChatMessage {
+  messageID: number;
+  author: "owner" | "agent";
+  /** Markdown in an answer. */
+  body: string;
+  sources: ChatSource[];
+  outcome: "complete" | "stopped" | "failed";
+  /** Why an answer failed. */
+  problem?: string;
+  createdAt: string;
+}
+
+export interface ChatConversationDetail {
+  conversation: ChatConversation;
+  messages: ChatMessage[];
+  isAnswering: boolean;
+}
+
+/** One line of an answer's stream. */
+export type ChatStreamEvent =
+  | { type: "started"; conversation: ChatConversation }
+  | { type: "apps"; apps: ChatApp[] }
+  | { type: "looking"; app: string }
+  | { type: "source"; source: ChatSource }
+  | { type: "words"; text: string }
+  /** Forget the words so far: they were said on the way to a lookup. */
+  | { type: "startedOver" }
+  | { type: "saved"; message?: ChatMessage };

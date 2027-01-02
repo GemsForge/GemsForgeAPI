@@ -9,6 +9,10 @@ import type {
   FinancialAccountWrite,
   BudgetCategory,
   BudgetTransactionCreate,
+  ChatAgent,
+  ChatConversation,
+  ChatConversationDetail,
+  ChatStreamEvent,
   Domain,
   DomainCreate,
   Education,
@@ -744,6 +748,42 @@ export const api = {
     request<void>(`/financial-accounts/${accountID}/balances`, { method: "PUT", body: JSON.stringify(balance) }),
   removeAccountBalance: (accountID: number, balanceID: number) =>
     request<void>(`/financial-accounts/${accountID}/balances/${balanceID}`, { method: "DELETE" }),
+  listChatAgents: (signal?: AbortSignal) => request<ChatAgent[]>("/chat/agents", { signal }),
+  listChats: (signal?: AbortSignal) => request<ChatConversation[]>("/chat/conversations", { signal }),
+  getChat: (conversationID: string, signal?: AbortSignal) =>
+    request<ChatConversationDetail>(`/chat/conversations/${encodeURIComponent(conversationID)}`, { signal }),
+  deleteChat: (conversationID: string) =>
+    request<void>(`/chat/conversations/${encodeURIComponent(conversationID)}`, { method: "DELETE" }),
+  stopChat: (conversationID: string) =>
+    request<void>(`/chat/conversations/${encodeURIComponent(conversationID)}/stop`, { method: "POST" }),
+  /**
+   * Asks a question and calls `onEvent` for each line while the answer is written. Aborting only stops
+   * listening: the answer still finishes and is saved.
+   */
+  askChat: async (
+    question: { conversationID?: string; text: string },
+    onEvent: (event: ChatStreamEvent) => void,
+    signal?: AbortSignal,
+  ) => {
+    const response = await checkedFetch("/chat/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(question),
+      signal,
+    });
+    const reader = response.body?.getReader();
+    if (!reader) return;
+    const decoder = new TextDecoder();
+    let waiting = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      waiting += decoder.decode(value, { stream: !done });
+      const lines = waiting.split("\n");
+      waiting = lines.pop() ?? "";
+      for (const line of lines) if (line) onEvent(JSON.parse(line) as ChatStreamEvent);
+      if (done) return;
+    }
+  },
   logBudgetTransaction: (transaction: BudgetTransactionCreate) =>
     request<ExpenseTransaction>("/budget/transactions", { method: "POST", body: JSON.stringify(transaction) }),
   listLifeAreas: (includeArchived: boolean, signal?: AbortSignal) =>
