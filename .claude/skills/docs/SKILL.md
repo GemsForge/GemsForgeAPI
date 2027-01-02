@@ -5,7 +5,7 @@ metadata:
   layer: brand
   plugin: ai-workspace-kit/docs
 ---
-<!-- Managed by GemsForge/platform v0.28.0 (skills/docs/SKILL.md). Edit it there, not here. -->
+<!-- Managed by GemsForge/platform v0.29.0 (skills/docs/SKILL.md). Edit it there, not here. -->
 
 # GemsForge docs
 
