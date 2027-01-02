@@ -44,6 +44,8 @@ struct ChatConversationDetail: Content, Sendable, Equatable {
     let messages: [ChatMessageResponse]
     /// True while an answer is still being written.
     let isAnswering: Bool
+    /// A change that waits for the owner's answer.
+    let waiting: ChatChange?
 }
 
 /// One hub's saved chats (#862).
@@ -139,8 +141,8 @@ struct ChatStore: Sendable {
         if let conversationID {
             earlier = try await messages(of: conversationID)
             id = conversationID
-            // Asking the same thing again after it failed replaces the failed try.
-            if let last = earlier.last, last.outcome == .failed, earlier.dropLast().last?.body == text {
+            // Asking the same thing again after it failed replaces the failed try, unless that one had changed something.
+            if let last = earlier.last, last.outcome == .failed, !last.sources.contains(where: { $0.change != nil }), earlier.dropLast().last?.body == text {
                 for message in earlier.suffix(2) {
                     try await sql().raw(#"DELETE FROM "ChatMessages" WHERE "MessageID" = \#(bind: message.messageID)"#).run()
                 }
@@ -195,12 +197,29 @@ struct ChatStore: Sendable {
         return (cut.lastIndex(of: " ").map { String(cut[..<$0]) } ?? String(cut)) + "…"
     }
 
+    /// What an answer changed, so the agent doesn't do it twice.
+    private static func changes(in message: ChatMessageResponse) -> String {
+        let lines = message.sources.compactMap { source -> String? in
+            let what = "\(source.app), \(source.title ?? "a change")"
+            switch source.change {
+            case .done: return "- Done: \(what)\(source.url.map { " (\($0))" } ?? "")"
+            case .refused: return "- The owner said no: \(what)"
+            case .failed: return "- Didn't work: \(what)"
+            case .unknown: return "- Allowed, but it isn't known whether it was made. Look before doing it again: \(what)"
+            case nil: return nil
+            }
+        }
+        return lines.isEmpty ? "" : "\n[Changes you asked for in this answer]\n" + lines.joined(separator: "\n")
+    }
+
     /// The question with what was said before it. The agent keeps no memory of its own, so Gem Life sends it each time.
     static func prompt(_ question: String, after earlier: [ChatMessageResponse]) -> String {
         var kept: [String] = []
         var length = 0
-        for message in earlier.reversed() where !message.body.isEmpty && message.outcome != .failed {
-            let entry = "\(message.author == .owner ? "Owner" : "You"): \(message.body)"
+        for message in earlier.reversed() {
+            let changes = Self.changes(in: message)
+            guard !message.body.isEmpty && message.outcome != .failed || !changes.isEmpty else { continue }
+            let entry = "\(message.author == .owner ? "Owner" : "You"): \(message.body)\(changes)"
             length += entry.count
             guard length <= maximumHistory else { break }
             kept.insert(entry, at: 0)

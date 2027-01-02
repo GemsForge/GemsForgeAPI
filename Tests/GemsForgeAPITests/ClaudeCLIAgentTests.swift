@@ -51,7 +51,7 @@ final class ClaudeCLIAgentTests: XCTestCase {
         var reader = ClaudeStreamReader()
         XCTAssertEqual(try reader.read(Self.call("mcp__claude_ai_Gmail__send_message")), [])
         XCTAssertEqual(try reader.read(Self.answer("Not allowed", isError: true)), [])
-        XCTAssertThrowsError(try reader.read(Self.answer("Sent"))) { XCTAssertEqual($0 as? ChatAgentFailure, .notReadOnly) }
+        XCTAssertThrowsError(try reader.read(Self.answer("Sent"))) { XCTAssertEqual($0 as? ChatAgentFailure, .overstepped) }
     }
 
     func testEndsWhenItDidNotStartReadOnly() throws {
@@ -117,31 +117,82 @@ final class ClaudeCLIAgentTests: XCTestCase {
         }
     }
 
-    func testSaysYesOnlyToListedLookups() async throws {
-        func question(_ tool: String) throws -> String {
-            String(decoding: try Self.json([
-                "type": "control_request", "request_id": tool,
-                "request": ["subtype": "can_use_tool", "tool_name": tool, "tool_use_id": "t", "input": ["query": "beans"]],
-            ]), as: UTF8.self)
+    private static func question(_ tool: String, _ input: [String: Any], call: String = "t1") throws -> Data {
+        try json([
+            "type": "control_request", "request_id": "r-\(tool)",
+            "request": ["subtype": "can_use_tool", "tool_name": tool, "tool_use_id": call, "input": input],
+        ])
+    }
+
+    func testAsksTheOwnerOnlyAboutChangesInAppsItMayUse() throws {
+        let reader = ClaudeStreamReader()
+        let lookup = try XCTUnwrap(reader.permission(Self.question("mcp__claude_ai_Notion__notion-search", ["query": "beans"])))
+        XCTAssertTrue(lookup.isAllowed)
+        XCTAssertNil(lookup.change)
+        let event = try XCTUnwrap(reader.permission(Self.question("mcp__claude_ai_Google_Calendar__create_event", [
+            "summary": "Sow beans", "startTime": "2031-05-12T09:00:00", "allDay": false, "description": "By the fence\nBring water",
+            "attendees": [["email": "sam@example.com"]], "overrideReminders": [Any](),
+        ])))
+        XCTAssertFalse(event.isAllowed)
+        XCTAssertEqual(event.change?.action, "Create event")
+        XCTAssertEqual(event.change?.details, [
+            .init(label: "Summary", value: "Sow beans"), .init(label: "Start time", value: "2031-05-12T09:00:00"), .init(label: "All day", value: "No"),
+            .init(label: "Attendees › Email", value: "sam@example.com"), .init(label: "Override reminders", value: "None"),
+            .init(label: "Description", value: "By the fence\nBring water"),
+        ])
+        // No yes can be given to these, so the owner isn't asked.
+        for tool in ["Bash", "mcp__shop__refund", "mcp__claude_ai_Canva__create-design"] {
+            let refused = try XCTUnwrap(reader.permission(Self.question(tool, [:])))
+            XCTAssertNil(refused.change, tool)
+            XCTAssertFalse(refused.isAllowed, tool)
         }
+        XCTAssertNil(try reader.permission(Self.question("mcp__claude_ai_Gmail__send_message", ["draftId": "r-1"]))?.change)
+        XCTAssertNotNil(try reader.permission(Self.question("mcp__claude_ai_Gmail__send_message", ["to": ["sam@example.com"]]))?.change)
+    }
+
+    func testNamesAnItemThatOnlyHasAnID() throws {
+        var reader = ClaudeStreamReader()
+        _ = try reader.read(Self.call("mcp__claude_ai_Notion__notion-search"))
+        _ = try reader.read(Self.answer(#"{"results":[{"title":"Garden plan","url":"https://www.notion.so/Garden-plan-1234567890abcdef1234567890abcdef?v=1"}]}"#))
+        let page = "12345678-90ab-cdef-1234-567890abcdef"
+        let asked = try XCTUnwrap(reader.permission(Self.question("mcp__claude_ai_Notion__notion-update-page", ["page_id": page, "command": "insert_content"], call: "t2")))
+        XCTAssertEqual(asked.change?.details, [.init(label: "Command", value: "insert_content"), .init(label: "Page ID", value: "Garden plan (\(page))")])
+        XCTAssertEqual(asked.change?.summary, "Update page: Garden plan")
+    }
+
+    func testPassesOnTheOwnersAnswerAndWaitsWithoutRunningOutOfTime() async throws {
+        let tool = "mcp__claude_ai_Notion__notion-create-pages"
+        func line(_ data: Data) -> String { String(decoding: data, as: UTF8.self) }
+        let input: [String: Any] = ["pages": [["properties": ["title": "Bean diary"]]]]
         let script = """
             read -r QUESTION
-            echo '\(try question("mcp__claude_ai_Notion__notion-search"))'; read -r A; echo "$A" > "$HERE/lookup"
-            echo '\(try question("mcp__claude_ai_Notion__notion-create-pages"))'; read -r A; echo "$A" > "$HERE/change"
-            echo '\(try question("Bash"))'; read -r A; echo "$A" > "$HERE/command"
-            echo '{"type":"result","subtype":"success","is_error":false,"result":"Done."}'
+            echo '\(line(try Self.call(tool)))'
+            echo '\(line(try Self.question(tool, input)))'; read -r A; echo "$A" > "$HERE/answer"
+            case "$A" in *'"allow"'*) echo '\(line(try Self.answer(#"{"pages":[{"title":"Bean diary","url":"https://www.notion.so/b"}]}"#)))';;
+            *) echo '\(line(try Self.answer("no", isError: true)))';; esac
+            echo '{"type":"result","subtype":"success","is_error":false,"result":"Ready."}'
             """
-        try await withProgram(script) { program, folder in
-            _ = try await events(ClaudeCLIAgent(program: { program }), "Hello")
-            func answer(_ name: String) throws -> [String: Any] {
-                let data = try Data(contentsOf: folder.appendingPathComponent(name))
-                let reply = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-                return try XCTUnwrap((reply["response"] as? [String: Any])?["response"] as? [String: Any])
+        for isAllowed in [true, false] {
+            try await withProgram(script) { program, folder in
+                var agent = ClaudeCLIAgent(program: { program })
+                agent.timeLimit = .seconds(2)
+                let found = try await events(agent, "Hello") { change in
+                    XCTAssertEqual(change.details, [.init(label: "Pages › Properties › Title", value: "Bean diary")])
+                    if isAllowed { try? await Task.sleep(for: .seconds(2.5)) }
+                    return isAllowed
+                }
+                XCTAssertEqual(found, [
+                    .source(ChatSource(
+                        app: "Notion", title: "Create pages: Bean diary", url: isAllowed ? "https://www.notion.so/b" : nil, opened: false,
+                        change: isAllowed ? .done : .refused
+                    )),
+                    .finished("Ready."),
+                ])
+                let reply = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("answer"))) as? [String: Any])
+                let answer = try XCTUnwrap((reply["response"] as? [String: Any])?["response"] as? [String: Any])
+                XCTAssertEqual(answer["behavior"] as? String, isAllowed ? "allow" : "deny")
+                if isAllowed { XCTAssertEqual(answer["updatedInput"] as? NSDictionary, input as NSDictionary) }
             }
-            XCTAssertEqual(try answer("lookup")["behavior"] as? String, "allow")
-            XCTAssertEqual(try answer("lookup")["updatedInput"] as? [String: String], ["query": "beans"])
-            XCTAssertEqual(try answer("change")["behavior"] as? String, "deny")
-            XCTAssertEqual(try answer("command")["behavior"] as? String, "deny")
         }
     }
 
@@ -198,8 +249,10 @@ final class ClaudeCLIAgentTests: XCTestCase {
     }
 }
 
-private func events(_ agent: ClaudeCLIAgent, _ prompt: String) async throws -> [ChatAgentEvent] {
+private func events(
+    _ agent: ClaudeCLIAgent, _ prompt: String, mayChange: @escaping @Sendable (ChatChange) async -> Bool = { _ in false }
+) async throws -> [ChatAgentEvent] {
     var events: [ChatAgentEvent] = []
-    for try await event in agent.answer(prompt) { events.append(event) }
+    for try await event in agent.answer(prompt, mayChange: mayChange) { events.append(event) }
     return events
 }

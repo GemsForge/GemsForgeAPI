@@ -1,6 +1,6 @@
 # Chat
 
-**What this is:** a page where you ask Claude a question inside Gem Life. Claude can look in the apps you connected to it, and each answer lists what it read. Story: [#862](https://github.com/GemsForge/GemsForgeAPI/issues/862), part of [#861](https://github.com/GemsForge/GemsForgeAPI/issues/861).
+**What this is:** a page where you ask Claude something inside Gem Life. Claude can look in the apps you connected to it, and change something there when you allow it. Stories: [#862](https://github.com/GemsForge/GemsForgeAPI/issues/862) and [#864](https://github.com/GemsForge/GemsForgeAPI/issues/864), part of [#861](https://github.com/GemsForge/GemsForgeAPI/issues/861).
 
 ## Use it
 
@@ -8,6 +8,9 @@
 |---|---|
 | **Ask** | **Chat** at the top of the sidebar. Enter sends, Shift and Enter starts a new line |
 | **See what an answer is based on** | **Where this came from**, beside the conversation. On a phone, an app's name under **Looked in** |
+| **Use one of your skills** | The **Skill** list under the message box. It stays chosen in that chat |
+| **Let Claude change something** | Ask for it. A card shows the app, the action and everything Claude would send. Press **Allow** or **Don't allow** |
+| **See what was changed** | The list under each answer: done, not allowed, failed, or to be checked |
 | **Stop an answer** | The square button. What was written so far is kept |
 | **Open an old chat** | **Past chats**. On a phone, **All chats** |
 | **Keep a copy** | **Export**, which downloads the chat and its sources as a Markdown file |
@@ -27,13 +30,24 @@
 
 ## What it can and can't do
 
-- **It only reads.** The tools it may use are listed in [`ClaudeLookups.swift`](../Sources/Services/Chat/ClaudeLookups.swift): searching and opening in Notion, Gmail, Google Calendar, Drive, Docs and Sheets.
-- **Everything else is refused,** including sending, changing, running commands and reading files on the Mac. Claude Code asks Gem Life before each tool, also where you once chose "always allow" in Claude.
+- **It looks by itself.** The tools it may use without asking are listed in [`ClaudeLookups.swift`](../Sources/Services/Chat/ClaudeLookups.swift): searching and opening in Notion, Gmail, Google Calendar, Drive, Docs and Sheets.
+- **It changes only with your yes.** Any other tool of those six apps waits for **Allow**, each time. The app gets exactly what the card shows. Without an answer in 30 minutes, it counts as a no.
+- **Everything else is refused,** including other apps, running commands and reading files on the Mac. Claude Code asks Gem Life before each tool, also where you once chose "always allow" in Claude.
 - **An unlisted app** shows *Not used here yet*. To add one, list its reading tools there.
 - **It can't see your records.** Nothing in Gem Life's tables reaches it: it knows only what you type in the chat and what it finds in your apps.
 - **What leaves the Mac:** your messages in that chat and what Claude reads go to Anthropic, as in any Claude app.
 
-**Example:** ask it to email someone and it says it can't from here.
+- **An email's draft** can't be sent by its ID, because the card couldn't show what is in it. Claude has to give the whole text.
+
+**Example:** ask "Put sowing the beans on my calendar on Monday at 9." The card says *Create event in Google Calendar?* with the title, start and end. Press **Allow**, and the event is made.
+
+## Your skills
+
+- **Which ones:** the folders with a `SKILL.md` in `~/.claude/skills` and `~/.agents/skills` on the Mac that runs Gem Life. The first one with a name is used.
+- **What happens:** Gem Life puts the skill's text in front of your question, with the `.md` and `.txt` files in its folder, up to 60,000 characters. Nothing in the folder runs.
+- **What doesn't work here:** steps that run commands or scripts. Claude does the rest and says what is left for you. Skills that come with a plugin aren't listed yet.
+
+**Example:** choose *garden-diary* and ask for a diary for the beans. The answer says *with garden-diary*.
 
 ## Without Claude
 
@@ -41,23 +55,26 @@
 
 ## The data
 
-- **`ChatConversations`** holds each chat's title and dates. **`ChatMessages`** holds your questions, the answers, and each answer's sources.
+- **`ChatConversations`** holds each chat's title and dates. **`ChatMessages`** holds your questions, the answers, and each answer's sources, skill and changes.
 - **Only Gem Life keeps the chat.** Claude Code is told not to save it, so the earlier messages are sent again with each question, newest first, up to 40,000 characters.
 - **Other record tools** can't read or change these tables.
 
 ## How it works
 
 - **What triggers it:** sending a message. The API starts the `claude` program for that one question in an empty folder, without Gem Life's passwords, paths or keys, and ends it after 5 minutes at most.
-- **If you leave the page,** the answer still finishes and is saved. At most 3 questions are answered at once, one in each chat.
+- **How asking works:** before a tool, Claude Code prints a question and waits. Gem Life says yes to a listed lookup, no to what is never allowed, and shows you the rest. Waiting for you doesn't count toward the 5 minutes.
+- **If you leave the page,** the answer still finishes and is saved. A change that waits for you is there when you come back. At most 3 questions are answered at once, one in each chat.
 
 **Routes** (owner sessions only; another hub's chat answers 404):
 
 | Route | Does |
 |---|---|
 | `GET /chat/agents` | Says if Claude is ready, missing or signed out, and which apps it has |
+| `GET /chat/skills` | Your skills' names and descriptions |
 | `GET /chat/conversations` | Every chat, newest first |
-| `GET /chat/conversations/:id` | One chat with its messages |
-| `POST /chat/ask` | Takes `{ "conversationID": "…", "text": "…" }` and answers with one JSON object a line as the answer is written. Without an ID it starts a chat |
+| `GET /chat/conversations/:id` | One chat with its messages, and the change that waits for you |
+| `POST /chat/ask` | Takes `{ "conversationID": "…", "text": "…", "skill": "…" }` and answers with one JSON object a line as the answer is written. Without an ID it starts a chat |
+| `POST /chat/conversations/:id/changes/:changeID` | Takes `{ "isAllowed": true }` or `false`, once for each change; answers 204, or 409 when it isn't waiting |
 | `POST /chat/conversations/:id/stop` | Stops the answer being written |
 | `DELETE /chat/conversations/:id` | Deletes a chat and its messages; answers 204 |
 
@@ -67,4 +84,4 @@
 
 ## What comes later
 
-**To do:** a panel to ask from beside any page, a choice of agent, and a way to ask when the Mac is off. They are planned in [#861](https://github.com/GemsForge/GemsForgeAPI/issues/861).
+**To do:** skills that run commands, skills from plugins, a panel to ask from beside any page, a choice of agent, and a way to ask when the Mac is off. They are planned in [#861](https://github.com/GemsForge/GemsForgeAPI/issues/861).

@@ -1,22 +1,31 @@
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Download, List, SquarePen, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { GemButton } from "@gemsforge/ui-tamagui";
 import { api, APIError } from "@gemsforge/engine/api";
 import { QueryFeedback } from "@gemsforge/engine/components/QueryFeedback";
 import {
+  chatQueryKeys,
   newChat,
   useChatAgentsQuery,
   useChatQuery,
+  useChatSkillsQuery,
   useChatsQuery,
   useDeleteChatMutation,
   useLiveAnswers,
 } from "@gemsforge/engine/data/chatQueries";
 import { useMediaQuery } from "@gemsforge/engine/hooks/useMediaQuery";
-import type { ChatAgent, ChatConversation, ChatConversationDetail, ChatSource } from "@gemsforge/engine/types";
+import type {
+  ChatAgent,
+  ChatChange,
+  ChatConversation,
+  ChatConversationDetail,
+  ChatSource,
+} from "@gemsforge/engine/types";
 import { messageFor, NeedsUpdate, needsUpdate } from "../budget/MonthPage";
 import { useAppShell } from "../workspace/AppShell";
-import { chatDay, chatFileName, chatMarkdown } from "./chatText";
+import { appSources, chatDay, chatFileName, chatMarkdown, usedSkill } from "./chatText";
 import { AppIcon, Composer, composerID, Conversation, SourceList } from "./Conversation";
 
 const focusComposer = () => document.getElementById(composerID)?.focus();
@@ -85,7 +94,7 @@ function SourcesColumn({ agent, sources }: { agent?: ChatAgent; sources?: readon
   return (
     <aside className="chat-sources" aria-label="Where answers come from">
       <h2>Where this came from</h2>
-      {sources?.length ? (
+      {sources && appSources(sources).length > 0 ? (
         <SourceList sources={sources} />
       ) : (
         <p className="chat-note">
@@ -108,7 +117,7 @@ function SourcesColumn({ agent, sources }: { agent?: ChatAgent; sources?: readon
                   <AppIcon app={name} />
                   <span>
                     <strong>{name}</strong>
-                    <small>{canLook ? "Can look" : "Not used here yet"}</small>
+                    <small>{canLook ? "Looks, and asks before a change" : "Not used here yet"}</small>
                   </span>
                 </li>
               ))}
@@ -178,7 +187,7 @@ function ChatHeader({
   );
 }
 
-/** Chats with Claude, which runs on this Mac and can look in the owner's apps but not change them (#862). */
+/** Chats with Claude, which runs on this Mac and can look in the owner's apps (#862). It changes something there only after a yes (#864). */
 export function ChatView() {
   const { conversationID } = useParams();
   const navigate = useNavigate();
@@ -187,9 +196,12 @@ export function ChatView() {
   const agents = useChatAgentsQuery();
   const chats = useChatsQuery();
   const chat = useChatQuery(conversationID);
+  const skills = useChatSkillsQuery();
+  const client = useQueryClient();
   const remove = useDeleteChatMutation();
   const { answers, ask } = useLiveAnswers();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [chosenSkills, setChosenSkills] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<{ key: string; message: string } | null>(null);
   const [isListOpen, setIsListOpen] = useState(false);
   const [shown, setShown] = useState<number | null>(null);
@@ -208,11 +220,18 @@ export function ChatView() {
   // Once the saved answer is listed, the live one is the same answer twice.
   const live = messages.some(({ messageID }) => messageID === answers[key]?.savedAs) ? undefined : answers[key];
   const isAnswering = live !== undefined || detail?.isAnswering === true;
+  const waiting = live ? live.waiting : detail?.waiting;
   const canAsk = agent?.state === "ready" && !(conversationID && !detail);
   useAppShell({ title: "Chat", recordCount: 0 });
 
   const draft = drafts[key] ?? "";
   const setDraft = (text: string, of = key) => setDrafts((all) => ({ ...all, [of]: text }));
+
+  const answered = messages.filter(({ author }) => author === "agent");
+  // Without a choice, the next question uses the last answer's skill.
+  const lastSources = live?.sources ?? answered.at(-1)?.sources ?? [];
+  const wantedSkill = chosenSkills[key] ?? usedSkill(lastSources) ?? "";
+  const skill = skills.data?.some(({ name }) => name === wantedSkill) ? wantedSkill : "";
 
   const send = (text: string, isDraft: boolean) => {
     const from = key;
@@ -220,7 +239,7 @@ export function ChatView() {
     setProblem(null);
     setShown(null);
     if (isDraft) setDraft("");
-    ask(conversationID, text, (id) => {
+    ask({ conversationID, text, skill: skill || undefined }, (id) => {
       startedAs = id;
       // Only from the page it was asked on.
       if (from === newChat && openKey.current === newChat) void navigate(`/chat/${id}`, { replace: true });
@@ -241,11 +260,23 @@ export function ChatView() {
     api.stopChat(conversationID).catch((error: unknown) => setProblem({ key, message: messageFor(error) }));
   };
 
+  const answerChange = async (change: ChatChange, isAllowed: boolean) => {
+    if (!conversationID) return;
+    setProblem(null);
+    try {
+      await api.answerChatChange(conversationID, change.id, isAllowed);
+    } catch (error) {
+      setProblem({ key, message: messageFor(error) });
+    }
+    await client.invalidateQueries({ queryKey: chatQueryKeys.one(conversationID) });
+    // The button that had the focus is gone.
+    focusComposer();
+  };
+
   const broken = [chats.error, chat.error, agents.error].find(needsUpdate);
   if (broken) return <NeedsUpdate error={broken} />;
 
   // Without a choice, the column follows the newest answer.
-  const answered = messages.filter(({ author }) => author === "agent");
   const shownAnswer = messages.find(({ messageID }) => messageID === shown) ?? answered.at(-1);
   const columnSources = live ? live.sources : shownAnswer?.sources;
   const showList = !isNarrow || isListOpen;
@@ -304,10 +335,10 @@ export function ChatView() {
             </div>
           ) : messages.length === 0 && !live ? (
             <div className="chat-welcome">
-              <h2>What would you like to know?</h2>
+              <h2>What would you like to do?</h2>
               <p>
-                {name} can look in the apps you connected to it and tell you what it finds. It can&apos;t send, add or
-                change anything from here.
+                {name} can look in the apps you connected to it, and add, change or send things there. It shows you each
+                change first, and makes it only if you allow it.
               </p>
             </div>
           ) : (
@@ -322,6 +353,8 @@ export function ChatView() {
               inlineSources={hasNoColumn}
               onAskAgain={(question) => send(question, false)}
               canAsk={canAsk}
+              waiting={waiting}
+              onAnswerChange={answerChange}
             />
           )}
           <div className="chat-foot">
@@ -345,6 +378,9 @@ export function ChatView() {
               onStop={conversationID ? stop : undefined}
               isAnswering={isAnswering}
               canAsk={canAsk}
+              skills={skills.data ?? []}
+              skill={skill}
+              onSkill={(name) => setChosenSkills((all) => ({ ...all, [key]: name }))}
             />
           </div>
         </section>

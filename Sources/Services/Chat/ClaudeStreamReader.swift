@@ -13,6 +13,10 @@ struct ClaudeStreamReader {
     private var problem: String?
     private var saidWords = false
     private var sources: [ChatSource] = []
+    /// Names of the items seen so far, so a change that only has an ID can say what it is about.
+    private var names: [String: String] = [:]
+    /// Changes the owner was asked about, by the call that makes them.
+    private var changes: [String: (change: ChatChange, isAllowed: Bool)] = [:]
 
     mutating func read(_ line: Data) throws -> [ChatAgentEvent] {
         guard let event = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let type = event["type"] as? String
@@ -33,7 +37,7 @@ struct ClaudeStreamReader {
     private func started(_ event: [String: Any]) throws -> [ChatAgentEvent] {
         let tools = event["tools"] as? [String] ?? []
         guard ["default", "manual"].contains(event["permissionMode"] as? String), Self.actingTools.isDisjoint(with: tools) else {
-            throw ChatAgentFailure.notReadOnly
+            throw ChatAgentFailure.overstepped
         }
         // The apps of the owner's Claude account. Servers that plugins bring can't be used here, so they aren't listed.
         var names = tools.filter { $0.hasPrefix(ClaudeLookups.prefix) }.compactMap { ClaudeLookups.parts(of: $0)?.app }
@@ -80,10 +84,23 @@ struct ClaudeStreamReader {
 
     private mutating func answered(_ event: [String: Any]) throws -> [ChatAgentEvent] {
         var events: [ChatAgentEvent] = []
-        for block in Self.content(event) where block["type"] as? String == "tool_result" && block["is_error"] as? Bool != true {
+        for block in Self.content(event) where block["type"] as? String == "tool_result" {
             guard let id = block["tool_use_id"] as? String, let call = calls[id] else { continue }
-            // Claude Code should have refused it. If it ever doesn't, the answer ends here.
-            guard ClaudeLookups.allowedTools.contains(call.name) else { throw ChatAgentFailure.notReadOnly }
+            let isError = block["is_error"] as? Bool == true
+            if let (change, isAllowed) = changes.removeValue(forKey: id) {
+                guard isAllowed || isError else { throw ChatAgentFailure.overstepped }
+                let item = isError ? nil : ClaudeSources.items(in: block["content"]).first
+                remember(block["content"])
+                events.append(.source(ChatSource(
+                    app: change.app, title: change.summary, url: item?.url, opened: false,
+                    change: !isAllowed ? .refused : isError ? .failed : .done
+                )))
+                continue
+            }
+            guard !isError else { continue }
+            // Claude Code should have asked first. If it ever doesn't, the answer ends here.
+            guard ClaudeLookups.allowedTools.contains(call.name) else { throw ChatAgentFailure.overstepped }
+            remember(block["content"])
             let opened = ClaudeLookups.opens(app: call.app, tool: call.tool)
             var found = ClaudeSources.items(in: block["content"]).prefix(opened ? 1 : Self.maximumPerLookup).map {
                 ChatSource(app: call.app, title: $0.title, url: $0.url, opened: opened)
@@ -97,24 +114,56 @@ struct ClaudeStreamReader {
         return events
     }
 
-    // MARK: Asking
+    // MARK: Asking first
 
     /// A question from Claude Code: may it use this tool?
     struct Permission {
         let requestID: String
         let input: Any
+        let callID: String
+        /// What to ask the owner, or nil when `isAllowed` already says it.
+        let change: ChatChange?
         let isAllowed: Bool
+        var refusal = "Gem Life doesn't allow this tool. Say what the owner can do instead."
     }
 
-    /// The question on this line, or nil when it is something else. Only a listed lookup gets a yes.
+    /// The question on this line, or nil when it is something else.
     func permission(_ line: Data) -> Permission? {
         guard let event = try? JSONSerialization.jsonObject(with: line) as? [String: Any], event["type"] as? String == "control_request",
               let requestID = event["request_id"] as? String
         else { return nil }
         let request = event["request"] as? [String: Any] ?? [:]
-        let isLookup = request["subtype"] as? String == "can_use_tool"
-            && ClaudeLookups.allowedTools.contains(request["tool_name"] as? String ?? "")
-        return Permission(requestID: requestID, input: request["input"] as? [String: Any] ?? [:], isAllowed: isLookup)
+        let input = request["input"] as? [String: Any] ?? [:]
+        guard request["subtype"] as? String == "can_use_tool", let name = request["tool_name"] as? String,
+              let callID = request["tool_use_id"] as? String, name.hasPrefix(ClaudeLookups.prefix),
+              let (app, tool) = ClaudeLookups.parts(of: name), ClaudeLookups.canLook(in: app),
+              let data = try? JSONSerialization.data(withJSONObject: input), let values = try? JSONDecoder().decode(WorkspaceJSON.self, from: data)
+        else { return Permission(requestID: requestID, input: input, callID: "", change: nil, isAllowed: false) }
+        if ClaudeLookups.allowedTools.contains(name) {
+            return Permission(requestID: requestID, input: input, callID: callID, change: nil, isAllowed: true)
+        }
+        // A draft's ID says nothing about what would go out.
+        if app == "Gmail", tool.contains("send"), input["draftId"] != nil {
+            return Permission(
+                requestID: requestID, input: input, callID: callID, change: nil, isAllowed: false,
+                refusal: "The owner can't see what is in a draft. Ask again with the recipients, subject and whole text instead of the draft's ID."
+            )
+        }
+        let action = ClaudeLookups.action(app: app, tool: tool)
+        let subject = ChatChangeDetails.subject(of: values, names: names).map { ": \($0.prefix(140))" } ?? ""
+        let change = ChatChange(
+            id: requestID, app: app, action: action, summary: action + subject, details: ChatChangeDetails.list(values, names: names)
+        )
+        return Permission(requestID: requestID, input: input, callID: callID, change: change, isAllowed: false)
+    }
+
+    /// Keeps the owner's answer until the app has replied.
+    mutating func answered(_ permission: Permission, isAllowed: Bool) {
+        if let change = permission.change { changes[permission.callID] = (change, isAllowed) }
+    }
+
+    private mutating func remember(_ content: Any?) {
+        names.merge(ClaudeSources.names(in: content)) { _, new in new }
     }
 
     private func finished(_ event: [String: Any]) throws -> String {
@@ -152,6 +201,27 @@ enum ClaudeSources {
         for text in texts {
             guard let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) else { continue }
             collect(json, depth: 0, into: &found)
+        }
+        return found
+    }
+
+    /// Names by `ChatChangeDetails.itemKey`, from everything that has both a name and an ID or address.
+    static func names(in content: Any?) -> [String: String] {
+        let texts = (content as? String).map { [$0] } ?? (content as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
+        var found: [String: String] = [:]
+        func collect(_ value: Any, _ depth: Int) {
+            guard depth < 8, found.count < 1_000 else { return }
+            if let list = value as? [Any] { return list.forEach { collect($0, depth + 1) } }
+            guard let object = value as? [String: Any] else { return }
+            if let title = titleKeys.lazy.compactMap({ object[$0] as? String }).first(where: { !$0.isEmpty }) {
+                for key in ["id", "threadId", "messageId"] + urlKeys {
+                    if let item = (object[key] as? String).flatMap(ChatChangeDetails.itemKey) { found[item] = String(title.prefix(maximumTitle)) }
+                }
+            }
+            object.values.forEach { collect($0, depth + 1) }
+        }
+        for text in texts {
+            if let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) { collect(json, 0) }
         }
         return found
     }

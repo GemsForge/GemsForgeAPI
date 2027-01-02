@@ -10,7 +10,12 @@ protocol ChatAgent: Sendable {
     func state() async -> ChatAgentState
 
     /// Answers one prompt. When the stream is no longer read, the agent stops working.
-    func answer(_ prompt: String) -> AsyncThrowingStream<ChatAgentEvent, any Error>
+    ///
+    /// The agent calls `mayChange` before each change in the owner's apps and waits for it. It makes the change
+    /// only on `true`, and only with the values it showed (#864).
+    func answer(
+        _ prompt: String, mayChange: @escaping @Sendable (ChatChange) async -> Bool
+    ) -> AsyncThrowingStream<ChatAgentEvent, any Error>
 }
 
 enum ChatAgentState: String, Codable, Sendable {
@@ -35,13 +40,13 @@ enum ChatAgentEvent: Sendable, Equatable {
     case finished(String)
 }
 
-/// An app connected to the agent, and whether Gem Life lets the agent look in it.
+/// An app connected to the agent, and whether Gem Life lets the agent use it: look by itself, and change with the owner's yes.
 struct ChatApp: Codable, Sendable, Equatable {
     let name: String
     let canLook: Bool
 }
 
-/// Something an answer was based on.
+/// Something an answer was based on, or a change it made.
 struct ChatSource: Codable, Sendable, Equatable {
     let app: String
     /// Nil when the app's answer named nothing, such as an empty search.
@@ -50,6 +55,8 @@ struct ChatSource: Codable, Sendable, Equatable {
     let url: String?
     /// True when the agent read the item itself, false when it only appeared in a search or a list.
     let opened: Bool
+    /// Set when this is a change the agent asked to make (#864). `title` then says which one.
+    var change: ChatChangeResult? = nil
 }
 
 /// Why an answer didn't finish, in words for the owner.
@@ -58,8 +65,8 @@ enum ChatAgentFailure: Error, Equatable {
     case signedOut
     case limit
     case tookTooLong
-    /// The agent could do more than look things up, so it was stopped.
-    case notReadOnly
+    /// The agent had tools it shouldn't, or used one without asking, so it was stopped.
+    case overstepped
     case stoppedWorking
 
     func message(agent: String) -> String {
@@ -68,7 +75,7 @@ enum ChatAgentFailure: Error, Equatable {
         case .signedOut: "\(agent) is signed out on this Mac. Sign in, then ask again."
         case .limit: "You've reached your \(agent) plan's limit for now. Ask again after it resets."
         case .tookTooLong: "\(agent) took too long, so Gem Life stopped it. Try a smaller question."
-        case .notReadOnly: "\(agent) started with tools that could change things, so Gem Life stopped it. Nothing more was asked of it."
+        case .overstepped: "\(agent) could have acted without asking you, so Gem Life stopped it. Check the app it was using before you ask again."
         case .stoppedWorking: "\(agent) stopped before it finished. Ask again."
         }
     }

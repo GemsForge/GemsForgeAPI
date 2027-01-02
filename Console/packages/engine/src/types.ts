@@ -1085,7 +1085,7 @@ export interface HomeInventoryCSVImportResult {
   status: string;
 }
 
-/** An app connected to the agent, and whether Gem Life lets the agent look in it (#862). */
+/** An app connected to the agent, and whether Gem Life lets the agent use it: look by itself, and change with a yes. */
 export interface ChatApp {
   name: string;
   canLook: boolean;
@@ -1108,13 +1108,32 @@ export interface ChatConversation {
   updatedAt: string;
 }
 
-/** Something an answer was based on. */
+/** One of the owner's skills on the Mac (#864). */
+export interface ChatSkill {
+  name: string;
+  description: string;
+}
+
+/** Something the agent wants to do in an app. Nothing happens until the owner allows it (#864). */
+export interface ChatChange {
+  id: string;
+  app: string;
+  /** What it does, such as "Create event". */
+  action: string;
+  summary: string;
+  /** Everything that goes to the app. */
+  details: { label: string; value: string }[];
+}
+
+/** Something an answer was based on, or a change it made. */
 export interface ChatSource {
   app: string;
   title?: string;
   url?: string;
   /** True when the agent read the item itself, false when it only appeared in a search or a list. */
   opened: boolean;
+  /** Set when this is a change the agent asked to make. "unknown" was allowed, but ended before the app replied. */
+  change?: "done" | "refused" | "failed" | "unknown";
 }
 
 export interface ChatMessage {
@@ -1133,6 +1152,8 @@ export interface ChatConversationDetail {
   conversation: ChatConversation;
   messages: ChatMessage[];
   isAnswering: boolean;
+  /** A change that waits for the owner's answer. */
+  waiting?: ChatChange;
 }
 
 /** One line of an answer's stream. */
@@ -1144,4 +1165,6 @@ export type ChatStreamEvent =
   | { type: "words"; text: string }
   /** Forget the words so far: they were said on the way to a lookup. */
   | { type: "startedOver" }
+  | { type: "asking"; change: ChatChange }
+  | { type: "answered"; change: ChatChange }
   | { type: "saved"; message?: ChatMessage };

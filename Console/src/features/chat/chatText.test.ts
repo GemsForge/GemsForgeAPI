@@ -40,6 +40,11 @@ describe("chat words", () => {
   it("exports a conversation as Markdown with its sources", () => {
     const conversation = { conversationID: "a", title: "Beans", agent: "claude", createdAt: "", updatedAt: "" };
     const common = { createdAt: "2031-03-10T09:05:00Z", sources: [], outcome: "complete" as const };
+    const acted: ChatSource[] = [
+      source("Skill", "garden-diary", true),
+      { ...source("Notion", "Create pages: Diary"), change: "done" },
+      { ...source("Gmail", "Send message: Hi"), change: "refused" },
+    ];
     const text = chatMarkdown(
       {
         conversation,
@@ -52,15 +57,20 @@ describe("chat words", () => {
             author: "agent",
             body: "In **May**.",
             outcome: "stopped",
-            sources: [source("Notion", "Plan [draft]", true, "https://example.com/p"), source("Gmail", "Seeds")],
+            sources: [
+              source("Notion", "Plan [draft]", true, "https://example.com/p"),
+              source("Gmail", "Seeds"),
+              ...acted,
+            ],
           },
         ],
       },
       "Claude",
     );
     expect(text).toBe(
-      "# Beans\n\n## You, 2031-03-10 09:05 UTC\n\nWhen?\n\n## Claude, 2031-03-10 09:05 UTC\n\nIn **May**.\n\n" +
-        "_Stopped before it was finished._\n\nLooked at:\n\n- Notion: [Plan \\[draft\\]](https://example.com/p)\n- Gmail: Seeds\n",
+      "# Beans\n\n## You, 2031-03-10 09:05 UTC\n\nWhen?\n\n## Claude, 2031-03-10 09:05 UTC\n\n_With the skill garden-diary._\n\nIn **May**.\n\n" +
+        "_Stopped before it was finished._\n\nChanges:\n\n- Create pages: Diary (Done in Notion)\n" +
+        "- Send message: Hi (Not allowed, so nothing changed in Gmail)\n\nLooked at:\n\n- Notion: [Plan \\[draft\\]](https://example.com/p)\n- Gmail: Seeds\n",
     );
   });
 

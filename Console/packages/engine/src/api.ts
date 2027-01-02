@@ -12,6 +12,7 @@ import type {
   ChatAgent,
   ChatConversation,
   ChatConversationDetail,
+  ChatSkill,
   ChatStreamEvent,
   Domain,
   DomainCreate,
@@ -749,6 +750,13 @@ export const api = {
   removeAccountBalance: (accountID: number, balanceID: number) =>
     request<void>(`/financial-accounts/${accountID}/balances/${balanceID}`, { method: "DELETE" }),
   listChatAgents: (signal?: AbortSignal) => request<ChatAgent[]>("/chat/agents", { signal }),
+  listChatSkills: (signal?: AbortSignal) => request<ChatSkill[]>("/chat/skills", { signal }),
+  /** The owner's yes or no to one change the agent asked about. */
+  answerChatChange: (conversationID: string, changeID: string, isAllowed: boolean) =>
+    request<void>(`/chat/conversations/${encodeURIComponent(conversationID)}/changes/${encodeURIComponent(changeID)}`, {
+      method: "POST",
+      body: JSON.stringify({ isAllowed }),
+    }),
   listChats: (signal?: AbortSignal) => request<ChatConversation[]>("/chat/conversations", { signal }),
   getChat: (conversationID: string, signal?: AbortSignal) =>
     request<ChatConversationDetail>(`/chat/conversations/${encodeURIComponent(conversationID)}`, { signal }),
@@ -761,7 +769,7 @@ export const api = {
    * listening: the answer still finishes and is saved.
    */
   askChat: async (
-    question: { conversationID?: string; text: string },
+    question: { conversationID?: string; text: string; skill?: string },
     onEvent: (event: ChatStreamEvent) => void,
     signal?: AbortSignal,
   ) => {
