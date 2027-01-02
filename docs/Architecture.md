@@ -384,7 +384,7 @@ sessions and to client tokens with the `workspace:read` scope.
 - `Sources/Routes/WorkspaceRoutes.swift`, `PageRoutes.swift`, `BlockRoutes.swift`
   and `ViewRoutes.swift` expose the HTTP contract.
 - `Sources/Migrations/AddBasicEditorBlockKinds.swift` adds the page editor's block
-  kinds (#701). The editor is `Console/packages/editor`.
+  kinds (#701). The editor is the shared package `@gemsforge/editor`.
 - `Sources/Migrations/AddCanvasPages.swift` adds the `Canvas` layout and the `Note` and
   `Arrow` kinds (#704).
 - `Sources/Migrations/AddSimpleTables.swift` adds the `SimpleTable` kind (#706).

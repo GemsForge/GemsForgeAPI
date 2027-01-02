@@ -35,10 +35,10 @@ VoiceOver audit from unit tests alone.
 - **Why it is a false alarm:** nothing is out of reach. The text cursor moves into the code or the cells, and they scroll
   with it. axe looks for a Tab stop and doesn't count the cursor.
 - **Leave it as it is:** a Tab stop on each of them would only add stops inside the text. `scrollByKey` in
-  `packages/editor/src/codeBlock.ts` leaves them out on purpose.
+  the shared package's `codeBlock.ts` (GemsForge/ui) leaves them out on purpose.
 - **Read-only pages are different:** there is no cursor, so each code block and table must be a Tab stop that the arrow
   keys scroll. The same finding there is a real defect.
-- **Tested (31 Dec 2026):** Chromium at 390 px on `editor-demo.html`, by keyboard. **Not tested:** Safari's engine, which
+- **Tested (31 Dec 2026):** Chromium at 390 px on the package's demo page, by keyboard. **Not tested:** Safari's engine, which
   the Gem Life app uses.
 
 **Example:** in the demo's Swift code, End scrolls to the end of a long line and Home scrolls back.

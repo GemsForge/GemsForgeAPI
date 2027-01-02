@@ -95,10 +95,13 @@ and Gallery keep their screen. `drawsFromRows` in `workspaceTargets.ts` decides.
   (`/v/<view ID>?day=2027-01-01`), so Back from a record returns to the same place.
 - **Records:** open at their own table's address, never under the view's.
 
-**Page editor (#701):** `/p/:pageId` writes with `packages/editor`.
+**Page editor (#701):** `/p/:pageId` writes with `@gemsforge/editor`.
 
-- **Boundary:** the package may import only Tiptap, React and its own files; a lint rule
-  checks it. `/editor-demo.html` runs it on the dev server without the API.
+- **Where it lives:** the shared package is built and tested in
+  [GemsForge/ui](https://github.com/GemsForge/ui/tree/master/packages/editor) (#872), with its demo page.
+  The Console installs its release file from `vendor/gemsforge/`, so `npm ci` needs no registry token.
+- **Fixing or updating it:** change it in GemsForge/ui, then follow
+  [Updating the editor](#updating-the-shared-block-editor).
 - **Gem Life's side:** `features/workspace/gemLifeEditor.ts` loads, saves and uploads
   through `api.ts`, and keeps each block's API ID and version. `workspace-shell.css` sets
   the editor's colours and sizes from the Gem Life tokens.
@@ -313,8 +316,8 @@ The implementation remains in the existing `GemsForgeAPI` repository:
 ```text
 Console/
 ├── packages/
-│   ├── editor/          private @gemsforge/editor workspace package
 │   └── ui/              private @gemsforge/ui-tamagui workspace package
+├── vendor/gemsforge/    released @gemsforge packages, such as the block editor
 ├── src/
 │   ├── components/       Console-specific composition and legacy adapters
 │   ├── features/         feature-specific screens
@@ -326,6 +329,18 @@ Console/
 ```
 
 The SwiftUI host will be added to the same repository and must not be implemented as a copied sibling project.
+
+## Updating the shared block editor
+
+1. **Download the new version and check it**, from `Console/vendor/gemsforge/`:
+   ```sh
+   gh release download @gemsforge/editor@0.2.0 --repo GemsForge/ui
+   shasum -a 256 -c gemsforge-editor-0.2.0.tgz.sha256
+   ```
+2. **Install it**, from `Console/`: `npm install ./vendor/gemsforge/gemsforge-editor-0.2.0.tgz`.
+3. **Remove** the old version's file and the `.sha256` file, then run the usual checks.
+
+**Example:** the numbers above are for a move from 0.1.0 to 0.2.0.
 
 ## State ownership
 

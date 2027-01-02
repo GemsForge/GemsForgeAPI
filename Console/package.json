@@ -5,7 +5,6 @@
   "type": "module",
   "workspaces": [
     "packages/ui",
-    "packages/editor",
     "packages/engine"
   ],
   "scripts": {
@@ -18,7 +17,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@gemsforge/editor": "*",
+    "@gemsforge/editor": "file:vendor/gemsforge/gemsforge-editor-0.1.0.tgz",
     "@gemsforge/engine": "*",
     "@gemsforge/ui-tamagui": "*",
     "@google/model-viewer": "^4.4.0",
