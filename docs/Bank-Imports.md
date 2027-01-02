@@ -63,7 +63,7 @@
 | `GET /bank-imports` | Every import, newest first |
 | `DELETE /bank-imports/:id` | Undoes one; answers 204 |
 
-**Without the tables,** every route answers 503 and the page links to **Local Databases**. See [Bank imports in the promotion workflow](Database-Promotion-Workflow.md#bank-imports-850).
+**Without the tables,** every route answers 503 and the page links to **Live Database**. See [Bank imports in the promotion workflow](Database-Promotion-Workflow.md#bank-imports-850).
 
 ## Without a file
 

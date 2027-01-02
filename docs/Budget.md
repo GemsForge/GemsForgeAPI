@@ -40,7 +40,7 @@
 - **A transaction's service** (#848) is a link in the **Service** relation between Transactions and Services, made the first time one is chosen. The service's page lists its transactions under **Relations**. The Budget page keeps one service for each entry; if the relation's own screens link more, it opens the first.
 - **A transaction's account** (#859) works the same way, in the **Account** relation between Transactions and FinancialAccounts. A closed account stays on its entries and isn't offered for new ones.
 - **Why a relation:** the service and the account are optional and both pages show the link, so no table changed. A reference every row needs, such as its category, stays a foreign key.
-- **Without the table,** every route answers 503 and the page links to **Local Databases**. See [Budget targets in the promotion workflow](Database-Promotion-Workflow.md#budget-targets-846).
+- **Without the table,** every route answers 503 and the page links to **Live Database**. See [Budget targets in the promotion workflow](Database-Promotion-Workflow.md#budget-targets-846).
 
 **Routes** (owner sessions only; another hub's category answers 404):
 

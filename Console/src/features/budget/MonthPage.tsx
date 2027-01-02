@@ -96,7 +96,7 @@ export function NeedsUpdate({ error }: { error: unknown }) {
     <section className="wireframe-empty-state">
       <strong>Your database needs its update</strong>
       <p>
-        {messageFor(error)} <Link to="/local-databases">Open Local Databases</Link>
+        {messageFor(error)} <Link to="/live-database">Open Live Database</Link>
       </p>
     </section>
   );

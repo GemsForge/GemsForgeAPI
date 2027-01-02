@@ -303,6 +303,6 @@ describe("budget page", { timeout: 15_000 }, () => {
       Promise.reject(new APIError("This database needs its update before it can hold a budget.", 503)),
     );
     expect(await screen.findByText("Your database needs its update", {}, lazyScreen)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open Local Databases" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Live Database" })).toHaveAttribute("href", "/live-database");
   });
 });

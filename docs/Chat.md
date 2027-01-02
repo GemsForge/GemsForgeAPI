@@ -95,7 +95,7 @@
 | `POST /chat/conversations/:id/stop` | Stops the answer being written |
 | `DELETE /chat/conversations/:id` | Deletes a chat and its messages; answers 204 |
 
-**Without the tables,** the chat routes answer 503 and the page links to **Local Databases**. See [Chats in the promotion workflow](Database-Promotion-Workflow.md#chats-862).
+**Without the tables,** the chat routes answer 503 and the page links to **Live Database**. See [Chats in the promotion workflow](Database-Promotion-Workflow.md#chats-862).
 
 **Another agent** is a type that follows [`ChatAgent`](../Sources/Services/Chat/ChatAgent.swift). Nothing else in the API knows that it is Claude.
 
