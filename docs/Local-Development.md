@@ -24,8 +24,8 @@ swift test
 tests use an in-memory database where database state is needed, so they do not
 modify the local SQLite file.
 
-**Linux:** the hosted API runs on Linux arm64, so CI runs the same suite there
-(`API tests on Linux arm64`). `Package.swift` leaves the Mac app targets out on
+**Linux:** the hosted API runs on Linux x86_64, so CI runs the same suite there
+(`API tests on Linux x86_64`). `Package.swift` leaves the Mac app targets out on
 Linux. Two rules keep the API working on both:
 
 - **Mac-only calls** go inside `#if os(macOS)`, with an answer for Linux. Example:

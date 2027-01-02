@@ -1,6 +1,6 @@
 name: Database validation
 
-# Two kinds of check, on macOS and on Linux arm64. Each job builds once:
+# Two kinds of check, on macOS and on Linux x86_64. Each job builds once:
 # 1. "Run API and migration tests" runs the test suite once. The tests use in-memory
 #    SQLite and pass configuration values in directly, so environment settings
 #    do not affect them and running them per environment would only repeat them.
@@ -66,10 +66,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: Scripts/validate-database-environment.sh prod
 
-  # The hosted API runs on Linux arm64 (#581), so the same suite runs there too (#800).
+  # The hosted API runs on Linux x86_64 (#892), so the same suite runs there too (#800).
   linux:
-    name: API tests on Linux arm64
-    runs-on: ubuntu-24.04-arm
+    name: API tests on Linux x86_64
+    runs-on: ubuntu-24.04
     container: swift:6.4-noble
     timeout-minutes: 40
     steps:

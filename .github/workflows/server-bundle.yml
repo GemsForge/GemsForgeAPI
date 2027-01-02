@@ -39,9 +39,9 @@ jobs:
           retention-days: 1
 
   api:
-    name: API for Linux arm64
+    name: API for Linux x86_64
     needs: console
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     container: swift:6.4-noble
     timeout-minutes: 45
     steps:
@@ -68,14 +68,14 @@ jobs:
           ls -lh gemlife-server.tar.gz
       - uses: actions/upload-artifact@v7
         with:
-          name: gemlife-server-linux-arm64
+          name: gemlife-server-linux-x86_64
           path: gemlife-server.tar.gz
           retention-days: 90
 
   rehearsal:
     name: Server rehearsal
     needs: api
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -84,5 +84,5 @@ jobs:
       - run: shellcheck deploy/oci/*.sh
       - uses: actions/download-artifact@v8
         with:
-          name: gemlife-server-linux-arm64
+          name: gemlife-server-linux-x86_64
       - run: deploy/oci/rehearse.sh gemlife-server.tar.gz

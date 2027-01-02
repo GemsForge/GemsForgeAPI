@@ -112,9 +112,9 @@ eventually "the copy fails while R2 can't be reached" copy_failed
 ok "With R2 down, deploys and rollback work and the copy shows as failed"
 
 # rclone's own S3 server, pinned. It checks the request signatures, as R2 does.
-rclone_zip=rclone-v1.76.1-linux-arm64
+rclone_zip=rclone-v1.76.1-linux-amd64
 curl -fsSL --retry 3 "https://downloads.rclone.org/v1.76.1/$rclone_zip.zip" -o "$r2/rclone.zip"
-echo "3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698  $r2/rclone.zip" | sha256sum --check --quiet
+echo "76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31  $r2/rclone.zip" | sha256sum --check --quiet
 unzip -q "$r2/rclone.zip" -d "$r2"
 RCLONE_AUTH_KEY="\"synthetic-r2-id,$r2_secret\"" "$r2/$rclone_zip/rclone" serve s3 --addr 127.0.0.1:9900 "$r2/data" >"$r2/server.log" 2>&1 &
 stand_in=$!

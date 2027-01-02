@@ -1,12 +1,15 @@
 # Host Gem Life on its server
 
-**What this is:** how the Gem Life API runs on an always-on Oracle Cloud server, and how to set it up, release to it, back it up and restore it ([#581](https://github.com/GemsForge/GemsForgeAPI/issues/581), [#802](https://github.com/GemsForge/GemsForgeAPI/issues/802), [#826](https://github.com/GemsForge/GemsForgeAPI/issues/826)).
+**What this is:** how the Gem Life API runs on an always-on Oracle Cloud server, and how to set it up, release to it, back it up and restore it ([#581](https://github.com/GemsForge/GemsForgeAPI/issues/581), [#802](https://github.com/GemsForge/GemsForgeAPI/issues/802), [#826](https://github.com/GemsForge/GemsForgeAPI/issues/826), [#892](https://github.com/GemsForge/GemsForgeAPI/issues/892)).
 
-**Status (27 Dec 2026):** the scripts are ready and rehearsed in CI on synthetic data. No server, R2 bucket or key exists yet.
+**Status (2 Jan 2027):** the scripts are ready and rehearsed in CI on synthetic data. The server is chosen but still runs Aura's staging. No R2 bucket or key exists yet.
+
+**Decided (owner, 2 Jan 2027, [project thread](https://claude.ai/code/project/chan_018MnEGNTHG9FR2ZxG9Eepgc?thread=cmsg_018MnEGNTHG9FR2ZxG9EepgcKuYF9tEHRMhmZyPvwY2B1Y)):**
+
+- **Server:** Gem Life replaces Aura's staging on `aura-fit`, a free Oracle `VM.Standard.E2.1.Micro` (x86_64, 1 GB). This replaces the 27 Dec choice of an A1 (arm64), which Oracle had no free capacity for.
 
 **Decided (owner, 27 Dec 2026, [#581](https://github.com/GemsForge/GemsForgeAPI/issues/581)):**
 
-- **Server:** a free Oracle A1 (arm64) with 1 OCPU and 6 GB.
 - **Main copy:** the server is the system of record. The Mac copy is refreshed from the server's backups and not edited.
 - **Off-server copies:** a private Cloudflare R2 bucket. The server encrypts each copy before it is sent, and only the owner holds the key that opens it.
 
@@ -41,12 +44,107 @@ flowchart LR
 
 **Names in the examples:** `gemlife-prod` stands for the server's name in your `~/.ssh/config`. Addresses, tokens and passwords never go into this repository.
 
+## Take over `aura-fit`
+
+**What this is:** the steps that turn Aura's staging server into Gem Life's. The server itself is kept, because Oracle may have no free one to give back.
+
+```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Comfortaa, Verdana, sans-serif","fontSize":"15px","background":"#ffffff","textColor":"#1f2a22","primaryColor":"#f4f4f2","primaryTextColor":"#1f2a22","primaryBorderColor":"#365e3c","secondaryColor":"#ffffff","secondaryTextColor":"#1f2a22","secondaryBorderColor":"#5f6b66","tertiaryColor":"#ffffff","tertiaryTextColor":"#1f2a22","tertiaryBorderColor":"#5f6b66","lineColor":"#365e3c","clusterBkg":"#ffffff","clusterBorder":"#5f6b66","titleColor":"#1f2a22","edgeLabelBackground":"#ffffff","nodeTextColor":"#1f2a22","cScale0":"#365e3c","cScaleLabel0":"#ffffff","cScale1":"#e3ede4","cScaleLabel1":"#1f2a22","cScale2":"#f4f4f2","cScaleLabel2":"#1f2a22","cScale3":"#e3ede4","cScaleLabel3":"#1f2a22","cScale4":"#f4f4f2","cScaleLabel4":"#1f2a22","cScale5":"#e3ede4","cScaleLabel5":"#1f2a22","cScale6":"#f4f4f2","cScaleLabel6":"#1f2a22","cScale7":"#e3ede4","cScaleLabel7":"#1f2a22","cScale8":"#f4f4f2","cScaleLabel8":"#1f2a22","cScale9":"#e3ede4","cScaleLabel9":"#1f2a22","cScale10":"#f4f4f2","cScaleLabel10":"#1f2a22","cScale11":"#e3ede4","cScaleLabel11":"#1f2a22","cScalePeer0":"#365e3c","cScalePeer1":"#365e3c","cScalePeer2":"#365e3c","cScalePeer3":"#365e3c","cScalePeer4":"#365e3c","cScalePeer5":"#365e3c","cScalePeer6":"#365e3c","cScalePeer7":"#365e3c","cScalePeer8":"#365e3c","cScalePeer9":"#365e3c","cScalePeer10":"#365e3c","cScalePeer11":"#365e3c","cScaleInv0":"#365e3c","cScaleInv1":"#365e3c","cScaleInv2":"#365e3c","cScaleInv3":"#365e3c","cScaleInv4":"#365e3c","cScaleInv5":"#365e3c","cScaleInv6":"#365e3c","cScaleInv7":"#365e3c","cScaleInv8":"#365e3c","cScaleInv9":"#365e3c","cScaleInv10":"#365e3c","cScaleInv11":"#365e3c"},"flowchart":{"curve":"linear","padding":14,"nodeSpacing":36,"rankSpacing":44,"htmlLabels":true,"wrappingWidth":300,"useMaxWidth":false},"themeCSS":".cluster-label, .cluster-label span, .titleText, .section text, b, strong { font-family: Georgia, 'Times New Roman', serif; } .cluster-label span { font-weight: 700; } .edgeLabel { color: #5f6b66; } .eventWrapper { filter: none; }","timeline":{"useMaxWidth":false,"padding":8}}}%%
+%% title: From Aura's staging to Gem Life
+%% caption: Aura can come back until its data is deleted, which is the last step.
+flowchart TD
+  A["<b>Look</b><br/>what runs there"] --> B["<b>Stop Aura</b><br/>deploys, then the app"]
+  B --> C["<b>Final backup</b><br/>copied to your Mac"]
+  C --> D{"<b>Copy opens</b><br/>and matches?"}
+  D -- no --> U["<b>Start Aura again</b>"]
+  D -- yes --> E["<b>Set up Gem Life</b><br/>close Aura's access"]:::key
+  E --> F["<b>Delete Aura's data</b><br/>after its own yes"]:::done
+  classDef key fill:#365e3c,stroke:#365e3c,color:#ffffff,font-weight:bold
+  classDef done fill:#e3ede4,stroke:#365e3c,color:#1f2a22
+```
+
+**Caption:** Aura can come back until its data is deleted, which is the last step.
+
+**Needs the owner's yes:** once before step 2, and again before step 7. Run the commands on your Mac.
+
+1. **Look first.** This changes nothing. Stop if it shows an app other than Aura's, such as DevWiki.
+
+   ```bash
+   ssh aura-fit 'uname -m; free -m; df -h /; swapon --show; systemctl list-units --type=service --state=running --no-pager'
+   ```
+
+2. **Stop Aura's automatic deploys, then Aura.** Aura's staging site stops working here.
+
+   ```bash
+   gh workflow disable deploy-fit-api.yml --repo GemsForge/aura-logbook-api
+   ```
+
+   ```bash
+   ssh aura-fit 'sudo systemctl disable --now aura-fit-backup.timer aura-api'
+   ```
+
+3. **Make the final backup and copy it to your Mac.** It holds Aura's database, photos and keys.
+
+   ```bash
+   ssh aura-fit 'sudo systemctl start aura-fit-backup'
+   ```
+
+   ```bash
+   (umask 077; mkdir -p ~/aura-fit-final; ssh aura-fit 'sudo sh -c "cat \$(ls -1t /var/backups/aura-fit/aura-fit-*.tar.gz | head -1)"' > ~/aura-fit-final/aura-fit.tar.gz)
+   ```
+
+4. **Check the copy.** The first two commands must print the same checksum, and the last one `ok`.
+
+   ```bash
+   ssh aura-fit 'sudo sh -c "sha256sum \$(ls -1t /var/backups/aura-fit/aura-fit-*.tar.gz | head -1)"'
+   ```
+
+   ```bash
+   shasum -a 256 ~/aura-fit-final/aura-fit.tar.gz
+   ```
+
+   ```bash
+   tar -xzf ~/aura-fit-final/aura-fit.tar.gz -C ~/aura-fit-final && sqlite3 ~/aura-fit-final/aura-fit/auralogbook-fit.db 'PRAGMA integrity_check;'
+   ```
+
+5. **Close Aura's automatic access**, before any Gem Life data is there. The first command removes the key GitHub deploys with. The second must print `0`. In Cloudflare Zero Trust, also delete the service token `aura-fit-github-deploy` and its policy on **Aura SSH FIT**, so only your email is left.
+
+   ```bash
+   ssh aura-fit "sed -i '/aura-fit-github-deploy/d' ~/.ssh/authorized_keys"
+   ```
+
+   ```bash
+   ssh aura-fit "grep -c aura-fit-github-deploy ~/.ssh/authorized_keys"
+   ```
+
+6. **Give the server its new name** on your Mac, then do [Set up a server](#set-up-a-server) from step 2. `aura-fit` keeps working as a second name.
+
+   ```bash
+   sed -i '' 's/^Host aura-fit$/Host aura-fit gemlife-prod/' ~/.ssh/config
+   ```
+
+7. **Delete Aura's data from the server**, once Gem Life passes [the live checks](#live-checks). This can't be undone; only the copy on your Mac is left. Aura's settings file isn't in that copy.
+
+   ```bash
+   ssh -t gemlife-prod 'sudo rm -rf /opt/aura-api /var/lib/aura-fit /var/backups/aura-fit /etc/aura-api /usr/local/sbin/aura-fit-backup /etc/systemd/system/aura-api.service /etc/systemd/system/aura-fit-backup.service /etc/systemd/system/aura-fit-backup.timer && sudo systemctl daemon-reload && sudo userdel aura'
+   ```
+
+**Undo, before step 7:** start Aura, then turn its deploys on again. If step 5 is done, its deploys also need a new key and token.
+
+```bash
+ssh aura-fit 'sudo systemctl enable --now aura-api aura-fit-backup.timer'
+```
+
+```bash
+gh workflow enable deploy-fit-api.yml --repo GemsForge/aura-logbook-api
+```
+
 ## Set up a server
 
 Each step that creates something in an account, or copies real data, needs the owner's yes first.
 
-1. **Create the VM** in the Oracle console: Ubuntu 24.04, shape `VM.Standard.A1.Flex` (arm64) with 1 OCPU and 6 GB, your SSH key, and SSH allowed from your own address only. The scripts refuse another processor type or Ubuntu version.
-2. **Prepare it.** This installs updates, the services and `cloudflared`.
+1. **Create the VM** in the Oracle console, unless you [took over `aura-fit`](#take-over-aura-fit): Ubuntu 24.04, shape `VM.Standard.E2.1.Micro` (x86_64), your SSH key, and SSH allowed from your own address only. The scripts refuse another processor type or Ubuntu version.
+2. **Prepare it.** This installs updates, the services and `cloudflared`, and adds 2 GB of swap to a server with under 2 GB of memory and none.
 
    ```bash
    scp -r deploy/oci gemlife-prod:gemlife-setup && ssh -t gemlife-prod 'sudo ./gemlife-setup/bootstrap-host.sh prod'
@@ -60,7 +158,7 @@ Each step that creates something in an account, or copies real data, needs the o
    ```
 
 5. **Protect the address before it exists.** In Cloudflare Zero Trust, create an Access application for the API hostname with two policies: *Service Auth* for the dashboard's service token, and *Allow* for your email. Create a second one for the SSH hostname with your email only.
-6. **Connect the Tunnel.** Create a Tunnel, run its install command on the server, then add the two hostnames: the API to `http://127.0.0.1:8180` and SSH to `ssh://localhost:22`.
+6. **Connect the Tunnel.** Create a Tunnel, run its install command on the server, then add the two hostnames: the API to `http://127.0.0.1:8180` and SSH to `ssh://localhost:22`. On `aura-fit` the Tunnel and its SSH hostname already work: add only the API hostname, and remove the one for Aura's API.
 7. **Close SSH to the internet.** Once SSH works through the Tunnel, remove the SSH rule from the VM's security list.
 8. **Deploy** ([Release](#release)), then [bring the data over](#bring-the-data-over).
 9. **Check it** with [the live checks](#live-checks).
@@ -120,7 +218,7 @@ Neither can change the bucket's rules; that takes an Admin token, which nothing 
 deploy/oci/deploy.sh gemlife-prod --env prod
 ```
 
-- **What it ships:** the bundle CI built for that commit in the **Server bundle** workflow. `prod` takes the newest commit on `master`, and `fit` the newest on `staging`. Add `--commit <sha>` for an older one on the same branch.
+- **What it ships:** the bundle CI built for that commit in the **Server bundle** workflow. `prod` takes the newest commit on `master`, and `fit` the newest on `staging`. Add `--commit <sha>` for an older one on the same branch. Bundles built before #892 are for arm64 and can't be deployed.
 - **Before it switches:** the server checks its environment, the settings and the bundle's checksum, and makes a backup.
 - **If the new release isn't healthy:** the server goes back to the one before, and the command ends with an error.
 - **Migrations aren't run for you.** If the release has one, run it right after the deploy, with the owner's yes. Parts of the app that need it answer with errors until then.
