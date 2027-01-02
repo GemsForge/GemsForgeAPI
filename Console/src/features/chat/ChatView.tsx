@@ -119,7 +119,7 @@ function SourcesColumn({ agent, sources }: { agent?: ChatAgent; sources?: readon
                     <strong>{name}</strong>
                     <small>
                       {name === ownApp
-                        ? "Sees your tables, and asks before it reads records"
+                        ? "Finds your pages and tables, and asks before it reads records or adds a page"
                         : canLook
                           ? "Looks, and asks before a change"
                           : "Not used here yet"}

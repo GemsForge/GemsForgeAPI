@@ -1,6 +1,6 @@
 # Chat
 
-**What this is:** a page where you ask Claude something inside Gem Life. Claude can look at your tables and in the apps you connected to it, and change something in those apps when you allow it. Stories: [#862](https://github.com/GemsForge/GemsForgeAPI/issues/862), [#864](https://github.com/GemsForge/GemsForgeAPI/issues/864) and [#873](https://github.com/GemsForge/GemsForgeAPI/issues/873), part of [#861](https://github.com/GemsForge/GemsForgeAPI/issues/861).
+**What this is:** a page where you ask Claude something inside Gem Life. Claude can look at your pages and tables and in the apps you connected to it. It adds a page, or changes something in those apps, when you allow it. Stories: [#862](https://github.com/GemsForge/GemsForgeAPI/issues/862), [#864](https://github.com/GemsForge/GemsForgeAPI/issues/864), [#873](https://github.com/GemsForge/GemsForgeAPI/issues/873) and [#869](https://github.com/GemsForge/GemsForgeAPI/issues/869), part of [#861](https://github.com/GemsForge/GemsForgeAPI/issues/861).
 
 ## Use it
 
@@ -10,6 +10,8 @@
 | **See what an answer is based on** | **Where this came from**, beside the conversation. On a phone, an app's name under **Looked in** |
 | **Read code in an answer** | Each block has its language's colors, as on your pages. A block that names no language is plain |
 | **Ask about your tables** | Say "my tables" or "this app". A card asks before Claude reads the records in a table |
+| **Ask about a page** | Name it, such as "my planting plan". The page is listed with the answer and opens in Gem Life |
+| **Get a new page** | Ask for it, and say which space it belongs in. A card shows the title, place and text before it is made |
 | **Use one of your skills** | The **Skill** list under the message box. It stays chosen in that chat |
 | **Let Claude change something** | Ask for it. A card shows the app, the action and everything Claude would send. Press **Allow** or **Don't allow** |
 | **See what was changed** | The list under each answer: done, not allowed, failed, or to be checked |
@@ -36,12 +38,30 @@
 - **It changes only with your yes.** Any other tool of those six apps waits for **Allow**, each time. The app gets exactly what the card shows. Without an answer in 30 minutes, it counts as a no.
 - **Everything else is refused,** including other apps, running commands and reading files on the Mac. Claude Code asks Gem Life before each tool, also where you once chose "always allow" in Claude.
 - **An unlisted app** shows *Not used here yet*. To add one, list its reading tools there.
+- **It finds and reads your pages** by itself, and asks before it adds one. See [Your pages](#your-pages).
 - **It sees your tables,** and asks before it reads the records in them. See [Your tables](#your-tables).
 - **What leaves the Mac:** your messages in that chat and what Claude reads go to Anthropic, as in any Claude app.
 
 - **An email's draft** can't be sent by its ID, because the card couldn't show what is in it. Claude has to give the whole text.
 
 **Example:** ask "Put sowing the beans on my calendar on Monday at 9." The card says *Create event in Google Calendar?* with the title, start and end. Press **Allow**, and the event is made.
+
+## Your pages
+
+| What Claude can do | Asks first? |
+|---|---|
+| **Find** a page by its title or space, and list your spaces | No |
+| **Read** a page. Its text goes to Anthropic | No |
+| **Make** a page with its text, in a space or under another page | Yes, on a card with the title, the place and the whole text |
+| **Add** text at the end of a page | Yes, on a card with the page and the whole text |
+
+- **How long a yes lasts:** for that one page or text, once. If Claude changes a word, it asks again.
+- **What it can't do:** change, move or delete a page or anything on it, or add pictures and files.
+- **What it never finds:** the page of a table record, because records need a yes of their own.
+- **How the text looks:** the card shows it as Markdown, with marks such as `#` and `**`. On the page it has headings, lists, to-dos, quotes, callouts, code and simple tables.
+- **How long a text can be:** 100,000 characters in one addition. A long page is read in parts of 40,000.
+
+**Example:** ask "Start a bean diary in Garden." The card says *Create page in Gem Life?* with *Bean diary*, *Garden* and the first week. Press **Allow**, and the record under the answer links to the page. Press **Don't allow**, and nothing is made.
 
 ## Your tables
 
@@ -80,7 +100,8 @@
 
 - **What triggers it:** sending a message. The API starts the `claude` program for that one question in an empty folder, without Gem Life's passwords, paths or keys, and ends it after 5 minutes at most.
 - **How asking works:** before a tool, Claude Code prints a question and waits. Gem Life says yes to a listed lookup, no to what is never allowed, and shows you the rest. Waiting for you doesn't count toward the 5 minutes.
-- **How it reaches your tables:** Claude Code passes the question back to the API that started it, and the API reads its own database. No port, key or other program is used. [`ChatWorkspace.swift`](../Sources/Services/Chat/ChatWorkspace.swift) holds the three tools, and refuses records without your yes, whatever Claude Code does.
+- **How it reaches your pages and tables:** Claude Code passes the question back to the API that started it, and the API reads its own database. No port, key or other program is used. [`ChatWorkspace.swift`](../Sources/Services/Chat/ChatWorkspace.swift) holds the tools for tables and [`ChatWorkspacePages.swift`](../Sources/Services/Chat/ChatWorkspacePages.swift) those for pages. They refuse records and additions without your yes, whatever Claude Code does.
+- **The same Markdown as the connector:** [`PageMarkdown.swift`](../Sources/Services/PageMarkdown.swift) follows the converter of the [workspace connector](../Tools/workspace-mcp/README.md). [One list of cases](../Tools/workspace-mcp/test/markdown-cases.json) tests both.
 - **If you leave the page,** the answer still finishes and is saved. A change that waits for you is there when you come back. At most 3 questions are answered at once, one in each chat.
 
 **Routes** (owner sessions only; another hub's chat answers 404):
@@ -102,4 +123,4 @@
 
 ## What comes later
 
-**To do:** finding and adding pages ([#869](https://github.com/GemsForge/GemsForgeAPI/issues/869)), skills that run commands, skills from plugins, a panel to ask from beside any page, a choice of agent, and a way to ask when the Mac is off. They are planned in [#861](https://github.com/GemsForge/GemsForgeAPI/issues/861).
+**To do:** changing a page or a record, skills that run commands, skills from plugins, a panel to ask from beside any page, a choice of agent, and a way to ask when the Mac is off. They are planned in [#861](https://github.com/GemsForge/GemsForgeAPI/issues/861).

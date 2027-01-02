@@ -19,6 +19,8 @@ on:
     paths:
       - 'Sources/**'
       - 'Tests/**'
+      # Read by PageMarkdownTests.
+      - 'Tools/workspace-mcp/test/markdown-cases.json'
       - 'Package.swift'
       - 'Package.resolved'
       - 'Scripts/validate-database-environment.sh'
@@ -28,6 +30,8 @@ on:
     paths:
       - 'Sources/**'
       - 'Tests/**'
+      # Read by PageMarkdownTests.
+      - 'Tools/workspace-mcp/test/markdown-cases.json'
       - 'Package.swift'
       - 'Package.resolved'
       - 'Scripts/validate-database-environment.sh'

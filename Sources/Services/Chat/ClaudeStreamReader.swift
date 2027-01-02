@@ -124,10 +124,11 @@ struct ClaudeStreamReader {
             // Records the owner let it read are a source like any other.
             if let (change, isAllowed) = changes.removeValue(forKey: id), !(change.isLookup && isAllowed) {
                 guard isAllowed || isError else { throw ChatAgentFailure.overstepped }
-                let item = isError ? nil : ClaudeSources.items(in: block["content"]).first
+                let url = isError ? nil : call.name.hasPrefix(ClaudeLookups.workspacePrefix) ? Self.page(in: block["content"])?.address
+                    : ClaudeSources.items(in: block["content"]).first?.url
                 remember(block["content"])
                 events.append(.source(ChatSource(
-                    app: change.app, title: change.summary, url: item?.url, opened: false,
+                    app: change.app, title: change.summary, url: url, opened: false,
                     change: !isAllowed ? .refused : isError ? .failed : .done
                 )))
                 continue
@@ -136,7 +137,7 @@ struct ClaudeStreamReader {
             // Claude Code should have asked first. If it ever doesn't, the answer ends here.
             guard isLookup(call.name) else { throw ChatAgentFailure.overstepped }
             if call.name.hasPrefix(ClaudeLookups.workspacePrefix) {
-                let source = Self.workspaceSource(call.tool, title: ClaudeSources.items(in: block["content"]).first?.title)
+                let source = Self.workspaceSource(call.tool, block["content"])
                 // No limit here, so every table whose records were read is listed.
                 if !sources.contains(source) {
                     sources.append(source)
@@ -158,12 +159,29 @@ struct ClaudeStreamReader {
         return events
     }
 
-    /// Says whether the records were read or only the structure.
-    private static func workspaceSource(_ tool: String, title: String?) -> ChatSource {
+    /// The page in an answer of Gem Life's own tools (#869), with its address inside the app.
+    private static func page(in content: Any?) -> (title: String, address: String)? {
+        for text in ClaudeSources.texts(in: content) {
+            guard let answer = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+                  let title = answer["title"] as? String, let id = answer["pageID"] as? String, ChatWorkspace.isID(id)
+            else { continue }
+            return (title, ChatWorkspace.pageAddress + id)
+        }
+        return nil
+    }
+
+    /// Says whether the records were read or only the structure, and links to a page that was read.
+    private static func workspaceSource(_ tool: String, _ content: Any?) -> ChatSource {
+        let title = ClaudeSources.items(in: content).first?.title
         switch tool {
-        case ChatWorkspace.describeTable: ChatSource(app: ChatWorkspace.app, title: "\(title ?? "Table"): fields and counts", url: nil, opened: false)
-        case ChatWorkspace.readRecords: ChatSource(app: ChatWorkspace.app, title: "\(title ?? "Table"): records", url: nil, opened: true)
-        default: ChatSource(app: ChatWorkspace.app, title: "List of tables", url: nil, opened: false)
+        case ChatWorkspace.listSpaces: return ChatSource(app: ChatWorkspace.app, title: "List of spaces", url: nil, opened: false)
+        case ChatWorkspace.findPages: return ChatSource(app: ChatWorkspace.app, title: "List of pages", url: nil, opened: false)
+        case ChatWorkspace.readPage:
+            let page = page(in: content)
+            return ChatSource(app: ChatWorkspace.app, title: page?.title ?? "Page", url: page?.address, opened: true)
+        case ChatWorkspace.describeTable: return ChatSource(app: ChatWorkspace.app, title: "\(title ?? "Table"): fields and counts", url: nil, opened: false)
+        case ChatWorkspace.readRecords: return ChatSource(app: ChatWorkspace.app, title: "\(title ?? "Table"): records", url: nil, opened: true)
+        default: return ChatSource(app: ChatWorkspace.app, title: "List of tables", url: nil, opened: false)
         }
     }
 
@@ -292,13 +310,13 @@ enum ClaudeSources {
     private static let urlKeys = ["url", "webViewLink", "viewUrl", "htmlLink", "displayUrl"]
     private static let maximumTitle = 140
 
+    static func texts(in content: Any?) -> [String] {
+        (content as? String).map { [$0] } ?? (content as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
+    }
+
     static func items(in content: Any?) -> [(title: String, url: String?)] {
-        let texts: [String]
-        if let text = content as? String { texts = [text] } else {
-            texts = (content as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
-        }
         var found: [(title: String, url: String?)] = []
-        for text in texts {
+        for text in texts(in: content) {
             guard let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) else { continue }
             collect(json, depth: 0, into: &found)
         }
@@ -307,7 +325,6 @@ enum ClaudeSources {
 
     /// Names by `ChatChangeDetails.itemKey`, from everything that has both a name and an ID or address.
     static func names(in content: Any?) -> [String: String] {
-        let texts = (content as? String).map { [$0] } ?? (content as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
         var found: [String: String] = [:]
         func collect(_ value: Any, _ depth: Int) {
             guard depth < 8, found.count < 1_000 else { return }
@@ -320,7 +337,7 @@ enum ClaudeSources {
             }
             object.values.forEach { collect($0, depth + 1) }
         }
-        for text in texts {
+        for text in texts(in: content) {
             if let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) { collect(json, 0) }
         }
         return found

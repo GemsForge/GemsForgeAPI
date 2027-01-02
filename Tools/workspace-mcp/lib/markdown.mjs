@@ -1,6 +1,7 @@
 // Markdown to Gem Life blocks, and back (#868). The shapes are the ones the page editor saves
 // (docs/Workspace.md). It reads the Markdown that AI tools write, not all of CommonMark: what it
-// doesn't know stays on the page as plain words.
+// doesn't know stays on the page as plain words. The Chat page uses the same rules in Swift
+// (Sources/Services/PageMarkdown.swift); test/markdown-cases.json keeps the two alike.
 
 // MARK: Words with formatting
 
