@@ -15,7 +15,7 @@ protocol ChatAgent: Sendable {
     /// only on `true`, and only with the values it showed (#864). It asks the same way before it reads the records of
     /// one of Gem Life's own tables (#873) or adds a page (#869), both of which it does through `workspace`.
     func answer(
-        _ prompt: String, workspace: ChatWorkspace?, mayChange: @escaping @Sendable (ChatChange) async -> Bool
+        _ prompt: ChatPrompt, workspace: ChatWorkspace?, mayChange: @escaping @Sendable (ChatChange) async -> Bool
     ) -> AsyncThrowingStream<ChatAgentEvent, any Error>
 }
 

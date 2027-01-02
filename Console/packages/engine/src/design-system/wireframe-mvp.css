@@ -2698,9 +2698,108 @@ button.places-toggle:hover {
   padding: 1.25rem max(1.5rem, calc((100% - 46rem) / 2));
   overflow-y: auto;
 }
-.chat-question {
+.chat-asked {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   align-self: flex-end;
+  gap: 0.4rem;
   max-width: 85%;
+}
+.chat-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat-asked .chat-files {
+  justify-content: flex-end;
+}
+.chat-composer-box .chat-files {
+  margin-bottom: 0.5rem;
+}
+.chat-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 16rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--gem-wireframe-field-border);
+  border-radius: 0.6rem;
+  background: var(--gem-wireframe-surface);
+  color: var(--gem-wireframe-text);
+  font: inherit;
+  text-align: left;
+}
+.chat-file > svg {
+  flex: none;
+}
+.chat-file > img {
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.3rem;
+  object-fit: cover;
+}
+.chat-file span {
+  display: grid;
+  min-width: 0;
+}
+.chat-file strong {
+  overflow: hidden;
+  color: var(--gem-wireframe-heading);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-file small {
+  color: var(--gem-wireframe-muted);
+  font-size: 0.75rem;
+}
+.chat-file > button,
+.chat-attach {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--gem-wireframe-text);
+  cursor: pointer;
+}
+.chat-file > button {
+  margin-right: -0.4rem;
+}
+button.chat-file,
+.chat-picture {
+  cursor: pointer;
+}
+.chat-file > button:hover,
+.chat-attach:hover,
+button.chat-file:hover {
+  background: var(--gem-wireframe-surface-raised);
+}
+.chat-picture {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--gem-wireframe-border);
+  border-radius: 0.6rem;
+  background: transparent;
+  overflow: hidden;
+}
+.chat-picture img {
+  display: block;
+  max-width: min(16rem, 100%);
+  max-height: 12rem;
+}
+.chat-question {
   margin: 0;
   padding: 0.6rem 0.9rem;
   border-radius: 0.9rem 0.9rem 0.2rem 0.9rem;

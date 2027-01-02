@@ -798,14 +798,20 @@ export const api = {
    * listening: the answer still finishes and is saved.
    */
   askChat: async (
-    question: { conversationID?: string; text: string; skill?: string },
+    { files = [], ...question }: { conversationID?: string; text: string; skill?: string; files?: readonly File[] },
     onEvent: (event: ChatStreamEvent) => void,
     signal?: AbortSignal,
   ) => {
+    let body: string | FormData = JSON.stringify(question);
+    if (files.length > 0) {
+      body = new FormData();
+      for (const [name, value] of Object.entries(question)) if (value !== undefined) body.append(name, value);
+      for (const file of files) body.append("files[]", file, file.name);
+    }
     const response = await checkedFetch("/chat/ask", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(question),
+      headers: typeof body === "string" ? { "Content-Type": "application/json" } : {},
+      body,
       signal,
     });
     const reader = response.body?.getReader();

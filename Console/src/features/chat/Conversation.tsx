@@ -9,6 +9,7 @@ import {
   FileText,
   Mail,
   NotebookText,
+  Paperclip,
   Plug,
   Sparkles,
   Square,
@@ -19,7 +20,7 @@ import {
 import { Link } from "react-router-dom";
 import { GemButton } from "@gemsforge/ui-tamagui";
 import type { LiveAnswer } from "@gemsforge/engine/data/chatQueries";
-import type { ChatChange, ChatMessage, ChatSkill, ChatSource } from "@gemsforge/engine/types";
+import type { ChatChange, ChatFile, ChatMessage, ChatSkill, ChatSource } from "@gemsforge/engine/types";
 import {
   agentMaker,
   appSources,
@@ -31,6 +32,8 @@ import {
   ownPage,
   usedSkill,
 } from "./chatText";
+import { acceptedFiles } from "./chatFiles";
+import { AttachedFiles, QuestionFiles } from "./FileChips";
 import { Markdown } from "./Markdown";
 
 export function AppIcon({ app }: { app: string }) {
@@ -166,6 +169,20 @@ function ChangeRequest({
   );
 }
 
+function Question({ text, files }: { text: string; files: readonly (ChatFile | File)[] }) {
+  return (
+    <div className="chat-asked">
+      <QuestionFiles files={files} />
+      {text ? (
+        <p className="chat-question">
+          <span className="sr-only">You: </span>
+          {text}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function Answer({ agent, skill, children }: { agent: string; skill?: string; children: ReactNode }) {
   return (
     <div className="chat-answer">
@@ -298,10 +315,7 @@ export function Conversation({
     >
       {messages.map((message, index) =>
         message.author === "owner" ? (
-          <p key={message.messageID} className="chat-question">
-            <span className="sr-only">You: </span>
-            {message.body}
-          </p>
+          <Question key={message.messageID} text={message.body} files={message.files} />
         ) : (
           <Answer key={message.messageID} agent={agent} skill={usedSkill(message.sources)}>
             {message.body ? <Markdown text={message.body} /> : null}
@@ -327,12 +341,7 @@ export function Conversation({
           </Answer>
         ),
       )}
-      {live && !isQuestionSaved ? (
-        <p className="chat-question">
-          <span className="sr-only">You: </span>
-          {live.question}
-        </p>
-      ) : null}
+      {live && !isQuestionSaved ? <Question text={live.question} files={live.files} /> : null}
       {live || isAnswering ? (
         <Answer agent={agent} skill={live ? usedSkill(live.sources) : undefined}>
           {live ? <ChangeList sources={live.sources} /> : null}
@@ -366,6 +375,10 @@ export function Composer({
   onStop,
   isAnswering,
   canAsk,
+  files,
+  onAttach,
+  onRemoveFile,
+  isPreparing,
   skills,
   skill,
   onSkill,
@@ -380,13 +393,21 @@ export function Composer({
   onStop?: () => void;
   isAnswering: boolean;
   canAsk: boolean;
+  /** Pictures and PDFs that go with the next message. */
+  files: readonly File[];
+  onAttach: (files: readonly File[]) => void;
+  onRemoveFile: (file: File) => void;
+  /** True while a picture is being made small enough to send. */
+  isPreparing: boolean;
   skills: readonly ChatSkill[];
   /** The chosen skill's name, or "". */
   skill: string;
   onSkill: (name: string) => void;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const noteID = useId();
+  const canSend = canAsk && !isPreparing && (text.trim() !== "" || files.length > 0);
   useEffect(() => {
     const box = field.current;
     if (!box) return;
@@ -394,7 +415,7 @@ export function Composer({
     box.style.height = `${box.scrollHeight}px`;
   }, [text]);
   const send = () => {
-    if (canAsk && !isAnswering && text.trim()) onSend();
+    if (canSend && !isAnswering) onSend();
   };
   const onKeyDown = (event: KeyboardEvent) => {
     // Enter also ends a word in some languages' keyboards.
@@ -409,8 +430,24 @@ export function Composer({
         event.preventDefault();
         send();
       }}
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+      }}
+      onDrop={(event) => {
+        if (event.dataTransfer.files.length === 0) return;
+        event.preventDefault();
+        onAttach([...event.dataTransfer.files]);
+      }}
     >
       <div className="chat-composer-box">
+        <AttachedFiles
+          files={files}
+          onRemove={(file) => {
+            onRemoveFile(file);
+            // The button that had the focus is gone.
+            field.current?.focus();
+          }}
+        />
         <textarea
           ref={field}
           id={composerID}
@@ -422,8 +459,34 @@ export function Composer({
           maxLength={20_000}
           onChange={(event) => onText(event.target.value)}
           onKeyDown={onKeyDown}
+          onPaste={(event) => {
+            if (event.clipboardData.files.length === 0) return;
+            event.preventDefault();
+            onAttach([...event.clipboardData.files]);
+          }}
         />
         <div className="chat-composer-row">
+          <input
+            ref={picker}
+            type="file"
+            hidden
+            multiple
+            accept={acceptedFiles}
+            aria-label="Pictures and PDFs to attach"
+            onChange={({ currentTarget }) => {
+              onAttach([...(currentTarget.files ?? [])]);
+              // The same file can be chosen again after it was removed.
+              currentTarget.value = "";
+            }}
+          />
+          <button
+            type="button"
+            className="chat-attach"
+            aria-label="Attach pictures or PDFs"
+            onClick={() => picker.current?.click()}
+          >
+            <Paperclip size={18} aria-hidden />
+          </button>
           <span className="chat-tag">
             <Sparkles size={15} aria-hidden /> {agent}
           </span>
@@ -453,7 +516,7 @@ export function Composer({
               <Square size={16} aria-hidden />
             </button>
           ) : (
-            <button type="submit" className="chat-send" aria-label="Send" disabled={!canAsk || !text.trim()}>
+            <button type="submit" className="chat-send" aria-label="Send" disabled={!canSend}>
               <ArrowUp size={20} aria-hidden />
             </button>
           )}
@@ -463,7 +526,7 @@ export function Composer({
         <p className="chat-note chat-skill-note">{skills.find(({ name }) => name === skill)?.description}</p>
       ) : null}
       <p id={noteID} className="chat-note">
-        Your messages, and what {agent} reads to answer them, go to {agentMaker(agent)}.
+        Your messages and files, and what {agent} reads to answer them, go to {agentMaker(agent)}.
       </p>
     </form>
   );

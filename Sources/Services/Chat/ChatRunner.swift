@@ -101,7 +101,11 @@ actor ChatRunner {
 
     /// Saves the question and starts the answer.
     /// - Parameter skill: the name and instructions of a skill to use for it.
-    func ask(_ text: String, in conversationID: String?, skill: (name: String, instructions: String)? = nil, store: ChatStore, saveIn lasting: ChatStore, logger: Logger) async throws -> AsyncStream<ChatStreamEvent> {
+    /// - Parameter attached: pictures and PDFs for it (#894).
+    func ask(
+        _ text: String, attached: (files: [File], fileIO: FileIO)? = nil, in conversationID: String?,
+        skill: (name: String, instructions: String)? = nil, store: ChatStore, saveIn lasting: ChatStore, logger: Logger
+    ) async throws -> AsyncStream<ChatStreamEvent> {
         if let conversationID, isAnswering(conversationID) {
             throw Abort(.conflict, reason: "\(agent.name) is still answering. Wait for it or stop it first.")
         }
@@ -111,9 +115,9 @@ actor ChatRunner {
         // Holds the place while the question is saved, so a second one can't start beside it.
         let place = conversationID ?? "new-\(UUID().uuidString)"
         running[place] = Task {}
-        let (conversation, prompt): (ChatConversationResponse, String)
+        let (conversation, prompt): (ChatConversationResponse, ChatPrompt)
         do {
-            (conversation, prompt) = try await store.ask(text, in: conversationID, agent: agent.id)
+            (conversation, prompt) = try await store.ask(text, attached: attached, in: conversationID, agent: agent.id)
         } catch {
             running[place] = nil
             throw error
@@ -128,7 +132,7 @@ actor ChatRunner {
     }
 
     private func write(
-        _ prompt: String, skill: (name: String, instructions: String)?, to conversationID: String, store: ChatStore,
+        _ prompt: ChatPrompt, skill: (name: String, instructions: String)?, to conversationID: String, store: ChatStore,
         continuation: AsyncStream<ChatStreamEvent>.Continuation, logger: Logger
     ) async {
         var words = ""
@@ -138,7 +142,7 @@ actor ChatRunner {
         var isFinished = false
         var prompt = prompt
         if let skill {
-            prompt = ChatSkills.prompt(prompt, using: skill.name, skill.instructions)
+            prompt.text = ChatSkills.prompt(prompt.text, using: skill.name, skill.instructions)
             let source = ChatSource(app: ChatSkills.sourceApp, title: skill.name, url: nil, opened: true)
             sources.append(source)
             continuation.yield(ChatStreamEvent(type: .source, source: source))

@@ -39,7 +39,7 @@ describe("chat words", () => {
 
   it("exports a conversation as Markdown with its sources", () => {
     const conversation = { conversationID: "a", title: "Beans", agent: "claude", createdAt: "", updatedAt: "" };
-    const common = { createdAt: "2031-03-10T09:05:00Z", sources: [], outcome: "complete" as const };
+    const common = { createdAt: "2031-03-10T09:05:00Z", files: [], sources: [], outcome: "complete" as const };
     const acted: ChatSource[] = [
       source("Skill", "garden-diary", true),
       { ...source("Notion", "Create pages: Diary"), change: "done" },
@@ -50,7 +50,13 @@ describe("chat words", () => {
         conversation,
         isAnswering: false,
         messages: [
-          { ...common, messageID: 1, author: "owner", body: "When?" },
+          {
+            ...common,
+            messageID: 1,
+            author: "owner",
+            body: "When?",
+            files: [{ fileID: "f", name: "bean.png", type: "image/png", size: 9 }],
+          },
           {
             ...common,
             messageID: 2,
@@ -69,7 +75,7 @@ describe("chat words", () => {
       "Claude",
     );
     expect(text).toBe(
-      "# Beans\n\n## You, 2031-03-10 09:05 UTC\n\nWhen?\n\n## Claude, 2031-03-10 09:05 UTC\n\n_With the skill garden-diary._\n\nIn **May**.\n\n" +
+      "# Beans\n\n## You, 2031-03-10 09:05 UTC\n\nWhen?\n\nAttached: bean.png\n\n## Claude, 2031-03-10 09:05 UTC\n\n_With the skill garden-diary._\n\nIn **May**.\n\n" +
         "_Stopped before it was finished._\n\nChanges:\n\n- Create pages: Diary (Done in Notion)\n" +
         "- Send message: Hi (Not allowed, so nothing changed in Gmail)\n\nLooked at:\n\n- Notion: [Plan \\[draft\\]](https://example.com/p)\n- Gem Life: Beds\n- Gmail: Seeds\n",
     );

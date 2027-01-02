@@ -13,6 +13,7 @@ private struct ScriptedAgent: ChatAgent {
     let id = "claude"
     let name = "Claude"
     let prompts = NIOLockedValueBox<[String]>([])
+    let files = NIOLockedValueBox<[[ChatPrompt.File]]>([])
     /// Asked about before the script runs (#864).
     var change: ChatChange? = nil
     let script: @Sendable (String, AsyncThrowingStream<ChatAgentEvent, any Error>.Continuation) -> Void
@@ -21,8 +22,10 @@ private struct ScriptedAgent: ChatAgent {
 
     func state() async -> ChatAgentState { .ready }
 
-    func answer(_ prompt: String, workspace: ChatWorkspace?, mayChange: @escaping @Sendable (ChatChange) async -> Bool) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
+    func answer(_ asked: ChatPrompt, workspace: ChatWorkspace?, mayChange: @escaping @Sendable (ChatChange) async -> Bool) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
+        let prompt = asked.text
         prompts.withLockedValue { $0.append(prompt) }
+        files.withLockedValue { $0.append(asked.files) }
         return AsyncThrowingStream { stream in
             guard let change else { return script(prompt, stream) }
             let work = Task {
@@ -83,7 +86,7 @@ final class ChatRouteTests: XCTestCase {
             let result = NIOLockedValueBox(ByteBuffer())
             try await app.test(method, path, beforeRequest: { request in
                 request.headers.bearerAuthorization = .init(token: token ?? a)
-                if let body { try request.content.encode(body) }
+                if let body { try request.content.encode(body, as: body.files == nil ? .json : .formData) }
             }) { response async throws in
                 XCTAssertEqual(response.status, status, "\(method) \(path): \(response.body.string)", line: line)
                 result.withLockedValue { $0 = response.body }
@@ -91,8 +94,9 @@ final class ChatRouteTests: XCTestCase {
             return result.withLockedValue { $0 }
         }
 
-        func ask(_ text: String, in id: String? = nil, skill: String? = nil, line: UInt = #line) async throws -> [ChatStreamEvent] {
-            let body = try await send(.POST, "chat/ask", body: ChatAskRequest(conversationID: id, text: text, skill: skill), expect: .ok, line: line)
+        func ask(_ text: String, in id: String? = nil, skill: String? = nil, files: [File]? = nil, line: UInt = #line) async throws -> [ChatStreamEvent] {
+            let question = ChatAskRequest(conversationID: id, text: text, skill: skill, files: files)
+            let body = try await send(.POST, "chat/ask", body: question, expect: .ok, line: line)
             return try body.string.split(separator: "\n").map { try JSONDecoder().decode(ChatStreamEvent.self, from: Data($0.utf8)) }
         }
 
@@ -112,11 +116,12 @@ final class ChatRouteTests: XCTestCase {
     }
 
     private func withChat(
-        _ agent: ScriptedAgent, skills: URL = URL(fileURLWithPath: "/nowhere"), _ body: @escaping @Sendable (Context) async throws -> Void
+        _ agent: ScriptedAgent, skills: URL = URL(fileURLWithPath: "/nowhere"),
+        assets: LocalImageUploadConfiguration = .init(directory: nil, maxBytes: 1024), _ body: @escaping @Sendable (Context) async throws -> Void
     ) async throws {
         try await WorkspaceTestSupport.withProfileDatabase { app, sql in
             app.middleware.use(SessionAuthenticationMiddleware(operatorAccountID: "account-a"))
-            registerChatRoutes(app, agent: agent, skills: ChatSkills(folders: [skills]))
+            registerChatRoutes(app, agent: agent, skills: ChatSkills(folders: [skills]), assets: assets)
             let a = try await NotebookTestSupport.seedSession(on: app.db, accountID: "account-a", hubID: "hub-a")
             let b = try await NotebookTestSupport.seedSession(on: app.db, accountID: "account-b", hubID: "hub-b")
             try await body(Context(app: app, sql: sql, agent: agent, a: a, b: b))
@@ -301,7 +306,7 @@ final class ChatRouteTests: XCTestCase {
             let id = "claude"
             let name = "Claude"
             func state() async -> ChatAgentState { .ready }
-            func answer(_: String, workspace: ChatWorkspace?, mayChange: @escaping @Sendable (ChatChange) async -> Bool) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
+            func answer(_: ChatPrompt, workspace: ChatWorkspace?, mayChange: @escaping @Sendable (ChatChange) async -> Bool) -> AsyncThrowingStream<ChatAgentEvent, any Error> {
                 AsyncThrowingStream { _ in Task { _ = await mayChange(ScriptedAgent.diary) } }
             }
         }
@@ -406,11 +411,98 @@ final class ChatRouteTests: XCTestCase {
         }
     }
 
+    // MARK: Attachments (#894)
+
+    private static let picture = File(data: ByteBuffer(bytes: [0x89, 0x50, 0x4E, 0x47, 1, 2, 3]), filename: "my bean.PNG")
+    private static let plan = File(data: ByteBuffer(string: "%PDF-1.4 made up"), filename: "folder/plan.txt")
+
+    /// Chats with a folder for files. `count` is how many files are in it.
+    private func withFiles(
+        _ agent: ScriptedAgent, _ body: @escaping @Sendable (Context, _ count: @escaping @Sendable () -> Int) async throws -> Void
+    ) async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("chat-files-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await withChat(agent, assets: .init(directory: folder.path, maxBytes: 1024)) { c in
+            try await body(c) { (try? FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("uploads").path).count) ?? 0 }
+        }
+    }
+
+    func testAttachedFilesAreSavedSentAndDeletedWithTheChat() async throws {
+        try await withFiles(.answering("A bean.")) { c, count in
+            let events = try await c.ask("", files: [Self.picture, Self.plan])
+            let id = try XCTUnwrap(events.first?.conversation?.conversationID)
+            XCTAssertEqual(events.last?.type, .saved)
+            let saved = try await c.open(id)
+            XCTAssertEqual(saved.conversation.title, "my bean.png")
+            // The type comes from what is in the file, and the name follows it.
+            XCTAssertEqual(saved.messages.first?.files.map(\.name), ["my bean.png", "plan.txt.pdf"])
+            XCTAssertEqual(saved.messages.first?.files.map(\.type), ["image/png", "application/pdf"])
+            XCTAssertEqual(saved.messages.last?.files, [])
+            XCTAssertEqual(count(), 2)
+            _ = try await c.ask("And now?", in: id)
+            let sent = c.agent.files.withLockedValue { $0 }
+            XCTAssertEqual(sent.map { $0.map(\.name) }, [["my bean.png", "plan.txt.pdf"], ["my bean.png", "plan.txt.pdf"]])
+            XCTAssertEqual(sent.map { $0.map(\.isNew) }, [[true, true], [false, false]])
+            XCTAssertEqual(sent[0][1].data, Data("%PDF-1.4 made up".utf8))
+            XCTAssertTrue(c.agent.prompts.withLockedValue { $0[1] }.contains("[Attached: my bean.png, plan.txt.pdf]"))
+            try await c.send(.DELETE, "chat/conversations/\(id)", token: c.b, expect: .forbidden)
+            XCTAssertEqual(count(), 2)
+            try await c.send(.DELETE, "chat/conversations/\(id)", expect: .noContent)
+            XCTAssertEqual(count(), 0)
+            let left = try await FileMetadata.query(on: c.app.db).count()
+            XCTAssertEqual(left, 0)
+        }
+    }
+
+    func testARefusedFileSavesNothing() async throws {
+        try await withFiles(.answering("No.")) { c, count in
+            func refuse(_ files: [File], _ status: HTTPStatus) async throws {
+                try await c.send(.POST, "chat/ask", body: ChatAskRequest(conversationID: nil, text: "Look", files: files), expect: status)
+            }
+            try await refuse([Self.picture, File(data: "<html>", filename: "bean.png")], .unsupportedMediaType)
+            try await refuse([File(data: ByteBuffer(string: "%PDF-" + String(repeating: "x", count: 1024)), filename: "big.pdf")], .payloadTooLarge)
+            try await refuse(Array(repeating: Self.picture, count: 6), .unprocessableEntity)
+            let chats = try await c.list()
+            XCTAssertEqual(chats.count, 0)
+            XCTAssertEqual(count(), 0)
+        }
+        try await withChat(.answering("No.")) { c in
+            try await c.send(.POST, "chat/ask", body: ChatAskRequest(conversationID: nil, text: "Look", files: [Self.picture]), expect: .serviceUnavailable)
+        }
+    }
+
+    func testAskingAgainKeepsTheFiles() async throws {
+        let agent = ScriptedAgent { _, stream in stream.finish(throwing: ChatAgentFailure.stoppedWorking) }
+        try await withFiles(agent) { c, count in
+            let events = try await c.ask("What is it?", files: [Self.picture])
+            let id = try XCTUnwrap(events.first?.conversation?.conversationID)
+            _ = try await c.ask("What is it?", in: id)
+            let saved = try await c.open(id)
+            XCTAssertEqual(saved.messages.map(\.files.count), [1, 0])
+            XCTAssertEqual(c.agent.files.withLockedValue { $0.map { $0.map(\.isNew) } }, [[true], [true]])
+            XCTAssertEqual(count(), 1)
+        }
+    }
+
+    func testAFileThatIsAlsoOnAPageStaysWhenTheChatIsDeleted() async throws {
+        try await withFiles(.answering("A bean.")) { c, count in
+            let events = try await c.ask("Look", files: [Self.picture])
+            let id = try XCTUnwrap(events.first?.conversation?.conversationID)
+            let file = try await c.open(id).messages.first?.files.first?.fileID ?? ""
+            try await RecordBody(hubID: "hub-a", tableName: "Beds", recordID: "one", markdown: "![bean](/file-metadata/\(file)/content)").save(on: c.app.db)
+            try await c.send(.DELETE, "chat/conversations/\(id)", expect: .noContent)
+            let kept = try await FileMetadata.find(file, on: c.app.db)
+            XCTAssertNotNil(kept)
+            XCTAssertNil(kept?.ownerType)
+            XCTAssertEqual(count(), 1)
+        }
+    }
+
     func testTitlesAndHistoryAreCut() {
         XCTAssertEqual(ChatStore.title(for: "One\nTwo"), "One")
         XCTAssertEqual(ChatStore.title(for: String(repeating: "word ", count: 30)), Array(repeating: "word", count: 12).joined(separator: " ") + "…")
         let long = ChatMessageResponse(
-            messageID: 1, author: .owner, body: String(repeating: "x", count: ChatStore.maximumHistory + 1), sources: [], outcome: .complete, problem: nil, createdAt: ""
+            messageID: 1, author: .owner, body: String(repeating: "x", count: ChatStore.maximumHistory + 1), files: [], sources: [], outcome: .complete, problem: nil, createdAt: ""
         )
         XCTAssertEqual(ChatStore.prompt("Now", after: [long]), "Now")
     }

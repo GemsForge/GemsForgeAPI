@@ -1,12 +1,13 @@
 # Chat
 
-**What this is:** a page where you ask Claude something inside Gem Life. Claude can look at your pages and tables and in the apps you connected to it. It adds a page, or changes something in those apps, when you allow it. Stories: [#862](https://github.com/GemsForge/GemsForgeAPI/issues/862), [#864](https://github.com/GemsForge/GemsForgeAPI/issues/864), [#873](https://github.com/GemsForge/GemsForgeAPI/issues/873) and [#869](https://github.com/GemsForge/GemsForgeAPI/issues/869), part of [#861](https://github.com/GemsForge/GemsForgeAPI/issues/861).
+**What this is:** a page where you ask Claude something inside Gem Life. Claude can look at your pages and tables and in the apps you connected to it. It adds a page, or changes something in those apps, when you allow it. Stories: [#862](https://github.com/GemsForge/GemsForgeAPI/issues/862), [#864](https://github.com/GemsForge/GemsForgeAPI/issues/864), [#873](https://github.com/GemsForge/GemsForgeAPI/issues/873), [#869](https://github.com/GemsForge/GemsForgeAPI/issues/869) and [#894](https://github.com/GemsForge/GemsForgeAPI/issues/894), part of [#861](https://github.com/GemsForge/GemsForgeAPI/issues/861).
 
 ## Use it
 
 | To do | Where |
 |---|---|
 | **Ask** | **Chat** at the top of the sidebar. Enter sends, Shift and Enter starts a new line |
+| **Attach a picture or PDF** | The paperclip under the message box. You can also paste a file or drop it on the box |
 | **See what an answer is based on** | **Where this came from**, beside the conversation. On a phone, an app's name under **Looked in** |
 | **Read code in an answer** | Each block has its language's colors, as on your pages. A block that names no language is plain |
 | **Ask about your tables** | Say "my tables" or "this app". A card asks before Claude reads the records in a table |
@@ -40,11 +41,26 @@
 - **An unlisted app** shows *Not used here yet*. To add one, list its reading tools there.
 - **It finds and reads your pages** by itself, and asks before it adds one. See [Your pages](#your-pages).
 - **It sees your tables,** and asks before it reads the records in them. See [Your tables](#your-tables).
-- **What leaves the Mac:** your messages in that chat and what Claude reads go to Anthropic, as in any Claude app.
+- **What leaves the Mac:** your messages and files in that chat and what Claude reads go to Anthropic, as in any Claude app.
 
 - **An email's draft** can't be sent by its ID, because the card couldn't show what is in it. Claude has to give the whole text.
 
 **Example:** ask "Put sowing the beans on my calendar on Monday at 9." The card says *Create event in Google Calendar?* with the title, start and end. Press **Allow**, and the event is made.
+
+## Pictures and PDFs
+
+| Limit | Value |
+|---|---|
+| **Kinds** | PNG, JPEG, GIF and WebP pictures, and PDFs |
+| **In one message** | 5 files, up to 10 MB each and 20 MB together |
+
+- **Where they go:** each file is saved with your question in Gem Life's folder for files, and goes to Anthropic when you press **Send**.
+- **Large pictures** are made smaller first, to 2,000 pixels on the longest side.
+- **Later questions in the chat** take the earlier files along, newest first, up to 20 MB. Claude is told the names of those that don't fit.
+- **Deleting the chat** deletes its files, except one that you also use on a page or in a record's text.
+- **What it can't read yet:** Word, Excel and other files.
+
+**Example:** attach a photo of a seed packet and ask "When do I sow these?" Claude reads the packet and answers.
 
 ## Your pages
 
@@ -94,6 +110,7 @@
 
 - **`ChatConversations`** holds each chat's title and dates. **`ChatMessages`** holds your questions, the answers, and each answer's sources, skill and changes.
 - **Only Gem Life keeps the chat.** Claude Code is told not to save it, so the earlier messages are sent again with each question, newest first, up to 40,000 characters.
+- **Attached files** are in `FileMetadata`, each with its message as the owner. A file's real kind is read from its first bytes, not from its name.
 - **Other record tools** can't read or change these tables.
 
 ## How it works
@@ -112,10 +129,10 @@
 | `GET /chat/skills` | Your skills' names and descriptions |
 | `GET /chat/conversations` | Every chat, newest first |
 | `GET /chat/conversations/:id` | One chat with its messages, and the change that waits for you |
-| `POST /chat/ask` | Takes `{ "conversationID": "…", "text": "…", "skill": "…" }` and answers with one JSON object a line as the answer is written. Without an ID it starts a chat |
+| `POST /chat/ask` | Takes `{ "conversationID": "…", "text": "…", "skill": "…" }` and answers with one JSON object a line as the answer is written. Without an ID it starts a chat. With files, it takes the same fields and `files[]` as multipart form data |
 | `POST /chat/conversations/:id/changes/:changeID` | Takes `{ "isAllowed": true }` or `false`, once for each change; answers 204, or 409 when it isn't waiting |
 | `POST /chat/conversations/:id/stop` | Stops the answer being written |
-| `DELETE /chat/conversations/:id` | Deletes a chat and its messages; answers 204 |
+| `DELETE /chat/conversations/:id` | Deletes a chat with its messages and files; answers 204 |
 
 **Without the tables,** the chat routes answer 503 and the page links to **Live Database**. See [Chats in the promotion workflow](Database-Promotion-Workflow.md#chats-862).
 
