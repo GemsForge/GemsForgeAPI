@@ -3,15 +3,18 @@ import { AlertTriangle, ChevronRight, Download, Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
 import { GemButton, GemTextField, GSelectField } from "@gemsforge/ui-tamagui";
 import { formatDay, today } from "@gemsforge/engine/table-kit";
+import { accountPath } from "@gemsforge/engine/features/workspace/workspaceTargets";
 import { recordPath } from "@gemsforge/engine/features/workspace/viewValues";
 import type { Budget, BudgetCategory, BudgetEntry, BudgetKind } from "@gemsforge/engine/types";
 import {
+  accountOptions,
   categoryLinkID,
   budgetKinds,
   cents,
   chartTop,
   leftText,
   money,
+  noAccount,
   noService,
   perDay,
   readAmount,
@@ -163,13 +166,15 @@ export function CategoryLead({
 
 interface Series {
   label: string;
-  color: string;
+  /** Left out for numbers that only the table shows. */
+  color?: string;
   values: number[];
 }
 
 /** Six months of bars. The table under them holds the same numbers for anyone who can't use the picture. */
-function MonthBars({ months, series }: { months: string[]; series: Series[] }) {
-  const top = chartTop(series.flatMap(({ values }) => values));
+export function MonthBars({ months, series }: { months: string[]; series: Series[] }) {
+  const bars = series.filter(({ color }) => color);
+  const top = chartTop(bars.flatMap(({ values }) => values));
   return (
     <>
       <div className="budget-bars" aria-hidden>
@@ -181,7 +186,7 @@ function MonthBars({ months, series }: { months: string[]; series: Series[] }) {
         {months.map((month, index) => (
           <div key={month} className={index === months.length - 1 ? "budget-bar-month is-current" : "budget-bar-month"}>
             <div className="budget-bar-pair">
-              {series.map(({ label, color, values }) => (
+              {bars.map(({ label, color, values }) => (
                 <span
                   key={label}
                   title={`${label}, ${shortMonth(month)}: ${money(values[index])}`}
@@ -222,8 +227,8 @@ function MonthBars({ months, series }: { months: string[]; series: Series[] }) {
   );
 }
 
-const incomeColor = "var(--gem-wireframe-heading)";
-const spendingColor = "var(--gem-area-topaz)";
+export const incomeColor = "var(--gem-wireframe-heading)";
+export const spendingColor = "var(--gem-area-topaz)";
 
 export function IncomeAndSpending({ budget: { history, income, spending } }: { budget: Budget }) {
   const totals = [
@@ -490,24 +495,29 @@ export function BudgetCard({
 
 const firstRows = 8;
 
-export type SaveService = (entry: BudgetEntry, serviceID: number | null, success: string) => Promise<boolean>;
+/** Saves the service or account chosen for an entry, or clears it with null. */
+export type SaveLink = (entry: BudgetEntry, linkedID: number | null, success: string) => Promise<boolean>;
 
 /**
  * The month's transactions, or one category's. Money out has a minus sign. A description opens the service
- * it belongs to (#848), or the transaction when it has none.
+ * it belongs to (#848), or the transaction when it has none. An account's name opens the account (#859).
  */
 export function Transactions({
   budget,
   open,
   onSaveService,
+  onSaveAccount,
 }: {
   budget: Budget;
   open?: BudgetCategory;
-  onSaveService: SaveService;
+  onSaveService: SaveLink;
+  onSaveAccount: SaveLink;
 }) {
   const [all, setAll] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const options = serviceOptions(budget.services);
+  const choices = [budget.services.length > 0 && "service", budget.accounts.length > 0 && "account"].filter(Boolean);
+  const choiceWords = choices.join(" and ").replace(/^./, (letter) => letter.toUpperCase());
   const rows = budget.transactions
     .filter(({ categoryID }) => !open || categoryID === open.categoryID)
     .map((entry) => {
@@ -517,6 +527,9 @@ export function Transactions({
         ...entry,
         category,
         service,
+        account: accountOptions(budget.accounts, entry.accountID).find(
+          ({ value }) => value === String(entry.accountID),
+        ),
         signed: category?.kind === "Expense" ? cents(-entry.amount) : entry.amount,
       };
     });
@@ -531,14 +544,15 @@ export function Transactions({
             label="Download transactions"
             name={`transactions-${budget.month}${slug}`}
             rows={() => [
-              ["Date", "Description", "Category", "Kind", "Amount", "Service"],
-              ...rows.map(({ date, item, category, signed, service }) => [
+              ["Date", "Description", "Category", "Kind", "Amount", "Service", "Account"],
+              ...rows.map(({ date, item, category, signed, service, account }) => [
                 date,
                 item,
                 category?.name ?? "",
                 category?.kind ?? "",
                 signed,
                 service?.label ?? "",
+                account?.label ?? "",
               ]),
             ]}
           />
@@ -557,17 +571,18 @@ export function Transactions({
               <th scope="col" className="budget-amount">
                 Amount
               </th>
-              {budget.services.length > 0 ? (
+              {choiceWords ? (
                 <th scope="col" className="budget-edit">
-                  <span className="sr-only">Service</span>
+                  <span className="sr-only">{choiceWords}</span>
                 </th>
               ) : null}
             </tr>
           </thead>
           <tbody>
             {(all ? rows : rows.slice(0, firstRows)).map((entry) => {
-              const { transactionID, date, item, category, service, signed } = entry;
+              const { transactionID, date, item, category, service, account, signed } = entry;
               const transactionPath = recordPath({ tableName: "ExpenseTransaction", recordID: transactionID });
+              const accounts = accountOptions(budget.accounts, entry.accountID);
               const isEditing = editing === transactionID;
               return (
                 <Fragment key={transactionID}>
@@ -580,16 +595,21 @@ export function Transactions({
                         {item}
                       </Link>
                       {service ? <span className="budget-note budget-service">{service.label}</span> : null}
+                      {account ? (
+                        <span className="budget-note budget-service">
+                          From <Link to={accountPath(account.value)}>{account.label}</Link>
+                        </span>
+                      ) : null}
                     </th>
                     {open ? null : <td>{category?.name}</td>}
                     <td className="budget-amount">{money(signed)}</td>
-                    {budget.services.length > 0 ? (
+                    {choiceWords ? (
                       <td className="budget-edit">
                         <GemButton
                           variant="quiet"
                           tone="secondary"
                           aria-expanded={isEditing}
-                          aria-label={`Service for ${item}`}
+                          aria-label={`${choiceWords} for ${item}`}
                           onClick={() => setEditing(isEditing ? null : transactionID)}
                         >
                           <Pencil size={16} className="budget-icon" aria-hidden />
@@ -601,26 +621,50 @@ export function Transactions({
                     <tr>
                       <td colSpan={open ? 4 : 5} className="budget-editor">
                         <div className="budget-row-fields">
-                          <div className="budget-field">
-                            <span aria-hidden>Service</span>
-                            <GSelectField
-                              wireframe
-                              width="medium"
-                              label={`Service ${item} belongs to`}
-                              showLabel={false}
-                              value={service?.value ?? noService}
-                              options={options}
-                              onChange={(value) =>
-                                void onSaveService(
-                                  entry,
-                                  value === noService ? null : Number(value),
-                                  value === noService
-                                    ? `${item} has no service now.`
-                                    : `${item} now opens ${options.find((option) => option.value === value)?.label}.`,
-                                )
-                              }
-                            />
-                          </div>
+                          {budget.services.length > 0 ? (
+                            <div className="budget-field">
+                              <span aria-hidden>Service</span>
+                              <GSelectField
+                                wireframe
+                                width="medium"
+                                label={`Service ${item} belongs to`}
+                                showLabel={false}
+                                value={service?.value ?? noService}
+                                options={options}
+                                onChange={(value) =>
+                                  void onSaveService(
+                                    entry,
+                                    value === noService ? null : Number(value),
+                                    value === noService
+                                      ? `${item} has no service now.`
+                                      : `${item} now opens ${options.find((option) => option.value === value)?.label}.`,
+                                  )
+                                }
+                              />
+                            </div>
+                          ) : null}
+                          {budget.accounts.length > 0 ? (
+                            <div className="budget-field">
+                              <span aria-hidden>Account</span>
+                              <GSelectField
+                                wireframe
+                                width="medium"
+                                label={`Account ${item} was paid from`}
+                                showLabel={false}
+                                value={account?.value ?? noAccount}
+                                options={accounts}
+                                onChange={(value) =>
+                                  void onSaveAccount(
+                                    entry,
+                                    value === noAccount ? null : Number(value),
+                                    value === noAccount
+                                      ? `${item} has no account now.`
+                                      : `${item} was paid from ${accounts.find((option) => option.value === value)?.label}.`,
+                                  )
+                                }
+                              />
+                            </div>
+                          ) : null}
                           <Link to={transactionPath}>Open this transaction</Link>
                         </div>
                       </td>

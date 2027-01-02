@@ -41,6 +41,7 @@ const budget = (month: string, extra: Partial<Budget> = {}): Budget => ({
     { serviceID: 70, name: "Lantern Power" },
     { serviceID: 71, name: "Rent portal", type: "Housing" },
   ],
+  accounts: [],
   ...extra,
 });
 
@@ -141,7 +142,7 @@ describe("budget page", { timeout: 15_000 }, () => {
     fireEvent.click(await screen.findByRole("button", { name: "Download transactions" }, lazyScreen));
     expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe("transactions-2031-03-groceries.csv");
     expect(await file?.text()).toContain(
-      "Date,Description,Category,Kind,Amount,Service\r\n2031-03-02,Market,Groceries,Expense,-240,\r\n",
+      "Date,Description,Category,Kind,Amount,Service,Account\r\n2031-03-02,Market,Groceries,Expense,-240,,\r\n",
     );
   });
 
@@ -243,6 +244,38 @@ describe("budget page", { timeout: 15_000 }, () => {
         serviceID: 71,
       }),
     );
+  });
+
+  it("opens the account a transaction was paid from, and chooses another", async () => {
+    const accounts = [
+      { accountID: 5, name: "Everyday", isClosed: false },
+      { accountID: 6, name: "Blue card", isClosed: false },
+      { accountID: 7, name: "Old savings", isClosed: true },
+    ];
+    const [payday, market] = budget("2031-03").transactions;
+    const { log } = setup(undefined, (month) =>
+      Promise.resolve(budget(month, { accounts, transactions: [{ ...market, accountID: 5 }, payday] })),
+    );
+    const setAccount = vi.spyOn(api, "setBudgetAccount").mockResolvedValue(undefined);
+    const entries = await screen.findByRole("region", { name: "Transactions" }, lazyScreen);
+    expect(within(entries).getByRole("link", { name: "Everyday" }).getAttribute("href")).toBe("/accounts?account=5");
+
+    fireEvent.click(within(entries).getByRole("button", { name: "Service and account for Market" }));
+    fireEvent.click(within(entries).getByRole("combobox", { name: "Account Market was paid from" }));
+    const choice = await screen.findByRole("option", { name: "Blue card" });
+    expect(screen.queryByRole("option", { name: "Old savings" })).toBeNull();
+    fireEvent.keyDown(choice, { key: "Enter" });
+    expect(await screen.findByText("Market was paid from Blue card.")).toBeTruthy();
+    expect(setAccount).toHaveBeenCalledWith("TRX-0001", 6);
+
+    fireEvent.click(screen.getByRole("button", { name: "Log money" }));
+    const form = await screen.findByRole("form", { name: "Log money in or out" });
+    fireEvent.change(within(form).getByRole("textbox", { name: /Description/ }), { target: { value: "Bread" } });
+    fireEvent.change(within(form).getByRole("textbox", { name: /Amount/ }), { target: { value: "4" } });
+    fireEvent.click(within(form).getByRole("combobox", { name: "Account" }));
+    fireEvent.keyDown(await screen.findByRole("option", { name: "Everyday" }), { key: "Enter" });
+    fireEvent.click(within(form).getByRole("button", { name: "Log it" }));
+    await waitFor(() => expect(log).toHaveBeenCalledWith(expect.objectContaining({ item: "Bread", accountID: 5 })));
   });
 
   it("offers no service field when there are no services", async () => {

@@ -604,6 +604,15 @@ struct RecordLinkService: Sendable {
         )
     }
 
+    /// The same, from a table by its stored name, shown on both sides.
+    func relation(fromTableNamed sourceName: String, toTable targetName: String, name: String) async throws -> RelationResponse {
+        try await WorkspaceTableRegistry(hubID: hubID).sync(on: database)
+        guard let source = try await WorkspaceTable.query(on: database)
+            .filter(\.$hubID == hubID).filter(\.$physicalName == sourceName).first()
+        else { throw Abort(.serviceUnavailable, reason: "\(sourceName) isn't in this database.") }
+        return try await relation(fromTable: try source.requireID(), toTable: targetName, name: name, showsOnTarget: true)
+    }
+
     /// The saved relation `relation(fromTable:toTable:name:showsOnTarget:)` answers with, or nil before it is
     /// made. Saves nothing.
     func relationID(fromTable sourceName: String, toTable targetName: String, name: String) async throws -> String? {

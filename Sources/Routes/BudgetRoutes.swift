@@ -29,6 +29,12 @@ func registerBudgetRoutes(_ app: Application) {
         try await service(request).setService(transactionID: id, try request.content.decode(BudgetServiceRequest.self).serviceID)
         return .noContent
     }
+
+    budget.put("transactions", ":transactionID", "account") { request async throws -> HTTPStatus in
+        let id = try request.parameters.require("transactionID")
+        try await service(request).setAccount(transactionID: id, try request.content.decode(BudgetAccountRequest.self).accountID)
+        return .noContent
+    }
 }
 
 private func service(_ request: Request) throws -> BudgetService {

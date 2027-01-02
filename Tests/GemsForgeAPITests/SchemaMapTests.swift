@@ -88,7 +88,7 @@ final class SchemaMapTests: XCTestCase {
             let map = try await Self.map(c)
             let names = Set(map.tables.map(\.physicalName))
             XCTAssertTrue(names.isSuperset(of: ["TestBooks", "TestShelves", "Transactions"]))
-            XCTAssertEqual(names.intersection(HubOwnedCustomTablePolicy.protectedTables), ["BudgetTargets"])
+            XCTAssertEqual(names.intersection(HubOwnedCustomTablePolicy.protectedTables), ["AccountBalances", "BudgetTargets"])
             let books = try XCTUnwrap(map.tables.first { $0.physicalName == "TestBooks" })
             XCTAssertEqual(books.fields.map(\.key), ["ID", "Title", "ShelfID", "CoverID"])
             XCTAssertEqual(books.fields.map(\.isKey), [true, false, false, false])
@@ -120,6 +120,13 @@ final class SchemaMapTests: XCTestCase {
             _ = try await Self.post(c, "live-database/fields/preview",
                                     UserTableFieldRequest(tableID: targets.tableID, name: "Notes", propertyType: .text), expect: .notFound)
 
+            // An account's balances are shown the same way (#859).
+            let balances = try XCTUnwrap(map.tables.first { $0.physicalName == "AccountBalances" })
+            XCTAssertEqual(balances.managedBy, "Accounts")
+            let accounts = try XCTUnwrap(map.tables.first { $0.physicalName == "FinancialAccounts" })
+            XCTAssertTrue(map.links.contains { $0.sourceTableID == balances.tableID && $0.targetTableID == accounts.tableID })
+
+            try await c.sql.raw(#"DROP TABLE "AccountBalances""#).run()
             try await c.sql.raw(#"DROP TABLE "BudgetTargets""#).run()
             let before = try await Self.map(c)
             XCTAssertFalse(before.tables.contains { $0.managedBy != nil })

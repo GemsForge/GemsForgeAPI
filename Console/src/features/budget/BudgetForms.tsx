@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { GemButton, GemTextField, GSelectField } from "@gemsforge/ui-tamagui";
 import { isDay, today } from "@gemsforge/engine/table-kit";
-import type { BudgetCategory, BudgetKind, BudgetService, BudgetTransactionCreate } from "@gemsforge/engine/types";
-import { budgetKinds, noService, readAmount, serviceOptions } from "./budgetMath";
+import type {
+  BudgetAccount,
+  BudgetCategory,
+  BudgetKind,
+  BudgetService,
+  BudgetTransactionCreate,
+} from "@gemsforge/engine/types";
+import { accountOptions, budgetKinds, noAccount, noService, readAmount, serviceOptions } from "./budgetMath";
 
 /** Opens under the month, ready to type in. */
 export function LogForm({
   categories,
   services,
+  accounts,
   first,
   month,
   pending,
@@ -15,6 +22,7 @@ export function LogForm({
 }: {
   categories: readonly BudgetCategory[];
   services: readonly BudgetService[];
+  accounts: readonly BudgetAccount[];
   /** The category to start on, when one is open. */
   first?: number;
   month: string;
@@ -27,6 +35,7 @@ export function LogForm({
   const [refund, setRefund] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [service, setService] = useState(noService);
+  const [account, setAccount] = useState(noAccount);
   const [day, setDay] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ item?: string; amount?: string; date?: string }>({});
   const category =
@@ -53,6 +62,7 @@ export function LogForm({
         categoryID: category.categoryID,
         amount: refund ? -value : value,
         ...(service === noService ? {} : { serviceID: Number(service) }),
+        ...(account === noAccount ? {} : { accountID: Number(account) }),
       },
       category.name,
     );
@@ -109,6 +119,16 @@ export function LogForm({
           value={service}
           options={serviceOptions(services)}
           onChange={setService}
+        />
+      ) : null}
+      {accounts.some(({ isClosed }) => !isClosed) ? (
+        <GSelectField
+          wireframe
+          width="medium"
+          label="Account"
+          value={account}
+          options={accountOptions(accounts)}
+          onChange={setAccount}
         />
       ) : null}
       <GemTextField

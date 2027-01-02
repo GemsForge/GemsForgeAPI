@@ -1,4 +1,4 @@
-import { isPlacesTable, placesPath } from "@gemsforge/engine/features/workspace/workspaceTargets";
+import { ownPagePath } from "@gemsforge/engine/features/workspace/workspaceTargets";
 /** `1 link`, `3 links`. */
 export function countOf(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -9,11 +9,12 @@ export function linkedRecordName(record: { recordID: string; title: string | nul
   return record.path || record.title?.trim() || record.recordID;
 }
 
-/** The page a record opens on. A place has its own. */
+/** The page a record opens on. A place and an account have their own. */
 export function recordPath(tableName: string, recordID: string) {
-  return isPlacesTable(tableName)
-    ? `${placesPath}/${encodeURIComponent(recordID)}`
-    : `/schema/${encodeURIComponent(tableName)}/record/${encodeURIComponent(recordID)}`;
+  return (
+    ownPagePath(tableName, recordID) ??
+    `/schema/${encodeURIComponent(tableName)}/record/${encodeURIComponent(recordID)}`
+  );
 }
 
 /** What went wrong, in the API's own words when it gave any. */

@@ -8,7 +8,7 @@ export const linkKindLabels: Readonly<Record<SchemaMapLink["kind"], string>> = {
 };
 
 /** Where each page that looks after its own table opens. */
-export const managedPaths: Readonly<Record<string, string>> = { Budget: "/budget" };
+export const managedPaths: Readonly<Record<string, string>> = { Budget: "/budget", Accounts: "/accounts" };
 
 /** The map narrowed to one Space, or to all when `spaceID` is empty. A link shows only when both its tables do. */
 export function visibleMap(map: SchemaMap, spaceID: string, showsFiles: boolean): SchemaMap {

@@ -1881,6 +1881,26 @@
 .budget-foot {
   margin-top: 1.5rem;
 }
+/* The Accounts page (#859) uses the Budget page's cards. */
+.account-form-note {
+  flex-basis: 100%;
+}
+/* The card already sets them apart. */
+.budget-card .record-relations {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.account-balances :is(th, td):last-child {
+  width: 2rem;
+  padding-right: 0;
+}
+.account-balances button {
+  width: 1.75rem;
+  min-height: 0;
+  height: 1.5rem;
+  padding: 0;
+}
 /* Under a finger the small controls grow back to a comfortable size. */
 @media (pointer: coarse) {
   .budget-name,
@@ -1889,7 +1909,8 @@
   }
   .budget-download,
   .budget-row .budget-row-end button,
-  .budget-entries .budget-edit button {
+  .budget-entries .budget-edit button,
+  .account-balances button {
     min-width: 2.25rem;
     height: auto;
     min-height: 2.25rem;

@@ -231,6 +231,16 @@ export interface BudgetEntry {
   amount: number;
   /** The service it belongs to (#848), when it has one that isn't in Trash. */
   serviceID?: number | null;
+  /** The account it was paid from (#859). */
+  accountID?: number | null;
+}
+
+/** An account a transaction can be paid from (#859). */
+export interface BudgetAccount {
+  accountID: number;
+  name: string;
+  institution?: string | null;
+  isClosed: boolean;
 }
 
 /** A service a transaction can belong to (#848). */
@@ -259,6 +269,8 @@ export interface Budget {
   uncounted: number;
   /** The services a transaction can belong to, by name. */
   services: BudgetService[];
+  /** The accounts a transaction can be paid from, by name. Empty before the database has accounts. */
+  accounts: BudgetAccount[];
 }
 
 export interface BudgetTransactionCreate {
@@ -268,6 +280,53 @@ export interface BudgetTransactionCreate {
   amount: number;
   notes?: string;
   serviceID?: number;
+  accountID?: number;
+}
+
+/** What an account is (#859). Cash and investments count for net worth; cards and loans count against it. */
+export type FinancialAccountKind = "Cash" | "Investment" | "Card" | "Loan";
+
+export interface FinancialAccountWrite {
+  name: string;
+  institution: string | null;
+  kind: FinancialAccountKind;
+  /** `YYYY-MM-DD`, or null while the account is open. */
+  closedOn: string | null;
+}
+
+export interface FinancialAccount extends Omit<FinancialAccountWrite, "institution" | "closedOn"> {
+  accountID: number;
+  institution?: string | null;
+  closedOn?: string | null;
+  /** What is in the account, or owed on a card or loan, at the end of the month asked for. None before its first balance. */
+  balance?: number | null;
+  /** The day that balance was true, `YYYY-MM-DD`. */
+  balanceDate?: string | null;
+}
+
+export interface AccountBalance {
+  balanceID: number;
+  date: string;
+  amount: number;
+}
+
+/** What the open accounts added up to at the end of one month. */
+export interface NetWorth {
+  /** `YYYY-MM`. */
+  month: string;
+  cash: number;
+  invested: number;
+  cards: number;
+  loans: number;
+  netWorth: number;
+}
+
+export interface FinanceOverview {
+  total: NetWorth;
+  /** Every account, closed ones too, by name. */
+  accounts: FinancialAccount[];
+  /** The month and the five before it, oldest first. */
+  history: NetWorth[];
 }
 
 /** One part of the owner's life inside a Domain (#699): Domain → Area → Record. */
