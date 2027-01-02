@@ -75,7 +75,7 @@ final class ChatWorkspaceTests: XCTestCase {
             let early = await Self.refusal(workspace, ChatWorkspace.readRecords, Self.seeds)
             XCTAssertEqual(early, "The owner hasn't said yes to reading this table.")
 
-            await workspace.allow(Self.seeds)
+            await workspace.allow(ChatWorkspace.readRecords, Self.seeds)
             let again = await workspace.question(id: "q", tool: ChatWorkspace.readRecords, input: Self.seeds)
             XCTAssertNil(again)
             let text = try await workspace.call(ChatWorkspace.readRecords, Self.seeds)
@@ -104,7 +104,7 @@ final class ChatWorkspaceTests: XCTestCase {
                 try await sql.raw("INSERT INTO \(ident: "SeedBox") (\(ident: "SeedID"), \(ident: "HubID"), \(ident: "Extra")) VALUES (\(bind: id), 'hub-a', \(bind: String(repeating: "y", count: 1_900)))").run()
             }
             let workspace = ChatWorkspace(database: app.db, hubID: "hub-a")
-            await workspace.allow(Self.seeds)
+            await workspace.allow(ChatWorkspace.readRecords, Self.seeds)
             let text = try await workspace.call(ChatWorkspace.readRecords, Self.seeds)
             XCTAssertLessThan(text.count, ChatWorkspace.maximumText + 2_000)
             XCTAssertTrue(text.contains("… [cut]"))
@@ -120,7 +120,7 @@ final class ChatWorkspaceTests: XCTestCase {
                 let input = WorkspaceJSON.object(["table": .string(name)])
                 let asked = await workspace.question(id: "q", tool: ChatWorkspace.readRecords, input: input)
                 XCTAssertNil(asked, name)
-                await workspace.allow(input)
+                await workspace.allow(ChatWorkspace.readRecords, input)
                 let why = await Self.refusal(workspace, ChatWorkspace.readRecords, input)
                 XCTAssertNotNil(why, name)
             }

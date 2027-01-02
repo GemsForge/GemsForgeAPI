@@ -112,27 +112,7 @@ func registerPageRoutes(_ app: Application) {
         guard request.authenticatedClientTokenScopes == nil || (input.recordTableID == nil && input.recordID == nil) else {
             throw Abort(.forbidden, reason: "A client token can't make a record's page.")
         }
-        let page = try await request.db.transaction { database -> Page in
-            let page = Page(hubID: hubID, title: try WorkspaceRules.requireText(input.title, label: "Title"), sortKey: "V")
-            switch (input.recordTableID, input.recordID) {
-            case (nil, nil):
-                break
-            case let (tableID?, recordID?):
-                _ = try await WorkspaceRules.table(tableID, hubID: hubID, on: database)
-                page.recordTableID = tableID
-                page.recordID = try WorkspaceRules.requireText(recordID, label: "Record ID", maxLength: 200)
-            default:
-                throw Abort(.unprocessableEntity, reason: "A record's page needs both recordTableID and recordID.")
-            }
-            try await applyPage(input, to: page, hubID: hubID, isNew: true, on: database)
-            do {
-                try await WorkspaceRules.saveNewValue(neededFor: page.layout == PageLayout.canvas.rawValue ? "Canvas pages" : nil) { try await page.create(on: database) }
-            } catch let error as any DatabaseError where error.isConstraintFailure {
-                throw Abort(.conflict, reason: "That record already has a page.")
-            }
-            if let blocks = input.blocks { _ = try await PageBlocks.create(blocks, on: page, hubID: hubID, database: database) }
-            return page
-        }
+        let page = try await request.db.transaction { try await createPage(input, hubID: hubID, on: $0) }
         let response = Response(status: .created)
         try response.content.encode(try PageResponse(page))
         return response
@@ -244,6 +224,29 @@ enum PageShareToken {
     static func hash(_ token: String) -> String {
         SHA256.hash(data: Data(token.utf8)).map { String(format: "%02x", $0) }.joined()
     }
+}
+
+/// Makes a page, with its first blocks when it has any. Call it in a transaction, so that all of it is saved or none.
+func createPage(_ input: PageWriteRequest, hubID: String, on database: any Database) async throws -> Page {
+    let page = Page(hubID: hubID, title: try WorkspaceRules.requireText(input.title, label: "Title"), sortKey: "V")
+    switch (input.recordTableID, input.recordID) {
+    case (nil, nil):
+        break
+    case let (tableID?, recordID?):
+        _ = try await WorkspaceRules.table(tableID, hubID: hubID, on: database)
+        page.recordTableID = tableID
+        page.recordID = try WorkspaceRules.requireText(recordID, label: "Record ID", maxLength: 200)
+    default:
+        throw Abort(.unprocessableEntity, reason: "A record's page needs both recordTableID and recordID.")
+    }
+    try await applyPage(input, to: page, hubID: hubID, isNew: true, on: database)
+    do {
+        try await WorkspaceRules.saveNewValue(neededFor: page.layout == PageLayout.canvas.rawValue ? "Canvas pages" : nil) { try await page.create(on: database) }
+    } catch let error as any DatabaseError where error.isConstraintFailure {
+        throw Abort(.conflict, reason: "That record already has a page.")
+    }
+    if let blocks = input.blocks { _ = try await PageBlocks.create(blocks, on: page, hubID: hubID, database: database) }
+    return page
 }
 
 private func applyPage(_ input: PageWriteRequest, to page: Page, hubID: String, isNew: Bool, on database: any Database) async throws {

@@ -16,6 +16,7 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { GemButton } from "@gemsforge/ui-tamagui";
 import type { LiveAnswer } from "@gemsforge/engine/data/chatQueries";
 import type { ChatChange, ChatMessage, ChatSkill, ChatSource } from "@gemsforge/engine/types";
@@ -27,6 +28,7 @@ import {
   changeResult,
   listedSources,
   ownApp,
+  ownPage,
   usedSkill,
 } from "./chatText";
 import { Markdown } from "./Markdown";
@@ -47,27 +49,33 @@ export function AppIcon({ app }: { app: string }) {
   return <Icon size={16} aria-hidden />;
 }
 
+/** An item's name. A page of Gem Life opens here, and anything else in a new tab. */
+function SourceTitle({ source }: { source: ChatSource }) {
+  const page = ownPage(source);
+  if (page) return <Link to={page}>{source.title}</Link>;
+  if (!source.url) return <strong>{source.title}</strong>;
+  return (
+    <a href={source.url} target="_blank" rel="noreferrer">
+      {source.title}
+      <ExternalLink size={14} aria-hidden />
+      <span className="sr-only">(opens in a new tab)</span>
+    </a>
+  );
+}
+
 /** The items an answer looked at. */
 export function SourceList({ sources }: { sources: readonly ChatSource[] }) {
   const items = listedSources(sources);
   if (items.length === 0) return <p className="chat-note">It looked, but found nothing with a name.</p>;
   return (
     <ul className="chat-rows">
-      {items.map(({ app, title, url, opened }) => (
-        <li key={url ?? `${app} ${title}`}>
-          <AppIcon app={app} />
+      {items.map((source) => (
+        <li key={source.url ?? `${source.app} ${source.title}`}>
+          <AppIcon app={source.app} />
           <span>
-            {url ? (
-              <a href={url} target="_blank" rel="noreferrer">
-                {title}
-                <ExternalLink size={14} aria-hidden />
-                <span className="sr-only">(opens in a new tab)</span>
-              </a>
-            ) : (
-              <strong>{title}</strong>
-            )}
+            <SourceTitle source={source} />
             <small>
-              {app}, {opened ? "opened" : "found"}
+              {source.app}, {source.opened ? "opened" : "found"}
             </small>
           </span>
         </li>
@@ -92,15 +100,7 @@ function ChangeList({ sources }: { sources: readonly ChatSource[] }) {
             <X size={16} aria-hidden />
           )}
           <span>
-            {source.url ? (
-              <a href={source.url} target="_blank" rel="noreferrer">
-                {source.title}
-                <ExternalLink size={14} aria-hidden />
-                <span className="sr-only">(opens in a new tab)</span>
-              </a>
-            ) : (
-              <strong>{source.title}</strong>
-            )}
+            <SourceTitle source={source} />
             <small>{changeResult(source)}</small>
           </span>
         </li>
@@ -133,14 +133,16 @@ function ChangeRequest({
       <p className="chat-note">
         {change.isLookup
           ? `${agent} waits for your answer. If you allow it, this table's records go to ${agentMaker(agent)} to answer this question.`
-          : `${agent} waits for your answer. This is everything it would send:`}
+          : `${agent} waits for your answer. This is everything it would ${change.app === ownApp ? "add" : "send"}:`}
       </p>
       {/* It can scroll, so the keyboard has to reach it. */}
       <div
         className="chat-change-details"
         tabIndex={0}
         role="group"
-        aria-label={change.isLookup ? "What would be read" : "What would be sent"}
+        aria-label={
+          change.isLookup ? "What would be read" : change.app === ownApp ? "What would be added" : "What would be sent"
+        }
       >
         {change.details.length === 0 ? <p className="chat-note">No details.</p> : null}
         <dl>

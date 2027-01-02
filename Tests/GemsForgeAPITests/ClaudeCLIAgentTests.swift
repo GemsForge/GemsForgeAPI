@@ -1,3 +1,4 @@
+import Fluent
 import Foundation
 import XCTest
 @testable import GemsForgeAPI
@@ -275,6 +276,61 @@ final class ClaudeCLIAgentTests: XCTestCase {
                     XCTAssertEqual(answers.contains("Pea"), isAllowed)
                     let arguments = try String(contentsOf: folder.appendingPathComponent("arguments"), encoding: .utf8)
                     XCTAssertTrue(arguments.contains(#"{"gem_life_app":{"type":"sdk""#))
+                }
+            }
+        }
+    }
+
+    /// A page Claude reads is a source with a link, and a page it adds waits for the owner's yes (#869).
+    func testReadsAPageAndAddsOneOnlyAfterAYes() async throws {
+        @Sendable func line(_ data: Data) -> String { String(decoding: data, as: UTF8.self) }
+        @Sendable func calling(_ id: String, _ tool: String) throws -> Data {
+            try Self.json(["type": "assistant", "message": ["content": [["type": "tool_use", "id": id, "name": "mcp__gem_life_app__\(tool)", "input": [:]]]]])
+        }
+        @Sendable func message(_ id: Int, _ tool: String, _ input: [String: Any]) throws -> Data {
+            try Self.json(["type": "control_request", "request_id": "m\(id)", "request": [
+                "subtype": "mcp_message", "server_name": "gem_life_app",
+                "message": ["jsonrpc": "2.0", "id": id, "method": "tools/call", "params": ["name": tool, "arguments": input]],
+            ]])
+        }
+        @Sendable func result(_ id: String, _ text: String, isError: Bool = false) throws -> Data {
+            try Self.json(["type": "user", "message": ["content": [["type": "tool_result", "tool_use_id": id, "is_error": isError, "content": [["type": "text", "text": text]]]]]])
+        }
+        try await ChatWorkspacePagesTests.withGarden { garden in
+            let page = ["page_id": garden.pageID]
+            let diary = ["title": "Bean diary", "markdown": "Week one", "space_id": garden.spaceID]
+            let script = """
+                read -r QUESTION
+                wait_for() { while read -r A; do case "$A" in *'"'"$1"'"'*) echo "$A" >> "$HERE/answers"; break;; esac; done; }
+                echo '\(line(try calling("t1", "read_page")))'
+                echo '\(line(try Self.question("mcp__gem_life_app__read_page", page)))'; wait_for r-mcp__gem_life_app__read_page
+                echo '\(line(try message(1, "read_page", page)))'; wait_for m1
+                echo '\(line(try result("t1", "{\"title\":\"Planting plan\",\"pageID\":\"\(garden.pageID)\"}")))'
+                echo '\(line(try calling("t2", "create_page")))'
+                echo '\(line(try Self.question("mcp__gem_life_app__create_page", diary, call: "t2")))'; wait_for r-mcp__gem_life_app__create_page
+                echo '\(line(try message(2, "create_page", diary)))'; wait_for m2
+                case "$A" in *'"isError":false'*) echo '\(line(try result("t2", "{\"title\":\"Bean diary\",\"pageID\":\"made-1\"}")))';;
+                *) echo '\(line(try result("t2", "no", isError: true)))';; esac
+                echo '{"type":"result","subtype":"success","is_error":false,"result":"Ready."}'
+                """
+            for isAllowed in [false, true] {
+                try await Self.withProgram(script) { program, folder in
+                    let workspace = ChatWorkspace(database: garden.app.db, hubID: "hub-a")
+                    let found = try await events(ClaudeCLIAgent(program: { program }), "Start a diary", workspace: workspace) { change in
+                        XCTAssertEqual(change.details.map(\.value), ["Bean diary", "Garden", "Week one"])
+                        return isAllowed
+                    }
+                    XCTAssertEqual(found.filter { if case .source = $0 { true } else { false } }, [
+                        .source(ChatSource(app: "Gem Life", title: "Planting plan", url: "/p/\(garden.pageID)", opened: true)),
+                        .source(ChatSource(
+                            app: "Gem Life", title: "Create page: Bean diary", url: isAllowed ? "/p/made-1" : nil, opened: false, change: isAllowed ? .done : .refused
+                        )),
+                    ])
+                    let answers = try String(contentsOf: folder.appendingPathComponent("answers"), encoding: .utf8)
+                    XCTAssertTrue(answers.contains("Beans by **the fence**"))
+                    // Claude Code calls the tool here also after a no. Nothing is added then.
+                    let made = try await Page.query(on: garden.app.db).filter(\.$title == "Bean diary").count()
+                    XCTAssertEqual(made, isAllowed ? 1 : 0)
                 }
             }
         }

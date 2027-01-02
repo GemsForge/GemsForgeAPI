@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
+import { workspaceQueryKeys } from "./workspaceQueries";
 import type { ChatAgent, ChatChange, ChatSource, ChatStreamEvent } from "../types";
 
 /** Chats with an agent (#862). */
@@ -131,7 +132,12 @@ export function useLiveAnswers() {
               client.setQueryData<ChatAgent[]>(chatQueryKeys.agents, (agents) =>
                 agents?.map((agent, index) => (index === 0 ? { ...agent, apps: event.apps } : agent)),
               );
-            } else change((answer) => withEvent(answer, event));
+            } else {
+              // A page it added shows in the sidebar at once. Only Gem Life's own pages have such an address (#869).
+              if (event.type === "source" && event.source.change === "done" && event.source.url?.startsWith("/p/"))
+                void client.invalidateQueries({ queryKey: workspaceQueryKeys.pages });
+              change((answer) => withEvent(answer, event));
+            }
           },
           signal,
         );

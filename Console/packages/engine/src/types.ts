@@ -1258,6 +1258,7 @@ export interface ChatChange {
 export interface ChatSource {
   app: string;
   title?: string;
+  /** A web address, or `/p/…` for a page of Gem Life itself. */
   url?: string;
   /** True when the agent read the item itself, false when it only appeared in a search or a list. */
   opened: boolean;

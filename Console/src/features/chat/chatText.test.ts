@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatSource } from "@gemsforge/engine/types";
-import { appSources, chatDay, chatFileName, chatMarkdown, listedSources } from "./chatText";
+import { appSources, chatDay, chatFileName, chatMarkdown, listedSources, ownPage } from "./chatText";
 
 const source = (app: string, title?: string, opened = false, url?: string): ChatSource => ({ app, title, opened, url });
 
@@ -60,6 +60,7 @@ describe("chat words", () => {
             sources: [
               source("Notion", "Plan [draft]", true, "https://example.com/p"),
               source("Gmail", "Seeds"),
+              source("Gem Life", "Beds", true, "/p/P1"),
               ...acted,
             ],
           },
@@ -70,8 +71,15 @@ describe("chat words", () => {
     expect(text).toBe(
       "# Beans\n\n## You, 2031-03-10 09:05 UTC\n\nWhen?\n\n## Claude, 2031-03-10 09:05 UTC\n\n_With the skill garden-diary._\n\nIn **May**.\n\n" +
         "_Stopped before it was finished._\n\nChanges:\n\n- Create pages: Diary (Done in Notion)\n" +
-        "- Send message: Hi (Not allowed, so nothing changed in Gmail)\n\nLooked at:\n\n- Notion: [Plan \\[draft\\]](https://example.com/p)\n- Gmail: Seeds\n",
+        "- Send message: Hi (Not allowed, so nothing changed in Gmail)\n\nLooked at:\n\n- Notion: [Plan \\[draft\\]](https://example.com/p)\n- Gem Life: Beds\n- Gmail: Seeds\n",
     );
+  });
+
+  it("opens only Gem Life's own pages inside the app", () => {
+    expect(ownPage(source("Gem Life", "Plan", true, "/p/P-1"))).toBe("/p/P-1");
+    expect(ownPage(source("Notion", "Plan", true, "/p/P-1"))).toBeUndefined();
+    expect(ownPage(source("Gem Life", "Plan", true, "/p/../settings"))).toBeUndefined();
+    expect(ownPage(source("Gem Life", "Plan", true, "https://example.com/p/1"))).toBeUndefined();
   });
 
   it("names the file after the chat", () => {

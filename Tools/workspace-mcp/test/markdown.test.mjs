@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { blocksToMarkdown, markdownToBlocks } from "../lib/markdown.mjs";
 
@@ -123,5 +124,21 @@ describe("Blocks to Markdown", () => {
       { kind: "Text", content: { text: "See Plan", rich: [{ type: "text", text: "See " }, { type: "mention", pageId: "P", label: "Plan" }] }, props: {} },
     ].map((block, index) => ({ ...block, blockID: String(index) }));
     assert.equal(blocksToMarkdown(blocks), "[Picture: bean.png]\n\n[File: plan.pdf]\n\n[A table or board from the app]\n\n[A block from the app: x]\n\nSee @Plan");
+  });
+});
+
+// The Chat page has the same converter in Swift (Sources/Services/PageMarkdown.swift, #869). Its tests read this file too.
+describe("The cases shared with the app", () => {
+  const cases = JSON.parse(readFileSync(new URL("markdown-cases.json", import.meta.url), "utf8"));
+
+  test("make the same blocks, and the same Markdown again", () => {
+    for (const { markdown, blocks, again } of cases.toBlocks) {
+      assert.deepEqual(markdownToBlocks(markdown), blocks, markdown);
+      assert.equal(blocksToMarkdown(stored(blocks)), again, markdown);
+    }
+  });
+
+  test("read the same", () => {
+    for (const { blocks, markdown } of cases.toMarkdown) assert.equal(blocksToMarkdown(blocks), markdown);
   });
 });

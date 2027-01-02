@@ -23,8 +23,15 @@ export const usedSkill = (sources: readonly ChatSource[]) => sources.find(({ app
 /** The changes an answer asked to make, in order. */
 export const askedChanges = (sources: readonly ChatSource[]) => sources.filter(({ change }) => change);
 
-/** How the API names Gem Life itself among an answer's sources. The agent can only read there. */
+/** How the API names Gem Life itself among an answer's sources. */
 export const ownApp = "Gem Life";
+
+/** Where a page of Gem Life itself opens, or undefined for anything else (#869). */
+export const ownPage = ({ app, url }: ChatSource) =>
+  app === ownApp && url && /^\/p\/[A-Za-z0-9-]+$/.test(url) ? url : undefined;
+
+/** How the record of a refused question about records starts. Everything else the agent asks for is a change. */
+const readingRecords = "Read records";
 
 /** The company that gets what an agent reads. */
 export const agentMaker = (agent: string) => (agent === "Claude" ? "Anthropic" : `${agent}'s maker`);
@@ -32,12 +39,14 @@ export const agentMaker = (agent: string) => (agent === "Claude" ? "Anthropic" :
 const isLookup = ({ app, change }: ChatSource) => app !== skillApp && !change;
 
 /** What became of a change, for the owner. */
-export function changeResult({ app, change }: ChatSource) {
+export function changeResult({ app, title, change }: ChatSource) {
   switch (change) {
     case "done":
       return `Done in ${app}`;
     case "refused":
-      return app === ownApp ? "Not allowed, so nothing was read" : `Not allowed, so nothing changed in ${app}`;
+      return app === ownApp && title?.startsWith(readingRecords)
+        ? "Not allowed, so nothing was read"
+        : `Not allowed, so nothing changed in ${app}`;
     case "failed":
       return `${app} couldn't do it`;
     default:
@@ -74,8 +83,9 @@ export function listedSources(sources: readonly ChatSource[]) {
 
 const speaker = (message: ChatMessage, agent: string) => (message.author === "owner" ? "You" : agent);
 
+/** A page of Gem Life has no address outside the app, so its name stands alone. */
 const markdownLink = ({ title, url }: ChatSource) =>
-  url ? `[${title?.replace(/([[\]\\])/g, "\\$1")}](${url})` : title;
+  url?.startsWith("https://") ? `[${title?.replace(/([[\]\\])/g, "\\$1")}](${url})` : title;
 
 /** The whole conversation as a Markdown file, with each answer's sources. */
 export function chatMarkdown({ conversation, messages }: ChatConversationDetail, agent: string) {

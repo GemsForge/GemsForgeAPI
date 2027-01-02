@@ -307,11 +307,42 @@ describe("ChatView", () => {
     const card = await screen.findByRole("region", { name: "Read records in Gem Life?" }, { timeout: 4000 });
     expect(within(card).getByText(/records go to Anthropic/)).toBeVisible();
     expect(within(card).getByRole("group", { name: "What would be read" })).toBeVisible();
-    expect(screen.getByText("Sees your tables, and asks before it reads records")).toBeVisible();
+    expect(screen.getByText(/asks before it reads records or adds a page/)).toBeVisible();
     cleanup();
     const source = { app: "Gem Life", title: reading.summary, opened: false, change: "refused" as const };
     setup("/chat/garden", agent, [message(1, "owner", "Audit"), message(2, "agent", "Done.", { sources: [source] })]);
     expect(await screen.findByText("Not allowed, so nothing was read", undefined, { timeout: 4000 })).toBeVisible();
+  });
+
+  it("shows a page to add with its place and text, and links to it once it is made", async () => {
+    const adding: ChatChange = {
+      id: "p1",
+      app: "Gem Life",
+      action: "Create page",
+      summary: "Create page: Bean diary",
+      details: [
+        { label: "Title", value: "Bean diary" },
+        { label: "Place", value: "Garden" },
+        { label: "Text", value: "# Week one\n\n- [ ] Sow" },
+      ],
+    };
+    setup("/chat/garden", ready, [message(1, "owner", "Start a bean diary")], adding);
+    const card = await screen.findByRole("region", { name: "Create page in Gem Life?" }, { timeout: 4000 });
+    expect(within(card).getByText(/This is everything it would add/)).toBeVisible();
+    expect(within(card).getByRole("group", { name: "What would be added" })).toHaveTextContent("# Week one");
+    cleanup();
+    const sources = [
+      { app: "Gem Life", title: "Planting plan", url: "/p/P1", opened: true },
+      { app: "Gem Life", title: adding.summary, url: "/p/P2", opened: false, change: "done" as const },
+      { app: "Gem Life", title: "Add to page: Peas", opened: false, change: "refused" as const },
+    ];
+    setup("/chat/garden", ready, [message(1, "owner", "Start"), message(2, "agent", "Ready.", { sources })]);
+    const made = await screen.findByRole("link", { name: adding.summary }, { timeout: 4000 });
+    expect(made).toHaveAttribute("href", "/p/P2");
+    expect(made).not.toHaveAttribute("target");
+    expect(screen.getByText("Not allowed, so nothing changed in Gem Life")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Gem Life, 1 opened" }));
+    expect(screen.getByRole("link", { name: "Planting plan" })).toHaveAttribute("href", "/p/P1");
   });
 
   it("shows a waiting change again when the chat is reopened, and says when it is too late", async () => {

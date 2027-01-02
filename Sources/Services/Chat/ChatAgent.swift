@@ -13,7 +13,7 @@ protocol ChatAgent: Sendable {
     ///
     /// The agent calls `mayChange` before each change in the owner's apps and waits for it. It makes the change
     /// only on `true`, and only with the values it showed (#864). It asks the same way before it reads the records of
-    /// one of Gem Life's own tables, which it finds in `workspace` (#873).
+    /// one of Gem Life's own tables (#873) or adds a page (#869), both of which it does through `workspace`.
     func answer(
         _ prompt: String, workspace: ChatWorkspace?, mayChange: @escaping @Sendable (ChatChange) async -> Bool
     ) -> AsyncThrowingStream<ChatAgentEvent, any Error>
@@ -52,7 +52,7 @@ struct ChatSource: Codable, Sendable, Equatable {
     let app: String
     /// Nil when the app's answer named nothing, such as an empty search.
     let title: String?
-    /// An `https` address, or nil.
+    /// An `https` address, a page of Gem Life itself as `/p/…` (#869), or nil.
     let url: String?
     /// True when the agent read the item itself, false when it only appeared in a search or a list.
     let opened: Bool

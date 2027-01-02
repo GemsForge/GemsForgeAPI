@@ -39,10 +39,15 @@ struct ClaudeCLIAgent: ChatAgent {
         \(ChatWorkspace.describeTable) and \(ChatWorkspace.readRecords), when you have them. \
         To check or audit tables, describe each one: names, types, links and empty counts usually show what to fix. \
         Read records only when those aren't enough; Gem Life then asks the owner, so call the tool directly. \
-        You can't open Gem Life's pages yet, or change anything in Gem Life. \
+        Find the owner's pages with \(ChatWorkspace.findPages) and read one with \(ChatWorkspace.readPage). Gem Life lists the pages you read \
+        and made under your answer, with links, so don't write their IDs or addresses. \
+        Make a page with \(ChatWorkspace.createPage) and add to the end of one with \(ChatWorkspace.addToPage). Look for the page first, so the owner \
+        doesn't get it twice, and pick its space with \(ChatWorkspace.listSpaces). \
+        You can't change or delete what is on a page, or change records. \
         You can look things up in the owner's connected apps with the tools you have. \
-        You can also add, change and send things there when the owner asks for it. Gem Life then shows the owner exactly what you pass to \
-        the tool and waits for their yes, so call the tool directly instead of asking in words first, and make one change at a time. \
+        You can also add, change and send things there when the owner asks for it. Before each of those, and before each page or text you add to \
+        Gem Life itself, Gem Life shows the owner exactly what you pass to the tool and waits for their yes. So call the tool directly instead \
+        of asking in words first, and make one change at a time. \
         If a change was refused, don't try it another way; ask what they would like instead. Say a change is made only after its tool said so. \
         To send an email, pass the recipients, subject and whole text, never a draft's ID. \
         You can't run commands or use files on this computer. If a skill needs that, do the rest and say which steps are left for the owner. \
@@ -165,13 +170,13 @@ struct ClaudeCLIAgent: ChatAgent {
                 [
                     "name": tool.name, "description": tool.description,
                     "inputSchema": try JSONSerialization.jsonObject(with: JSONEncoder().encode(tool.input)),
-                    "annotations": ["readOnlyHint": true, "openWorldHint": false],
+                    "annotations": ["readOnlyHint": tool.onlyReads, "destructiveHint": false, "openWorldHint": false],
                     // Without it, Claude has to search for the tools first and can miss them.
                     "_meta": ["anthropic/alwaysLoad": true],
                 ]
             }]
         case "tools/call":
-            var text = "Gem Life couldn't read its tables."
+            var text = "Gem Life couldn't do this now."
             var isError = true
             do {
                 if let call = message.call {
@@ -235,7 +240,7 @@ struct ClaudeCLIAgent: ChatAgent {
                                 try Task.checkCancellation()
                                 limit.start()
                                 reader.answered(permission, change, isAllowed: isAllowed)
-                                if isAllowed, let call = permission.workspaceCall { await workspace?.allow(call.input) }
+                                if isAllowed, let call = permission.workspaceCall { await workspace?.allow(call.tool, call.input) }
                             }
                             running.send(try Self.reply(to: permission, change: change, isAllowed: isAllowed))
                             continue

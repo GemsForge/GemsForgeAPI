@@ -2,10 +2,12 @@ import Fluent
 import Foundation
 import SQLKit
 
-/// What an agent on the Chat page can look up in Gem Life itself (#873). It only reads, and only one hub's own tables.
+/// What an agent on the Chat page can do in Gem Life itself: look at one hub's own tables (#873), and find, read and
+/// add pages (#869, in `ChatWorkspacePages.swift`). It can't change or delete anything.
 ///
-/// Names, fields and counts are given at once. The records of a table are given only after the owner said yes to that
-/// table. Make a new one for each answer, so a yes never lasts longer than that.
+/// Names, fields, counts and pages are given at once. The records of a table are given only after the owner said yes to
+/// that table, and a page or text is added only after a yes to exactly that one. Make a new one for each answer, so a
+/// yes never lasts longer than that.
 actor ChatWorkspace {
     static let app = "Gem Life"
     static let listTables = "list_tables"
@@ -21,6 +23,8 @@ actor ChatWorkspace {
         let name: String
         let description: String
         let input: WorkspaceJSON
+        /// False when it adds something.
+        var onlyReads = true
     }
 
     /// Something the agent did wrong, in words for it.
@@ -28,7 +32,9 @@ actor ChatWorkspace {
         let message: String
     }
 
-    static let tools: [Tool] = [
+    static let tools = tableTools + pageTools
+
+    private static let tableTools: [Tool] = [
         Tool(
             name: listTables,
             description: "List the tables in the owner's Gem Life, with how many fields and records each one has.",
@@ -52,25 +58,27 @@ actor ChatWorkspace {
         ),
     ]
 
-    private static func schema(_ properties: [String: WorkspaceJSON], required: [String] = []) -> WorkspaceJSON {
+    static func schema(_ properties: [String: WorkspaceJSON], required: [String] = []) -> WorkspaceJSON {
         .object([
             "type": .string("object"), "properties": .object(properties), "required": .array(required.map { .string($0) }),
             "additionalProperties": .bool(false),
         ])
     }
 
-    private static func text(_ description: String) -> WorkspaceJSON {
+    static func text(_ description: String) -> WorkspaceJSON {
         .object(["type": .string("string"), "description": .string(description)])
     }
 
-    private static func number(_ description: String) -> WorkspaceJSON {
+    static func number(_ description: String) -> WorkspaceJSON {
         .object(["type": .string("integer"), "minimum": .number(0), "description": .string(description)])
     }
 
-    private let database: any Database
-    private let hubID: String
+    let database: any Database
+    let hubID: String
     /// The tables whose records the owner said yes to.
     private var allowed: Set<String> = []
+    /// What the owner said yes to adding, and isn't added yet.
+    var allowedAdditions: [(tool: String, input: WorkspaceJSON)] = []
 
     init(database: any Database, hubID: String) {
         self.database = database
@@ -81,6 +89,7 @@ actor ChatWorkspace {
 
     /// What to ask the owner before this call, or nil when it needs no yes or can't be answered anyway.
     func question(id: String, tool: String, input: WorkspaceJSON) async -> ChatChange? {
+        if Self.addingTools.contains(tool) { return await additionQuestion(id: id, tool: tool, input: input) }
         guard tool == Self.readRecords, let (table, _) = try? await readable(input), !allowed.contains(table.physicalName) else { return nil }
         let count = (try? await self.count(table.physicalName)) ?? 0
         return ChatChange(
@@ -106,7 +115,8 @@ actor ChatWorkspace {
     }
 
     /// The owner said yes to this call.
-    func allow(_ input: WorkspaceJSON) async {
+    func allow(_ tool: String, _ input: WorkspaceJSON) async {
+        if Self.addingTools.contains(tool) { return allowedAdditions.append((tool, input)) }
         if let (table, _) = try? await readable(input) { allowed.insert(table.physicalName) }
     }
 
@@ -118,11 +128,15 @@ actor ChatWorkspace {
         case Self.listTables: try await list()
         case Self.describeTable: try await describe(try await table(input))
         case Self.readRecords: try await read(input)
+        case Self.listSpaces: try await spaces()
+        case Self.findPages: try await find(input)
+        case Self.readPage: try await readPage(input)
+        case Self.createPage, Self.addToPage: try await add(tool, input)
         default: throw Refusal(message: "Gem Life has no tool with this name.")
         }
     }
 
-    private static func json(_ value: WorkspaceJSON) throws -> String {
+    static func json(_ value: WorkspaceJSON) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return String(decoding: try encoder.encode(value), as: UTF8.self)
@@ -256,7 +270,7 @@ actor ChatWorkspace {
         return text.count > maximumValue ? "\(text.prefix(maximumValue))… [cut]" : text
     }
 
-    private static func whole(_ input: WorkspaceJSON, _ key: String) -> Int? {
+    static func whole(_ input: WorkspaceJSON, _ key: String) -> Int? {
         guard case .object(let fields) = input, case .number(let value)? = fields[key] else { return nil }
         return Int(exactly: value.rounded())
     }
